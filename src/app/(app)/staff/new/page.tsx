@@ -10,7 +10,8 @@ import { createStaff } from "../actions";
 
 const ALL_ROLES = Object.keys(ROLE_LABELS) as (keyof typeof ROLE_LABELS)[];
 
-export default async function NewStaffPage() {
+export default async function NewStaffPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   const session = await requireSessionOrRedirect();
   if (!canManageStaffScoped(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
@@ -30,6 +31,7 @@ export default async function NewStaffPage() {
       )}
 
       <form action={createStaff} className="card space-y-4">
+        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <div>
           <label className="label">Full name</label>
           <input className="input" name="name" required />

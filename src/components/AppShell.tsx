@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { SidebarNav } from "./SidebarNav";
 import { ClockButton } from "./ClockButton";
 import { LogoutButton } from "./LogoutButton";
+import { BusinessSwitcher } from "./BusinessSwitcher";
 import { List, X, ChatCircle, Bell, CaretLeft, CaretRight } from "./icons";
 import { initials } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; iconKey: string };
+type LinkedAccountSummary = { staffId: string; businessId: string; businessName: string };
 
 export function AppShell({
   nav,
@@ -22,6 +24,8 @@ export function AppShell({
   logoutAction,
   canEditNav,
   updateNavOrderAction,
+  linkedAccounts,
+  currentBusinessId,
   children,
 }: {
   nav: NavItem[];
@@ -34,6 +38,8 @@ export function AppShell({
   logoutAction: () => Promise<void>;
   canEditNav: boolean;
   updateNavOrderAction: (order: string[]) => Promise<void>;
+  linkedAccounts?: LinkedAccountSummary[];
+  currentBusinessId: string;
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,6 +115,9 @@ export function AppShell({
             <span className="ml-2 hidden text-sm text-stone-500 sm:inline">{roleLabel}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {linkedAccounts && linkedAccounts.length > 1 && (
+              <BusinessSwitcher accounts={linkedAccounts} currentBusinessId={currentBusinessId} />
+            )}
             {showClockButton && <ClockButton isClockedIn={isClockedIn} />}
             <Link
               href="/inbox"

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { clearSessionCookie, requireSessionOrRedirect } from "@/lib/auth";
+import { clearSessionCookie, createSessionCookie, requireSessionOrRedirect } from "@/lib/auth";
 import { canEditNavOrder } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
@@ -10,6 +10,25 @@ import { requireCurrentBusinessId } from "@/lib/tenantContext";
 export async function logout() {
   await clearSessionCookie();
   redirect("/login");
+}
+
+/**
+ * Jumps to another business this same login already proved the password
+ * for, without asking for it again. Deliberately only ever reads from the
+ * CURRENT session's own `linkedAccounts` — set once, at login, from
+ * verified candidates — never from the database, since a Staff lookup made
+ * while this session's businessId cookie is still the old one would be
+ * auto-scoped to that old business by the Prisma extension and could never
+ * find the target business's row anyway. That's by design: there is no
+ * code path anywhere in this app that queries across businesses.
+ */
+export async function switchBusiness(targetStaffId: string) {
+  const session = await requireSessionOrRedirect();
+  const target = session.linkedAccounts?.find((a) => a.staffId === targetStaffId);
+  if (!target) throw new Error("That business isn't one you're currently signed into.");
+
+  await createSessionCookie({ ...target, linkedAccounts: session.linkedAccounts });
+  redirect("/dashboard");
 }
 
 /**

@@ -67,6 +67,11 @@ export async function createStaff(formData: FormData) {
     if (parsed.branchId !== session.branchId) throw new Error("Forbidden");
   }
 
+  const existing = await db.staff.findFirst({ where: { email: parsed.email.toLowerCase() } });
+  if (existing) {
+    redirect("/staff/new?error=" + encodeURIComponent("That email is already used by another staff account here."));
+  }
+
   const passwordHash = await hashPassword(parsed.password);
 
   const staffBusinessId = await requireCurrentBusinessId();

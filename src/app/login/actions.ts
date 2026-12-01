@@ -4,7 +4,14 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
-import { createSessionCookie, verifyPassword } from "@/lib/auth";
+import {
+  createSessionCookie,
+  createPendingLoginCookie,
+  getPendingLoginAccounts,
+  clearPendingLoginCookie,
+  verifyPassword,
+  toLinkedAccount,
+} from "@/lib/auth";
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
@@ -50,50 +57,82 @@ export async function login(formData: FormData) {
     redirect("/login?error=" + encodeURIComponent("Too many login attempts from your network. Please wait a few minutes and try again."));
   }
 
-  const staff = await db.staff.findUnique({ where: { email: parsed.data.email.toLowerCase() } });
-  if (!staff || !staff.active) {
+  // Email is unique per business, not globally — the same person can have a
+  // separate Staff row (own role, own password) in more than one business,
+  // so a login looks up every row for this email and verifies the typed
+  // password against each one it's allowed to try.
+  const email = parsed.data.email.toLowerCase();
+  const candidates = await db.staff.findMany({ where: { email }, include: { business: true } });
+  const activeCandidates = candidates.filter((c) => c.active);
+  if (activeCandidates.length === 0) {
     redirect("/login?error=" + encodeURIComponent("No active account found with that email."));
   }
 
-  if (staff.lockedUntil && staff.lockedUntil > new Date()) {
-    const minutesLeft = Math.ceil((staff.lockedUntil.getTime() - Date.now()) / 60000);
+  const now = new Date();
+  const unlockedCandidates = activeCandidates.filter((c) => !c.lockedUntil || c.lockedUntil <= now);
+  if (unlockedCandidates.length === 0) {
+    const minutesLeft = Math.max(
+      ...activeCandidates.map((c) => Math.ceil((c.lockedUntil!.getTime() - now.getTime()) / 60000)),
+    );
     redirect(
       "/login?error=" +
         encodeURIComponent(`Too many failed attempts. Try again in ${minutesLeft} minute${minutesLeft === 1 ? "" : "s"}.`),
     );
   }
 
-  const valid = await verifyPassword(parsed.data.password, staff.passwordHash);
-  if (!valid) {
-    const failedLoginAttempts = staff.failedLoginAttempts + 1;
-    const lockedUntil =
-      failedLoginAttempts >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000) : null;
-    await db.staff.update({
-      where: { id: staff.id },
-      data: {
-        failedLoginAttempts: lockedUntil ? 0 : failedLoginAttempts,
-        lockedUntil,
-      },
-    });
+  const checks = await Promise.all(
+    unlockedCandidates.map(async (c) => ({ candidate: c, ok: await verifyPassword(parsed.data.password, c.passwordHash) })),
+  );
+  const verified = checks.filter((r) => r.ok).map((r) => r.candidate);
+
+  if (verified.length === 0) {
+    // Same password, wrong for every account this email has — count it as one
+    // failed attempt per account, since we don't know which one was intended.
+    await Promise.all(
+      unlockedCandidates.map((c) => {
+        const failedLoginAttempts = c.failedLoginAttempts + 1;
+        const lockedUntil =
+          failedLoginAttempts >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000) : null;
+        return db.staff.update({
+          where: { id: c.id },
+          data: { failedLoginAttempts: lockedUntil ? 0 : failedLoginAttempts, lockedUntil },
+        });
+      }),
+    );
     redirect("/login?error=" + encodeURIComponent("Incorrect password."));
   }
 
-  if (staff.failedLoginAttempts > 0 || staff.lockedUntil) {
-    await db.staff.update({
-      where: { id: staff.id },
-      data: { failedLoginAttempts: 0, lockedUntil: null },
-    });
+  await Promise.all(
+    verified
+      .filter((c) => c.failedLoginAttempts > 0 || c.lockedUntil)
+      .map((c) => db.staff.update({ where: { id: c.id }, data: { failedLoginAttempts: 0, lockedUntil: null } })),
+  );
+
+  const accounts = verified.map(toLinkedAccount);
+  if (accounts.length === 1) {
+    await createSessionCookie(accounts[0]);
+    redirect("/dashboard");
   }
 
-  await createSessionCookie({
-    staffId: staff.id,
-    name: staff.name,
-    email: staff.email,
-    role: staff.role,
-    roles: Array.from(new Set([staff.role, ...staff.additionalRoles])),
-    branchId: staff.branchId,
-    businessId: staff.businessId,
-  });
+  // The same password verified for more than one business — let them pick
+  // which one to continue into, rather than guessing.
+  await createPendingLoginCookie(accounts);
+  redirect("/login/choose-business");
+}
 
+/** Finalizes a /login/choose-business pick into the real session. */
+export async function chooseBusinessAtLogin(staffId: string) {
+  const accounts = await getPendingLoginAccounts();
+  if (!accounts) {
+    redirect("/login?error=" + encodeURIComponent("That choice expired — please sign in again."));
+  }
+
+  const chosen = accounts.find((a) => a.staffId === staffId);
+  if (!chosen) {
+    redirect("/login?error=" + encodeURIComponent("That wasn't one of the accounts we just verified — please sign in again."));
+  }
+
+  await clearPendingLoginCookie();
+  await createSessionCookie({ ...chosen, linkedAccounts: accounts.length > 1 ? accounts : undefined });
   redirect("/dashboard");
 }

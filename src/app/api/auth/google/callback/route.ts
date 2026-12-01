@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { createSessionCookie } from "@/lib/auth";
+import { createSessionCookie, createPendingLoginCookie, toLinkedAccount } from "@/lib/auth";
 import { exchangeGoogleCode, verifyGoogleIdToken } from "@/lib/google-auth";
 import { absoluteUrl } from "@/lib/requestOrigin";
 
@@ -31,23 +31,25 @@ export async function GET(request: Request) {
     return redirectToLogin(request, "Google sign-in failed. Please try again or use your password.");
   }
 
-  const staff = await db.staff.findUnique({ where: { email: email.toLowerCase() } });
-  if (!staff || !staff.active) {
+  // Email is unique per business, not globally — the same person can have a
+  // separate Staff row in more than one business (see login/actions.ts).
+  // Google already proves identity, so every active row for this email is
+  // legitimately theirs; no password check to narrow it down.
+  const candidates = await db.staff.findMany({ where: { email: email.toLowerCase() }, include: { business: true } });
+  const activeCandidates = candidates.filter((c) => c.active);
+  if (activeCandidates.length === 0) {
     return redirectToLogin(
       request,
       "No active Baza Boutique account found for that Google account. Ask your admin to add you under Staff.",
     );
   }
 
-  await createSessionCookie({
-    staffId: staff.id,
-    name: staff.name,
-    email: staff.email,
-    role: staff.role,
-    roles: Array.from(new Set([staff.role, ...staff.additionalRoles])),
-    branchId: staff.branchId,
-    businessId: staff.businessId,
-  });
+  const accounts = activeCandidates.map(toLinkedAccount);
+  if (accounts.length === 1) {
+    await createSessionCookie(accounts[0]);
+    return NextResponse.redirect(absoluteUrl(request, "/dashboard"));
+  }
 
-  return NextResponse.redirect(absoluteUrl(request, "/dashboard"));
+  await createPendingLoginCookie(accounts);
+  return NextResponse.redirect(absoluteUrl(request, "/login/choose-business"));
 }

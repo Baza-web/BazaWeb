@@ -107,6 +107,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       logoutAction={logout}
       canEditNav={canEditNavOrder(session.roles)}
       updateNavOrderAction={updateNavOrder}
+      linkedAccounts={session.linkedAccounts}
+      currentBusinessId={session.businessId}
     >
       {children}
     </AppShell>

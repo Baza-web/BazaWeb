@@ -47,7 +47,7 @@ function daysFromNow(n: number) {
 }
 
 async function main() {
-  const existing = await db.staff.findUnique({ where: { email: "admin.demo@example.com" } });
+  const existing = await db.staff.findFirst({ where: { email: "admin.demo@example.com" } });
   if (existing) {
     console.log("Demo data already exists (found admin.demo@example.com) — skipping. Nothing changed.");
     return;

@@ -37,6 +37,7 @@ function pad(n: number) {
 export function ContentCalendar({
   groupId,
   brandId,
+  brandName,
   year,
   month,
   posts,
@@ -47,6 +48,7 @@ export function ContentCalendar({
 }: {
   groupId: string;
   brandId: string;
+  brandName: string;
   year: number;
   month: number;
   posts: CalendarPost[];
@@ -109,6 +111,13 @@ export function ContentCalendar({
           Plan a post
         </button>
       </div>
+
+      {posts.length === 0 && (
+        <p className="text-xs text-stone-400">
+          No posts planned yet for {brandName} in {monthLabel} — switch brands above or use &quot;Plan a post&quot;
+          to add one.
+        </p>
+      )}
 
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium uppercase text-stone-400">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (

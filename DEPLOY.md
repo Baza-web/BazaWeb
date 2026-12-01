@@ -125,6 +125,40 @@ Then, in order:
 4. Share each person's email + temporary password with them directly
    (there's no self-service password reset yet — see Limitations below).
 
+## Adding more businesses (running several companies on one deployment)
+
+This app is multi-tenant: every business's data (inventory, sales, staff,
+accounting — everything) is fully isolated from every other business, even
+though they share one deployment. Your first business was created by the
+first-login step above; use this to add a second, third, etc.
+
+1. In your `.env` on the server, set a token (same idea as `SETUP_TOKEN`,
+   generate with `openssl rand -hex 24` or similar):
+   ```
+   PROVISION_TOKEN=<a long random string>
+   ```
+   Redeploy (`docker compose up -d --build app`) so it takes effect.
+2. Visit, once per new business you want to create (replace the values —
+   `businessName` and `ownerEmail` are required, the rest are optional):
+   ```
+   https://operation.baza-boutique.com/api/provision-business?token=<your PROVISION_TOKEN>&businessName=Gem%20Boutique&ownerEmail=owner@gemboutique.example&ownerPassword=<a%20real%20password>&ownerName=Your%20Name&branchName=Main%20Branch
+   ```
+   This creates the new business, its first branch, and its first Owner
+   account — completely separate from every other business, with its own
+   staff, inventory, customers, everything.
+3. Sign in with that `ownerEmail`/`ownerPassword` at the normal login page.
+   - **Using the same email in more than one business** (e.g. you, as the
+     owner, running all of them) is supported on purpose: if the password
+     you type matches more than one business's account for that email,
+     you'll be asked which business to open, and a business switcher
+     appears in the top header afterward to jump between them without
+     signing in again. Give each business-hat the same password if you
+     want this; give them different passwords if you'd rather they stay
+     fully separate logins.
+   - Using a **different** email per business keeps them as entirely
+     separate logins with no switcher, which is simplest if different
+     people will run each one.
+
 ## Optional: "Sign in with Google"
 
 Staff can sign in with their Google account instead of a password. This is

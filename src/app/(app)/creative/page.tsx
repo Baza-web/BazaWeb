@@ -163,7 +163,9 @@ export default async function CreativeHubPage({
             <div className="card flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-ink-900">{group.name}</h2>
-                {isCompanyWide(session.roles) && <p className="text-xs text-stone-400">{group.branch.name}</p>}
+                {isCompanyWide(session.roles) && (
+                  <p className="text-xs text-stone-400">Branch: {group.branch.name}</p>
+                )}
               </div>
               <div className="flex -space-x-2">
                 {group.members.map((m) => (
@@ -196,10 +198,13 @@ export default async function CreativeHubPage({
             </div>
 
             <div className="card">
-              <h3 className="section-title mb-3">Content calendar — social media planning</h3>
+              <h3 className="section-title mb-3">
+                Content calendar — social media planning for {selectedBrand!.name}
+              </h3>
               <ContentCalendar
                 groupId={group.id}
                 brandId={selectedBrand!.id}
+                brandName={selectedBrand!.name}
                 year={year}
                 month={month}
                 monthLabel={monthLabel}

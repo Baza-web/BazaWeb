@@ -45,11 +45,11 @@ async function main() {
   }
 
   const branch = await db.branch.findFirst({ orderBy: { createdAt: "asc" } });
-  const admin = await db.staff.findUnique({ where: { email: "admin.demo@example.com" } });
-  const manager = await db.staff.findUnique({ where: { email: "manager.demo@example.com" } });
-  const sales = await db.staff.findUnique({ where: { email: "sales.demo@example.com" } });
-  const craftsman = await db.staff.findUnique({ where: { email: "craftsman.demo@example.com" } });
-  const creative = await db.staff.findUnique({ where: { email: "creative.demo@example.com" } });
+  const admin = await db.staff.findFirst({ where: { email: "admin.demo@example.com" } });
+  const manager = await db.staff.findFirst({ where: { email: "manager.demo@example.com" } });
+  const sales = await db.staff.findFirst({ where: { email: "sales.demo@example.com" } });
+  const craftsman = await db.staff.findFirst({ where: { email: "craftsman.demo@example.com" } });
+  const creative = await db.staff.findFirst({ where: { email: "creative.demo@example.com" } });
   const creativeGroup = await db.staffGroup.findFirst({ where: { name: "Creative Team" } });
   if (!branch || !admin || !manager || !sales || !craftsman || !creative || !creativeGroup) {
     throw new Error(

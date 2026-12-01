@@ -1,32 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
-
-const KNOWN_DEFAULT_PASSWORDS = new Set([
-  "changeme123!",
-  "password",
-  "password123",
-  "owner123",
-  "admin123",
-  "123456",
-]);
-
-function assertStrongOwnerPassword(password: string | undefined): asserts password is string {
-  if (!password || password.length < 10) {
-    throw new Error(
-      "SEED_OWNER_PASSWORD is missing or too short (minimum 10 characters). Set a real password in your deployment's environment variables.",
-    );
-  }
-  if (KNOWN_DEFAULT_PASSWORDS.has(password.toLowerCase())) {
-    throw new Error(
-      "SEED_OWNER_PASSWORD is a known default/example password. Set a unique password in your deployment's environment variables.",
-    );
-  }
-}
-
-function slugify(name: string): string {
-  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "business";
-}
+import { assertStrongOwnerPassword, slugify } from "@/lib/provisioning";
 
 /**
  * One-time setup for deployments with no terminal access (e.g. Vercel):
@@ -63,7 +38,10 @@ export async function GET(request: Request) {
   try {
     assertStrongOwnerPassword(ownerPassword);
   } catch (err) {
-    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
+    return NextResponse.json(
+      { error: `SEED_OWNER_PASSWORD: ${(err as Error).message} Set a real one in your deployment's environment variables.` },
+      { status: 500 },
+    );
   }
 
   let business = await db.business.findFirst();
