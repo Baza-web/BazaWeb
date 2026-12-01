@@ -2,11 +2,44 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
+import { BusinessSlugTakenError, provisionBusiness } from "@/lib/provisioning";
 
 const planSchema = z.enum(["FREE", "BASIC", "PRO"]);
 const statusSchema = z.enum(["ACTIVE", "CANCELED"]);
+
+/** Creates a new tenant by hand from the UI — the same provisioning logic /api/provision-business uses. */
+export async function createTenant(formData: FormData) {
+  await requirePlatformSuperadmin();
+
+  const businessName = String(formData.get("businessName") ?? "").trim();
+  const ownerEmail = String(formData.get("ownerEmail") ?? "").trim();
+  const ownerPassword = String(formData.get("ownerPassword") ?? "");
+  const ownerName = String(formData.get("ownerName") ?? "").trim() || undefined;
+  const branchName = String(formData.get("branchName") ?? "").trim() || undefined;
+
+  if (!businessName || !ownerEmail || !ownerPassword) {
+    redirect("/platform-admin?error=" + encodeURIComponent("Business name, owner email, and a password are all required."));
+  }
+
+  let result;
+  try {
+    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName });
+  } catch (err) {
+    const message = err instanceof BusinessSlugTakenError ? err.message : (err as Error).message;
+    redirect("/platform-admin?error=" + encodeURIComponent(message));
+  }
+
+  revalidatePath("/platform-admin");
+  redirect(
+    "/platform-admin?created=" +
+      encodeURIComponent(
+        `"${result.business.name}" created. Give ${result.owner.email} the password you just set — they can sign in right away.`,
+      ),
+  );
+}
 
 /**
  * Sets a business's plan/status, and optionally marks it as comped by the

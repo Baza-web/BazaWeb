@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { hashPassword } from "@/lib/auth";
-import { assertStrongOwnerPassword, slugify } from "@/lib/provisioning";
+import { BusinessSlugTakenError, provisionBusiness } from "@/lib/provisioning";
 
 /**
  * Creates a brand-new, fully independent Business — its own branch and its
@@ -28,47 +26,35 @@ export async function GET(request: Request) {
   const businessName = searchParams.get("businessName")?.trim();
   const ownerEmail = searchParams.get("ownerEmail")?.trim().toLowerCase();
   const ownerPassword = searchParams.get("ownerPassword");
-  const ownerName = searchParams.get("ownerName")?.trim() || "Owner";
-  const branchName = searchParams.get("branchName")?.trim() || "Main Branch";
+  const ownerName = searchParams.get("ownerName")?.trim() || undefined;
+  const branchName = searchParams.get("branchName")?.trim() || undefined;
 
-  if (!businessName || !ownerEmail) {
-    return NextResponse.json({ error: "businessName and ownerEmail are required query parameters." }, { status: 400 });
-  }
-
-  try {
-    assertStrongOwnerPassword(ownerPassword);
-  } catch (err) {
-    return NextResponse.json({ error: `ownerPassword: ${(err as Error).message}` }, { status: 400 });
-  }
-
-  const slug = slugify(businessName);
-  const existingBusiness = await db.business.findUnique({ where: { slug } });
-  if (existingBusiness) {
+  if (!businessName || !ownerEmail || !ownerPassword) {
     return NextResponse.json(
-      { error: `A business named "${businessName}" (slug "${slug}") already exists.` },
-      { status: 409 },
+      { error: "businessName, ownerEmail, and ownerPassword are required query parameters." },
+      { status: 400 },
     );
   }
 
-  const business = await db.business.create({ data: { name: businessName, slug } });
-  const branch = await db.branch.create({ data: { name: branchName, businessId: business.id } });
-  const passwordHash = await hashPassword(ownerPassword);
-  const owner = await db.staff.create({
-    data: {
-      name: ownerName,
-      email: ownerEmail,
-      passwordHash,
-      role: "OWNER",
-      branchId: branch.id,
+  try {
+    const { business, branch, owner } = await provisionBusiness({
+      businessName,
+      ownerEmail,
+      ownerPassword,
+      ownerName,
+      branchName,
+    });
+    return NextResponse.json({
+      message: `Business "${business.name}" created. Sign in with the owner email/password below; change the password after first login.`,
       businessId: business.id,
-    },
-  });
-
-  return NextResponse.json({
-    message: `Business "${business.name}" created. Sign in with the owner email/password below; change the password after first login.`,
-    businessId: business.id,
-    businessName: business.name,
-    branch: branch.name,
-    ownerEmail: owner.email,
-  });
+      businessName: business.name,
+      branch: branch.name,
+      ownerEmail: owner.email,
+    });
+  } catch (err) {
+    if (err instanceof BusinessSlugTakenError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
+    return NextResponse.json({ error: `ownerPassword: ${(err as Error).message}` }, { status: 400 });
+  }
 }

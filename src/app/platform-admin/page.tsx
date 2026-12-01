@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime } from "@/lib/utils";
-import { updateBusinessSubscription } from "./actions";
+import { updateBusinessSubscription, createTenant } from "./actions";
 
 const PLAN_LABELS: Record<string, string> = {
   FREE: "Free",
@@ -10,7 +10,12 @@ const PLAN_LABELS: Record<string, string> = {
   PRO: "Pro",
 };
 
-export default async function PlatformAdminPage() {
+export default async function PlatformAdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; created?: string }>;
+}) {
+  const { error, created } = await searchParams;
   const session = await requireSessionOrRedirect();
   if (!isPlatformSuperadmin(session.email)) {
     return (
@@ -35,6 +40,41 @@ export default async function PlatformAdminPage() {
             Every business on this deployment, and its subscription. Not visible to, or reachable by, any
             business&apos;s own Owner account.
           </p>
+        </div>
+
+        {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {created && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{created}</p>}
+
+        <div className="card space-y-4">
+          <h2 className="section-title">Create a business</h2>
+          <form action={createTenant} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label">Business name</label>
+              <input className="input" name="businessName" required placeholder="Gem Boutique" />
+            </div>
+            <div>
+              <label className="label">Owner email</label>
+              <input className="input" name="ownerEmail" type="email" required placeholder="friend@example.com" />
+            </div>
+            <div>
+              <label className="label">Owner name</label>
+              <input className="input" name="ownerName" placeholder="Owner (default)" />
+            </div>
+            <div>
+              <label className="label">Temporary password</label>
+              <input className="input" name="ownerPassword" type="text" minLength={10} required />
+              <p className="mt-1 text-xs text-stone-400">Share this with them directly once created.</p>
+            </div>
+            <div>
+              <label className="label">First branch name</label>
+              <input className="input" name="branchName" placeholder="Main Branch (default)" />
+            </div>
+            <div className="flex items-end">
+              <button type="submit" className="btn-primary">
+                Create business
+              </button>
+            </div>
+          </form>
         </div>
 
         <div className="space-y-4">
