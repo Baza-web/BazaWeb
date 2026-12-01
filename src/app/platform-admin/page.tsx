@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime } from "@/lib/utils";
-import { updateBusinessSubscription, createTenant } from "./actions";
+import { updateBusinessSubscription, createTenant, deleteBusiness } from "./actions";
 
 const PLAN_LABELS: Record<string, string> = {
   FREE: "Free",
@@ -13,9 +13,9 @@ const PLAN_LABELS: Record<string, string> = {
 export default async function PlatformAdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; message?: string }>;
 }) {
-  const { error, created } = await searchParams;
+  const { error, message } = await searchParams;
   const session = await requireSessionOrRedirect();
   if (!isPlatformSuperadmin(session.email)) {
     return (
@@ -43,7 +43,7 @@ export default async function PlatformAdminPage({
         </div>
 
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        {created && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{created}</p>}
+        {message && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{message}</p>}
 
         <div className="card space-y-4">
           <h2 className="section-title">Create a business</h2>
@@ -79,53 +79,76 @@ export default async function PlatformAdminPage({
 
         <div className="space-y-4">
           {businesses.map((b) => (
-            <form
-              key={b.id}
-              action={updateBusinessSubscription.bind(null, b.id)}
-              className="card grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_auto_auto]"
-            >
-              <div>
-                <p className="font-medium text-ink-900">{b.name}</p>
-                <p className="text-xs text-stone-400">{b.slug}</p>
-                {b.grantedFree && b.grantedByEmail && (
-                  <p className="mt-1 text-xs text-green-700">
-                    Comped free by {b.grantedByEmail}
-                    {b.grantedAt ? ` on ${formatDateTime(b.grantedAt)}` : ""}
+            <div key={b.id} className="card space-y-4">
+              <form
+                action={updateBusinessSubscription.bind(null, b.id)}
+                className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_auto_auto]"
+              >
+                <div>
+                  <label className="label">Business name</label>
+                  <input className="input" name="name" defaultValue={b.name} required />
+                  <p className="mt-1 text-xs text-stone-400">
+                    Slug (fixed once created, used in subdomain links): {b.slug}
                   </p>
-                )}
-              </div>
-              <div>
-                <label className="label">Plan</label>
-                <select className="input" name="plan" defaultValue={b.plan}>
-                  {Object.entries(PLAN_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="label">Status</label>
-                <select className="input" name="subscriptionStatus" defaultValue={b.subscriptionStatus}>
-                  <option value="ACTIVE">Active</option>
-                  <option value="CANCELED">Canceled</option>
-                </select>
-              </div>
-              <div className="flex flex-col justify-between gap-2">
-                <label className="flex items-center gap-1.5 text-sm text-stone-600">
-                  <input
-                    type="checkbox"
-                    name="grantedFree"
-                    defaultChecked={b.grantedFree}
-                    className="h-4 w-4 rounded border-stone-300"
-                  />
-                  Free (comped)
-                </label>
-                <button type="submit" className="btn-primary text-sm">
-                  Save
+                  {b.grantedFree && b.grantedByEmail && (
+                    <p className="mt-1 text-xs text-green-700">
+                      Comped free by {b.grantedByEmail}
+                      {b.grantedAt ? ` on ${formatDateTime(b.grantedAt)}` : ""}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="label">Plan</label>
+                  <select className="input" name="plan" defaultValue={b.plan}>
+                    {Object.entries(PLAN_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Status</label>
+                  <select className="input" name="subscriptionStatus" defaultValue={b.subscriptionStatus}>
+                    <option value="ACTIVE">Active</option>
+                    <option value="CANCELED">Canceled</option>
+                  </select>
+                </div>
+                <div className="flex flex-col justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-sm text-stone-600">
+                    <input
+                      type="checkbox"
+                      name="grantedFree"
+                      defaultChecked={b.grantedFree}
+                      className="h-4 w-4 rounded border-stone-300"
+                    />
+                    Free (comped)
+                  </label>
+                  <button type="submit" className="btn-primary text-sm">
+                    Save
+                  </button>
+                </div>
+              </form>
+
+              <form
+                action={deleteBusiness.bind(null, b.id)}
+                className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3 sm:flex-row sm:items-end sm:gap-3"
+              >
+                <div className="flex-1">
+                  <label className="label text-red-700">
+                    Permanently delete — type <span className="font-mono">{b.slug}</span> to confirm
+                  </label>
+                  <input className="input" name="confirmSlug" placeholder={b.slug} autoComplete="off" />
+                  <p className="mt-1 text-xs text-red-700">
+                    Only works if this business is empty (no sales, inventory, orders, etc.) — refused otherwise.
+                    Cannot be undone.
+                  </p>
+                </div>
+                <button type="submit" className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800">
+                  Delete business
                 </button>
-              </div>
-            </form>
+              </form>
+            </div>
           ))}
         </div>
       </div>

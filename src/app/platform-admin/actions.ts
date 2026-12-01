@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
-import { BusinessSlugTakenError, provisionBusiness } from "@/lib/provisioning";
+import { BusinessHasDataError, BusinessSlugTakenError, deleteBusinessPermanently, provisionBusiness } from "@/lib/provisioning";
 
 const planSchema = z.enum(["FREE", "BASIC", "PRO"]);
 const statusSchema = z.enum(["ACTIVE", "CANCELED"]);
@@ -34,7 +34,7 @@ export async function createTenant(formData: FormData) {
 
   revalidatePath("/platform-admin");
   redirect(
-    "/platform-admin?created=" +
+    "/platform-admin?message=" +
       encodeURIComponent(
         `"${result.business.name}" created. Give ${result.owner.email} the password you just set — they can sign in right away.`,
       ),
@@ -42,23 +42,30 @@ export async function createTenant(formData: FormData) {
 }
 
 /**
- * Sets a business's plan/status, and optionally marks it as comped by the
- * platform operator (free regardless of which plan is listed). Business is
- * the one model the tenant-scoping Prisma extension never auto-scopes (see
- * src/lib/db.ts), so this plain db.business.update() already reaches any
- * business regardless of which one this session is currently logged into —
- * no separate cross-tenant client needed.
+ * Sets a business's name/plan/status, and optionally marks it as comped by
+ * the platform operator (free regardless of which plan is listed). Business
+ * is the one model the tenant-scoping Prisma extension never auto-scopes
+ * (see src/lib/db.ts), so this plain db.business.update() already reaches
+ * any business regardless of which one this session is currently logged
+ * into — no separate cross-tenant client needed. Renaming never touches the
+ * slug — subdomain links and certificates already issued for it stay valid.
  */
 export async function updateBusinessSubscription(businessId: string, formData: FormData) {
   const session = await requirePlatformSuperadmin();
 
+  const name = String(formData.get("name") ?? "").trim();
   const plan = planSchema.parse(formData.get("plan"));
   const subscriptionStatus = statusSchema.parse(formData.get("subscriptionStatus"));
   const grantedFree = formData.get("grantedFree") === "on";
 
+  if (!name) {
+    redirect("/platform-admin?error=" + encodeURIComponent("Business name can't be empty."));
+  }
+
   await db.business.update({
     where: { id: businessId },
     data: {
+      name,
       plan,
       subscriptionStatus,
       grantedFree,
@@ -68,4 +75,37 @@ export async function updateBusinessSubscription(businessId: string, formData: F
   });
 
   revalidatePath("/platform-admin");
+}
+
+/**
+ * Permanently deletes a business — only reachable after typing its exact
+ * slug as confirmation, and only actually succeeds if the business is empty
+ * (see deleteBusinessPermanently's own doc comment for why that's enforced
+ * by the database rather than hand-rolled here).
+ */
+export async function deleteBusiness(businessId: string, formData: FormData) {
+  await requirePlatformSuperadmin();
+
+  const business = await db.business.findUnique({ where: { id: businessId } });
+  if (!business) {
+    redirect("/platform-admin?error=" + encodeURIComponent("That business no longer exists."));
+  }
+
+  const confirmSlug = String(formData.get("confirmSlug") ?? "").trim();
+  if (confirmSlug !== business.slug) {
+    redirect(
+      "/platform-admin?error=" +
+        encodeURIComponent(`Typed confirmation didn't match — type "${business.slug}" exactly to delete "${business.name}".`),
+    );
+  }
+
+  try {
+    await deleteBusinessPermanently(businessId);
+  } catch (err) {
+    const message = err instanceof BusinessHasDataError ? err.message : (err as Error).message;
+    redirect("/platform-admin?error=" + encodeURIComponent(message));
+  }
+
+  revalidatePath("/platform-admin");
+  redirect("/platform-admin?message=" + encodeURIComponent(`"${business.name}" was permanently deleted.`));
 }

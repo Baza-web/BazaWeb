@@ -5,14 +5,16 @@ import { hashPassword } from "./auth";
 /**
  * A deliberately UNEXTENDED Prisma client, used only in this file. The
  * tenant-scoping extension on the shared `db` export (see ./db) auto-injects
- * the CALLING session's own businessId into every create — exactly wrong
- * here, since provisioning a new business must write Branch/Staff rows
- * under that new business's id regardless of which business (if any) the
- * person doing the provisioning happens to be logged into right now. Tried
- * the scoped client first and it silently created the new Owner under the
- * admin's own business instead of the new one — this is the fix. Cached on
- * globalThis the same way db.ts caches its own client, so Next's dev-mode
- * hot reloading doesn't open a fresh connection pool on every edit.
+ * the CALLING session's own businessId into every create/update/delete —
+ * exactly wrong here, since provisioning (or permanently removing) a
+ * business must touch Branch/Staff rows under THAT business's id regardless
+ * of which business (if any) the platform operator doing it happens to be
+ * logged into right now. Tried the scoped client first for provisioning and
+ * it silently created the new Owner under the admin's own business instead
+ * of the new one — this is the fix, and the same reasoning applies to
+ * deletion below. Cached on globalThis the same way db.ts caches its own
+ * client, so Next's dev-mode hot reloading doesn't open a fresh connection
+ * pool on every edit.
  */
 const globalForRawPrisma = globalThis as unknown as { rawPrismaForProvisioning?: PrismaClient };
 const rawDb = globalForRawPrisma.rawPrismaForProvisioning ?? new PrismaClient();
@@ -86,4 +88,36 @@ export async function provisionBusiness(params: {
   });
 
   return { business, branch, owner };
+}
+
+export class BusinessHasDataError extends Error {}
+
+/**
+ * Permanently removes a business and its provisioning scaffolding (Staff,
+ * Branch) — but only if it's otherwise empty. There are no onDelete:
+ * Cascade relations anywhere in the schema (see schema.prisma — every
+ * business-scoped model is a plain FK), so rather than hand-maintaining a
+ * delete order across 70+ tables (and risking leaving orphaned rows if one
+ * is missed), this leans on Postgres's own foreign-key protection: deleting
+ * Staff/Branch rows first, then the Business row itself, inside one
+ * transaction. If ANY other table still references this business (a sale,
+ * an inventory item, a repair order, anything), the delete throws and the
+ * whole transaction rolls back untouched — which is exactly the safety net
+ * we want for a true tenant-wipe. That failure surfaces here as
+ * BusinessHasDataError.
+ */
+export async function deleteBusinessPermanently(businessId: string) {
+  try {
+    await rawDb.$transaction(async (tx) => {
+      await tx.staff.deleteMany({ where: { businessId } });
+      await tx.branch.deleteMany({ where: { businessId } });
+      await tx.business.delete({ where: { id: businessId } });
+    });
+  } catch (err) {
+    throw new BusinessHasDataError(
+      (err as Error).message.includes("Record to delete does not exist")
+        ? "That business no longer exists."
+        : "This business still has real data (sales, inventory, orders, staff activity, etc.) and can't be deleted this way.",
+    );
+  }
 }
