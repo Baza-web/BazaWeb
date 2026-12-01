@@ -203,11 +203,18 @@ model Business {
   // tenant root by itself makes no sense — a separate model here would force
   // the platform-admin screen to bypass that extension with its own client
   // just to see every business at once, which is exactly the kind of
-  // cross-tenant escape hatch worth avoiding. No real payment processor is
-  // wired in yet — plan/status here are what the platform operator (never a
-  // business's own Owner) can see and set from /platform-admin.
+  // cross-tenant escape hatch worth avoiding. plan/status here are what the
+  // platform operator (never a business's own Owner) can see and set from
+  // /platform-admin.
   plan               Plan               @default(FREE)
   subscriptionStatus SubscriptionStatus @default(ACTIVE)
+  // Lifetime free access on whatever `plan` tier is set, regardless of
+  // Stripe/subscriptionStatus. Settable ONLY from updateBusinessSubscription
+  // in src/app/platform-admin/actions.ts, which calls
+  // requirePlatformSuperadmin() first — no business's own Owner can reach
+  // this field through any route. Any future billing/seat-limit enforcement
+  // (see task #201) MUST check this flag first and skip the lockout
+  // entirely when it's true.
   grantedFree        Boolean            @default(false)
   grantedByEmail     String?
   grantedAt          DateTime?

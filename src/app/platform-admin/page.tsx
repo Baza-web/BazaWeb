@@ -87,7 +87,7 @@ export default async function PlatformAdminPage({
                   </p>
                   {b.grantedFree && b.grantedByEmail && (
                     <p className="mt-1 text-xs text-green-700">
-                      Comped free by {b.grantedByEmail}
+                      Lifetime free access on the {PLAN_DETAILS[b.plan].label} tier, granted by {b.grantedByEmail}
                       {b.grantedAt ? ` on ${formatDateTime(b.grantedAt)}` : ""}
                     </p>
                   )}
@@ -120,7 +120,7 @@ export default async function PlatformAdminPage({
                       defaultChecked={b.grantedFree}
                       className="h-4 w-4 rounded border-stone-300"
                     />
-                    Free (comped)
+                    Lifetime free (any tier)
                   </label>
                   <button type="submit" className="btn-primary text-sm">
                     Save

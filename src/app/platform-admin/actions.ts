@@ -42,13 +42,18 @@ export async function createTenant(formData: FormData) {
 }
 
 /**
- * Sets a business's name/plan/status, and optionally marks it as comped by
- * the platform operator (free regardless of which plan is listed). Business
- * is the one model the tenant-scoping Prisma extension never auto-scopes
- * (see src/lib/db.ts), so this plain db.business.update() already reaches
- * any business regardless of which one this session is currently logged
- * into — no separate cross-tenant client needed. Renaming never touches the
- * slug — subdomain links and certificates already issued for it stay valid.
+ * Sets a business's name/plan/status, and optionally grants it lifetime
+ * free access on whatever plan tier is selected (Starter/Growth/Pro — any
+ * of them, not just a single "free tier"). This is the ONLY place
+ * `grantedFree` is ever written, and it's reachable only after
+ * requirePlatformSuperadmin() above — no business's own Owner, and no
+ * unauthenticated caller, can grant this to themselves or anyone else.
+ * Business is the one model the tenant-scoping Prisma extension never
+ * auto-scopes (see src/lib/db.ts), so this plain db.business.update()
+ * already reaches any business regardless of which one this session is
+ * currently logged into — no separate cross-tenant client needed. Renaming
+ * never touches the slug — subdomain links and certificates already issued
+ * for it stay valid.
  */
 export async function updateBusinessSubscription(businessId: string, formData: FormData) {
   const session = await requirePlatformSuperadmin();
