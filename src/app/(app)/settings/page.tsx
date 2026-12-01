@@ -3,8 +3,11 @@ import { canManageIntegrations } from "@/lib/rbac";
 import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "@/lib/googleDrive";
 import { getMailConnection, mailConnectConfigured } from "@/lib/googleMail";
 import { formatDateTime } from "@/lib/utils";
-import { disconnectGoogleDrive, disconnectGmail } from "./actions";
+import { db } from "@/lib/db";
+import { disconnectGoogleDrive, disconnectGmail, updateBusinessLogo, removeBusinessLogo } from "./actions";
 import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle } from "@/components/icons";
+import { Image as ImageIcon } from "@phosphor-icons/react/dist/ssr";
+import { GemflowMark } from "@/components/GemflowLogo";
 
 export default async function SettingsPage({
   searchParams,
@@ -17,11 +20,12 @@ export default async function SettingsPage({
   }
 
   const { error, success } = await searchParams;
-  const [connection, configured, mailConnection, mailConfigured] = await Promise.all([
+  const [connection, configured, mailConnection, mailConfigured, business] = await Promise.all([
     getDriveConnection(),
     Promise.resolve(driveConnectConfigured()),
     getMailConnection(),
     Promise.resolve(mailConnectConfigured()),
+    db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true } }),
   ]);
 
   return (
@@ -40,6 +44,47 @@ export default async function SettingsPage({
           <p>{success}</p>
         </div>
       )}
+
+      <div className="card">
+        <h2 className="section-title mb-1 flex items-center gap-2">
+          <ImageIcon size={20} className="text-brand-500" aria-hidden="true" />
+          Business logo
+        </h2>
+        <p className="mb-4 text-sm text-stone-500">
+          Shown in your sidebar here and on your business&apos;s own sign-in page. Until you upload one, both show
+          the platform&apos;s own GEMFLOW mark instead.
+        </p>
+
+        <div className="flex items-center gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-ink-950">
+            {business?.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={business.logoUrl} alt="" className="h-12 w-12 object-contain" />
+            ) : (
+              <GemflowMark size={36} />
+            )}
+          </div>
+          <form action={updateBusinessLogo} className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              type="file"
+              name="logo"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              required
+              className="text-sm text-stone-600 file:mr-3 file:rounded-lg file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink-800 hover:file:bg-stone-200"
+            />
+            <button type="submit" className="btn-primary shrink-0 text-sm">
+              Upload
+            </button>
+          </form>
+          {business?.logoUrl && (
+            <form action={removeBusinessLogo}>
+              <button type="submit" className="btn-danger shrink-0 text-sm">
+                Remove
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
 
       <div className="card">
         <h2 className="section-title mb-1 flex items-center gap-2">

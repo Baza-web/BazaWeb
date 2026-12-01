@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { login } from "./actions";
 import { googleSignInConfigured } from "@/lib/google-auth";
 import { db } from "@/lib/db";
+import { GemflowLogo } from "@/components/GemflowLogo";
 
 export default async function LoginPage({
   searchParams,
@@ -17,15 +18,23 @@ export default async function LoginPage({
   // lookup here is the only safe way to trust it — the header is just a
   // raw string extracted from the hostname, never verified until now.
   const tenantSlug = (await headers()).get("x-tenant-slug");
-  const tenantBusiness = tenantSlug ? await db.business.findUnique({ where: { slug: tenantSlug } }) : null;
+  const tenantBusiness = tenantSlug
+    ? await db.business.findUnique({ where: { slug: tenantSlug }, select: { name: true, slug: true, logoUrl: true } })
+    : null;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-40 w-auto" />
-          <p className="mt-1 text-sm text-ink-300">
+          {tenantBusiness?.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={tenantBusiness.logoUrl} alt={tenantBusiness.name} className="mx-auto h-24 w-auto object-contain" />
+          ) : (
+            <div className="flex justify-center">
+              <GemflowLogo size={56} wordmarkClassName="text-2xl" />
+            </div>
+          )}
+          <p className="mt-3 text-sm text-ink-300">
             {tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Jewelry & Gem Business Suite"}
           </p>
         </div>

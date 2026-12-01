@@ -1,5 +1,6 @@
 import { signup } from "./actions";
 import { PLAN_DETAILS, TRIAL_DAYS, isPaidPlan, type PaidPlan } from "@/lib/stripe";
+import { GemflowLogo } from "@/components/GemflowLogo";
 
 export default async function SignupPage({
   searchParams,
@@ -14,9 +15,10 @@ export default async function SignupPage({
     <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-32 w-auto" />
-          <p className="mt-1 text-sm text-ink-300">
+          <div className="flex justify-center">
+            <GemflowLogo size={52} wordmarkClassName="text-xl" />
+          </div>
+          <p className="mt-3 text-sm text-ink-300">
             {details.label} plan — {TRIAL_DAYS} days free, then {details.priceLabel}
           </p>
         </div>

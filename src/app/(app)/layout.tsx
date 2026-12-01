@@ -83,11 +83,12 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSessionOrRedirect();
 
-  const [unreadNotifications, unreadMessages, openAttendanceLog, navOrder] = await Promise.all([
+  const [unreadNotifications, unreadMessages, openAttendanceLog, navOrder, business] = await Promise.all([
     db.notification.count({ where: { staffId: session.staffId, readAt: null } }),
     db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
     db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
     getNavOrder(),
+    db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true } }),
   ]);
 
   const visibleNav = applyNavOrder(
@@ -109,6 +110,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       updateNavOrderAction={updateNavOrder}
       linkedAccounts={session.linkedAccounts}
       currentBusinessId={session.businessId}
+      businessName={session.businessName}
+      businessLogoUrl={business?.logoUrl ?? null}
     >
       {children}
     </AppShell>

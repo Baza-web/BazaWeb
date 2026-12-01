@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getPendingLoginAccounts } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/rbac";
 import { chooseBusinessAtLogin } from "../actions";
+import { GemflowLogo } from "@/components/GemflowLogo";
 
 export default async function ChooseBusinessPage() {
   const accounts = await getPendingLoginAccounts();
@@ -13,9 +14,10 @@ export default async function ChooseBusinessPage() {
     <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-40 w-auto" />
-          <p className="mt-1 text-sm text-ink-300">Which business do you want to open?</p>
+          <div className="flex justify-center">
+            <GemflowLogo size={56} wordmarkClassName="text-2xl" />
+          </div>
+          <p className="mt-3 text-sm text-ink-300">Which business do you want to open?</p>
         </div>
         <div className="card space-y-2">
           {accounts.map((account) => (

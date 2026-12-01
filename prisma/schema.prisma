@@ -194,6 +194,12 @@ model Business {
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
+  // Uploaded by this business's own Owner (see /settings and
+  // updateBusinessLogo in src/app/(app)/settings/actions.ts) — never set by
+  // provisioning or the Stripe webhook. Null means "show the platform's own
+  // GEMFLOW mark instead" (see src/components/GemflowLogo.tsx), used both in
+  // AppShell's sidebar and on this business's own subdomain login page.
+  logoUrl   String?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 

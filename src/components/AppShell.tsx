@@ -9,6 +9,7 @@ import { LogoutButton } from "./LogoutButton";
 import { BusinessSwitcher } from "./BusinessSwitcher";
 import { List, X, ChatCircle, Bell, CaretLeft, CaretRight } from "./icons";
 import { initials } from "@/lib/utils";
+import { GemflowMark } from "./GemflowLogo";
 
 type NavItem = { href: string; label: string; iconKey: string };
 type LinkedAccountSummary = { staffId: string; businessId: string; businessName: string };
@@ -26,6 +27,8 @@ export function AppShell({
   updateNavOrderAction,
   linkedAccounts,
   currentBusinessId,
+  businessName,
+  businessLogoUrl,
   children,
 }: {
   nav: NavItem[];
@@ -40,6 +43,8 @@ export function AppShell({
   updateNavOrderAction: (order: string[]) => Promise<void>;
   linkedAccounts?: LinkedAccountSummary[];
   currentBusinessId: string;
+  businessName: string;
+  businessLogoUrl: string | null;
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,10 +66,14 @@ export function AppShell({
         }`}
       >
         <div className="mb-8 flex shrink-0 items-center justify-between px-6">
-          <div className="flex items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-crest.png" alt="" className="h-9 w-9" />
-            <h1 className="font-display text-xl font-semibold text-white">Baza Boutique</h1>
+          <div className="flex min-w-0 items-center gap-2">
+            {businessLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={businessLogoUrl} alt="" className="h-9 w-9 shrink-0 object-contain" />
+            ) : (
+              <GemflowMark size={36} />
+            )}
+            <h1 className="truncate font-display text-xl font-semibold text-white">{businessName}</h1>
           </div>
           <button
             type="button"

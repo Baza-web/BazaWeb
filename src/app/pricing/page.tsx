@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
+import { GemflowLogo } from "@/components/GemflowLogo";
 import type { Plan } from "@prisma/client";
 
 const FEATURE_ROWS: { label: string; plans: Partial<Record<Plan, true>> }[] = [
@@ -27,8 +28,9 @@ export default function PricingPage() {
     <div className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-16 sm:px-8">
       <div className="mx-auto max-w-5xl">
         <div className="mb-12 text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-24 w-auto" />
+          <div className="flex justify-center">
+            <GemflowLogo size={48} wordmarkClassName="text-xl" />
+          </div>
           <h1 className="mt-6 font-display text-3xl font-semibold text-white sm:text-4xl">
             Plans for every boutique
           </h1>
