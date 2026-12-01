@@ -71,7 +71,7 @@ export default async function CreativeHubPage({
               brandId: selectedBrand.id,
               OR: [{ scheduledAt: { gte: monthStart, lte: monthEnd } }, { scheduledAt: null }],
             },
-            include: { assignedTo: true },
+            include: { assignees: true },
             orderBy: { createdAt: "desc" },
           },
         },
@@ -219,7 +219,7 @@ export default async function CreativeHubPage({
                     platform: p.platform,
                     status: p.status,
                     scheduledAt: p.scheduledAt!.toISOString(),
-                    assignedToName: p.assignedTo?.name ?? null,
+                    assigneeNames: p.assignees.map((a) => a.name),
                   }))}
               />
 
@@ -238,7 +238,7 @@ export default async function CreativeHubPage({
                             <span>{p.title}</span>
                             <span className="text-xs text-stone-400">
                               {p.status}
-                              {p.assignedTo ? ` · ${p.assignedTo.name}` : ""}
+                              {p.assignees.length > 0 ? ` · ${p.assignees.map((a) => a.name).join(", ")}` : ""}
                             </span>
                           </Link>
                         </li>

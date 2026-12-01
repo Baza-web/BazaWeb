@@ -163,7 +163,7 @@ async function main() {
           groupId: creativeGroup.id, brandId: brand.id, platform: "INSTAGRAM", title: `${name} — season highlight`,
           caption: `Discover what makes ${name} special.`, status: statuses[i],
           scheduledAt: statuses[i] === "IDEA" ? undefined : daysFromNow(i + 1),
-          assignedToId: creative.id, createdById: creative.id, businessId,
+          assignees: { connect: { id: creative.id } }, createdById: creative.id, businessId,
         },
       });
     }
@@ -172,7 +172,7 @@ async function main() {
       data: {
         groupId: creativeGroup.id, brandId: gemBrand.id, platform: "INSTAGRAM", title: "Gem Boutique — loose stones spotlight",
         caption: "Certified Ceylon gemstones, ethically sourced.", status: "DRAFTING",
-        assignedToId: creative.id, createdById: creative.id, businessId,
+        assignees: { connect: { id: creative.id } }, createdById: creative.id, businessId,
       },
     });
     console.log("  5 more content calendar posts created — every one of the 7 brands now has at least one");

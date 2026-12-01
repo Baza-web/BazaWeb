@@ -421,7 +421,7 @@ model Staff {
   editRequestsReviewed        EditRequest[]           @relation("EditReviewer")
   driveConnectionsMade        GoogleDriveConnection[]
   groupMessagesSent           GroupMessage[]
-  socialPostsAssigned         SocialPost[]            @relation("SocialPostAssignee")
+  socialPostsAssigned         SocialPost[]            @relation("SocialPostAssignees")
   socialPostsCreated          SocialPost[]            @relation("SocialPostCreator")
   leaveEntitlements           LeaveEntitlement[]
   onboardingTasks             OnboardingTask[]
@@ -1156,22 +1156,21 @@ enum ContentStatus {
 // platform. Publishing itself stays manual (posted from the real
 // Instagram/TikTok app) — this is the planning board, not a bot.
 model SocialPost {
-  id           String         @id @default(cuid())
-  businessId   String
-  groupId      String
-  brandId      String
-  platform     SocialPlatform @default(INSTAGRAM)
-  title        String
-  caption      String?
-  notes        String?
-  images       String[]       @default([])
-  scheduledAt  DateTime?
-  status       ContentStatus  @default(IDEA)
-  assignedToId String?
-  createdById  String
-  postedAt     DateTime?
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  id          String         @id @default(cuid())
+  businessId  String
+  groupId     String
+  brandId     String
+  platform    SocialPlatform @default(INSTAGRAM)
+  title       String
+  caption     String?
+  notes       String?
+  images      String[]       @default([])
+  scheduledAt DateTime?
+  status      ContentStatus  @default(IDEA)
+  createdById String
+  postedAt    DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
   // Auto-publish (Instagram and Facebook): a Creative can request it, but an
   // Owner/Admin must approve before the scheduled publish job actually posts
@@ -1188,7 +1187,7 @@ model SocialPost {
 
   group      StaffGroup          @relation(fields: [groupId], references: [id], onDelete: Cascade)
   brand      Brand               @relation(fields: [brandId], references: [id])
-  assignedTo Staff?              @relation("SocialPostAssignee", fields: [assignedToId], references: [id])
+  assignees  Staff[]             @relation("SocialPostAssignees")
   createdBy  Staff               @relation("SocialPostCreator", fields: [createdById], references: [id])
   approvedBy Staff?              @relation("SocialPostApprover", fields: [approvedById], references: [id])
   business   Business            @relation(fields: [businessId], references: [id])

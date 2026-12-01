@@ -101,28 +101,28 @@ async function main() {
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "New arrivals teaser",
           caption: "✨ New arrivals landing this week at Baza Boutique — stay tuned!", status: "IDEA",
-          assignedToId: creative.id, createdById: creative.id, businessId,
+          assignees: { connect: { id: creative.id } }, createdById: creative.id, businessId,
         },
       });
       await tx.socialPost.create({
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Lotus ring close-up reel",
           caption: "The Kandyan Lotus Ring, up close. #BazaBoutique #CeylonGold", status: "DRAFTING",
-          scheduledAt: daysFromNow(2), assignedToId: creative.id, createdById: creative.id, businessId,
+          scheduledAt: daysFromNow(2), assignees: { connect: { id: creative.id } }, createdById: creative.id, businessId,
         },
       });
       await tx.socialPost.create({
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Festive season promo",
           caption: "Light up the season with Baza Boutique gold. Visit us in-store today.", status: "READY",
-          scheduledAt: daysFromNow(4), assignedToId: creative.id, createdById: manager.id, businessId,
+          scheduledAt: daysFromNow(4), assignees: { connect: { id: creative.id } }, createdById: manager.id, businessId,
         },
       });
       await tx.socialPost.create({
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Weekend showroom hours",
           caption: "We're open this weekend 10am–7pm. Come say hello!", status: "SCHEDULED",
-          scheduledAt: daysFromNow(1), assignedToId: creative.id, createdById: creative.id,
+          scheduledAt: daysFromNow(1), assignees: { connect: { id: creative.id } }, createdById: creative.id,
           autoPublish: true, approvedById: admin.id, approvedAt: daysAgo(0), businessId,
         },
       });
@@ -130,7 +130,7 @@ async function main() {
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Throwback: Temple necklace",
           caption: "One of our finest handcrafted pieces — sold, but the craftsmanship lives on. 💛", status: "POSTED",
-          scheduledAt: daysAgo(5), postedAt: daysAgo(5), assignedToId: creative.id, createdById: creative.id, businessId,
+          scheduledAt: daysAgo(5), postedAt: daysAgo(5), assignees: { connect: { id: creative.id } }, createdById: creative.id, businessId,
         },
       });
       if (silverBrand) {
@@ -138,7 +138,7 @@ async function main() {
           data: {
             groupId: creativeGroup.id, brandId: silverBrand.id, platform: "FACEBOOK", title: "Silver Boutique launch post",
             caption: "Introducing Silver Boutique — timeless silver jewellery for every day.", status: "SCHEDULED",
-            scheduledAt: daysFromNow(3), assignedToId: creative.id, createdById: creative.id,
+            scheduledAt: daysFromNow(3), assignees: { connect: { id: creative.id } }, createdById: creative.id,
             autoPublish: true, businessId,
           },
         });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createSocialPost } from "@/app/(app)/creative/actions";
 import { X } from "./icons";
 
@@ -11,6 +11,8 @@ const PLATFORM_LABELS: Record<string, string> = {
   WHATSAPP_STATUS: "WhatsApp Status",
   OTHER: "Other",
 };
+
+const AUTO_PUBLISHABLE_PLATFORMS = new Set(["INSTAGRAM", "FACEBOOK"]);
 
 export function SocialPostModal({
   open,
@@ -27,6 +29,8 @@ export function SocialPostModal({
   memberOptions: { id: string; name: string }[];
   defaultDate?: string;
 }) {
+  const [platforms, setPlatforms] = useState<string[]>(["INSTAGRAM"]);
+
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
@@ -37,6 +41,12 @@ export function SocialPostModal({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const showAutoPublishOption = platforms.some((p) => AUTO_PUBLISHABLE_PLATFORMS.has(p));
+
+  function togglePlatform(value: string) {
+    setPlatforms((prev) => (prev.includes(value) ? prev.filter((p) => p !== value) : [...prev, value]));
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -67,28 +77,41 @@ export function SocialPostModal({
             <label className="label">Title</label>
             <input className="input" name="title" required autoFocus placeholder="Diwali collection teaser" />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label">Platform</label>
-              <select className="input" name="platform" defaultValue="INSTAGRAM">
-                {Object.entries(PLATFORM_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+          <div>
+            <label className="label">Platforms</label>
+            <p className="mb-1.5 text-xs text-stone-400">
+              Pick more than one to plan the same content for each — each one tracks its own status separately.
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {Object.entries(PLATFORM_LABELS).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-1.5 text-sm text-stone-700">
+                  <input
+                    type="checkbox"
+                    name="platform"
+                    value={value}
+                    checked={platforms.includes(value)}
+                    onChange={() => togglePlatform(value)}
+                    className="h-4 w-4 rounded border-stone-300"
+                  />
+                  {label}
+                </label>
+              ))}
             </div>
-            <div>
-              <label className="label">Assign to</label>
-              <select className="input" name="assignedToId" defaultValue="">
-                <option value="">Unassigned</option>
+          </div>
+          <div>
+            <label className="label">Assign to</label>
+            {memberOptions.length === 0 ? (
+              <p className="text-xs text-stone-400">No one else on this team yet.</p>
+            ) : (
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                 {memberOptions.map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <label key={m.id} className="flex items-center gap-1.5 text-sm text-stone-700">
+                    <input type="checkbox" name="assigneeIds" value={m.id} className="h-4 w-4 rounded border-stone-300" />
                     {m.name}
-                  </option>
+                  </label>
                 ))}
-              </select>
-            </div>
+              </div>
+            )}
           </div>
           <div>
             <label className="label">Scheduled date & time</label>
@@ -107,10 +130,12 @@ export function SocialPostModal({
             <label className="label">Reference images</label>
             <input className="input" name="images" type="file" accept="image/*" multiple />
           </div>
-          <label className="flex items-center gap-2 text-sm text-stone-600">
-            <input type="checkbox" name="autoPublish" className="h-4 w-4 rounded border-stone-300" />
-            Auto-publish to Instagram once approved (Instagram posts only)
-          </label>
+          {showAutoPublishOption && (
+            <label className="flex items-center gap-2 text-sm text-stone-600">
+              <input type="checkbox" name="autoPublish" className="h-4 w-4 rounded border-stone-300" />
+              Auto-publish once approved (Instagram/Facebook posts only)
+            </label>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="btn-secondary">
               Cancel

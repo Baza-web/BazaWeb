@@ -57,8 +57,13 @@ const postSchema = z.object({
   caption: z.string().optional(),
   notes: z.string().optional(),
   scheduledAt: z.coerce.date().optional(),
-  assignedToId: z.string().optional(),
+  assigneeIds: z.array(z.string()),
   autoPublish: z.coerce.boolean().optional(),
+});
+
+/** Create-only: one or more platforms picked at once become sibling posts, one per platform. */
+const createPostSchema = postSchema.omit({ platform: true }).extend({
+  platforms: z.array(platformSchema).min(1, "Pick at least one platform."),
 });
 
 async function requireActiveBrand(brandId: string) {
@@ -73,10 +78,11 @@ function emptyToUndefined(value: FormDataEntryValue | null) {
   return s === "" ? undefined : s;
 }
 
-async function assertAssigneeInGroup(assignedToId: string | undefined, group: GroupWithMembers) {
-  if (!assignedToId) return;
-  if (!group.members.some((m) => m.id === assignedToId)) {
-    throw new Error("That person isn't on this team.");
+function assertAssigneesInGroup(assigneeIds: string[], group: GroupWithMembers) {
+  for (const id of assigneeIds) {
+    if (!group.members.some((m) => m.id === id)) {
+      throw new Error("That person isn't on this team.");
+    }
   }
 }
 
@@ -85,49 +91,59 @@ export async function createSocialPost(groupId: string, formData: FormData) {
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   const group = await requireGroupAccess(groupId, session);
-  const parsed = postSchema.parse({
+  const parsed = createPostSchema.parse({
     title: formData.get("title"),
     brandId: formData.get("brandId"),
-    platform: formData.get("platform"),
+    platforms: formData.getAll("platform"),
     caption: emptyToUndefined(formData.get("caption")),
     notes: emptyToUndefined(formData.get("notes")),
     scheduledAt: emptyToUndefined(formData.get("scheduledAt")),
-    assignedToId: emptyToUndefined(formData.get("assignedToId")),
+    assigneeIds: formData.getAll("assigneeIds"),
     autoPublish: formData.get("autoPublish") === "on",
   });
-  await assertAssigneeInGroup(parsed.assignedToId, group);
+  assertAssigneesInGroup(parsed.assigneeIds, group);
   await requireActiveBrand(parsed.brandId);
 
   const files = formData.getAll("images").filter((f) => f instanceof File) as File[];
   const images = await saveUploadedImages(files, "social-posts");
+  const businessId = await requireCurrentBusinessId();
 
-  await db.socialPost.create({
-    data: {
-      groupId,
-      brandId: parsed.brandId,
-      title: parsed.title,
-      platform: parsed.platform,
-      caption: parsed.caption,
-      notes: parsed.notes,
-      scheduledAt: parsed.scheduledAt,
-      status: parsed.scheduledAt ? "SCHEDULED" : "IDEA",
-      assignedToId: parsed.assignedToId,
-      autoPublish: parsed.autoPublish ?? false,
-      images,
-      createdById: session.staffId,
-      businessId: await requireCurrentBusinessId(),
-    },
-  });
+  // Several platforms picked at once become sibling posts sharing the same
+  // content, each tracking its own approval/auto-publish status independently.
+  await Promise.all(
+    parsed.platforms.map((platform) =>
+      db.socialPost.create({
+        data: {
+          groupId,
+          brandId: parsed.brandId,
+          title: parsed.title,
+          platform,
+          caption: parsed.caption,
+          notes: parsed.notes,
+          scheduledAt: parsed.scheduledAt,
+          status: parsed.scheduledAt ? "SCHEDULED" : "IDEA",
+          assignees: { connect: parsed.assigneeIds.map((id) => ({ id })) },
+          autoPublish: parsed.autoPublish ?? false,
+          images,
+          createdById: session.staffId,
+          businessId,
+        },
+      }),
+    ),
+  );
 
-  if (parsed.assignedToId && parsed.assignedToId !== session.staffId) {
-    await notifyStaff(
-      parsed.assignedToId,
-      "TASK_ASSIGNED",
-      "New content post assigned",
-      `${session.name} assigned you: ${parsed.title}`,
-      "/creative",
-    );
-  }
+  const notifyIds = parsed.assigneeIds.filter((id) => id !== session.staffId);
+  await Promise.all(
+    notifyIds.map((staffId) =>
+      notifyStaff(
+        staffId,
+        "TASK_ASSIGNED",
+        "New content post assigned",
+        `${session.name} assigned you: ${parsed.title}`,
+        "/creative",
+      ),
+    ),
+  );
 
   revalidatePath("/creative");
 }
@@ -150,10 +166,10 @@ export async function updateSocialPost(postId: string, formData: FormData) {
     caption: emptyToUndefined(formData.get("caption")),
     notes: emptyToUndefined(formData.get("notes")),
     scheduledAt: emptyToUndefined(formData.get("scheduledAt")),
-    assignedToId: emptyToUndefined(formData.get("assignedToId")),
+    assigneeIds: formData.getAll("assigneeIds"),
     autoPublish: formData.get("autoPublish") === "on",
   });
-  await assertAssigneeInGroup(parsed.assignedToId, post.group);
+  assertAssigneesInGroup(parsed.assigneeIds, post.group);
   await requireActiveBrand(parsed.brandId);
 
   const files = formData.getAll("images").filter((f) => f instanceof File) as File[];
@@ -172,7 +188,7 @@ export async function updateSocialPost(postId: string, formData: FormData) {
       caption: parsed.caption,
       notes: parsed.notes,
       scheduledAt: parsed.scheduledAt,
-      assignedToId: parsed.assignedToId,
+      assignees: { set: parsed.assigneeIds.map((id) => ({ id })) },
       autoPublish: parsed.autoPublish ?? false,
       images: newImages.length > 0 ? [...post.images, ...newImages] : undefined,
       ...(wasApproved ? { approvedById: null, approvedAt: null } : {}),

@@ -32,7 +32,7 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
     where: { id },
     include: {
       group: { include: { members: true } },
-      assignedTo: true,
+      assignees: true,
       createdBy: true,
       approvedBy: true,
       brand: true,
@@ -61,7 +61,7 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
           <h1 className="page-title">{post.title}</h1>
           <p className="text-sm text-stone-500">
             Created by {post.createdBy.name}
-            {post.assignedTo ? ` · Assigned to ${post.assignedTo.name}` : ""}
+            {post.assignees.length > 0 ? ` · Assigned to ${post.assignees.map((a) => a.name).join(", ")}` : ""}
           </p>
         </div>
         <Link href="/creative" className="btn-secondary">
@@ -157,18 +157,31 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
                   </option>
                 ))}
               </select>
+              <p className="mt-1 text-xs text-stone-400">
+                To also post this on another platform, plan a new post from the calendar and pick several at once.
+              </p>
             </div>
-            <div>
-              <label className="label">Assign to</label>
-              <select className="input" name="assignedToId" defaultValue={post.assignedToId ?? ""}>
-                <option value="">Unassigned</option>
+          </div>
+          <div>
+            <label className="label">Assign to</label>
+            {post.group.members.length === 0 ? (
+              <p className="text-xs text-stone-400">No one else on this team yet.</p>
+            ) : (
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                 {post.group.members.map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <label key={m.id} className="flex items-center gap-1.5 text-sm text-stone-700">
+                    <input
+                      type="checkbox"
+                      name="assigneeIds"
+                      value={m.id}
+                      defaultChecked={post.assignees.some((a) => a.id === m.id)}
+                      className="h-4 w-4 rounded border-stone-300"
+                    />
                     {m.name}
-                  </option>
+                  </label>
                 ))}
-              </select>
-            </div>
+              </div>
+            )}
           </div>
           <div>
             <label className="label">Scheduled date & time</label>

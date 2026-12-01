@@ -154,7 +154,7 @@ async function main() {
       await tx.payrollRun.deleteMany({ where: { OR: [{ staffId: { in: staffIds } }, { createdById: { in: staffIds } }] } });
 
       // --- Creative / social ---
-      await tx.socialPost.deleteMany({ where: { OR: [{ assignedToId: { in: staffIds } }, { createdById: { in: staffIds } }, { approvedById: { in: staffIds } }] } });
+      await tx.socialPost.deleteMany({ where: { OR: [{ assignees: { some: { id: { in: staffIds } } } }, { createdById: { in: staffIds } }, { approvedById: { in: staffIds } }] } });
       await tx.voiceGeneration.deleteMany({ where: { createdById: { in: staffIds } } });
       await tx.voiceProfile.deleteMany({ where: { createdById: { in: staffIds } } });
 
