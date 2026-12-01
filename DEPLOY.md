@@ -188,21 +188,27 @@ change another business's subscription.
 
 Once you're ready to let strangers sign up and pay, there are two public
 pages — `/pricing` and `/signup` — plus a webhook endpoint Stripe calls.
-Free signups provision instantly with no payment step; Basic/Pro go through
-Stripe Checkout first.
+There's no permanently-free tier on these pages: every signup (Starter,
+Growth, or Pro) goes through Stripe Checkout, with a 7-day free trial and a
+card required upfront — Stripe auto-bills the card when the trial ends
+unless the customer cancels first.
 
-1. **Create two Products in your Stripe Dashboard** (Product catalog → Add
-   product) — one priced at $29.00/month ("Basic"), one at $79.00/month
-   ("Pro"). Free has no Stripe product. Copy each one's **Price ID**
+1. **Create three Products in your Stripe Dashboard** (Product catalog →
+   Add product) — priced at $9.00/month ("Starter"), $29.00/month
+   ("Growth"), and $79.00/month ("Pro"). Copy each one's **Price ID**
    (`price_...`, shown under its Pricing section).
 2. **Add these to your `.env`** on the server:
    ```
    STRIPE_SECRET_KEY=sk_live_...        # or sk_test_... while testing
-   STRIPE_PRICE_ID_BASIC=price_...
+   STRIPE_PRICE_ID_STARTER=price_...
+   STRIPE_PRICE_ID_BASIC=price_...      # this is the "Growth" product above
    STRIPE_PRICE_ID_PRO=price_...
    ```
-   Get `STRIPE_SECRET_KEY` from Stripe Dashboard → Developers → API keys.
-   **Never commit this file or paste the key anywhere but your own `.env`.**
+   (`STRIPE_PRICE_ID_BASIC` keeps its original name even though the product
+   is labeled "Growth" on the pricing page now — renaming the env var isn't
+   worth the churn.) Get `STRIPE_SECRET_KEY` from Stripe Dashboard →
+   Developers → API keys. **Never commit this file or paste the key
+   anywhere but your own `.env`.**
 3. **Register the webhook** in Stripe Dashboard → Developers → Webhooks →
    Add endpoint:
    - URL: `https://operation.baza-boutique.com/api/stripe/webhook`
@@ -212,22 +218,26 @@ Stripe Checkout first.
      ```
      STRIPE_WEBHOOK_SECRET=whsec_...
      ```
-4. Redeploy (`docker compose up -d --build app`) so all four variables take
+4. Redeploy (`docker compose up -d --build app`) so all five variables take
    effect.
-5. Test it: visit `/pricing`, pick Basic or Pro, fill in the signup form,
-   and complete a real Stripe Checkout payment (use one of
+5. Test it: visit `/pricing`, pick any plan, fill in the signup form, and
+   complete a real Stripe Checkout with a card (use one of
    [Stripe's test card numbers](https://docs.stripe.com/testing) if
-   `STRIPE_SECRET_KEY` is still a `sk_test_...` key). Within a few seconds
-   of paying, the webhook provisions the business automatically — sign in
+   `STRIPE_SECRET_KEY` is still a `sk_test_...` key — the trial means
+   nothing is actually charged yet). Within a few seconds of completing
+   checkout, the webhook provisions the business automatically — sign in
    at `/login` with the email and password from the signup form.
 
-What this does and doesn't do: a successful Checkout payment creates the
-business with the right Plan and an `ACTIVE` subscription status; canceling
-the subscription in Stripe (or a failed renewal) flips it to `CANCELED`
-automatically, same as toggling Status by hand in `/platform-admin` — but
-this deployment doesn't yet gate access based on that status (an
-overdue/canceled business can still log in and use everything). Enforcing
-that lockout is a separate follow-up.
+What this does and doesn't do: completing Checkout creates the business
+immediately (in a trialing, fully-usable state) with the right Plan; Stripe
+auto-charges the card after 7 days and the subscription becomes `ACTIVE`,
+or the customer cancels first and it never charges. Canceling later (or a
+failed renewal) flips `subscriptionStatus` to `CANCELED` automatically,
+same as toggling Status by hand in `/platform-admin` — but this deployment
+doesn't yet gate access based on that status (an overdue/canceled business
+can still log in and use everything). Enforcing that lockout, and the
+per-plan branch/staff limits shown on `/pricing`, are both separate
+follow-ups not yet built.
 
 ### Giving each new tenant its own subdomain (e.g. `*.gemflow.baza-boutique.com`)
 

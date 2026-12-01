@@ -4,11 +4,11 @@ import { z } from "zod";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { hashPassword } from "@/lib/auth";
-import { assertStrongOwnerPassword, BusinessSlugTakenError, provisionBusiness, slugify } from "@/lib/provisioning";
+import { assertStrongOwnerPassword, slugify } from "@/lib/provisioning";
 import { db } from "@/lib/db";
-import { getStripe, isPaidPlan, priceIdForPlan } from "@/lib/stripe";
+import { getStripe, priceIdForPlan, TRIAL_DAYS, PAID_PLANS } from "@/lib/stripe";
 
-const planSchema = z.enum(["FREE", "BASIC", "PRO"]);
+const planSchema = z.enum(PAID_PLANS);
 
 const schema = z.object({
   plan: planSchema,
@@ -60,24 +60,6 @@ export async function signup(formData: FormData) {
     );
   }
 
-  if (plan === "FREE") {
-    let result;
-    try {
-      result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName });
-    } catch (err) {
-      const message = err instanceof BusinessSlugTakenError ? err.message : (err as Error).message;
-      redirect(`/signup?plan=${plan}&error=` + encodeURIComponent(message));
-    }
-    redirect(
-      "/login?message=" +
-        encodeURIComponent(`"${result.business.name}" is ready — sign in with ${result.owner.email} to get started.`),
-    );
-  }
-
-  if (!isPaidPlan(plan)) {
-    redirect("/signup?error=" + encodeURIComponent("Unknown plan."));
-  }
-
   // Hash now, before the browser ever leaves this server — see
   // provisionBusinessFromCheckout's doc comment for why a hash (not the raw
   // password) is what travels through Stripe Checkout session metadata.
@@ -91,6 +73,8 @@ export async function signup(formData: FormData) {
       mode: "subscription",
       customer_email: ownerEmail,
       line_items: [{ price: priceIdForPlan(plan), quantity: 1 }],
+      subscription_data: { trial_period_days: TRIAL_DAYS },
+      payment_method_collection: "always",
       success_url: `${base}/signup/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${base}/signup?plan=${plan}&canceled=1`,
       metadata: {

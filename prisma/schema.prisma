@@ -19,7 +19,11 @@ enum Role {
 }
 
 enum Plan {
+  /// Not publicly purchasable — only reachable via /platform-admin (manual
+  /// provisioning, or the "Free (comped)" grant on any plan). Public
+  /// signup only ever offers STARTER/BASIC/PRO, each with a 7-day trial.
   FREE
+  STARTER
   BASIC
   PRO
 }

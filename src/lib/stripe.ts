@@ -18,20 +18,29 @@ export function getStripe(): Stripe {
   return cached;
 }
 
-/** The two plans that actually go through Stripe. FREE never touches it. */
-export const PAID_PLANS = ["BASIC", "PRO"] as const;
+/**
+ * The plans that actually go through Stripe and are offered on the public
+ * /pricing + /signup pages. FREE never touches Stripe — it's only reachable
+ * via /platform-admin (manual provisioning or the "Free (comped)" grant).
+ */
+export const PAID_PLANS = ["STARTER", "BASIC", "PRO"] as const;
 export type PaidPlan = (typeof PAID_PLANS)[number];
 
 export function isPaidPlan(plan: string): plan is PaidPlan {
   return (PAID_PLANS as readonly string[]).includes(plan);
 }
 
-function priceEnvVar(plan: PaidPlan): string {
-  return plan === "BASIC" ? "STRIPE_PRICE_ID_BASIC" : "STRIPE_PRICE_ID_PRO";
-}
+/** Every paid signup starts with this many days free (card required — see src/app/signup/actions.ts). */
+export const TRIAL_DAYS = 7;
+
+const PRICE_ENV_VARS: Record<PaidPlan, string> = {
+  STARTER: "STRIPE_PRICE_ID_STARTER",
+  BASIC: "STRIPE_PRICE_ID_BASIC",
+  PRO: "STRIPE_PRICE_ID_PRO",
+};
 
 export function priceIdForPlan(plan: PaidPlan): string {
-  const envVar = priceEnvVar(plan);
+  const envVar = PRICE_ENV_VARS[plan];
   const priceId = process.env[envVar];
   if (!priceId) {
     throw new Error(`${envVar} isn't set — add the Price ID from your Stripe Dashboard and redeploy.`);
@@ -40,8 +49,9 @@ export function priceIdForPlan(plan: PaidPlan): string {
 }
 
 export function planForPriceId(priceId: string): Plan | null {
-  if (priceId === process.env.STRIPE_PRICE_ID_BASIC) return "BASIC";
-  if (priceId === process.env.STRIPE_PRICE_ID_PRO) return "PRO";
+  for (const plan of PAID_PLANS) {
+    if (priceId === process.env[PRICE_ENV_VARS[plan]]) return plan;
+  }
   return null;
 }
 
@@ -59,14 +69,21 @@ export const PLAN_DETAILS: Record<
     priceLabel: "$0",
     maxBranches: 1,
     maxStaff: 2,
-    blurb: "Inventory, Sales, Customers, Accounting, Staff/HR — everything you need to try it for real.",
+    blurb: "Manually granted via /platform-admin — not offered on public signup.",
+  },
+  STARTER: {
+    label: "Starter",
+    priceLabel: "$9/mo",
+    maxBranches: 1,
+    maxStaff: 2,
+    blurb: "Inventory, Sales, Customers, Accounting, Staff/HR — everything you need to run one branch.",
   },
   BASIC: {
-    label: "Basic",
+    label: "Growth",
     priceLabel: "$29/mo",
     maxBranches: 3,
     maxStaff: 10,
-    blurb: "Everything in Free, plus Reports, Purchasing, and Repairs & Custom Orders. Up to 3 branches.",
+    blurb: "Everything in Starter, plus Reports, Purchasing, and Repairs & Custom Orders. Up to 3 branches.",
   },
   PRO: {
     label: "Pro",
@@ -74,6 +91,6 @@ export const PLAN_DETAILS: Record<
     maxBranches: null,
     maxStaff: null,
     blurb:
-      "Everything in Basic, plus Creative Hub, Voice Studio, QR Management, Travel & Experiences, Orders Handling/Production, and WhatsApp — unlimited branches and staff.",
+      "Everything in Growth, plus Creative Hub, Voice Studio, QR Management, Travel & Experiences, Orders Handling/Production, and WhatsApp — unlimited branches and staff.",
   },
 };

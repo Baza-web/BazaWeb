@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import type Stripe from "stripe";
-import { getStripe, planForPriceId } from "@/lib/stripe";
+import { getStripe, planForPriceId, isPaidPlan } from "@/lib/stripe";
 import { provisionBusinessFromCheckout, BusinessSlugTakenError } from "@/lib/provisioning";
 import { db } from "@/lib/db";
 
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
       const metadata = session.metadata ?? {};
       const { businessName, ownerEmail, ownerName, passwordHash, plan } = metadata as Record<string, string>;
 
-      if (!businessName || !ownerEmail || !passwordHash || !plan) {
+      if (!businessName || !ownerEmail || !passwordHash || !isPaidPlan(plan)) {
         // Not one of our Checkout sessions (or metadata got stripped) — ignore rather than 500,
         // so an unrelated Stripe event on the same account can't fail the webhook as a whole.
         break;
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
           ownerEmail,
           passwordHash,
           ownerName: ownerName || undefined,
-          plan: plan as "BASIC" | "PRO",
+          plan,
           stripeCustomerId: customerId,
           stripeSubscriptionId: subscriptionId,
         });

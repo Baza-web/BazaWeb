@@ -1,8 +1,5 @@
 import { signup } from "./actions";
-import { PLAN_DETAILS } from "@/lib/stripe";
-import type { Plan } from "@prisma/client";
-
-const VALID_PLANS: Plan[] = ["FREE", "BASIC", "PRO"];
+import { PLAN_DETAILS, TRIAL_DAYS, isPaidPlan, type PaidPlan } from "@/lib/stripe";
 
 export default async function SignupPage({
   searchParams,
@@ -10,7 +7,7 @@ export default async function SignupPage({
   searchParams: Promise<{ plan?: string; error?: string; canceled?: string }>;
 }) {
   const { plan: planParam, error, canceled } = await searchParams;
-  const plan: Plan = VALID_PLANS.includes(planParam as Plan) ? (planParam as Plan) : "FREE";
+  const plan: PaidPlan = isPaidPlan(planParam ?? "") ? (planParam as PaidPlan) : "STARTER";
   const details = PLAN_DETAILS[plan];
 
   return (
@@ -20,7 +17,7 @@ export default async function SignupPage({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-32 w-auto" />
           <p className="mt-1 text-sm text-ink-300">
-            {details.label} plan — {details.priceLabel}
+            {details.label} plan — {TRIAL_DAYS} days free, then {details.priceLabel}
           </p>
         </div>
         <div className="card space-y-4">
@@ -30,12 +27,11 @@ export default async function SignupPage({
               Checkout was canceled — no charge was made. You can try again below.
             </p>
           )}
-          {plan !== "FREE" && (
-            <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-stone-600">
-              After this form, you&apos;ll be taken to Stripe&apos;s secure checkout to enter payment details —
-              we never see or store your card number.
-            </p>
-          )}
+          <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-stone-600">
+            After this form, you&apos;ll be taken to Stripe&apos;s secure checkout to enter payment details — we
+            never see or store your card number. You won&apos;t be charged for {TRIAL_DAYS} days, and can cancel
+            anytime before then at no cost.
+          </p>
 
           <form action={signup} className="space-y-4">
             <input type="hidden" name="plan" value={plan} />
@@ -73,7 +69,7 @@ export default async function SignupPage({
               <p className="mt-1 text-xs text-stone-400">At least 10 characters.</p>
             </div>
             <button type="submit" className="btn-primary w-full">
-              {plan === "FREE" ? "Create my account" : "Continue to payment"}
+              Continue to payment
             </button>
           </form>
         </div>

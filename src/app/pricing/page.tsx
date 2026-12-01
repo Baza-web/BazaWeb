@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Check } from "@phosphor-icons/react/dist/ssr";
-import { PLAN_DETAILS } from "@/lib/stripe";
+import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
 import type { Plan } from "@prisma/client";
 
 const FEATURE_ROWS: { label: string; plans: Partial<Record<Plan, true>> }[] = [
-  { label: "Inventory, Sales, Customers", plans: { FREE: true, BASIC: true, PRO: true } },
-  { label: "Accounting & Staff/HR", plans: { FREE: true, BASIC: true, PRO: true } },
+  { label: "Inventory, Sales, Customers", plans: { STARTER: true, BASIC: true, PRO: true } },
+  { label: "Accounting & Staff/HR", plans: { STARTER: true, BASIC: true, PRO: true } },
   { label: "Reports, Purchasing, Repairs & Custom Orders", plans: { BASIC: true, PRO: true } },
   {
     label: "Creative Hub, Voice Studio, QR Management, Travel, Orders Handling, WhatsApp",
@@ -15,11 +15,12 @@ const FEATURE_ROWS: { label: string; plans: Partial<Record<Plan, true>> }[] = [
 
 const SUPPORT_LABEL: Record<Plan, string> = {
   FREE: "Community support",
+  STARTER: "Community support",
   BASIC: "Email support",
   PRO: "Priority support",
 };
 
-const ORDER: Plan[] = ["FREE", "BASIC", "PRO"];
+const ORDER: Plan[] = ["STARTER", "BASIC", "PRO"];
 
 export default function PricingPage() {
   return (
@@ -32,24 +33,23 @@ export default function PricingPage() {
             Plans for every boutique
           </h1>
           <p className="mt-3 text-sm text-ink-300 sm:text-base">
-            Start free. Upgrade when you open a branch or grow your team — cancel anytime.
+            Free for {TRIAL_DAYS} days on any plan, card required — then your plan&apos;s price kicks in
+            automatically. Cancel anytime before the trial ends and you won&apos;t be charged.
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
           {ORDER.map((plan) => {
             const details = PLAN_DETAILS[plan];
-            const isPro = plan === "PRO";
+            const isPopular = plan === "BASIC";
             return (
               <div
                 key={plan}
                 className={`relative flex flex-col rounded-2xl border p-6 ${
-                  isPro
-                    ? "border-brand-300 bg-ink-900 shadow-gold"
-                    : "border-white/10 bg-ink-900/60"
+                  isPopular ? "border-brand-300 bg-ink-900 shadow-gold" : "border-white/10 bg-ink-900/60"
                 }`}
               >
-                {isPro && (
+                {isPopular && (
                   <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white">
                     Most popular
                   </span>
@@ -57,14 +57,16 @@ export default function PricingPage() {
                 <h2 className="font-display text-xl font-semibold text-white">{details.label}</h2>
                 <p className="mt-2 text-3xl font-semibold text-white">
                   {details.priceLabel}
-                  {plan !== "FREE" && <span className="text-sm font-normal text-ink-400"> /month</span>}
+                  <span className="text-sm font-normal text-ink-400"> after trial</span>
                 </p>
                 <p className="mt-3 text-sm text-ink-300">{details.blurb}</p>
 
                 <ul className="mt-6 flex-1 space-y-3 text-sm text-ink-200">
                   <li className="flex items-start gap-2">
                     <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
-                    {details.maxBranches === null ? "Unlimited branches" : `Up to ${details.maxBranches} branch${details.maxBranches === 1 ? "" : "es"}`}
+                    {details.maxBranches === null
+                      ? "Unlimited branches"
+                      : `Up to ${details.maxBranches} branch${details.maxBranches === 1 ? "" : "es"}`}
                   </li>
                   <li className="flex items-start gap-2">
                     <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
@@ -84,9 +86,13 @@ export default function PricingPage() {
 
                 <Link
                   href={`/signup?plan=${plan}`}
-                  className={isPro ? "btn-primary mt-6 w-full text-center" : "mt-6 w-full rounded-lg border border-white/20 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-white/5"}
+                  className={
+                    isPopular
+                      ? "btn-primary mt-6 w-full text-center"
+                      : "mt-6 w-full rounded-lg border border-white/20 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-white/5"
+                  }
                 >
-                  {plan === "FREE" ? "Start free" : "Get started"}
+                  Start {TRIAL_DAYS}-day free trial
                 </Link>
               </div>
             );
