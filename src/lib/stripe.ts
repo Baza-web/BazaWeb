@@ -80,14 +80,14 @@ export const PLAN_DETAILS: Record<
   },
   BASIC: {
     label: "Growth",
-    priceLabel: "$29/mo",
+    priceLabel: "$49/mo",
     maxBranches: 3,
     maxStaff: 10,
     blurb: "Everything in Starter, plus Reports, Purchasing, and Repairs & Custom Orders. Up to 3 branches.",
   },
   PRO: {
     label: "Pro",
-    priceLabel: "$79/mo",
+    priceLabel: "$129/mo",
     maxBranches: null,
     maxStaff: null,
     blurb:

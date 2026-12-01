@@ -194,8 +194,8 @@ card required upfront — Stripe auto-bills the card when the trial ends
 unless the customer cancels first.
 
 1. **Create three Products in your Stripe Dashboard** (Product catalog →
-   Add product) — priced at $9.00/month ("Starter"), $29.00/month
-   ("Growth"), and $79.00/month ("Pro"). Copy each one's **Price ID**
+   Add product) — priced at $9.00/month ("Starter"), $49.00/month
+   ("Growth"), and $129.00/month ("Pro"). Copy each one's **Price ID**
    (`price_...`, shown under its Pricing section).
 2. **Add these to your `.env`** on the server:
    ```
@@ -238,6 +238,39 @@ doesn't yet gate access based on that status (an overdue/canceled business
 can still log in and use everything). Enforcing that lockout, and the
 per-plan branch/staff limits shown on `/pricing`, are both separate
 follow-ups not yet built.
+
+### GEMFLOW's own front end (`gemflow.baza-boutique.com`)
+
+The platform has its own marketing home, separate from both
+`operation.baza-boutique.com` (your own business's ERP) and any tenant's
+`<slug>.gemflow.baza-boutique.com` subdomain — a real landing page with
+features and pricing, branded GEMFLOW rather than any one business.
+
+1. **DNS**: add an `A` record for the exact hostname `gemflow.baza-boutique.com`
+   (no wildcard needed — this is one fixed host, not a per-tenant pattern) →
+   your server's IP.
+2. **Certificate**: expand your existing cert to cover it too (same
+   HTTP-01 webroot method as everywhere else):
+   ```bash
+   docker compose run --rm --entrypoint certbot certbot certonly --webroot \
+     -w /var/www/certbot \
+     -d operation.baza-boutique.com \
+     -d gemflow.baza-boutique.com \
+     --expand
+   ```
+   Remember `--expand` replaces the whole domain list — if you've already
+   added tenant subdomains, keep every `-d` flag you've used before, plus
+   this new one.
+3. **nginx**: add it to `server_name` in both blocks alongside your other
+   hostnames, then `docker compose exec nginx nginx -s reload`.
+4. **Env var**:
+   ```
+   GEMFLOW_HOME_HOST=gemflow.baza-boutique.com
+   ```
+   Redeploy (`docker compose up -d --build app`). Visiting
+   `https://gemflow.baza-boutique.com/` now shows the landing page;
+   `/pricing`, `/signup`, and `/login` all work there too, the same as on
+   your main domain.
 
 ### Giving each new tenant its own subdomain (e.g. `*.gemflow.baza-boutique.com`)
 
