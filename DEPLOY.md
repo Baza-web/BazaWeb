@@ -379,15 +379,17 @@ due date until it's marked done:
 (crontab -l 2>/dev/null; echo "0 8 * * * curl -s 'https://operation.baza-boutique.com/api/cron/customer-followups?token=YOUR_CRON_TOKEN'") | crontab -
 ```
 
-## Creative Hub: auto-publishing approved posts to Instagram
+## Creative Hub: auto-publishing approved posts to Instagram and Facebook
 
-The Creative Hub's content calendar can automatically post to Instagram once
-a Creative schedules it, turns on "Auto-publish," and an Owner/Admin
-approves it. Nothing publishes without that explicit approval. Without this
-setup, everything still works — planning, scheduling, and approval — the
-post just has to be posted manually from the Instagram app instead.
+The Creative Hub's content calendar can automatically post to Instagram
+and/or Facebook once a Creative schedules a post, turns on "Auto-publish,"
+and an Owner/Admin approves it. Nothing publishes without that explicit
+approval. Without this setup, everything still works — planning,
+scheduling, and approval — the post just has to be posted manually from the
+Instagram/Facebook app instead. The two platforms are configured and cron'd
+independently — set up only the one(s) you need.
 
-To turn it on:
+### Instagram
 
 1. In [Meta for Developers](https://developers.facebook.com/), create an
    app, add the **Instagram** product, and connect it to your Instagram
@@ -408,6 +410,28 @@ To turn it on:
    `CRON_TOKEN` as the reminders job above):
    ```bash
    (crontab -l 2>/dev/null; echo "*/10 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/publish-instagram?token=YOUR_CRON_TOKEN'") | crontab -
+   ```
+
+### Facebook
+
+1. In the same [Meta for Developers](https://developers.facebook.com/) app
+   (or a new one), add the **Pages** product and connect it to your
+   business's Facebook **Page**.
+2. Generate a long-lived Page access token (Graph API Explorer, or your
+   app's token generation flow) with the `pages_manage_posts` permission.
+3. Find your Page's numeric ID (visible on the Page's "About" tab, or via
+   the Graph API Explorer's `/me/accounts` call).
+4. Add to your `.env`:
+   ```bash
+   NEXT_PUBLIC_APP_URL=https://operation.baza-boutique.com
+   FACEBOOK_PAGE_ACCESS_TOKEN=<the long-lived Page token>
+   FACEBOOK_PAGE_ID=<the numeric Page ID>
+   ```
+5. Redeploy (`docker compose up -d --build app`), then add a cron line that
+   checks every 10 minutes for approved, due posts (reuses the same
+   `CRON_TOKEN` as the reminders job above):
+   ```bash
+   (crontab -l 2>/dev/null; echo "*/10 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/publish-facebook?token=YOUR_CRON_TOKEN'") | crontab -
    ```
 
 Meta's long-lived tokens expire after about 60 days and need refreshing —

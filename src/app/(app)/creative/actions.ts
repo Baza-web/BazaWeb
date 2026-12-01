@@ -8,8 +8,8 @@ import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
 import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
-import { instagramConfigured } from "@/lib/instagram";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { AUTO_PUBLISHABLE_PLATFORMS, autoPublishConfigured } from "@/lib/socialPublish";
 
 type GroupWithMembers = { id: string; name: string; members: { id: string }[] };
 
@@ -161,7 +161,7 @@ export async function updateSocialPost(postId: string, formData: FormData) {
 
   // Any edit to an already-approved post needs a fresh look before it can
   // auto-publish again — approval isn't a one-time rubber stamp.
-  const wasApproved = Boolean(post.approvedById) && !post.publishedToInstagramAt;
+  const wasApproved = Boolean(post.approvedById) && !post.publishedToInstagramAt && !post.publishedToFacebookAt;
 
   await db.socialPost.update({
     where: { id: postId },
@@ -191,9 +191,11 @@ export async function approveSocialPost(postId: string) {
   const post = await requirePostAccess(postId, session);
   if (!post.autoPublish) throw new Error("Turn on auto-publish for this post before approving it.");
   if (!post.scheduledAt) throw new Error("This post needs a scheduled date before it can be approved.");
-  if (post.platform !== "INSTAGRAM") throw new Error("Auto-publish only supports Instagram right now.");
-  if (!instagramConfigured()) {
-    throw new Error("Instagram isn't connected yet — ask an Admin to add the Instagram API credentials first.");
+  if (!AUTO_PUBLISHABLE_PLATFORMS.includes(post.platform as (typeof AUTO_PUBLISHABLE_PLATFORMS)[number])) {
+    throw new Error("Auto-publish only supports Instagram and Facebook right now.");
+  }
+  if (!autoPublishConfigured(post.platform)) {
+    throw new Error(`${post.platform === "FACEBOOK" ? "Facebook" : "Instagram"} isn't connected yet — ask an Admin to add the API credentials first.`);
   }
 
   await db.socialPost.update({

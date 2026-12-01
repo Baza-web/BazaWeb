@@ -1,0 +1,79 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { toPublicUrl } from "@/lib/instagram";
+import { facebookConfigured, publishToFacebook } from "@/lib/facebook";
+import { notifyStaff } from "@/lib/notifications";
+
+/**
+ * Triggered every few minutes by a cron job on the server (see DEPLOY.md).
+ * Publishes any Facebook post that a Creative scheduled, turned on
+ * auto-publish for, and an Owner/Admin has approved — only once its
+ * scheduled time has arrived. Nothing here is published without that
+ * explicit approval step.
+ */
+export async function GET(request: Request) {
+  const cronToken = process.env.CRON_TOKEN;
+  if (!cronToken) {
+    return NextResponse.json({ error: "CRON_TOKEN is not configured." }, { status: 500 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  if (searchParams.get("token") !== cronToken) {
+    return NextResponse.json({ error: "Invalid or missing token." }, { status: 403 });
+  }
+
+  if (!facebookConfigured()) {
+    return NextResponse.json({ skipped: true, reason: "Facebook API credentials are not configured." });
+  }
+
+  const duePosts = await db.socialPost.findMany({
+    where: {
+      platform: "FACEBOOK",
+      autoPublish: true,
+      approvedById: { not: null },
+      publishedToFacebookAt: null,
+      scheduledAt: { lte: new Date() },
+    },
+    include: { createdBy: true, approvedBy: true },
+  });
+
+  let published = 0;
+  let failed = 0;
+
+  for (const post of duePosts) {
+    try {
+      if (post.images.length === 0) {
+        throw new Error("This post has no image to publish.");
+      }
+      const { postId } = await publishToFacebook({
+        imageUrl: toPublicUrl(post.images[0]),
+        caption: post.caption ?? "",
+      });
+      await db.socialPost.update({
+        where: { id: post.id },
+        data: { status: "POSTED", postedAt: new Date(), publishedToFacebookAt: new Date(), facebookPostId: postId, publishError: null },
+      });
+      published++;
+      await notifyStaff(
+        post.createdById,
+        "SYSTEM",
+        "Published to Facebook",
+        `"${post.title}" was automatically posted to Facebook.`,
+        "/creative",
+      );
+    } catch (err) {
+      failed++;
+      const message = err instanceof Error ? err.message : "Unknown error publishing to Facebook.";
+      await db.socialPost.update({ where: { id: post.id }, data: { publishError: message } });
+      await notifyStaff(
+        post.approvedById!,
+        "SYSTEM",
+        "Facebook publish failed",
+        `"${post.title}" failed to publish: ${message}`,
+        `/creative/posts/${post.id}`,
+      );
+    }
+  }
+
+  return NextResponse.json({ checked: duePosts.length, published, failed });
+}

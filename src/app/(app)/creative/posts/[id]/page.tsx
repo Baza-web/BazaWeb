@@ -5,6 +5,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/utils";
 import { updateSocialPost, updateSocialPostStatus, deleteSocialPost, approveSocialPost } from "../../actions";
+import { AUTO_PUBLISHABLE_PLATFORMS } from "@/lib/socialPublish";
 
 const PLATFORM_LABELS: Record<string, string> = {
   INSTAGRAM: "Instagram",
@@ -45,6 +46,11 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
 
   const brands = await db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } });
 
+  const publishedAt = post.publishedToInstagramAt ?? post.publishedToFacebookAt;
+  const isAutoPublishablePlatform = AUTO_PUBLISHABLE_PLATFORMS.includes(
+    post.platform as (typeof AUTO_PUBLISHABLE_PLATFORMS)[number],
+  );
+
   return (
     <div className="max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
@@ -82,10 +88,14 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
 
       {post.autoPublish && (
         <div className="card">
-          <h2 className="mb-2 font-medium">Instagram auto-publish</h2>
-          {post.publishedToInstagramAt ? (
+          <h2 className="mb-2 font-medium">{PLATFORM_LABELS[post.platform]} auto-publish</h2>
+          {publishedAt ? (
             <p className="text-sm text-green-700">
-              Published to Instagram {formatDateTime(post.publishedToInstagramAt)}.
+              Published to {PLATFORM_LABELS[post.platform]} {formatDateTime(publishedAt)}.
+            </p>
+          ) : !isAutoPublishablePlatform ? (
+            <p className="text-sm text-amber-700">
+              Auto-publish only supports Instagram and Facebook right now — change the platform above to use it.
             </p>
           ) : post.approvedById ? (
             <p className="text-sm text-stone-600">
@@ -98,7 +108,7 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
           {post.publishError && (
             <p className="mt-2 text-sm text-red-700">Last attempt failed: {post.publishError}</p>
           )}
-          {isManager && !post.approvedById && !post.publishedToInstagramAt && (
+          {isManager && isAutoPublishablePlatform && !post.approvedById && !publishedAt && (
             <form action={approveSocialPost.bind(null, post.id)} className="mt-3">
               <button type="submit" className="btn-primary text-sm">
                 Approve for auto-publish
@@ -188,9 +198,9 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
               defaultChecked={post.autoPublish}
               className="h-4 w-4 rounded border-stone-300"
             />
-            Auto-publish to Instagram once approved (Instagram posts only)
+            Auto-publish once approved (Instagram or Facebook posts only)
           </label>
-          {post.approvedById && !post.publishedToInstagramAt && (
+          {post.approvedById && !publishedAt && (
             <p className="text-xs text-amber-700">
               Saving will clear the existing approval — it&apos;ll need to be approved again.
             </p>

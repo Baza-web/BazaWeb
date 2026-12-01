@@ -215,6 +215,8 @@ model Business {
   purchaseOrderItems        PurchaseOrderItem[]
   staffGroups               StaffGroup[]
   socialPosts               SocialPost[]
+  socialPostComments        SocialPostComment[]
+  socialPostTemplates       SocialPostTemplate[]
   groupMessages             GroupMessage[]
   salesTargets              SalesTarget[]
   brokers                   Broker[]
@@ -312,14 +314,15 @@ model Brand {
   requiresGoldCertificates Boolean  @default(false)
   createdAt                DateTime @default(now())
 
-  staff          Staff[]         @relation("StaffBrands")
-  socialPosts    SocialPost[]
-  expenses       Expense[]
-  sales          Sale[]
-  inventoryItems InventoryItem[]
-  orders         Order[]
-  project        Project?
-  business       Business        @relation(fields: [businessId], references: [id])
+  staff               Staff[]              @relation("StaffBrands")
+  socialPosts         SocialPost[]
+  socialPostTemplates SocialPostTemplate[]
+  expenses            Expense[]
+  sales               Sale[]
+  inventoryItems      InventoryItem[]
+  orders              Order[]
+  project             Project?
+  business            Business             @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
 }
@@ -420,6 +423,8 @@ model Staff {
   onboardingTasks             OnboardingTask[]
   brands                      Brand[]                 @relation("StaffBrands")
   socialPostsApproved         SocialPost[]            @relation("SocialPostApprover")
+  socialPostComments          SocialPostComment[]
+  socialPostTemplatesCreated  SocialPostTemplate[]
   importBatchesMade           ImportBatch[]
   mailConnectionsMade         GoogleMailConnection[]
   emailsSent                  EmailLog[]
@@ -1163,25 +1168,70 @@ model SocialPost {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  // Instagram auto-publish: a Creative can request it, but an Owner/Admin
-  // must approve before the scheduled publish job will actually post it.
+  // Auto-publish (Instagram and Facebook): a Creative can request it, but an
+  // Owner/Admin must approve before the scheduled publish job actually posts
+  // it. Each platform gets its own published-at/post-id pair, same reasoning
+  // as everywhere else a single model covers more than one external system.
   autoPublish            Boolean   @default(false)
   approvedById           String?
   approvedAt             DateTime?
   publishedToInstagramAt DateTime?
   instagramMediaId       String?
+  publishedToFacebookAt  DateTime?
+  facebookPostId         String?
   publishError           String?
 
-  group      StaffGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  brand      Brand      @relation(fields: [brandId], references: [id])
-  assignedTo Staff?     @relation("SocialPostAssignee", fields: [assignedToId], references: [id])
-  createdBy  Staff      @relation("SocialPostCreator", fields: [createdById], references: [id])
-  approvedBy Staff?     @relation("SocialPostApprover", fields: [approvedById], references: [id])
-  business   Business   @relation(fields: [businessId], references: [id])
+  group      StaffGroup          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  brand      Brand               @relation(fields: [brandId], references: [id])
+  assignedTo Staff?              @relation("SocialPostAssignee", fields: [assignedToId], references: [id])
+  createdBy  Staff               @relation("SocialPostCreator", fields: [createdById], references: [id])
+  approvedBy Staff?              @relation("SocialPostApprover", fields: [approvedById], references: [id])
+  business   Business            @relation(fields: [businessId], references: [id])
+  comments   SocialPostComment[]
 
   @@index([groupId, scheduledAt])
   @@index([brandId])
   @@index([businessId])
+}
+
+// A team collaboration thread on a single post — notes, feedback, "ready to
+// approve?" back-and-forth — separate from the post's own `notes` field,
+// which is a single freeform field the post's own editor controls.
+model SocialPostComment {
+  id         String   @id @default(cuid())
+  businessId String
+  postId     String
+  staffId    String
+  body       String
+  createdAt  DateTime @default(now())
+
+  post     SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  staff    Staff      @relation(fields: [staffId], references: [id])
+  business Business   @relation(fields: [businessId], references: [id])
+
+  @@index([postId])
+  @@index([businessId])
+}
+
+// A reusable starting point for a new post (title/caption/platform preset) —
+// saved from an existing post or created directly, so a recurring campaign
+// format (e.g. a weekly "new arrivals" post) doesn't get retyped every time.
+model SocialPostTemplate {
+  id          String         @id @default(cuid())
+  businessId  String
+  brandId     String
+  platform    SocialPlatform @default(INSTAGRAM)
+  title       String
+  caption     String?
+  createdById String
+  createdAt   DateTime       @default(now())
+
+  brand     Brand    @relation(fields: [brandId], references: [id])
+  createdBy Staff    @relation(fields: [createdById], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@index([brandId])
 }
 
 // Simple in-app group chat scoped to a Staff Group (e.g. the Creatives team) —
