@@ -49,6 +49,7 @@ async function main() {
       "Original demo staff not found. Run `prisma/demo-data.ts` first — this top-up only adds to data it already created.",
     );
   }
+  const businessId = admin.businessId;
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
@@ -60,6 +61,7 @@ async function main() {
       data: {
         name: "Tharindu Jayasuriya", email: "creative.demo@example.com", passwordHash, role: "CREATIVE", branchId: branch.id,
         baseSalary: 55000, bankName: "Commercial Bank", bankAccountNumber: "8012345678", bankBranch: "Colombo 03",
+        businessId,
       },
     });
     await tx.staff.update({ where: { id: sales.id }, data: { baseSalary: 45000, bankName: "Sampath Bank", bankAccountNumber: "0045671234", bankBranch: "Nugegoda" } });
@@ -89,7 +91,7 @@ async function main() {
     // --- Creative Team + content calendar -----------------------------------
     const creativeGroup = await tx.staffGroup.create({
       data: {
-        name: "Creative Team", branchId: branch.id, isCreativeTeam: true,
+        name: "Creative Team", branchId: branch.id, isCreativeTeam: true, businessId,
         members: { connect: [{ id: creative.id }, { id: manager.id }] },
       },
     });
@@ -99,21 +101,21 @@ async function main() {
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "New arrivals teaser",
           caption: "✨ New arrivals landing this week at Baza Boutique — stay tuned!", status: "IDEA",
-          assignedToId: creative.id, createdById: creative.id,
+          assignedToId: creative.id, createdById: creative.id, businessId,
         },
       });
       await tx.socialPost.create({
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Lotus ring close-up reel",
           caption: "The Kandyan Lotus Ring, up close. #BazaBoutique #CeylonGold", status: "DRAFTING",
-          scheduledAt: daysFromNow(2), assignedToId: creative.id, createdById: creative.id,
+          scheduledAt: daysFromNow(2), assignedToId: creative.id, createdById: creative.id, businessId,
         },
       });
       await tx.socialPost.create({
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Festive season promo",
           caption: "Light up the season with Baza Boutique gold. Visit us in-store today.", status: "READY",
-          scheduledAt: daysFromNow(4), assignedToId: creative.id, createdById: manager.id,
+          scheduledAt: daysFromNow(4), assignedToId: creative.id, createdById: manager.id, businessId,
         },
       });
       await tx.socialPost.create({
@@ -121,14 +123,14 @@ async function main() {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Weekend showroom hours",
           caption: "We're open this weekend 10am–7pm. Come say hello!", status: "SCHEDULED",
           scheduledAt: daysFromNow(1), assignedToId: creative.id, createdById: creative.id,
-          autoPublish: true, approvedById: admin.id, approvedAt: daysAgo(0),
+          autoPublish: true, approvedById: admin.id, approvedAt: daysAgo(0), businessId,
         },
       });
       await tx.socialPost.create({
         data: {
           groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Throwback: Temple necklace",
           caption: "One of our finest handcrafted pieces — sold, but the craftsmanship lives on. 💛", status: "POSTED",
-          scheduledAt: daysAgo(5), postedAt: daysAgo(5), assignedToId: creative.id, createdById: creative.id,
+          scheduledAt: daysAgo(5), postedAt: daysAgo(5), assignedToId: creative.id, createdById: creative.id, businessId,
         },
       });
       if (silverBrand) {
@@ -137,7 +139,7 @@ async function main() {
             groupId: creativeGroup.id, brandId: silverBrand.id, platform: "FACEBOOK", title: "Silver Boutique launch post",
             caption: "Introducing Silver Boutique — timeless silver jewellery for every day.", status: "SCHEDULED",
             scheduledAt: daysFromNow(3), assignedToId: creative.id, createdById: creative.id,
-            autoPublish: true,
+            autoPublish: true, businessId,
           },
         });
       }
@@ -157,9 +159,9 @@ async function main() {
     for (const [i, s] of demoStaff.entries()) {
       await tx.leaveEntitlement.createMany({
         data: [
-          { staffId: s.id, type: "VACATION", year: currentYear, daysAllotted: 14 },
-          { staffId: s.id, type: "SICK", year: currentYear, daysAllotted: 7 },
-          { staffId: s.id, type: "PERSONAL", year: currentYear, daysAllotted: 3 },
+          { staffId: s.id, type: "VACATION", year: currentYear, daysAllotted: 14, businessId },
+          { staffId: s.id, type: "SICK", year: currentYear, daysAllotted: 7, businessId },
+          { staffId: s.id, type: "PERSONAL", year: currentYear, daysAllotted: 3, businessId },
         ],
         skipDuplicates: true,
       });
@@ -168,7 +170,7 @@ async function main() {
       if (!hasOnboarding) {
         await tx.onboardingTask.createMany({
           data: ONBOARDING_LABELS.map((label, idx) => ({
-            staffId: s.id, label, completed: idx < doneCount, completedAt: idx < doneCount ? daysAgo(20 - idx) : null,
+            staffId: s.id, label, completed: idx < doneCount, completedAt: idx < doneCount ? daysAgo(20 - idx) : null, businessId,
           })),
         });
       }
@@ -178,9 +180,9 @@ async function main() {
     // --- Accounting budgets --------------------------------------------
     await tx.budget.createMany({
       data: [
-        { branchId: branch.id, category: "Rent", monthlyLimit: 90000 },
-        { branchId: branch.id, category: "Utilities", monthlyLimit: 15000 },
-        { branchId: branch.id, category: "Marketing", monthlyLimit: 20000 },
+        { branchId: branch.id, category: "Rent", monthlyLimit: 90000, businessId },
+        { branchId: branch.id, category: "Utilities", monthlyLimit: 15000, businessId },
+        { branchId: branch.id, category: "Marketing", monthlyLimit: 20000, businessId },
       ],
       skipDuplicates: true,
     });

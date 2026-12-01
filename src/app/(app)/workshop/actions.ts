@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageSupplyCatalog, canCheckOutSuppliesOrTools } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import type { SupplyCategory, ToolCondition } from "@prisma/client";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
@@ -54,6 +55,7 @@ export async function createSupplyItem(formData: FormData) {
       storageLocation: emptyToUndefined(formData.get("storageLocation")),
       branchId: emptyToUndefined(formData.get("branchId")),
       notes: emptyToUndefined(formData.get("notes")),
+      businessId: await requireCurrentBusinessId(),
     },
   });
   revalidatePath("/workshop");
@@ -86,6 +88,7 @@ export async function issueSupply(supplyItemId: string, formData: FormData) {
         issuedToStaffId: session.staffId,
         orderId: emptyToUndefined(formData.get("orderId")),
         reason: emptyToUndefined(formData.get("reason")),
+        businessId: await requireCurrentBusinessId(),
       },
     }),
   ]);
@@ -112,6 +115,7 @@ export async function createWorkshopTool(formData: FormData) {
       toolId: z.string().min(1).parse(formData.get("toolId")),
       name: z.string().min(1).parse(formData.get("name")),
       notes: emptyToUndefined(formData.get("notes")),
+      businessId: await requireCurrentBusinessId(),
     },
   });
   revalidatePath("/workshop");
@@ -162,6 +166,7 @@ export async function logToolMaintenance(toolId: string, formData: FormData) {
       loggedById: session.staffId,
       note: z.string().min(1).parse(formData.get("note")),
       cost: numOrUndef(formData.get("cost")),
+      businessId: await requireCurrentBusinessId(),
     },
   });
   await db.workshopTool.update({ where: { id: toolId }, data: { condition: "GOOD" } });

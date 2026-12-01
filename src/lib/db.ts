@@ -1,9 +1,89 @@
 import { PrismaClient } from "@prisma/client";
+import { getCurrentBusinessId } from "./tenantContext";
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createClient> };
 
-export const db = globalForPrisma.prisma ?? new PrismaClient();
+/**
+ * Every tenant-owned model (everything except Business itself) gets the
+ * current request's businessId transparently merged into its `where` clause
+ * on every read/update/delete, and into `data` on every create — so an
+ * individual query only has to filter/scope by business explicitly if it
+ * genuinely needs to (it almost never does; this is the safety net, not an
+ * opt-in). See src/lib/tenantContext.ts for how the current business gets
+ * set in the first place.
+ *
+ * If no tenant context is set at all (an unauthenticated route that hasn't
+ * resolved a business yet), queries run unscoped — those call sites are
+ * responsible for their own tenant resolution (e.g. the public QR scan page
+ * looks up the QR code first, then scopes everything after that by its
+ * business). This is deliberate: silently scoping to "no business" would
+ * mean "match nothing" for reads and "orphan the row" for writes, which is
+ * worse than running unscoped in the handful of places that manage this
+ * themselves.
+ */
+const UNSCOPED_MODELS = new Set(["Business"]);
+
+const WHERE_SCOPED_OPERATIONS = new Set([
+  "findFirst",
+  "findFirstOrThrow",
+  "findUnique",
+  "findUniqueOrThrow",
+  "findMany",
+  "count",
+  "aggregate",
+  "groupBy",
+  "update",
+  "updateMany",
+  "delete",
+  "deleteMany",
+]);
+
+function createClient() {
+  const client = new PrismaClient();
+  return client.$extends({
+    name: "tenantScoping",
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          if (UNSCOPED_MODELS.has(model)) return query(args);
+          const businessId = await getCurrentBusinessId();
+          if (!businessId) return query(args);
+
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const a = args as any;
+
+          if (WHERE_SCOPED_OPERATIONS.has(operation)) {
+            a.where = { ...a.where, businessId };
+          } else if (operation === "upsert") {
+            a.where = { ...a.where, businessId };
+            a.create = { ...a.create, businessId };
+          } else if (operation === "create") {
+            a.data = { ...a.data, businessId };
+          } else if (operation === "createMany" || operation === "createManyAndReturn") {
+            if (Array.isArray(a.data)) {
+              a.data = a.data.map((d: Record<string, unknown>) => ({ ...d, businessId }));
+            }
+          }
+
+          return query(a);
+        },
+      },
+    },
+  });
+}
+
+export const db = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = db;
 }
+
+/**
+ * The type of the `tx` a `db.$transaction(async (tx) => ...)` callback
+ * receives. Not the same shape as the plain, un-extended `Prisma.TransactionClient`
+ * — it carries the tenant-scoping extension too — so helpers that accept
+ * either the top-level client or a transaction's `tx` (to compose into a
+ * caller's own transaction) must union against this, not `Prisma.TransactionClient`.
+ */
+export type TxClient = Parameters<Parameters<(typeof db)["$transaction"]>[0]>[0];
+export type DbClient = typeof db | TxClient;

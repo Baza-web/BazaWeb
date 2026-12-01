@@ -19,6 +19,7 @@ import { initiateDeletion } from "@/lib/deletion";
 import { initiateEdit } from "@/lib/editRequests";
 import { saveUploadedImages } from "@/lib/uploads";
 import { formatMoney } from "@/lib/utils";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
   if (value === null) return undefined;
@@ -68,6 +69,7 @@ export async function createStaff(formData: FormData) {
 
   const passwordHash = await hashPassword(parsed.password);
 
+  const staffBusinessId = await requireCurrentBusinessId();
   const staff = await db.staff.create({
     data: {
       name: parsed.name,
@@ -76,11 +78,12 @@ export async function createStaff(formData: FormData) {
       role: parsed.role,
       branchId: parsed.branchId,
       passwordHash,
+      businessId: staffBusinessId,
     },
   });
 
   await db.onboardingTask.createMany({
-    data: DEFAULT_ONBOARDING_TASKS.map((label) => ({ staffId: staff.id, label })),
+    data: DEFAULT_ONBOARDING_TASKS.map((label) => ({ staffId: staff.id, label, businessId: staffBusinessId })),
   });
 
   redirect("/staff");
@@ -375,7 +378,7 @@ export async function addPerformanceReview(staffId: string, formData: FormData) 
   });
 
   await db.performanceReview.create({
-    data: { staffId, reviewerId: session.staffId, ...parsed },
+    data: { staffId, reviewerId: session.staffId, ...parsed, businessId: await requireCurrentBusinessId() },
   });
   revalidatePath(`/staff/${staffId}`);
 }
@@ -403,7 +406,7 @@ export async function addDisciplinaryRecord(staffId: string, formData: FormData)
   });
 
   await db.disciplinaryRecord.create({
-    data: { staffId, issuedById: session.staffId, ...parsed },
+    data: { staffId, issuedById: session.staffId, ...parsed, businessId: await requireCurrentBusinessId() },
   });
   revalidatePath(`/staff/${staffId}`);
 }

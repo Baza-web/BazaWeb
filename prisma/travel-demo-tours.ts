@@ -126,6 +126,7 @@ async function main() {
         internalCode: tourCode(),
         createdById: owner.id,
         status: "DRAFT",
+        businessId: owner.businessId,
       },
     });
     console.log("created:", created.internalCode, created.title);

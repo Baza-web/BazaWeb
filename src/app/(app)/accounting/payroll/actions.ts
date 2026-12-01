@@ -8,6 +8,7 @@ import { canManagePayroll } from "@/lib/rbac";
 import { calculatePayroll } from "@/lib/payroll";
 import { round2 } from "@/lib/utils";
 import { postExpenseJournalEntry } from "@/lib/ledger";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const periodSchema = z.object({
   periodStart: z.coerce.date(),
@@ -54,6 +55,7 @@ export async function generatePayrollRun(staffId: string, formData: FormData) {
       adjustment: 0,
       netPay: metrics.netPay,
       createdById: session.staffId,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 
@@ -80,6 +82,7 @@ export async function bulkGeneratePayroll(formData: FormData) {
   });
   const alreadyDone = new Set(existingRuns.map((r) => r.staffId));
 
+  const bulkBusinessId = await requireCurrentBusinessId();
   for (const s of staff) {
     if (alreadyDone.has(s.id) || s.baseSalary == null || !s.branchId) continue;
     const metrics = await calculatePayroll(s.id, periodStart, periodEnd, s.baseSalary, 0);
@@ -95,6 +98,7 @@ export async function bulkGeneratePayroll(formData: FormData) {
         adjustment: 0,
         netPay: metrics.netPay,
         createdById: session.staffId,
+        businessId: bulkBusinessId,
       },
     });
   }
@@ -144,6 +148,7 @@ export async function markPayrollPaid(runId: string) {
   const run = await requireRunInEditableState(runId);
   const staff = await db.staff.findUniqueOrThrow({ where: { id: run.staffId } });
 
+  const payBusinessId = await requireCurrentBusinessId();
   await db.$transaction(async (tx) => {
     const expense = await tx.expense.create({
       data: {
@@ -153,6 +158,7 @@ export async function markPayrollPaid(runId: string) {
         amount: run.netPay,
         date: new Date(),
         createdById: session.staffId,
+        businessId: payBusinessId,
       },
     });
     await tx.ledgerEntry.create({
@@ -162,6 +168,7 @@ export async function markPayrollPaid(runId: string) {
         amount: run.netPay,
         description: expense.description,
         expenseId: expense.id,
+        businessId: payBusinessId,
       },
     });
     await postExpenseJournalEntry(

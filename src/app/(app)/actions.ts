@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { clearSessionCookie, requireSessionOrRedirect } from "@/lib/auth";
 import { canEditNavOrder } from "@/lib/rbac";
 import { db } from "@/lib/db";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 export async function logout() {
   await clearSessionCookie();
@@ -37,9 +38,10 @@ export async function updateNavOrder(order: string[]) {
     throw new Error("Invalid order.");
   }
 
+  const businessId = await requireCurrentBusinessId();
   await db.navSettings.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", order },
+    where: { id: businessId },
+    create: { id: businessId, businessId, order },
     update: { order },
   });
 

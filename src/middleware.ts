@@ -7,7 +7,7 @@ import type { NextRequest } from "next/server";
  * still reach the page by typing the URL. Remove an entry (and its matching
  * nav item in layout.tsx) to bring that module back.
  */
-const TEMPORARILY_DISABLED_PREFIXES = ["/whatsapp-orders", "/creative"];
+const TEMPORARILY_DISABLED_PREFIXES = ["/whatsapp-orders"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -19,5 +19,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/whatsapp-orders/:path*", "/creative/:path*"],
+  matcher: ["/whatsapp-orders/:path*"],
 };

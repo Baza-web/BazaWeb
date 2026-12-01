@@ -12,6 +12,7 @@ import { initiateDeletion } from "@/lib/deletion";
 import { round2 } from "@/lib/utils";
 import { generateBrokerStatementXlsx, brokerStatementEmailHtml } from "@/lib/brokerStatement";
 import { sendEmail } from "@/lib/email";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
   if (value === null) return undefined;
@@ -93,7 +94,7 @@ export async function createBroker(formData: FormData) {
     branchId,
   });
 
-  await db.broker.create({ data: { ...parsed, createdById: session.staffId } });
+  await db.broker.create({ data: { ...parsed, createdById: session.staffId, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/brokers");
 }
 
@@ -189,6 +190,7 @@ export async function createMemo(formData: FormData) {
     if (inv.quantity < line.quantity) throw new Error(`Not enough stock of ${inv.name} to issue on memo.`);
   }
 
+  const memoBusinessId = await requireCurrentBusinessId();
   await db.$transaction(async (tx) => {
     const memo = await tx.brokerMemo.create({
       data: {
@@ -198,11 +200,13 @@ export async function createMemo(formData: FormData) {
         expectedReturnAt: parsed.expectedReturnAt,
         notes: parsed.notes,
         createdById: session.staffId,
+        businessId: memoBusinessId,
         items: {
           create: parsed.items.map((line) => ({
             inventoryItemId: line.inventoryItemId,
             quantity: line.quantity,
             valueEach: line.valueEach,
+            businessId: memoBusinessId,
           })),
         },
       },
@@ -336,6 +340,7 @@ export async function requestMemoEdit(memoId: string, formData: FormData) {
       notesChange: parsed.notesChange,
       reason: parsed.reason,
       requestedById: session.staffId,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageSalesTargets, isCompanyWide } from "@/lib/rbac";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const schema = z
   .object({
@@ -40,7 +41,7 @@ export async function createSalesTarget(formData: FormData) {
     throw new Error("Forbidden");
   }
 
-  await db.salesTarget.create({ data: parsed });
+  await db.salesTarget.create({ data: { ...parsed, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/targets");
 }
 

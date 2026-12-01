@@ -56,6 +56,7 @@ async function main() {
       "Earlier demo data not found. Run `prisma/demo-data.ts` and `prisma/demo-data-brands-topup.ts` first.",
     );
   }
+  const businessId = admin.businessId;
 
   const brands = await db.brand.findMany({ orderBy: { name: "asc" } });
   const brandByName = (name: string) => brands.find((b) => b.name === name)!;
@@ -70,14 +71,14 @@ async function main() {
       data: {
         sku: "DEMO-RG002", name: "Peacock Gold Ring", category: "RING", metalType: "Gold", metalPurity: "22K",
         grossWeightG: 4.5, netWeightG: 4.2, costPrice: 38000, sellingPrice: 58000, quantity: 8, lowStockAt: 1, branchId: branch.id,
-        brandId: brandByName("Baza Boutique")?.id,
+        brandId: brandByName("Baza Boutique")?.id, businessId,
       },
     });
     const earrings2 = await tx.inventoryItem.create({
       data: {
         sku: "DEMO-ER002", name: "Pearl Drop Earrings", category: "EARRING", metalType: "Gold", metalPurity: "18K",
         gemstoneType: "Freshwater Pearl", costPrice: 22000, sellingPrice: 34000, quantity: 8, lowStockAt: 1, branchId: branch.id,
-        brandId: brandByName("Gem Boutique")?.id,
+        brandId: brandByName("Gem Boutique")?.id, businessId,
       },
     });
 
@@ -106,14 +107,14 @@ async function main() {
         data: {
           invoiceNumber, customerId: opts.customerId, branchId: branch!.id, staffId: opts.staffId, brandId: opts.brandId,
           subtotal: total, discount: 0, tax: 0, total, amountPaid: total, paymentStatus: "PAID",
-          paymentMethod: "CASH", createdAt: opts.createdAt,
-          items: { create: [{ inventoryItemId: opts.item.id, quantity: 1, priceEach: opts.item.sellingPrice }] },
+          paymentMethod: "CASH", createdAt: opts.createdAt, businessId,
+          items: { create: [{ inventoryItemId: opts.item.id, quantity: 1, priceEach: opts.item.sellingPrice, businessId }] },
         },
       });
       const updatedItem = await tx.inventoryItem.findUniqueOrThrow({ where: { id: opts.item.id } });
       if (updatedItem.quantity <= 0) await tx.inventoryItem.update({ where: { id: opts.item.id }, data: { status: "SOLD" } });
       await tx.ledgerEntry.create({
-        data: { branchId: branch!.id, type: "INCOME", amount: total, description: `Sale ${invoiceNumber}`, saleId: createdSale.id, date: opts.createdAt },
+        data: { branchId: branch!.id, type: "INCOME", amount: total, description: `Sale ${invoiceNumber}`, saleId: createdSale.id, date: opts.createdAt, businessId },
       });
     }
 
@@ -122,32 +123,32 @@ async function main() {
     const silverBrand = brandByName("Silver Boutique");
     const gemBrand = brandByName("Gem Boutique");
 
-    const champion1 = await tx.customer.create({ data: { name: "Lakmali Jayawardena", phone: "077 111 2222", email: "lakmali.demo@example.com", branchId: branch.id } });
+    const champion1 = await tx.customer.create({ data: { name: "Lakmali Jayawardena", phone: "077 111 2222", email: "lakmali.demo@example.com", branchId: branch.id, businessId } });
     await recordSale({ item: ring1, customerId: champion1.id, staffId: sales.id, createdAt: daysAgo(5), brandId: bazaBrand.id });
     await recordSale({ item: ring2, customerId: champion1.id, staffId: sales.id, createdAt: daysAgo(25), brandId: bazaBrand.id });
     await recordSale({ item: ring2, customerId: champion1.id, staffId: sales.id, createdAt: daysAgo(60), brandId: bazaBrand.id });
 
-    const champion2 = await tx.customer.create({ data: { name: "Nuwan Dissanayake", phone: "071 222 3333", branchId: branch.id } });
+    const champion2 = await tx.customer.create({ data: { name: "Nuwan Dissanayake", phone: "071 222 3333", branchId: branch.id, businessId } });
     await recordSale({ item: bracelet1, customerId: champion2.id, staffId: manager.id, createdAt: daysAgo(10), brandId: silverBrand.id });
     await recordSale({ item: ring2, customerId: champion2.id, staffId: manager.id, createdAt: daysAgo(40), brandId: silverBrand.id });
     await recordSale({ item: earrings2, customerId: champion2.id, staffId: manager.id, createdAt: daysAgo(80) });
 
-    const atRisk1 = await tx.customer.create({ data: { name: "Chamika Fernando", phone: "076 333 4444", branchId: branch.id } });
+    const atRisk1 = await tx.customer.create({ data: { name: "Chamika Fernando", phone: "076 333 4444", branchId: branch.id, businessId } });
     await recordSale({ item: ring2, customerId: atRisk1.id, staffId: sales.id, createdAt: daysAgo(120), brandId: gemBrand.id });
     await recordSale({ item: earrings2, customerId: atRisk1.id, staffId: sales.id, createdAt: daysAgo(200), brandId: gemBrand.id });
 
-    const atRisk2 = await tx.customer.create({ data: { name: "Ishara Weerasinghe", phone: "070 444 5555", branchId: branch.id } });
+    const atRisk2 = await tx.customer.create({ data: { name: "Ishara Weerasinghe", phone: "070 444 5555", branchId: branch.id, businessId } });
     await recordSale({ item: bangle1, customerId: atRisk2.id, staffId: sales.id, createdAt: daysAgo(150) });
     await recordSale({ item: earrings2, customerId: atRisk2.id, staffId: sales.id, createdAt: daysAgo(300) });
 
-    const lost1 = await tx.customer.create({ data: { name: "Mahesh Gunaratne", phone: "075 555 6666", branchId: branch.id } });
+    const lost1 = await tx.customer.create({ data: { name: "Mahesh Gunaratne", phone: "075 555 6666", branchId: branch.id, businessId } });
     await recordSale({ item: ring2, customerId: lost1.id, staffId: manager.id, createdAt: daysAgo(400) });
     await recordSale({ item: earrings2, customerId: lost1.id, staffId: manager.id, createdAt: daysAgo(450) });
 
-    const new1 = await tx.customer.create({ data: { name: "Sanduni Karunaratne", phone: "078 666 7777", branchId: branch.id } });
+    const new1 = await tx.customer.create({ data: { name: "Sanduni Karunaratne", phone: "078 666 7777", branchId: branch.id, businessId } });
     await recordSale({ item: earrings2, customerId: new1.id, staffId: sales.id, createdAt: daysAgo(10), brandId: bazaBrand.id });
 
-    const new2 = await tx.customer.create({ data: { name: "Dulanga Silva", phone: "072 777 8888", branchId: branch.id } });
+    const new2 = await tx.customer.create({ data: { name: "Dulanga Silva", phone: "072 777 8888", branchId: branch.id, businessId } });
     await recordSale({ item: ring1, customerId: new2.id, staffId: sales.id, createdAt: daysAgo(30), brandId: bazaBrand.id });
 
     console.log("  7 demo customers + 14 sales created (2 Champions, 2 At-risk, 1 Lost, 2 New — populates Reports > Deep insights)");
@@ -162,7 +163,7 @@ async function main() {
           groupId: creativeGroup.id, brandId: brand.id, platform: "INSTAGRAM", title: `${name} — season highlight`,
           caption: `Discover what makes ${name} special.`, status: statuses[i],
           scheduledAt: statuses[i] === "IDEA" ? undefined : daysFromNow(i + 1),
-          assignedToId: creative.id, createdById: creative.id,
+          assignedToId: creative.id, createdById: creative.id, businessId,
         },
       });
     }
@@ -171,7 +172,7 @@ async function main() {
       data: {
         groupId: creativeGroup.id, brandId: gemBrand.id, platform: "INSTAGRAM", title: "Gem Boutique — loose stones spotlight",
         caption: "Certified Ceylon gemstones, ethically sourced.", status: "DRAFTING",
-        assignedToId: creative.id, createdById: creative.id,
+        assignedToId: creative.id, createdById: creative.id, businessId,
       },
     });
     console.log("  5 more content calendar posts created — every one of the 7 brands now has at least one");
@@ -181,11 +182,11 @@ async function main() {
       data: {
         title: "Shoot product photos for the Maison Dor launch", type: "SPECIAL", status: "IN_PROGRESS",
         priority: "HIGH", dueDate: daysFromNow(5), branchId: branch.id, assignedToId: creative.id, assignedById: manager.id,
-        groupId: creativeGroup.id,
+        groupId: creativeGroup.id, businessId,
       },
     });
-    await tx.groupMessage.create({ data: { groupId: creativeGroup.id, senderId: manager.id, body: "Can we get the Maison Dor shoot done by Friday?" } });
-    await tx.groupMessage.create({ data: { groupId: creativeGroup.id, senderId: creative.id, body: "On it — booking the studio tomorrow morning." } });
+    await tx.groupMessage.create({ data: { groupId: creativeGroup.id, senderId: manager.id, body: "Can we get the Maison Dor shoot done by Friday?", businessId } });
+    await tx.groupMessage.create({ data: { groupId: creativeGroup.id, senderId: creative.id, body: "On it — booking the studio tomorrow morning.", businessId } });
     console.log("  1 Creative team task + 2 group chat messages created");
 
     // --- Real Payroll runs -----------------------------------------------
@@ -197,7 +198,7 @@ async function main() {
       data: {
         staffId: creative.id, branchId: branch.id, periodStart: lastMonthStart, periodEnd: lastMonthEnd,
         baseSalary: creative.baseSalary ?? 55000, daysPresent: 22, leaveDaysTaken: 0,
-        netPay: round2(creative.baseSalary ?? 55000), createdById: admin.id,
+        netPay: round2(creative.baseSalary ?? 55000), createdById: admin.id, businessId,
       },
     });
 
@@ -206,17 +207,17 @@ async function main() {
       data: {
         branchId: branch.id, category: "Payroll",
         description: `Payroll — ${sales.name} (${lastMonthStart.toISOString().slice(0, 10)} to ${lastMonthEnd.toISOString().slice(0, 10)})`,
-        amount: netPay, date: daysAgo(3), createdById: admin.id,
+        amount: netPay, date: daysAgo(3), createdById: admin.id, businessId,
       },
     });
     await tx.ledgerEntry.create({
-      data: { branchId: branch.id, type: "EXPENSE", amount: netPay, description: expense.description, expenseId: expense.id, date: daysAgo(3) },
+      data: { branchId: branch.id, type: "EXPENSE", amount: netPay, description: expense.description, expenseId: expense.id, date: daysAgo(3), businessId },
     });
     await tx.payrollRun.create({
       data: {
         staffId: sales.id, branchId: branch.id, periodStart: lastMonthStart, periodEnd: lastMonthEnd,
         baseSalary: sales.baseSalary ?? 45000, daysPresent: 21, leaveDaysTaken: 1, adjustment: -1500,
-        adjustmentNote: "Half-day deduction", netPay, status: "PAID", paidAt: daysAgo(3), expenseId: expense.id, createdById: admin.id,
+        adjustmentNote: "Half-day deduction", netPay, status: "PAID", paidAt: daysAgo(3), expenseId: expense.id, createdById: admin.id, businessId,
       },
     });
     console.log("  2 Payroll runs created (1 draft, 1 paid with a matching expense/ledger entry)");

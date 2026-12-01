@@ -7,6 +7,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageRepairs, canEditDeleteRepairs, isCompanyWide } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const numOrUndef = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
@@ -77,7 +78,7 @@ export async function createRepairOrder(formData: FormData): Promise<{ error: st
   const photos = await saveUploadedImages(files, "repairs");
 
   const order = await db.repairOrder.create({
-    data: { ...parsed, photos, createdById: session.staffId },
+    data: { ...parsed, photos, createdById: session.staffId, businessId: await requireCurrentBusinessId() },
     include: { customer: true },
   });
 

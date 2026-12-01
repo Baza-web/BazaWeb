@@ -7,6 +7,7 @@ import { canAccessCreativeHub } from "@/lib/rbac";
 import { cloneVoice, textToSpeech, deleteVoice, DEFAULT_VOICE_SETTINGS, type VoiceSettings } from "@/lib/elevenlabs";
 import { detectFileKind, saveUploadedFile, readUploadedFile } from "@/lib/uploads";
 import { extractYoutubeAudio } from "@/lib/youtubeAudio";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const MAX_SCRIPT_CHARS = 5000;
 
@@ -83,6 +84,7 @@ export async function cloneVoiceAction(formData: FormData): Promise<{ error?: st
       elevenLabsVoiceId: result.voiceId,
       consentNote: `${session.role} ${session.staffId} confirmed the speaker's consent on ${new Date().toISOString()}`,
       createdById: session.staffId,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 
@@ -132,7 +134,7 @@ export async function generateSpeechAction(
   if (!audioUrl) return { error: "Generated audio but couldn't save it — try again." };
 
   const generation = await db.voiceGeneration.create({
-    data: { voiceProfileId, text, audioUrl, createdById: session.staffId },
+    data: { voiceProfileId, text, audioUrl, createdById: session.staffId, businessId: await requireCurrentBusinessId() },
   });
 
   revalidatePath("/creative/voice-studio");

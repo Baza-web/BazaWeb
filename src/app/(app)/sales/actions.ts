@@ -16,6 +16,7 @@ import { initiateDeletion } from "@/lib/deletion";
 import { initiateEdit } from "@/lib/editRequests";
 import { postSaleJournalEntry } from "@/lib/ledger";
 import { earnRewardsForSale } from "@/lib/rewards";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const EXT_TO_MEDIA_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -276,6 +277,7 @@ export async function createSale(formData: FormData) {
   const total = round2(Math.max(subtotal - discount + tax, 0));
   const paymentStatus = amountPaid >= total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
 
+  const saleBusinessId = await requireCurrentBusinessId();
   const sale = await db.$transaction(async (tx) => {
     const created = await tx.sale.create({
       data: {
@@ -292,11 +294,13 @@ export async function createSale(formData: FormData) {
         paymentStatus,
         paymentMethod: parsed.paymentMethod,
         notes: parsed.notes,
+        businessId: saleBusinessId,
         items: {
           create: parsed.items.map((line) => ({
             inventoryItemId: line.inventoryItemId,
             quantity: line.quantity,
             priceEach: line.priceEach,
+            businessId: saleBusinessId,
           })),
         },
       },
@@ -348,6 +352,7 @@ export async function createSale(formData: FormData) {
         amount: total,
         description: `Sale ${created.invoiceNumber}`,
         saleId: created.id,
+        businessId: saleBusinessId,
       },
     });
 

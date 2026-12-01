@@ -26,6 +26,8 @@ export type SessionPayload = {
   /** Primary + additionalRoles, deduped. Permission checks should use this (the union), not `role` alone. */
   roles: Role[];
   branchId: string | null;
+  /** Which tenant this staff member belongs to — set once at login, never changes. */
+  businessId: string;
 };
 
 function effectiveRoles(staff: { role: Role; additionalRoles: Role[] }): Role[] {
@@ -70,6 +72,8 @@ export async function getSession(): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey());
     const role = payload.role as Role;
+    const businessId = payload.businessId as string | undefined;
+    if (!businessId) return null;
     return {
       staffId: payload.staffId as string,
       name: payload.name as string,
@@ -77,6 +81,7 @@ export async function getSession(): Promise<SessionPayload | null> {
       role,
       roles: (payload.roles as Role[] | undefined) ?? [role],
       branchId: (payload.branchId as string | null) ?? null,
+      businessId,
     };
   } catch {
     return null;
@@ -89,7 +94,10 @@ export async function requireSession(): Promise<SessionPayload> {
   if (!session) {
     throw new Error("UNAUTHENTICATED");
   }
-  // Guard against a stale session referencing a deactivated/deleted account.
+  // Guard against a stale session referencing a deactivated/deleted account. The Prisma
+  // extension in db.ts reads the businessId straight from this same session cookie (see
+  // src/lib/tenantContext.ts), so this lookup — and everything after it — is already
+  // scoped to the business the JWT claims, with no separate "set it first" step needed.
   const staff = await db.staff.findUnique({ where: { id: session.staffId } });
   if (!staff || !staff.active) {
     throw new Error("UNAUTHENTICATED");

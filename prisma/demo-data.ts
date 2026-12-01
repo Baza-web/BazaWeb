@@ -62,33 +62,34 @@ async function main() {
   }
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  const businessId = owner.businessId;
 
   console.log(`Adding demo data to "${branch.name}"...`);
 
   // --- Staff ------------------------------------------------------------
   const admin = await db.staff.create({
-    data: { name: "Nadeesha Perera", email: "admin.demo@example.com", passwordHash, role: "ADMIN", branchId: branch.id },
+    data: { businessId, name: "Nadeesha Perera", email: "admin.demo@example.com", passwordHash, role: "ADMIN", branchId: branch.id },
   });
   const manager = await db.staff.create({
-    data: { name: "Kasun Fernando", email: "manager.demo@example.com", passwordHash, role: "MANAGER", branchId: branch.id },
+    data: { businessId, name: "Kasun Fernando", email: "manager.demo@example.com", passwordHash, role: "MANAGER", branchId: branch.id },
   });
   const sales = await db.staff.create({
-    data: { name: "Dilani Silva", email: "sales.demo@example.com", passwordHash, role: "SALES", branchId: branch.id },
+    data: { businessId, name: "Dilani Silva", email: "sales.demo@example.com", passwordHash, role: "SALES", branchId: branch.id },
   });
   const accountant = await db.staff.create({
-    data: { name: "Ruwan Jayawardena", email: "accountant.demo@example.com", passwordHash, role: "ACCOUNTANT", branchId: branch.id },
+    data: { businessId, name: "Ruwan Jayawardena", email: "accountant.demo@example.com", passwordHash, role: "ACCOUNTANT", branchId: branch.id },
   });
   const craftsman = await db.staff.create({
-    data: { name: "Sunil Rathnayake", email: "craftsman.demo@example.com", passwordHash, role: "CRAFTSMAN", branchId: branch.id },
+    data: { businessId, name: "Sunil Rathnayake", email: "craftsman.demo@example.com", passwordHash, role: "CRAFTSMAN", branchId: branch.id },
   });
   const creative = await db.staff.create({
     data: {
-      name: "Tharindu Jayasuriya", email: "creative.demo@example.com", passwordHash, role: "CREATIVE", branchId: branch.id,
+      businessId,     name: "Tharindu Jayasuriya", email: "creative.demo@example.com", passwordHash, role: "CREATIVE", branchId: branch.id,
       baseSalary: 55000, bankName: "Commercial Bank", bankAccountNumber: "8012345678", bankBranch: "Colombo 03",
     },
   });
-  await db.staff.update({ where: { id: sales.id }, data: { baseSalary: 45000, bankName: "Sampath Bank", bankAccountNumber: "0045671234", bankBranch: "Nugegoda" } });
-  await db.staff.update({ where: { id: craftsman.id }, data: { baseSalary: 40000, bankName: "BOC", bankAccountNumber: "0078452233", bankBranch: "Pettah" } });
+  await db.staff.update({ where: { id: sales.id }, data: { businessId, baseSalary: 45000, bankName: "Sampath Bank", bankAccountNumber: "0045671234", bankBranch: "Nugegoda" } });
+  await db.staff.update({ where: { id: craftsman.id }, data: { businessId, baseSalary: 40000, bankName: "BOC", bankAccountNumber: "0078452233", bankBranch: "Pettah" } });
   console.log(`  6 demo staff created (password for all: ${DEMO_PASSWORD})`);
 
   // --- Brands + staff assignments (some staff work for 2 brands) ---------
@@ -98,16 +99,16 @@ async function main() {
   const silverBrand = brandByName("Silver Boutique");
   const gemBrand = brandByName("Gem Boutique");
   if (bazaBrand) {
-    await db.staff.update({ where: { id: admin.id }, data: { brands: { connect: [{ id: bazaBrand.id }] } } });
-    await db.staff.update({ where: { id: sales.id }, data: { brands: { connect: [{ id: bazaBrand.id }] } } });
-    await db.staff.update({ where: { id: accountant.id }, data: { brands: { connect: [{ id: bazaBrand.id }] } } });
-    await db.staff.update({ where: { id: craftsman.id }, data: { brands: { connect: [{ id: bazaBrand.id }] } } });
+    await db.staff.update({ where: { id: admin.id }, data: { businessId, brands: { connect: [{ id: bazaBrand.id }] } } });
+    await db.staff.update({ where: { id: sales.id }, data: { businessId, brands: { connect: [{ id: bazaBrand.id }] } } });
+    await db.staff.update({ where: { id: accountant.id }, data: { businessId, brands: { connect: [{ id: bazaBrand.id }] } } });
+    await db.staff.update({ where: { id: craftsman.id }, data: { businessId, brands: { connect: [{ id: bazaBrand.id }] } } });
     if (silverBrand) {
       // Manager works across two brands — demonstrates the multi-brand staff case.
-      await db.staff.update({ where: { id: manager.id }, data: { brands: { connect: [{ id: bazaBrand.id }, { id: silverBrand.id }] } } });
+      await db.staff.update({ where: { id: manager.id }, data: { businessId, brands: { connect: [{ id: bazaBrand.id }, { id: silverBrand.id }] } } });
     }
     if (gemBrand) {
-      await db.staff.update({ where: { id: creative.id }, data: { brands: { connect: [{ id: bazaBrand.id }, { id: gemBrand.id }] } } });
+      await db.staff.update({ where: { id: creative.id }, data: { businessId, brands: { connect: [{ id: bazaBrand.id }, { id: gemBrand.id }] } } });
     }
     console.log("  Demo staff assigned to brands (Manager and Creative each work across 2 brands)");
   }
@@ -116,7 +117,7 @@ async function main() {
   const [cust1, cust2, cust3, cust4, cust5] = await Promise.all([
     db.customer.create({
       data: {
-        name: "Anusha Wickramasinghe",
+        businessId,       name: "Anusha Wickramasinghe",
         phone: "077 123 4567",
         email: "anusha.demo@example.com",
         address: "14 Temple Road, Colombo 06",
@@ -126,7 +127,7 @@ async function main() {
     }),
     db.customer.create({
       data: {
-        name: "Priyantha Gunasekara",
+        businessId,       name: "Priyantha Gunasekara",
         phone: "071 234 5678",
         address: "88 Galle Road, Mount Lavinia",
         anniversary: daysFromNow(9),
@@ -134,18 +135,18 @@ async function main() {
       },
     }),
     db.customer.create({
-      data: { name: "Chamari Rajapaksha", phone: "076 345 6789", branchId: branch.id },
+      data: { businessId, name: "Chamari Rajapaksha", phone: "076 345 6789", branchId: branch.id },
     }),
     db.customer.create({
-      data: { name: "Harsha Bandara", phone: "070 456 7890", address: "22 Kandy Road, Kadawatha", branchId: branch.id },
+      data: { businessId, name: "Harsha Bandara", phone: "070 456 7890", address: "22 Kandy Road, Kadawatha", branchId: branch.id },
     }),
     db.customer.create({
-      data: { name: "Nilushi De Silva", phone: "075 567 8901", email: "nilushi.demo@example.com", branchId: branch.id },
+      data: { businessId, name: "Nilushi De Silva", phone: "075 567 8901", email: "nilushi.demo@example.com", branchId: branch.id },
     }),
   ]);
   await db.customerNote.create({
     data: {
-      customerId: cust1.id,
+      businessId,     customerId: cust1.id,
       staffId: sales.id,
       body: "Interested in a matching ring for her anniversary set — follow up with new arrivals.",
       followUpAt: daysFromNow(14),
@@ -156,7 +157,7 @@ async function main() {
   // --- Inventory ------------------------------------------------------
   const ring = await db.inventoryItem.create({
     data: {
-      sku: "DEMO-RG001", name: "Kandyan Lotus Ring", category: "RING",
+      businessId,     sku: "DEMO-RG001", name: "Kandyan Lotus Ring", category: "RING",
       metalType: "Gold", metalPurity: "22K", grossWeightG: 5.2, netWeightG: 4.9,
       costPrice: 45000, sellingPrice: 68000, quantity: 3, lowStockAt: 1, branchId: branch.id,
       brandId: bazaBrand?.id,
@@ -164,7 +165,7 @@ async function main() {
   });
   const necklace = await db.inventoryItem.create({
     data: {
-      sku: "DEMO-NK001", name: "Nagapadam Temple Necklace", category: "NECKLACE",
+      businessId,     sku: "DEMO-NK001", name: "Nagapadam Temple Necklace", category: "NECKLACE",
       metalType: "Gold", metalPurity: "22K", grossWeightG: 42, netWeightG: 40,
       costPrice: 120000, sellingPrice: 175000, quantity: 1, lowStockAt: 1, branchId: branch.id,
       notes: "One-of-a-kind piece — handcrafted traditional temple jewellery design.",
@@ -173,7 +174,7 @@ async function main() {
   });
   const earrings = await db.inventoryItem.create({
     data: {
-      sku: "DEMO-ER001", name: "Solitaire Diamond Drop Earrings", category: "EARRING",
+      businessId,     sku: "DEMO-ER001", name: "Solitaire Diamond Drop Earrings", category: "EARRING",
       metalType: "White Gold", metalPurity: "18K", gemstoneType: "Diamond", caratWeight: 0.5,
       clarity: "VS1", cut: "Round Brilliant", certification: "GIA",
       costPrice: 85000, sellingPrice: 125000, quantity: 2, lowStockAt: 1, branchId: branch.id,
@@ -182,7 +183,7 @@ async function main() {
   });
   const bangle = await db.inventoryItem.create({
     data: {
-      sku: "DEMO-BG001", name: "Classic Gold Bangle Set", category: "BANGLE",
+      businessId,     sku: "DEMO-BG001", name: "Classic Gold Bangle Set", category: "BANGLE",
       metalType: "Gold", metalPurity: "22K", grossWeightG: 28,
       costPrice: 30000, sellingPrice: 42000, quantity: 1, lowStockAt: 2, branchId: branch.id,
       brandId: silverBrand?.id,
@@ -190,7 +191,7 @@ async function main() {
   });
   const bracelet = await db.inventoryItem.create({
     data: {
-      sku: "DEMO-BR001", name: "Tennis Bracelet", category: "BRACELET",
+      businessId,     sku: "DEMO-BR001", name: "Tennis Bracelet", category: "BRACELET",
       metalType: "White Gold", metalPurity: "18K", gemstoneType: "Cubic Zirconia",
       costPrice: 65000, sellingPrice: 95000, quantity: 2, lowStockAt: 1, branchId: branch.id,
       brandId: silverBrand?.id,
@@ -198,7 +199,7 @@ async function main() {
   });
   const pendant = await db.inventoryItem.create({
     data: {
-      sku: "DEMO-PD001", name: "Ceylon Blue Sapphire Pendant", category: "PENDANT",
+      businessId,     sku: "DEMO-PD001", name: "Ceylon Blue Sapphire Pendant", category: "PENDANT",
       metalType: "Gold", metalPurity: "18K", gemstoneType: "Blue Sapphire", caratWeight: 2.1,
       clarity: "Eye Clean", certification: "GIA",
       costPrice: 95000, sellingPrice: 140000, quantity: 1, lowStockAt: 1, branchId: branch.id,
@@ -207,7 +208,7 @@ async function main() {
   });
   const looseStone = await db.inventoryItem.create({
     data: {
-      sku: "DEMO-LS001", name: "Loose Ceylon Blue Sapphire 3.4ct", category: "LOOSE_STONE",
+      businessId,     sku: "DEMO-LS001", name: "Loose Ceylon Blue Sapphire 3.4ct", category: "LOOSE_STONE",
       gemstoneType: "Ceylon Blue Sapphire", caratWeight: 3.4, clarity: "VVS", cut: "Oval",
       certification: "GIA Certified", costPrice: 60000, sellingPrice: 90000, quantity: 1, lowStockAt: 1,
       branchId: branch.id, brandId: gemBrand?.id,
@@ -231,18 +232,18 @@ async function main() {
     await db.$transaction(async (tx) => {
       const createdSale = await tx.sale.create({
         data: {
-          invoiceNumber, customerId: opts.customerId, branchId: branch!.id, staffId: opts.staffId, brandId: opts.brandId,
+          businessId,         invoiceNumber, customerId: opts.customerId, branchId: branch!.id, staffId: opts.staffId, brandId: opts.brandId,
           subtotal, discount, tax: 0, total, amountPaid, paymentStatus,
           paymentMethod: opts.paymentMethod, createdAt: opts.createdAt,
-          items: { create: [{ inventoryItemId: opts.item.id, quantity: opts.qty, priceEach: opts.priceEach }] },
+          items: { create: [{ inventoryItemId: opts.item.id, quantity: opts.qty, priceEach: opts.priceEach, businessId }] },
         },
       });
       const updated = await tx.inventoryItem.update({
-        where: { id: opts.item.id }, data: { quantity: { decrement: opts.qty } },
+        where: { id: opts.item.id }, data: { businessId, quantity: { decrement: opts.qty } },
       });
-      if (updated.quantity <= 0) await tx.inventoryItem.update({ where: { id: opts.item.id }, data: { status: "SOLD" } });
+      if (updated.quantity <= 0) await tx.inventoryItem.update({ where: { id: opts.item.id }, data: { businessId, status: "SOLD" } });
       await tx.ledgerEntry.create({
-        data: { branchId: branch!.id, type: "INCOME", amount: total, description: `Sale ${invoiceNumber}`, saleId: createdSale.id, date: opts.createdAt },
+        data: { businessId, branchId: branch!.id, type: "INCOME", amount: total, description: `Sale ${invoiceNumber}`, saleId: createdSale.id, date: opts.createdAt },
       });
     });
   }
@@ -257,10 +258,10 @@ async function main() {
   async function recordExpense(category: string, description: string, amount: number, date: Date, brandId?: string) {
     await db.$transaction(async (tx) => {
       const expense = await tx.expense.create({
-        data: { branchId: branch!.id, category, description, amount, date, createdById: accountant.id, createdAt: date, brandId },
+        data: { businessId, branchId: branch!.id, category, description, amount, date, createdById: accountant.id, createdAt: date, brandId },
       });
       await tx.ledgerEntry.create({
-        data: { branchId: branch!.id, type: "EXPENSE", amount, description: `${category}: ${description}`, date, expenseId: expense.id },
+        data: { businessId, branchId: branch!.id, type: "EXPENSE", amount, description: `${category}: ${description}`, date, expenseId: expense.id },
       });
     });
   }
@@ -272,54 +273,54 @@ async function main() {
   // --- Accounting budgets --------------------------------------------
   await db.budget.createMany({
     data: [
-      { branchId: branch.id, category: "Rent", monthlyLimit: 90000 },
-      { branchId: branch.id, category: "Utilities", monthlyLimit: 15000 },
-      { branchId: branch.id, category: "Marketing", monthlyLimit: 20000 },
+      { branchId: branch.id, category: "Rent", monthlyLimit: 90000, businessId },
+      { branchId: branch.id, category: "Utilities", monthlyLimit: 15000, businessId },
+      { branchId: branch.id, category: "Marketing", monthlyLimit: 20000, businessId },
     ],
   });
   console.log("  3 demo budgets created (Rent, Utilities, Marketing)");
 
   // --- Suppliers & Purchase Orders ---------------------------------------
   const supplier1 = await db.supplier.create({
-    data: { name: "Ceylon Gold Traders", contactName: "Mr. Wijesinghe", phone: "011 234 5678", address: "Sea Street, Colombo 11" },
+    data: { businessId, name: "Ceylon Gold Traders", contactName: "Mr. Wijesinghe", phone: "011 234 5678", address: "Sea Street, Colombo 11" },
   });
   const supplier2 = await db.supplier.create({
-    data: { name: "Lanka Gem Importers", contactName: "Mrs. Abeysekara", phone: "011 876 5432" },
+    data: { businessId, name: "Lanka Gem Importers", contactName: "Mrs. Abeysekara", phone: "011 876 5432" },
   });
 
   const po1 = await db.purchaseOrder.create({
     data: {
-      orderNumber: docNumber("PO"), supplierId: supplier1.id, branchId: branch.id, status: "RECEIVED",
+      businessId,     orderNumber: docNumber("PO"), supplierId: supplier1.id, branchId: branch.id, status: "RECEIVED",
       totalAmount: 480000, createdById: accountant.id, orderDate: daysAgo(12),
-      items: { create: [{ description: "22K Gold Casting Wire (10g bars)", quantity: 10, unitCost: 48000 }] },
+      items: { create: [{ description: "22K Gold Casting Wire (10g bars)", quantity: 10, unitCost: 48000, businessId }] },
     },
   });
   await db.$transaction(async (tx) => {
     const expense = await tx.expense.create({
-      data: { branchId: branch!.id, category: "Purchase order", description: `Payment for ${po1.orderNumber} — ${supplier1.name}`, amount: 300000, createdById: accountant.id, purchaseOrderId: po1.id, date: daysAgo(11), createdAt: daysAgo(11) },
+      data: { businessId, branchId: branch!.id, category: "Purchase order", description: `Payment for ${po1.orderNumber} — ${supplier1.name}`, amount: 300000, createdById: accountant.id, purchaseOrderId: po1.id, date: daysAgo(11), createdAt: daysAgo(11) },
     });
     await tx.ledgerEntry.create({
-      data: { branchId: branch!.id, type: "EXPENSE", amount: 300000, description: `${po1.orderNumber}: payment to ${supplier1.name}`, date: daysAgo(11), expenseId: expense.id },
+      data: { businessId, branchId: branch!.id, type: "EXPENSE", amount: 300000, description: `${po1.orderNumber}: payment to ${supplier1.name}`, date: daysAgo(11), expenseId: expense.id },
     });
-    await tx.purchaseOrder.update({ where: { id: po1.id }, data: { amountPaid: 300000 } });
+    await tx.purchaseOrder.update({ where: { id: po1.id }, data: { businessId, amountPaid: 300000 } });
   });
 
   await db.purchaseOrder.create({
     data: {
-      orderNumber: docNumber("PO"), supplierId: supplier2.id, branchId: branch.id, status: "ORDERED",
+      businessId,     orderNumber: docNumber("PO"), supplierId: supplier2.id, branchId: branch.id, status: "ORDERED",
       expectedDate: daysFromNow(7), totalAmount: 175000, createdById: accountant.id, orderDate: daysAgo(2),
-      items: { create: [{ description: "Natural Blue Sapphire parcel (5 stones)", quantity: 5, unitCost: 35000 }] },
+      items: { create: [{ description: "Natural Blue Sapphire parcel (5 stones)", quantity: 5, unitCost: 35000, businessId }] },
     },
   });
   console.log("  2 suppliers + 2 purchase orders created (one RECEIVED with a payment, one still ORDERED to try the workflow on)");
 
   // --- Staff Group --------------------------------------------------------
   const group = await db.staffGroup.create({
-    data: { name: "Showroom Team", branchId: branch.id, members: { connect: [{ id: sales.id }, { id: manager.id }] } },
+    data: { businessId, name: "Showroom Team", branchId: branch.id, members: { connect: [{ id: sales.id }, { id: manager.id }] } },
   });
   const creativeGroup = await db.staffGroup.create({
     data: {
-      name: "Creative Team", branchId: branch.id, isCreativeTeam: true,
+      businessId,     name: "Creative Team", branchId: branch.id, isCreativeTeam: true,
       members: { connect: [{ id: creative.id }, { id: manager.id }] },
     },
   });
@@ -329,28 +330,28 @@ async function main() {
   if (bazaBrand) {
     await db.socialPost.create({
       data: {
-        groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "New arrivals teaser",
+        businessId,       groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "New arrivals teaser",
         caption: "✨ New arrivals landing this week at Baza Boutique — stay tuned!", status: "IDEA",
         assignedToId: creative.id, createdById: creative.id,
       },
     });
     await db.socialPost.create({
       data: {
-        groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Lotus ring close-up reel",
+        businessId,       groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Lotus ring close-up reel",
         caption: "The Kandyan Lotus Ring, up close. #BazaBoutique #CeylonGold", status: "DRAFTING",
         scheduledAt: daysFromNow(2), assignedToId: creative.id, createdById: creative.id,
       },
     });
     await db.socialPost.create({
       data: {
-        groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Festive season promo",
+        businessId,       groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Festive season promo",
         caption: "Light up the season with Baza Boutique gold. Visit us in-store today.", status: "READY",
         scheduledAt: daysFromNow(4), assignedToId: creative.id, createdById: manager.id,
       },
     });
     await db.socialPost.create({
       data: {
-        groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Weekend showroom hours",
+        businessId,       groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Weekend showroom hours",
         caption: "We're open this weekend 10am–7pm. Come say hello!", status: "SCHEDULED",
         scheduledAt: daysFromNow(1), assignedToId: creative.id, createdById: creative.id,
         autoPublish: true, approvedById: admin.id, approvedAt: daysAgo(0),
@@ -358,7 +359,7 @@ async function main() {
     });
     await db.socialPost.create({
       data: {
-        groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Throwback: Temple necklace",
+        businessId,       groupId: creativeGroup.id, brandId: bazaBrand.id, platform: "INSTAGRAM", title: "Throwback: Temple necklace",
         caption: "One of our finest handcrafted pieces — sold, but the craftsmanship lives on. 💛", status: "POSTED",
         scheduledAt: daysAgo(5), postedAt: daysAgo(5), assignedToId: creative.id, createdById: creative.id,
       },
@@ -366,7 +367,7 @@ async function main() {
     if (silverBrand) {
       await db.socialPost.create({
         data: {
-          groupId: creativeGroup.id, brandId: silverBrand.id, platform: "FACEBOOK", title: "Silver Boutique launch post",
+          businessId,         groupId: creativeGroup.id, brandId: silverBrand.id, platform: "FACEBOOK", title: "Silver Boutique launch post",
           caption: "Introducing Silver Boutique — timeless silver jewellery for every day.", status: "SCHEDULED",
           scheduledAt: daysFromNow(3), assignedToId: creative.id, createdById: creative.id,
           autoPublish: true,
@@ -378,46 +379,46 @@ async function main() {
 
   // --- Tasks ----------------------------------------------------------
   const t1 = await db.task.create({
-    data: { title: "Polish display counter", type: "DAILY", status: "PENDING", branchId: branch.id, assignedToId: sales.id, assignedById: manager.id },
+    data: { businessId, title: "Polish display counter", type: "DAILY", status: "PENDING", branchId: branch.id, assignedToId: sales.id, assignedById: manager.id },
   });
   await db.task.create({
-    data: { title: "Restock gift boxes & pouches", type: "DAILY", status: "DONE", branchId: branch.id, assignedToId: sales.id, assignedById: manager.id, completedAt: daysAgo(1) },
+    data: { businessId, title: "Restock gift boxes & pouches", type: "DAILY", status: "DONE", branchId: branch.id, assignedToId: sales.id, assignedById: manager.id, completedAt: daysAgo(1) },
   });
   await db.task.create({
-    data: { title: "Repair intake follow-up call", type: "SPECIAL", status: "IN_PROGRESS", priority: "HIGH", dueDate: daysFromNow(2), branchId: branch.id, assignedToId: manager.id, assignedById: admin.id },
+    data: { businessId, title: "Repair intake follow-up call", type: "SPECIAL", status: "IN_PROGRESS", priority: "HIGH", dueDate: daysFromNow(2), branchId: branch.id, assignedToId: manager.id, assignedById: admin.id },
   });
   await db.task.create({
-    data: { title: "Prepare month-end accounts", type: "SPECIAL", status: "PENDING", priority: "URGENT", dueDate: daysFromNow(3), branchId: branch.id, assignedToId: accountant.id, assignedById: admin.id },
+    data: { businessId, title: "Prepare month-end accounts", type: "SPECIAL", status: "PENDING", priority: "URGENT", dueDate: daysFromNow(3), branchId: branch.id, assignedToId: accountant.id, assignedById: admin.id },
   });
   await db.task.create({
-    data: { title: "Clean & oil workshop tools", type: "DAILY", status: "PENDING", branchId: branch.id, assignedToId: craftsman.id, assignedById: manager.id },
+    data: { businessId, title: "Clean & oil workshop tools", type: "DAILY", status: "PENDING", branchId: branch.id, assignedToId: craftsman.id, assignedById: manager.id },
   });
   await db.task.create({
-    data: { title: "Train new hire on the POS system", type: "SPECIAL", status: "PENDING", priority: "NORMAL", dueDate: daysFromNow(5), branchId: branch.id, assignedToId: manager.id, assignedById: admin.id, groupId: group.id },
+    data: { businessId, title: "Train new hire on the POS system", type: "SPECIAL", status: "PENDING", priority: "NORMAL", dueDate: daysFromNow(5), branchId: branch.id, assignedToId: manager.id, assignedById: admin.id, groupId: group.id },
   });
   await db.taskComment.create({
-    data: { taskId: t1.id, staffId: manager.id, body: "Please do this before the weekend rush — thanks!" },
+    data: { businessId, taskId: t1.id, staffId: manager.id, body: "Please do this before the weekend rush — thanks!" },
   });
   console.log("  6 demo tasks created (all statuses/priorities) + 1 comment");
 
   // --- Messages & Notifications -------------------------------------------
-  await db.message.create({ data: { senderId: manager.id, recipientId: sales.id, body: "Please restock the gift boxes before Friday." } });
-  await db.message.create({ data: { senderId: sales.id, recipientId: manager.id, body: "Done! Restocked this morning." } });
+  await db.message.create({ data: { businessId, senderId: manager.id, recipientId: sales.id, body: "Please restock the gift boxes before Friday." } });
+  await db.message.create({ data: { businessId, senderId: sales.id, recipientId: manager.id, body: "Done! Restocked this morning." } });
   await db.notification.createMany({
     data: [
-      { staffId: owner.id, type: "LOW_STOCK", title: "Low stock alert", body: `${bangle.name} (${bangle.sku}) is down to 1 unit.`, link: `/inventory/${bangle.id}` },
-      { staffId: owner.id, type: "SALE_CREATED", title: "New sale recorded", body: `${sales.name} recorded a sale for Kandyan Lotus Ring.`, link: "/sales" },
-      { staffId: owner.id, type: "SYSTEM", title: "New broker memo issued", body: "A demo broker memo was issued — see Brokers & Memos.", link: "/brokers" },
+      { businessId, staffId: owner.id, type: "LOW_STOCK", title: "Low stock alert", body: `${bangle.name} (${bangle.sku}) is down to 1 unit.`, link: `/inventory/${bangle.id}` },
+      { businessId, staffId: owner.id, type: "SALE_CREATED", title: "New sale recorded", body: `${sales.name} recorded a sale for Kandyan Lotus Ring.`, link: "/sales" },
+      { businessId, staffId: owner.id, type: "SYSTEM", title: "New broker memo issued", body: "A demo broker memo was issued — see Brokers & Memos.", link: "/brokers" },
     ],
   });
   console.log("  2 demo messages + 3 notifications created for the Owner inbox");
 
   // --- Leave requests -------------------------------------------------
   await db.leaveRequest.create({
-    data: { staffId: sales.id, type: "VACATION", startDate: daysFromNow(10), endDate: daysFromNow(13), reason: "Family trip to Kandy.", status: "PENDING" },
+    data: { businessId, staffId: sales.id, type: "VACATION", startDate: daysFromNow(10), endDate: daysFromNow(13), reason: "Family trip to Kandy.", status: "PENDING" },
   });
   await db.leaveRequest.create({
-    data: { staffId: craftsman.id, type: "SICK", startDate: daysAgo(5), endDate: daysAgo(4), reason: "Flu.", status: "APPROVED", reviewedById: manager.id, reviewedAt: daysAgo(5) },
+    data: { businessId, staffId: craftsman.id, type: "SICK", startDate: daysAgo(5), endDate: daysAgo(4), reason: "Flu.", status: "APPROVED", reviewedById: manager.id, reviewedAt: daysAgo(5) },
   });
   console.log("  2 demo leave requests created (1 pending, 1 approved)");
 
@@ -434,16 +435,16 @@ async function main() {
   for (const [i, s] of demoStaff.entries()) {
     await db.leaveEntitlement.createMany({
       data: [
-        { staffId: s.id, type: "VACATION", year: currentYear, daysAllotted: 14 },
-        { staffId: s.id, type: "SICK", year: currentYear, daysAllotted: 7 },
-        { staffId: s.id, type: "PERSONAL", year: currentYear, daysAllotted: 3 },
+        { businessId, staffId: s.id, type: "VACATION", year: currentYear, daysAllotted: 14 },
+        { businessId, staffId: s.id, type: "SICK", year: currentYear, daysAllotted: 7 },
+        { businessId, staffId: s.id, type: "PERSONAL", year: currentYear, daysAllotted: 3 },
       ],
     });
     // Vary how far along onboarding is per staff, so the checklist looks lived-in rather than uniformly blank.
     const doneCount = Math.min(i + 1, ONBOARDING_LABELS.length);
     await db.onboardingTask.createMany({
       data: ONBOARDING_LABELS.map((label, idx) => ({
-        staffId: s.id, label, completed: idx < doneCount, completedAt: idx < doneCount ? daysAgo(20 - idx) : null,
+        businessId, staffId: s.id, label, completed: idx < doneCount, completedAt: idx < doneCount ? daysAgo(20 - idx) : null,
       })),
     });
   }
@@ -451,20 +452,20 @@ async function main() {
 
   // --- Attendance -------------------------------------------------------
   await db.attendanceLog.create({
-    data: { staffId: sales.id, branchId: branch.id, clockInAt: (() => { const d = daysAgo(1); d.setHours(9, 2); return d; })(), clockOutAt: (() => { const d = daysAgo(1); d.setHours(18, 5); return d; })() },
+    data: { businessId, staffId: sales.id, branchId: branch.id, clockInAt: (() => { const d = daysAgo(1); d.setHours(9, 2); return d; })(), clockOutAt: (() => { const d = daysAgo(1); d.setHours(18, 5); return d; })() },
   });
   await db.attendanceLog.create({
-    data: { staffId: craftsman.id, branchId: branch.id, clockInAt: (() => { const d = new Date(); d.setHours(8, 55); return d; })() },
+    data: { businessId, staffId: craftsman.id, branchId: branch.id, clockInAt: (() => { const d = new Date(); d.setHours(8, 55); return d; })() },
   });
   console.log("  2 demo attendance logs created (1 completed shift, 1 currently clocked in)");
 
   // --- Repairs & Custom Orders -------------------------------------------
   await db.repairOrder.create({
-    data: { customerId: cust4.id, branchId: branch.id, type: "REPAIR", description: "Resize ring from size 8 down to size 6.", status: "RECEIVED", estimatedCost: 3500, createdById: sales.id, intakeDate: daysAgo(3) },
+    data: { businessId, customerId: cust4.id, branchId: branch.id, type: "REPAIR", description: "Resize ring from size 8 down to size 6.", status: "RECEIVED", estimatedCost: 3500, createdById: sales.id, intakeDate: daysAgo(3) },
   });
   await db.repairOrder.create({
     data: {
-      customerId: cust2.id, branchId: branch.id, type: "CUSTOM",
+      businessId,     customerId: cust2.id, branchId: branch.id, type: "CUSTOM",
       description: "Design a custom engagement ring using the client's own loose sapphire.",
       status: "IN_PROGRESS", estimatedCost: 45000, assignedToId: craftsman.id, createdById: manager.id,
       relatedInventoryItemId: looseStone.id, intakeDate: daysAgo(8), promisedDate: daysFromNow(6),
@@ -472,7 +473,7 @@ async function main() {
   });
   await db.repairOrder.create({
     data: {
-      customerId: cust5.id, branchId: branch.id, type: "REPAIR", description: "Clean and re-polish bangle set.",
+      businessId,     customerId: cust5.id, branchId: branch.id, type: "REPAIR", description: "Clean and re-polish bangle set.",
       status: "COMPLETED", finalCost: 1500, assignedToId: craftsman.id, createdById: sales.id,
       intakeDate: daysAgo(9), completedAt: daysAgo(2),
     },
@@ -482,30 +483,30 @@ async function main() {
   // --- Sales Targets -------------------------------------------------
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const monthEnd = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0, 23, 59, 59);
-  await db.salesTarget.create({ data: { staffId: sales.id, branchId: branch.id, periodStart: monthStart, periodEnd: monthEnd, targetAmount: 500000 } });
-  await db.salesTarget.create({ data: { staffId: manager.id, branchId: branch.id, periodStart: monthStart, periodEnd: monthEnd, targetAmount: 300000 } });
+  await db.salesTarget.create({ data: { businessId, staffId: sales.id, branchId: branch.id, periodStart: monthStart, periodEnd: monthEnd, targetAmount: 500000 } });
+  await db.salesTarget.create({ data: { businessId, staffId: manager.id, branchId: branch.id, periodStart: monthStart, periodEnd: monthEnd, targetAmount: 300000 } });
   console.log("  2 demo sales targets created for this month");
 
   // --- Broker & Memo (mirrors createMemo: decrement stock, CONSIGNMENT at zero) ---
   const broker = await db.broker.create({
-    data: { name: "Asanka Ratnayake", company: "Ratnayake Gem Trading", phone: "077 888 9999", branchId: branch.id, createdById: admin.id },
+    data: { businessId, name: "Asanka Ratnayake", company: "Ratnayake Gem Trading", phone: "077 888 9999", branchId: branch.id, createdById: admin.id },
   });
   await db.$transaction(async (tx) => {
     const memo = await tx.brokerMemo.create({
       data: {
-        memoNumber: docNumber("MEMO"), brokerId: broker.id, branchId: branch!.id, createdById: admin.id,
+        businessId,       memoNumber: docNumber("MEMO"), brokerId: broker.id, branchId: branch!.id, createdById: admin.id,
         expectedReturnAt: daysFromNow(21), notes: "Taken on consignment for a client viewing in Kandy.",
         items: {
           create: [
-            { inventoryItemId: earrings.id, quantity: 1, valueEach: 125000 },
-            { inventoryItemId: pendant.id, quantity: 1, valueEach: 140000 },
+            { inventoryItemId: earrings.id, quantity: 1, valueEach: 125000, businessId },
+            { inventoryItemId: pendant.id, quantity: 1, valueEach: 140000, businessId },
           ],
         },
       },
     });
     for (const item of [earrings, pendant]) {
-      const updated = await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: { decrement: 1 } } });
-      if (updated.quantity <= 0) await tx.inventoryItem.update({ where: { id: item.id }, data: { status: "CONSIGNMENT" } });
+      const updated = await tx.inventoryItem.update({ where: { id: item.id }, data: { businessId, quantity: { decrement: 1 } } });
+      if (updated.quantity <= 0) await tx.inventoryItem.update({ where: { id: item.id }, data: { businessId, status: "CONSIGNMENT" } });
     }
     return memo;
   });

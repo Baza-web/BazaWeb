@@ -86,6 +86,7 @@ async function main() {
   if (!owner || branches.length === 0) {
     throw new Error("No Owner account / branch found. Complete first-boot setup before running this.");
   }
+  const businessId = owner.businessId;
 
   // Idempotent — same defaults as src/lib/ledger.ts's seedDefaultAccounts, duplicated here since that
   // module can't be imported outside Next's bundler. Only inserts codes that don't already exist.
@@ -110,7 +111,7 @@ async function main() {
   const existingCodes = new Set((await db.account.findMany({ select: { code: true } })).map((a) => a.code));
   const toSeed = DEFAULT_ACCOUNTS.filter((a) => !existingCodes.has(a.code));
   if (toSeed.length > 0) {
-    await db.account.createMany({ data: toSeed.map((a) => ({ ...a, isSystem: true })) });
+    await db.account.createMany({ data: toSeed.map((a) => ({ ...a, isSystem: true, businessId })) });
     console.log(`  Seeded ${toSeed.length} missing Chart of Accounts entries first.`);
   }
 
@@ -152,8 +153,8 @@ async function main() {
       data: {
         entryNumber: nextEntryNumber(), date: input.date, description: input.description,
         reference: input.reference ?? null, branchId: input.branchId ?? null, createdById: owner!.id,
-        saleId: link?.saleId, expenseId: link?.expenseId,
-        lines: { create: lines },
+        saleId: link?.saleId, expenseId: link?.expenseId, businessId,
+        lines: { create: lines.map((l) => ({ ...l, businessId })) },
       },
     });
   }
@@ -173,14 +174,14 @@ async function main() {
         data: {
           invoiceNumber: invNum, customerId: opts.customerId, branchId: opts.branchId, brandId: opts.brandId,
           staffId: owner!.id, subtotal, discount: opts.discount, tax: 0, total, amountPaid, paymentStatus,
-          paymentMethod: "CASH", notes: TAG, createdAt: opts.date,
-          items: { create: [{ inventoryItemId: opts.itemId, quantity: opts.qty, priceEach: opts.priceEach }] },
+          paymentMethod: "CASH", notes: TAG, createdAt: opts.date, businessId,
+          items: { create: [{ inventoryItemId: opts.itemId, quantity: opts.qty, priceEach: opts.priceEach, businessId }] },
         },
       });
       const updated = await tx.inventoryItem.update({ where: { id: opts.itemId }, data: { quantity: { decrement: opts.qty } } });
       if (updated.quantity <= 0) await tx.inventoryItem.update({ where: { id: opts.itemId }, data: { status: "SOLD" } });
       await tx.ledgerEntry.create({
-        data: { branchId: opts.branchId, type: "INCOME", amount: total, description: `Sale ${invNum}`, saleId: created.id, date: opts.date },
+        data: { branchId: opts.branchId, type: "INCOME", amount: total, description: `Sale ${invNum}`, saleId: created.id, date: opts.date, businessId },
       });
       return created;
     });
@@ -203,10 +204,10 @@ async function main() {
     const description = `${TAG} ${opts.description}`;
     const expense = await db.$transaction(async (tx) => {
       const created = await tx.expense.create({
-        data: { branchId: opts.branchId, brandId: opts.brandId, category: opts.category, description, amount: opts.amount, date: opts.date, createdById: owner!.id, createdAt: opts.date },
+        data: { branchId: opts.branchId, brandId: opts.brandId, category: opts.category, description, amount: opts.amount, date: opts.date, createdById: owner!.id, createdAt: opts.date, businessId },
       });
       await tx.ledgerEntry.create({
-        data: { branchId: opts.branchId, type: "EXPENSE", amount: opts.amount, description: `${opts.category}: ${description}`, date: opts.date, expenseId: created.id },
+        data: { branchId: opts.branchId, type: "EXPENSE", amount: opts.amount, description: `${opts.category}: ${description}`, date: opts.date, expenseId: created.id, businessId },
       });
       return created;
     });
@@ -273,6 +274,7 @@ async function main() {
           name, branchId: branch.id,
           phone: `077-${String(1000000 + bi * 10000 + i).slice(-7)}`,
           email: `acctdemo.${label.toLowerCase().replace(/\s+/g, "")}.${i + 1}${DEMO_EMAIL_DOMAIN}`,
+          businessId,
         },
       });
       customers.push(c);
@@ -286,7 +288,7 @@ async function main() {
         data: {
           sku: `${SKU_PREFIX}${label === "Baza Boutique" ? "BB" : "MD"}-${String(i + 1).padStart(3, "0")}`,
           name: `${t.name} (${label})`, category: t.category, costPrice: t.cost, sellingPrice: t.price,
-          quantity: 3, branchId: branch.id, brandId: brand.id, notes: TAG,
+          quantity: 3, branchId: branch.id, brandId: brand.id, notes: TAG, businessId,
         },
       });
       items.push(item);
@@ -322,7 +324,7 @@ async function main() {
   const suppliers = [];
   for (let i = 0; i < 10; i++) {
     const s = await db.supplier.create({
-      data: { name: `${TAG} ${SUPPLIER_NAMES[i]}`, contactName: `Contact Person ${i + 1}`, phone: `011-${String(2000000 + i).slice(-7)}`, email: `supplier${i + 1}${DEMO_EMAIL_DOMAIN}` },
+      data: { name: `${TAG} ${SUPPLIER_NAMES[i]}`, contactName: `Contact Person ${i + 1}`, phone: `011-${String(2000000 + i).slice(-7)}`, email: `supplier${i + 1}${DEMO_EMAIL_DOMAIN}`, businessId },
     });
     suppliers.push(s);
   }
@@ -333,8 +335,8 @@ async function main() {
     const po = await db.purchaseOrder.create({
       data: {
         orderNumber: poNumber(), supplierId: suppliers[i].id, branchId: defaultBranch.id, status: i % 5 === 0 ? "ORDERED" : "RECEIVED",
-        totalAmount, orderDate: daysAgo(AGE_SPREAD[i]), createdById: owner.id, notes: TAG,
-        items: { create: [{ description: `${TAG} Raw material batch #${i + 1}`, quantity: 1, unitCost: totalAmount }] },
+        totalAmount, orderDate: daysAgo(AGE_SPREAD[i]), createdById: owner.id, notes: TAG, businessId,
+        items: { create: [{ description: `${TAG} Raw material batch #${i + 1}`, quantity: 1, unitCost: totalAmount, businessId }] },
       },
     });
     const amountPaid = i % 3 === 0 ? 0 : i % 2 === 0 ? round2(totalAmount * 0.5) : totalAmount;
@@ -385,7 +387,7 @@ async function main() {
   await db.bankStatementLine.createMany({
     data: BANK_LINES.map((b) => ({
       accountId: accountId("1010"), date: daysAgo(b.daysAgoVal), description: `${TAG} ${b.description}`,
-      amount: b.amount, uploadedById: owner!.id,
+      amount: b.amount, uploadedById: owner!.id, businessId,
     })),
   });
 

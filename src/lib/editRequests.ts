@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { round2 } from "./utils";
 import { notifyStaff } from "./notifications";
 import { repostSaleJournalEntry, repostExpenseJournalEntry } from "./ledger";
+import { requireCurrentBusinessId } from "./tenantContext";
 
 export type EditableEntityType = "STAFF" | "INVENTORY" | "CUSTOMER" | "SALE" | "BRAND" | "EXPENSE" | "BROKER";
 
@@ -59,8 +60,9 @@ async function applyBrandEdit(id: string, data: Prisma.JsonObject, session: Sess
     const name = String(rest.name);
     const existing = await db.brand.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
     if (existing) throw new Error(`A brand named "${name}" already exists.`);
-    const brand = await db.brand.create({ data: { name } });
-    await db.project.create({ data: { name, brandId: brand.id, createdById: session.staffId } });
+    const businessId = await requireCurrentBusinessId();
+    const brand = await db.brand.create({ data: { name, businessId } });
+    await db.project.create({ data: { name, brandId: brand.id, createdById: session.staffId, businessId } });
     return;
   }
   await db.brand.update({ where: { id }, data: rest as Prisma.BrandUpdateInput });
@@ -136,7 +138,16 @@ export async function initiateEdit(
   }
 
   await db.editRequest.create({
-    data: { entityType, entityId, entityLabel, fieldSummary, proposedData, reason, requestedById: session.staffId },
+    data: {
+      entityType,
+      entityId,
+      entityLabel,
+      fieldSummary,
+      proposedData,
+      reason,
+      requestedById: session.staffId,
+      businessId: await requireCurrentBusinessId(),
+    },
   });
   await notifyReviewers(
     entityType,

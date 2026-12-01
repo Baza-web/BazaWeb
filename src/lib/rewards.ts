@@ -1,23 +1,23 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
-import { db } from "./db";
+import { db, type DbClient } from "./db";
+import { requireCurrentBusinessId } from "./tenantContext";
 import { round2 } from "./utils";
 
-type DbClient = typeof db | Prisma.TransactionClient;
-
-/** Creates the singleton settings row on first read, so every deployment starts with the default rate (1000 LKR per 100,000 spent) without a seed step. */
+/** One settings row per tenant, keyed by businessId (not a single global "default" row — each business gets its own reward rate). Creates it on first read, so every business starts with the default rate (1000 LKR per 100,000 spent) without a seed step. */
 export async function getRewardSettings(client: DbClient = db) {
+  const businessId = await requireCurrentBusinessId();
   return client.rewardProgramSettings.upsert({
-    where: { id: "default" },
+    where: { id: businessId },
     update: {},
-    create: { id: "default" },
+    create: { id: businessId, businessId },
   });
 }
 
 export async function setRewardRate(rewardPer100k: number, active: boolean) {
   await getRewardSettings();
+  const businessId = await requireCurrentBusinessId();
   return db.rewardProgramSettings.update({
-    where: { id: "default" },
+    where: { id: businessId },
     data: { rewardPer100k, active },
   });
 }
@@ -43,7 +43,7 @@ export async function earnRewardsForSale(
   if (amount <= 0) return;
 
   await client.rewardTransaction.create({
-    data: { customerId, type: "EARNED", amount, saleId },
+    data: { customerId, type: "EARNED", amount, saleId, businessId: await requireCurrentBusinessId() },
   });
   await client.customer.update({ where: { id: customerId }, data: { rewardBalance: { increment: amount } } });
 }
@@ -66,7 +66,7 @@ export async function redeemRewards(customerId: string, amount: number, staffId:
 
   await db.$transaction([
     db.rewardTransaction.create({
-      data: { customerId, type: "REDEEMED", amount: redeemAmount, createdById: staffId, note },
+      data: { customerId, type: "REDEEMED", amount: redeemAmount, createdById: staffId, note, businessId: await requireCurrentBusinessId() },
     }),
     db.customer.update({ where: { id: customerId }, data: { rewardBalance: { decrement: redeemAmount } } }),
   ]);

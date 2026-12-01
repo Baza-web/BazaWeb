@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
 import { canAssignTasks, isCompanyWide } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const createSchema = z.object({
   title: z.string().min(2),
@@ -80,6 +81,7 @@ export async function createTask(formData: FormData): Promise<{ error: string } 
       assignedById: session.staffId,
       groupId,
       projectId: parsed.projectId ?? null,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 
@@ -115,7 +117,9 @@ export async function createSpecialProject(formData: FormData): Promise<{ error:
   const existing = await db.project.findFirst({ where: { name: { equals: parsed.data.name, mode: "insensitive" } } });
   if (existing) return { error: `A project named "${parsed.data.name}" already exists.` };
 
-  const project = await db.project.create({ data: { name: parsed.data.name, createdById: session.staffId } });
+  const project = await db.project.create({
+    data: { name: parsed.data.name, createdById: session.staffId, businessId: await requireCurrentBusinessId() },
+  });
   revalidatePath("/tasks");
   return { id: project.id };
 }
@@ -178,7 +182,7 @@ export async function addTaskComment(taskId: string, formData: FormData) {
   if (!allowed) throw new Error("Forbidden");
 
   await db.taskComment.create({
-    data: { taskId, staffId: session.staffId, body: parsed.body },
+    data: { taskId, staffId: session.staffId, body: parsed.body, businessId: await requireCurrentBusinessId() },
   });
 
   const notifyIds = new Set<string>([task.assignedById, task.assignedToId]);

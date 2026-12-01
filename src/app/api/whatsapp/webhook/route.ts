@@ -41,6 +41,19 @@ export async function POST(request: Request) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
+  // WHATSAPP_APP_SECRET/WHATSAPP_VERIFY_TOKEN are configured once per deployment, with no
+  // per-business WhatsApp number mapping yet (that's Stage 4 tenant-provisioning work) — so
+  // for now this webhook always resolves to the single Business this deployment serves.
+  // Revisit once a deployment can host more than one tenant's WhatsApp number.
+  const business = await db.business.findFirst();
+  if (!business) {
+    console.error("WhatsApp webhook: no Business row exists yet — ignoring delivery.");
+    return NextResponse.json({ ok: true });
+  }
+  // No session cookie exists on this unauthenticated route, so every query below is
+  // scoped to `business.id` explicitly rather than relying on the Prisma extension's
+  // automatic (cookie-derived) scoping — see src/lib/tenantContext.ts.
+
   let payload: unknown;
   try {
     payload = JSON.parse(rawBody);
@@ -108,11 +121,13 @@ export async function POST(request: Request) {
           externalOrderNumber: extracted.orderNumber,
           customerNameGuess: extracted.customerName,
           extractedJson: extracted,
+          businessId: business.id,
         },
       });
 
       const recipients = await db.staff.findMany({
         where: {
+          businessId: business.id,
           active: true,
           OR: [{ role: { in: [...SALE_RECORDER_ROLES] } }, { additionalRoles: { hasSome: [...SALE_RECORDER_ROLES] } }],
         },

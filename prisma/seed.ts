@@ -12,6 +12,10 @@ const KNOWN_DEFAULT_PASSWORDS = new Set([
   "123456",
 ]);
 
+function slugify(name: string): string {
+  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "business";
+}
+
 function assertStrongOwnerPassword(password: string | undefined): asserts password is string {
   if (!password || password.length < 10) {
     throw new Error(
@@ -46,7 +50,15 @@ async function main() {
 
   assertStrongOwnerPassword(ownerPassword);
 
-  const branch = await db.branch.create({ data: { name: branchName } });
+  // First boot on a fresh install: no Business row exists yet either — create the tenant's
+  // first one here, same as src/app/api/setup/route.ts's no-terminal equivalent of this script.
+  let business = await db.business.findFirst();
+  if (!business) {
+    const businessName = process.env.SEED_BUSINESS_NAME ?? "Baza Boutique";
+    business = await db.business.create({ data: { name: businessName, slug: slugify(businessName) } });
+  }
+
+  const branch = await db.branch.create({ data: { name: branchName, businessId: business.id } });
 
   const passwordHash = await bcrypt.hash(ownerPassword, 12);
   await db.staff.create({
@@ -56,6 +68,7 @@ async function main() {
       passwordHash,
       role: "OWNER",
       branchId: branch.id,
+      businessId: business.id,
     },
   });
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { decryptToken, encryptToken } from "./tokenCrypto";
+import { requireCurrentBusinessId } from "./tenantContext";
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -71,7 +72,7 @@ export function emailFromIdToken(idToken: string): string {
 }
 
 export async function getMailConnection() {
-  return db.googleMailConnection.findUnique({ where: { id: "singleton" }, include: { connectedBy: true } });
+  return db.googleMailConnection.findUnique({ where: { id: await requireCurrentBusinessId() }, include: { connectedBy: true } });
 }
 
 /** Returns a fresh access token for Gmail API calls, or null if nothing is connected. */
@@ -83,9 +84,10 @@ export async function getValidMailAccessToken(): Promise<string | null> {
 }
 
 export async function saveMailConnection(refreshToken: string, googleEmail: string, staffId: string) {
+  const businessId = await requireCurrentBusinessId();
   await db.googleMailConnection.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", encryptedRefreshToken: encryptToken(refreshToken), googleEmail, connectedByStaffId: staffId },
+    where: { id: businessId },
+    create: { id: businessId, businessId, encryptedRefreshToken: encryptToken(refreshToken), googleEmail, connectedByStaffId: staffId },
     update: { encryptedRefreshToken: encryptToken(refreshToken), googleEmail, connectedByStaffId: staffId },
   });
 }
@@ -97,7 +99,7 @@ export async function disconnectMail() {
   await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(refreshToken)}`, { method: "POST" }).catch(
     () => {},
   );
-  await db.googleMailConnection.delete({ where: { id: "singleton" } });
+  await db.googleMailConnection.delete({ where: { id: await requireCurrentBusinessId() } });
 }
 
 function encodeHeaderValue(value: string) {

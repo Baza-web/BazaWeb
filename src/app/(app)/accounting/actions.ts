@@ -10,6 +10,7 @@ import { extractExpenseFromImage, extractExpenseFromText, aiConfigured, type Ext
 import { initiateEdit } from "@/lib/editRequests";
 import { initiateDeletion } from "@/lib/deletion";
 import { postExpenseJournalEntry } from "@/lib/ledger";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const EXT_TO_MEDIA_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -101,6 +102,7 @@ export async function createExpense(formData: FormData) {
   const receiptImage =
     receiptFile instanceof File && receiptFile.size > 0 ? await saveUploadedFile(receiptFile, "receipts") : null;
 
+  const businessId = await requireCurrentBusinessId();
   await db.$transaction(async (tx) => {
     const expense = await tx.expense.create({
       data: {
@@ -112,6 +114,7 @@ export async function createExpense(formData: FormData) {
         date: parsed.date ?? new Date(),
         createdById: session.staffId,
         receiptImage,
+        businessId,
       },
     });
 
@@ -123,6 +126,7 @@ export async function createExpense(formData: FormData) {
         description: `${parsed.category}: ${parsed.description}`,
         date: expense.date,
         expenseId: expense.id,
+        businessId,
       },
     });
 
@@ -212,7 +216,7 @@ export async function setBudget(formData: FormData) {
 
   await db.budget.upsert({
     where: { branchId_category: { branchId: parsed.branchId, category: parsed.category } },
-    create: parsed,
+    create: { ...parsed, businessId: await requireCurrentBusinessId() },
     update: { monthlyLimit: parsed.monthlyLimit },
   });
 

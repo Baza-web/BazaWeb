@@ -7,6 +7,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canEditAttendance } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { formatDateTime, distanceMeters } from "@/lib/utils";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 async function notifySupervisors(session: { staffId: string; name: string; branchId: string | null }, message: string) {
   const supervisors = await db.staff.findMany({
@@ -67,6 +68,7 @@ export async function clockIn(coords: Coords): Promise<{ error?: string }> {
       branchId: session.branchId,
       clockInLat: coords?.lat,
       clockInLng: coords?.lng,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 

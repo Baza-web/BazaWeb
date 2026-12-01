@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
 import { canManageGroups, isCompanyWide } from "@/lib/rbac";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 export async function createGroup(formData: FormData) {
   const session = await requireSessionOrRedirect();
@@ -17,7 +18,7 @@ export async function createGroup(formData: FormData) {
   const { name } = z.object({ name: z.string().min(2) }).parse({ name: formData.get("name") });
   const isCreativeTeam = formData.get("isCreativeTeam") === "on";
 
-  await db.staffGroup.create({ data: { name, branchId, isCreativeTeam } });
+  await db.staffGroup.create({ data: { name, branchId, isCreativeTeam, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/groups");
   revalidatePath("/creative");
 }

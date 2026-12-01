@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canReviewLeave, canManageStaffScoped, isCompanyWide } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const createSchema = z
   .object({
@@ -30,7 +31,7 @@ export async function createLeaveRequest(formData: FormData) {
   });
 
   await db.leaveRequest.create({
-    data: { ...parsed, staffId: session.staffId },
+    data: { ...parsed, staffId: session.staffId, businessId: await requireCurrentBusinessId() },
   });
 
   const reviewers = await db.staff.findMany({
@@ -77,7 +78,7 @@ export async function setLeaveEntitlement(staffId: string, formData: FormData) {
 
   await db.leaveEntitlement.upsert({
     where: { staffId_type_year: { staffId, type: parsed.type, year: parsed.year } },
-    create: { staffId, ...parsed },
+    create: { staffId, ...parsed, businessId: await requireCurrentBusinessId() },
     update: { daysAllotted: parsed.daysAllotted },
   });
 

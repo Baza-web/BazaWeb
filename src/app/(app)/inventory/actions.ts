@@ -13,6 +13,7 @@ import { initiateEdit } from "@/lib/editRequests";
 import { formatMoney } from "@/lib/utils";
 import { parsePlainSheet, type PlainRow } from "@/lib/xlsxImport";
 import { inventoryBulkCreateHeaders } from "@/lib/bulkCreateColumns";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 /**
  * Lets whoever can already create/edit inventory items add a new canonical name to one of
@@ -38,7 +39,7 @@ export async function addInventoryAttributeOption(
     return { id: existing.id, name: existing.name };
   }
 
-  const created = await db.inventoryAttributeOption.create({ data: { kind, name } });
+  const created = await db.inventoryAttributeOption.create({ data: { kind, name, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/inventory/new/gemstone");
   return { id: created.id, name: created.name };
 }
@@ -49,12 +50,13 @@ async function upsertAttributeOptions(values: { kind: InventoryAttributeKind; na
     (v): v is { kind: InventoryAttributeKind; name: string } => typeof v.name === "string" && v.name.trim().length > 0,
   );
   if (toAdd.length === 0) return;
+  const businessId = await requireCurrentBusinessId();
   await db.$transaction(
     toAdd.map((v) =>
       db.inventoryAttributeOption.upsert({
-        where: { kind_name: { kind: v.kind, name: v.name } },
+        where: { businessId_kind_name: { businessId, kind: v.kind, name: v.name } },
         update: {},
-        create: { kind: v.kind, name: v.name },
+        create: { kind: v.kind, name: v.name, businessId },
       }),
     ),
   );
@@ -148,7 +150,9 @@ export async function createInventoryItem(formData: FormData) {
   const docFiles = formData.getAll("documents").filter((f) => f instanceof File) as File[];
   const documents = await saveUploadedImages(docFiles, "inventory-documents", true);
 
-  const item = await db.inventoryItem.create({ data: { ...parsed, brandId: parsed.brandId ?? null, images, documents } });
+  const item = await db.inventoryItem.create({
+    data: { ...parsed, brandId: parsed.brandId ?? null, images, documents, businessId: await requireCurrentBusinessId() },
+  });
 
   await upsertAttributeOptions([
     { kind: "GEMSTONE_TYPE", name: parsed.gemstoneType },
@@ -485,7 +489,12 @@ export async function previewBulkCreateInventory(formData: FormData): Promise<{ 
 
   const rows = parsedRows.map((row) => parseInventoryCreateRow(row, ctx));
   const batch = await db.importBatch.create({
-    data: { entityType: "INVENTORY_CREATE", createdById: session.staffId, rowsJson: rows as unknown as object },
+    data: {
+      entityType: "INVENTORY_CREATE",
+      createdById: session.staffId,
+      rowsJson: rows as unknown as object,
+      businessId: await requireCurrentBusinessId(),
+    },
   });
   return { batchId: batch.id, rows };
 }

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageQRCodes } from "@/lib/rbac";
 import { generateQRCodeSlug, targetExists } from "@/lib/qr";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
   if (value === null) return undefined;
@@ -67,6 +68,7 @@ export async function createQRCode(formData: FormData): Promise<{ error: string 
       targetId: target.targetId,
       externalUrl: target.externalUrl,
       createdById: session.staffId,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 

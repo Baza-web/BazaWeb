@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { notifyStaff } from "@/lib/notifications";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const schema = z.object({ body: z.string().min(1) });
 
@@ -13,7 +14,7 @@ export async function sendMessage(recipientId: string, formData: FormData) {
   const parsed = schema.parse({ body: formData.get("body") });
 
   await db.message.create({
-    data: { senderId: session.staffId, recipientId, body: parsed.body },
+    data: { senderId: session.staffId, recipientId, body: parsed.body, businessId: await requireCurrentBusinessId() },
   });
 
   await notifyStaff(

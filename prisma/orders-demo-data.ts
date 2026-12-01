@@ -214,19 +214,26 @@ async function main() {
         createdById: owner.id,
         completedAt,
         cancelledAt: s.status === "CANCELLED" ? new Date() : null,
+        businessId: owner.businessId,
         statusHistory: {
-          create: { toStatus: s.status, changedById: owner.id, reason: "Dev sample order created" },
+          create: { toStatus: s.status, changedById: owner.id, reason: "Dev sample order created", businessId: owner.businessId },
         },
       },
     });
 
     if (s.delay) {
       await db.orderDelay.create({
-        data: { orderId: order.id, reasonType: s.delay.reasonType, explanation: s.delay.explanation, reportedById: primaryStaff.id },
+        data: {
+          orderId: order.id,
+          reasonType: s.delay.reasonType,
+          explanation: s.delay.explanation,
+          reportedById: primaryStaff.id,
+          businessId: owner.businessId,
+        },
       });
     }
     if (s.pendingApproval) {
-      await db.orderApproval.create({ data: { orderId: order.id, requestedById: primaryStaff.id } });
+      await db.orderApproval.create({ data: { orderId: order.id, requestedById: primaryStaff.id, businessId: owner.businessId } });
     }
     if (s.decidedApproval) {
       await db.orderApproval.create({
@@ -237,6 +244,7 @@ async function main() {
           comments: s.decidedApproval.comments,
           reviewedById: owner.id,
           reviewedAt: completedAt ?? new Date(),
+          businessId: owner.businessId,
         },
       });
     }

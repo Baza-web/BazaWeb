@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessTravel, isCompanyWide } from "@/lib/rbac";
 import { saveUploadedImages } from "@/lib/uploads";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 function tourCode() {
   const random = crypto.randomBytes(4).toString("hex").toUpperCase();
@@ -107,6 +108,7 @@ export async function createTour(formData: FormData) {
       images,
       internalCode: tourCode(),
       createdById: session.staffId,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 

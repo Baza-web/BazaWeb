@@ -59,14 +59,25 @@ export function ClockButton({ isClockedIn }: { isClockedIn: boolean }) {
   function handleClick() {
     setError(null);
     startTransition(async () => {
-      setLocating(true);
-      const { coords, reason } = await getCoords();
-      setLocating(false);
-      const result = isClockedIn ? await clockOut(coords) : await clockIn(coords);
-      if (result.error) {
-        setError(coords === null && reason ? reason : result.error);
-      } else {
-        router.refresh();
+      try {
+        setLocating(true);
+        const { coords, reason } = await getCoords();
+        setLocating(false);
+        const result = isClockedIn ? await clockOut(coords) : await clockIn(coords);
+        if (result.error) {
+          setError(coords === null && reason ? reason : result.error);
+        } else {
+          router.refresh();
+        }
+      } catch {
+        // A network hiccup or a dropped connection (switching from WiFi to
+        // cellular on the way out the door, for instance) throws here rather
+        // than returning {error}. Without this catch, that failure was
+        // silent — the button just sat there with no feedback at all, which
+        // is exactly what "clock out doesn't work" looks like from the
+        // outside. Surface it and let them retry instead.
+        setLocating(false);
+        setError("Couldn't reach the server — check your connection and try again.");
       }
     });
   }

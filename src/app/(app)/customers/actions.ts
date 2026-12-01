@@ -11,6 +11,7 @@ import { initiateDeletion } from "@/lib/deletion";
 import { redeemRewards, setRewardRate } from "@/lib/rewards";
 import { parsePlainSheet, type PlainRow } from "@/lib/xlsxImport";
 import { customerBulkCreateHeaders } from "@/lib/bulkCreateColumns";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import type { CustomerStage, Prisma } from "@prisma/client";
 
 const STAGE_LABELS: Record<CustomerStage, string> = { LEAD: "Lead", PROSPECT: "Prospect", CUSTOMER: "Customer" };
@@ -48,7 +49,7 @@ export async function createCustomer(formData: FormData) {
     branchId,
   });
 
-  const customer = await db.customer.create({ data: parsed });
+  const customer = await db.customer.create({ data: { ...parsed, businessId: await requireCurrentBusinessId() } });
   redirect(`/customers/${customer.id}`);
 }
 
@@ -107,7 +108,7 @@ export async function addCustomerNote(customerId: string, formData: FormData) {
   });
 
   await db.customerNote.create({
-    data: { customerId, staffId: session.staffId, ...parsed },
+    data: { customerId, staffId: session.staffId, ...parsed, businessId: await requireCurrentBusinessId() },
   });
   revalidatePath(`/customers/${customerId}`);
 }
@@ -123,7 +124,7 @@ export async function logCustomerActivity(customerId: string, formData: FormData
   if (!note) throw new Error("A note is required");
 
   await db.customerActivity.create({
-    data: { customerId, type, note, staffId: session.staffId },
+    data: { customerId, type, note, staffId: session.staffId, businessId: await requireCurrentBusinessId() },
   });
   revalidatePath(`/customers/${customerId}`);
 }
@@ -170,6 +171,7 @@ export async function updateCustomerStage(customerId: string, formData: FormData
         type: "STAGE_CHANGE",
         note: `${STAGE_LABELS[customer.stage]} → ${STAGE_LABELS[stage]}`,
         staffId: session.staffId,
+        businessId: await requireCurrentBusinessId(),
       },
     }),
   ]);
@@ -311,7 +313,12 @@ export async function previewBulkCreateCustomers(formData: FormData): Promise<{ 
 
   const rows = parsedRows.map((row) => parseCustomerCreateRow(row, ctx));
   const batch = await db.importBatch.create({
-    data: { entityType: "CUSTOMER_CREATE", createdById: session.staffId, rowsJson: rows as unknown as object },
+    data: {
+      entityType: "CUSTOMER_CREATE",
+      createdById: session.staffId,
+      rowsJson: rows as unknown as object,
+      businessId: await requireCurrentBusinessId(),
+    },
   });
   return { batchId: batch.id, rows };
 }

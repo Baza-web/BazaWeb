@@ -24,11 +24,20 @@ function assertStrongOwnerPassword(password: string | undefined): asserts passwo
   }
 }
 
+function slugify(name: string): string {
+  return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "business";
+}
+
 /**
  * One-time setup for deployments with no terminal access (e.g. Vercel):
- * visiting this URL with the right token creates the first branch and
- * Owner account, exactly like prisma/seed.ts does for the Docker/VPS path.
- * Safe to call repeatedly — it does nothing once any staff account exists.
+ * visiting this URL with the right token creates the first business, branch,
+ * and Owner account, exactly like prisma/seed.ts does for the Docker/VPS
+ * path. Safe to call repeatedly — it does nothing once any staff account
+ * exists. Reuses an existing Business if one is already there (an install
+ * that ran the multi-tenant migration already has one seeded); otherwise
+ * creates the tenant's first Business here — there's no session/tenant
+ * context yet at this point, so this is the one place a Business row is
+ * ever created outside an authenticated admin flow.
  */
 export async function GET(request: Request) {
   const setupToken = process.env.SETUP_TOKEN;
@@ -57,7 +66,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
 
-  const branch = await db.branch.create({ data: { name: branchName } });
+  let business = await db.business.findFirst();
+  if (!business) {
+    const businessName = process.env.SEED_BUSINESS_NAME ?? "Baza Boutique";
+    business = await db.business.create({ data: { name: businessName, slug: slugify(businessName) } });
+  }
+
+  const branch = await db.branch.create({ data: { name: branchName, businessId: business.id } });
   const passwordHash = await hashPassword(ownerPassword);
   await db.staff.create({
     data: {
@@ -66,6 +81,7 @@ export async function GET(request: Request) {
       passwordHash,
       role: "OWNER",
       branchId: branch.id,
+      businessId: business.id,
     },
   });
 

@@ -74,9 +74,7 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
   { href: "/brokers", label: "Brokers & Memos", iconKey: "brokers", roles: ["OWNER", "ADMIN"] },
   { href: "/deletion-requests", label: "Deletion requests", iconKey: "deletions", roles: ["OWNER", "ADMIN"] },
   { href: "/edit-requests", label: "Edit requests", iconKey: "edits", roles: ["OWNER", "ADMIN"] },
-  // Creative Hub: hidden from nav for now per owner request (moving to a
-  // separate growth.baza-boutique.com app) — also blocked in middleware.ts.
-  // Remove both to bring it back.
+  { href: "/creative", label: "Creative Hub", iconKey: "creative", roles: ["OWNER", "ADMIN", "CREATIVE"] },
   { href: "/travel", label: "Travel & Experiences", iconKey: "travel", roles: ["OWNER", "ADMIN"] },
   { href: "/import", label: "Bulk import", iconKey: "import", roles: ["OWNER"] },
   { href: "/settings", label: "Settings", iconKey: "settings", roles: ["OWNER"] },

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { decryptToken, encryptToken } from "./tokenCrypto";
+import { requireCurrentBusinessId } from "./tenantContext";
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -71,7 +72,7 @@ export function emailFromIdToken(idToken: string): string {
 }
 
 export async function getDriveConnection() {
-  return db.googleDriveConnection.findUnique({ where: { id: "singleton" }, include: { connectedBy: true } });
+  return db.googleDriveConnection.findUnique({ where: { id: await requireCurrentBusinessId() }, include: { connectedBy: true } });
 }
 
 /** Returns a fresh access token for Drive API calls, or null if nothing is connected. */
@@ -144,10 +145,12 @@ export async function uploadFileToDrive(
 }
 
 export async function saveConnection(refreshToken: string, googleEmail: string, driveFolderId: string, staffId: string) {
+  const businessId = await requireCurrentBusinessId();
   await db.googleDriveConnection.upsert({
-    where: { id: "singleton" },
+    where: { id: businessId },
     create: {
-      id: "singleton",
+      id: businessId,
+      businessId,
       encryptedRefreshToken: encryptToken(refreshToken),
       googleEmail,
       driveFolderId,
@@ -169,7 +172,7 @@ export async function disconnectDrive() {
   await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(refreshToken)}`, { method: "POST" }).catch(
     () => {},
   );
-  await db.googleDriveConnection.delete({ where: { id: "singleton" } });
+  await db.googleDriveConnection.delete({ where: { id: await requireCurrentBusinessId() } });
 }
 
 /** Deletes backup files in the folder older than `retentionDays`, based on each file's Drive-recorded creation time. */

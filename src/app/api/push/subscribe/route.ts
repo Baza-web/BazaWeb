@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { isTrustedPushEndpoint } from "@/lib/push";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const schema = z.object({
   endpoint: z.string().url(),
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
       endpoint: parsed.data.endpoint,
       p256dh: parsed.data.keys.p256dh,
       auth: parsed.data.keys.auth,
+      businessId: await requireCurrentBusinessId(),
     },
     update: {
       staffId: session.staffId,

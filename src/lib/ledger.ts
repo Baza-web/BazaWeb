@@ -1,11 +1,9 @@
 import "server-only";
-import { db } from "./db";
+import { db, type DbClient } from "./db";
+import { requireCurrentBusinessId } from "./tenantContext";
 import type { SessionPayload } from "./auth";
 import { round2 } from "./utils";
-import type { AccountType, Prisma } from "@prisma/client";
-
-/** Anything that can run `db.account`/`db.journalEntry`/`db.journalLine` queries — the top-level client, or a `$transaction` callback's `tx`, so these helpers can be composed into a caller's own transaction instead of always opening a new one. */
-type DbClient = typeof db | Prisma.TransactionClient;
+import type { AccountType } from "@prisma/client";
 
 /**
  * Chart of Accounts defaults, per the business's requested account
@@ -57,7 +55,8 @@ export async function seedDefaultAccounts(client: DbClient = db) {
   const existingCodes = new Set(existing.map((a) => a.code));
   const toCreate = DEFAULT_ACCOUNTS.filter((a) => !existingCodes.has(a.code));
   if (toCreate.length === 0) return { created: 0 };
-  await client.account.createMany({ data: toCreate.map((a) => ({ ...a, isSystem: true })) });
+  const businessId = await requireCurrentBusinessId();
+  await client.account.createMany({ data: toCreate.map((a) => ({ ...a, isSystem: true, businessId })) });
   return { created: toCreate.length };
 }
 
@@ -138,6 +137,7 @@ export async function postJournalEntry(
   }
   if (totalDebit === 0) throw new Error("Entry has no amount.");
 
+  const businessId = await requireCurrentBusinessId();
   const entryNumber = await nextEntryNumber(client);
   return client.journalEntry.create({
     data: {
@@ -150,7 +150,8 @@ export async function postJournalEntry(
       createdById: session.staffId,
       saleId: link?.saleId,
       expenseId: link?.expenseId,
-      lines: { create: lines },
+      businessId,
+      lines: { create: lines.map((l) => ({ ...l, businessId })) },
     },
     include: { lines: { include: { account: true } } },
   });
@@ -163,6 +164,7 @@ export async function reverseJournalEntry(session: SessionPayload, entryId: stri
   const existingReversal = await client.journalEntry.findFirst({ where: { reversalOfId: entryId } });
   if (existingReversal) throw new Error("This entry has already been reversed.");
 
+  const businessId = await requireCurrentBusinessId();
   const entryNumber = await nextEntryNumber(client);
   return client.journalEntry.create({
     data: {
@@ -174,8 +176,9 @@ export async function reverseJournalEntry(session: SessionPayload, entryId: stri
       department: original.department,
       createdById: session.staffId,
       reversalOfId: original.id,
+      businessId,
       lines: {
-        create: original.lines.map((l) => ({ accountId: l.accountId, debit: l.credit, credit: l.debit })),
+        create: original.lines.map((l) => ({ accountId: l.accountId, debit: l.credit, credit: l.debit, businessId })),
       },
     },
     include: { lines: { include: { account: true } } },

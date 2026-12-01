@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageStaff, canAddOrDeleteBranches } from "@/lib/rbac";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const numOrUndef = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
@@ -27,7 +28,7 @@ export async function createBranch(formData: FormData) {
     phone: formData.get("phone") || undefined,
   });
 
-  await db.branch.create({ data: parsed });
+  await db.branch.create({ data: { ...parsed, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/branches");
 }
 

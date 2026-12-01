@@ -7,6 +7,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { isCompanyWide, canManageOrdersScoped, canPerformQCInspection, canEditQCChecklistTemplate, canVerifyGoldCertificates } from "@/lib/rbac";
 import { requireIndependentInspector } from "@/lib/qc";
 import { saveUploadedImages } from "@/lib/uploads";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import type { MetalType, QCDecision } from "@prisma/client";
 
 /**
@@ -48,6 +49,7 @@ export async function addOrderMetalSpec(orderId: string, formData: FormData) {
   await db.orderMetalSpec.create({
     data: {
       orderId,
+      businessId: await requireCurrentBusinessId(),
       metalType,
       purity: emptyToUndefined(formData.get("purity")),
       estimatedWeightGrams: numOrUndef(formData.get("estimatedWeightGrams")),
@@ -99,6 +101,7 @@ export async function addOrderGemstoneSpec(orderId: string, formData: FormData) 
   await db.orderGemstoneSpec.create({
     data: {
       orderId,
+      businessId: await requireCurrentBusinessId(),
       gemstoneType: z.string().min(1, "Gemstone type is required.").parse(formData.get("gemstoneType")),
       caratWeight: numOrUndef(formData.get("caratWeight")),
       dimensions: emptyToUndefined(formData.get("dimensions")),
@@ -156,6 +159,7 @@ export async function addOrderComponent(orderId: string, formData: FormData) {
   await db.orderComponent.create({
     data: {
       orderId,
+      businessId: await requireCurrentBusinessId(),
       name: z.string().min(1).parse(formData.get("name")),
       estimatedQty: numOrUndef(formData.get("estimatedQty")),
       actualQty: numOrUndef(formData.get("actualQty")),
@@ -182,7 +186,7 @@ export async function addQCChecklistTemplateItem(formData: FormData) {
 
   const label = z.string().min(1).parse(formData.get("label"));
   const count = await db.qCChecklistTemplate.count();
-  await db.qCChecklistTemplate.create({ data: { label, sortOrder: count } });
+  await db.qCChecklistTemplate.create({ data: { label, sortOrder: count, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/orders/qc-settings");
 }
 
@@ -205,8 +209,9 @@ export async function seedDefaultQCChecklist() {
   if (!canEditQCChecklistTemplate(session.roles)) throw new Error("Forbidden");
   const existing = await db.qCChecklistTemplate.count();
   if (existing > 0) return;
+  const businessId = await requireCurrentBusinessId();
   await db.qCChecklistTemplate.createMany({
-    data: DEFAULT_QC_CHECKLIST.map((label, i) => ({ label, sortOrder: i })),
+    data: DEFAULT_QC_CHECKLIST.map((label, i) => ({ label, sortOrder: i, businessId })),
   });
   revalidatePath("/orders/qc-settings");
 }
@@ -238,6 +243,7 @@ export async function submitQCInspection(orderId: string, formData: FormData) {
   const anyFail = parsedResults.some((r) => r.result === "FAIL");
   const decision: QCDecision = anyFail ? "FAIL" : "PASS";
 
+  const businessId = await requireCurrentBusinessId();
   await db.$transaction(async (tx) => {
     await tx.qCInspection.create({
       data: {
@@ -245,12 +251,14 @@ export async function submitQCInspection(orderId: string, formData: FormData) {
         inspectorId: session.staffId,
         decision,
         generalNotes,
+        businessId,
         results: {
           create: parsedResults.map((r) => ({
             templateId: r.templateId || undefined,
             label: r.label,
             result: r.result,
             comment: r.comment || undefined,
+            businessId,
           })),
         },
       },
@@ -267,6 +275,7 @@ export async function submitQCInspection(orderId: string, formData: FormData) {
               toStatus: "REVISION_REQUIRED",
               reason: "QC inspection failed — returned for rework",
               changedById: session.staffId,
+              businessId,
             },
           },
         },
@@ -307,6 +316,7 @@ export async function addGoldCertificate(orderId: string, formData: FormData) {
   await db.goldCertificate.create({
     data: {
       orderId,
+      businessId: await requireCurrentBusinessId(),
       certificateNumber,
       issuingAuthority: emptyToUndefined(formData.get("issuingAuthority")),
       goldSpecification: emptyToUndefined(formData.get("goldSpecification")),
@@ -365,6 +375,7 @@ export async function recordOrderHandover(orderId: string, formData: FormData) {
   await db.orderHandover.create({
     data: {
       orderId,
+      businessId: await requireCurrentBusinessId(),
       fromStaffId: session.staffId,
       toStaffId,
       materialsNote: emptyToUndefined(formData.get("materialsNote")),

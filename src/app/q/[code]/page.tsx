@@ -48,6 +48,8 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function QRScanPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
 
+  // Unscoped lookup — no tenant context exists yet on this public, unauthenticated
+  // route, and `code` is the thing that identifies the row regardless of tenant.
   const qr = await db.qRCode.findUnique({ where: { code } });
   if (!qr || !qr.active) {
     return (
@@ -57,7 +59,9 @@ export default async function QRScanPage({ params }: { params: Promise<{ code: s
       </Shell>
     );
   }
-
+  // No session cookie exists on this unauthenticated route, so this write is scoped to
+  // qr.businessId explicitly rather than relying on the Prisma extension's automatic
+  // (cookie-derived) scoping — see src/lib/tenantContext.ts.
   const [ip, h] = await Promise.all([clientIp(), headers()]);
   await db.qRScan.create({
     data: {
@@ -65,6 +69,7 @@ export default async function QRScanPage({ params }: { params: Promise<{ code: s
       ipHash: ip === "unknown" ? null : hashIp(ip),
       userAgent: h.get("user-agent")?.slice(0, 300) || null,
       referrer: h.get("referer")?.slice(0, 300) || null,
+      businessId: qr.businessId,
     },
   });
 

@@ -4,6 +4,7 @@ import type { SessionPayload } from "./auth";
 import { notifyStaff } from "./notifications";
 import { reverseSaleJournalEntry, reverseExpenseJournalEntry } from "./ledger";
 import { reverseRewardsForSale } from "./rewards";
+import { requireCurrentBusinessId } from "./tenantContext";
 
 export type DeletableEntityType = "STAFF" | "INVENTORY" | "SALE" | "CUSTOMER" | "EXPENSE" | "BROKER" | "BRAND";
 
@@ -179,7 +180,7 @@ export async function initiateDeletion(
   }
 
   await db.deletionRequest.create({
-    data: { entityType, entityId, entityLabel, reason, requestedById: session.staffId },
+    data: { entityType, entityId, entityLabel, reason, requestedById: session.staffId, businessId: await requireCurrentBusinessId() },
   });
   await notifyReviewers(
     entityType,

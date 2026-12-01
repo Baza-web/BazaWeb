@@ -20,6 +20,7 @@ import {
   type ImportFieldDef,
   type DiffRow,
 } from "@/lib/xlsxImport";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 export type ImportEntity = "CUSTOMER" | "INVENTORY";
 
@@ -121,7 +122,7 @@ export async function previewImport(entityType: ImportEntity, formData: FormData
   }
 
   const batch = await db.importBatch.create({
-    data: { entityType, createdById: session.staffId, rowsJson: diffRows as unknown as object },
+    data: { entityType, createdById: session.staffId, rowsJson: diffRows as unknown as object, businessId: await requireCurrentBusinessId() },
   });
   return { batchId: batch.id, rows: diffRows, matched: parsedRows.length };
 }

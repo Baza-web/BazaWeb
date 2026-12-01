@@ -6,6 +6,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageAccounting } from "@/lib/rbac";
 import { parseBankStatementFile } from "@/lib/bankReconciliation";
 import { round2 } from "@/lib/utils";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 export async function uploadBankStatement(formData: FormData): Promise<{ imported: number; skipped: number; error?: string }> {
   const session = await requireSessionOrRedirect();
@@ -36,6 +37,7 @@ export async function uploadBankStatement(formData: FormData): Promise<{ importe
   const toCreate = rows.filter((r) => !existingKeys.has(`${r.date.toISOString()}|${r.description}|${round2(r.amount)}`));
 
   if (toCreate.length > 0) {
+    const businessId = await requireCurrentBusinessId();
     await db.bankStatementLine.createMany({
       data: toCreate.map((r) => ({
         accountId,
@@ -43,6 +45,7 @@ export async function uploadBankStatement(formData: FormData): Promise<{ importe
         description: r.description,
         amount: round2(r.amount),
         uploadedById: session.staffId,
+        businessId,
       })),
     });
   }

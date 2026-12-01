@@ -9,6 +9,7 @@ import { canManageAccounting, canManagePurchasing, isCompanyWide } from "@/lib/r
 import { notifyStaff } from "@/lib/notifications";
 import { round2 } from "@/lib/utils";
 import { postExpenseJournalEntry } from "@/lib/ledger";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
   if (value === null) return undefined;
@@ -38,7 +39,7 @@ export async function createSupplier(formData: FormData) {
     notes: emptyToUndefined(formData.get("notes")),
   });
 
-  await db.supplier.create({ data: parsed });
+  await db.supplier.create({ data: { ...parsed, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/purchasing");
 }
 
@@ -80,6 +81,7 @@ export async function createPurchaseOrder(formData: FormData) {
   });
 
   const totalAmount = round2(parsed.items.reduce((sum, i) => sum + i.quantity * i.unitCost, 0));
+  const poBusinessId = await requireCurrentBusinessId();
 
   await db.purchaseOrder.create({
     data: {
@@ -90,7 +92,8 @@ export async function createPurchaseOrder(formData: FormData) {
       notes: parsed.notes,
       totalAmount,
       createdById: session.staffId,
-      items: { create: parsed.items },
+      businessId: poBusinessId,
+      items: { create: parsed.items.map((i) => ({ ...i, businessId: poBusinessId })) },
     },
   });
 
@@ -149,6 +152,7 @@ export async function recordPurchaseOrderPayment(orderId: string, formData: Form
   const { amount } = paymentSchema.parse({ amount: formData.get("amount") });
   const roundedAmount = round2(amount);
 
+  const payBusinessId = await requireCurrentBusinessId();
   await db.$transaction(async (tx) => {
     const expense = await tx.expense.create({
       data: {
@@ -158,6 +162,7 @@ export async function recordPurchaseOrderPayment(orderId: string, formData: Form
         amount: roundedAmount,
         createdById: session.staffId,
         purchaseOrderId: order.id,
+        businessId: payBusinessId,
       },
     });
 
@@ -169,6 +174,7 @@ export async function recordPurchaseOrderPayment(orderId: string, formData: Form
         description: `${order.orderNumber}: payment to ${order.supplier.name}`,
         date: expense.date,
         expenseId: expense.id,
+        businessId: payBusinessId,
       },
     });
 

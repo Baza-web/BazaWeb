@@ -1,9 +1,10 @@
 import "server-only";
 import { db } from "./db";
+import { requireCurrentBusinessId } from "./tenantContext";
 
-/** Returns the saved sidebar order (list of hrefs), or [] if Owner/Admin has never customized it. */
+/** Returns the saved sidebar order (list of hrefs), or [] if Owner/Admin has never customized it. One row per tenant, keyed by businessId. */
 export async function getNavOrder(): Promise<string[]> {
-  const row = await db.navSettings.findUnique({ where: { id: "singleton" } });
+  const row = await db.navSettings.findUnique({ where: { id: await requireCurrentBusinessId() } });
   return row?.order ?? [];
 }
 

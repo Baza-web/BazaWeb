@@ -46,6 +46,7 @@ export async function GET(request: Request) {
     role: staff.role,
     roles: Array.from(new Set([staff.role, ...staff.additionalRoles])),
     branchId: staff.branchId,
+    businessId: staff.businessId,
   });
 
   return NextResponse.redirect(absoluteUrl(request, "/dashboard"));

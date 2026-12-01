@@ -1,6 +1,7 @@
 import "server-only";
 import type { OrderStatus } from "@prisma/client";
 import { db } from "./db";
+import { requireCurrentBusinessId } from "./tenantContext";
 
 export type AutoPriority = "OVERDUE" | "CRITICAL" | "HIGH" | "MEDIUM" | "NORMAL";
 
@@ -9,11 +10,12 @@ export const CLOSED_ORDER_STATUSES: OrderStatus[] = ["COMPLETED", "CANCELLED"];
 
 export type PrioritySettings = { criticalHours: number; highHours: number; mediumDays: number };
 
-/** Owner/Admin-configurable urgency thresholds, stored as a singleton row (same pattern as GoogleDriveConnection) — created with the spec's defaults on first read. */
+/** Owner/Admin-configurable urgency thresholds, one row per tenant keyed by businessId (not a single global "singleton" row) — created with the spec's defaults on first read. */
 export async function getOrderPrioritySettings(): Promise<PrioritySettings> {
-  const existing = await db.orderPrioritySettings.findUnique({ where: { id: "singleton" } });
+  const businessId = await requireCurrentBusinessId();
+  const existing = await db.orderPrioritySettings.findUnique({ where: { id: businessId } });
   if (existing) return existing;
-  return db.orderPrioritySettings.create({ data: { id: "singleton" } });
+  return db.orderPrioritySettings.create({ data: { id: businessId, businessId } });
 }
 
 /** Recalculated from the current deadline every time it's read — never stored, so it can't go stale. */

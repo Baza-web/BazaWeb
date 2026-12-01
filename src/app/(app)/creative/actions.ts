@@ -9,6 +9,7 @@ import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
 import { instagramConfigured } from "@/lib/instagram";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 type GroupWithMembers = { id: string; name: string; members: { id: string }[] };
 
@@ -33,7 +34,7 @@ export async function sendGroupMessage(groupId: string, formData: FormData) {
   const { body } = messageSchema.parse({ body: formData.get("body") });
 
   await db.groupMessage.create({
-    data: { groupId, senderId: session.staffId, body },
+    data: { groupId, senderId: session.staffId, body, businessId: await requireCurrentBusinessId() },
   });
 
   const notifyIds = group.members.map((m) => m.id).filter((id) => id !== session.staffId);
@@ -114,6 +115,7 @@ export async function createSocialPost(groupId: string, formData: FormData) {
       autoPublish: parsed.autoPublish ?? false,
       images,
       createdById: session.staffId,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 

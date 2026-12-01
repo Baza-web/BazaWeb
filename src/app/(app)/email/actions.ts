@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope } from "@/lib/rbac";
 import { getMailConnection, getValidMailAccessToken, sendMail } from "@/lib/googleMail";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const emailSchema = z.object({
   subject: z.string().min(1),
@@ -31,7 +32,7 @@ export async function sendCustomerEmail(customerId: string, formData: FormData) 
   const gmailMsgId = await sendMail(accessToken, connection.googleEmail, "Baza Boutique", customer.email, subject, body);
 
   await db.emailLog.create({
-    data: { customerId, toEmail: customer.email, subject, body, sentById: session.staffId, gmailMsgId },
+    data: { customerId, toEmail: customer.email, subject, body, sentById: session.staffId, gmailMsgId, businessId: await requireCurrentBusinessId() },
   });
 
   revalidatePath(`/customers/${customerId}`);

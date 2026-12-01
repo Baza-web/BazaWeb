@@ -11,6 +11,7 @@ import { saveUploadedImages } from "@/lib/uploads";
 import { notifyStaff } from "@/lib/notifications";
 import { assertDispatchAllowed } from "@/lib/qc";
 import { normalize, normalizePhone } from "@/lib/matching";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import type { ExtractedOrder } from "@/lib/ai";
 import type { OrderStatus, OrderApprovalDecision } from "@prisma/client";
 
@@ -119,9 +120,11 @@ export async function createOrder(formData: FormData) {
 
   const initialStatus = initialStatusSchema.parse(formData.get("status")) ?? "NEW_ORDER";
 
+  const businessId = await requireCurrentBusinessId();
   const order = await db.order.create({
     data: {
       ...parsed,
+      businessId,
       branchId: branchId ?? null,
       currentDeadline: parsed.originalDeadline,
       status: initialStatus,
@@ -131,7 +134,7 @@ export async function createOrder(formData: FormData) {
       supportingStaff: supportingStaffIds.length ? { connect: supportingStaffIds.map((id) => ({ id })) } : undefined,
       orderNumber: orderNumber(),
       statusHistory: {
-        create: { toStatus: initialStatus, changedById: session.staffId, reason: "Order created" },
+        create: { toStatus: initialStatus, changedById: session.staffId, reason: "Order created", businessId },
       },
     },
   });
@@ -348,7 +351,7 @@ export async function changeOrderStatus(orderId: string, formData: FormData) {
       cancelledAt: status === "CANCELLED" ? new Date() : order.cancelledAt,
       progressPercent: status === "COMPLETED" ? 100 : order.progressPercent,
       statusHistory: {
-        create: { fromStatus: order.status, toStatus: status, reason, changedById: session.staffId },
+        create: { fromStatus: order.status, toStatus: status, reason, changedById: session.staffId, businessId: await requireCurrentBusinessId() },
       },
     },
   });
@@ -386,7 +389,7 @@ export async function changeDeadline(orderId: string, formData: FormData) {
     data: {
       currentDeadline: newDeadline,
       deadlineHistory: {
-        create: { previousDeadline: order.currentDeadline, newDeadline, reason, changedById: session.staffId },
+        create: { previousDeadline: order.currentDeadline, newDeadline, reason, changedById: session.staffId, businessId: await requireCurrentBusinessId() },
       },
     },
   });
@@ -410,7 +413,7 @@ export async function reportDelay(orderId: string, formData: FormData) {
   const explanation = z.string().min(3, "Please explain the delay.").parse(formData.get("explanation"));
 
   await db.orderDelay.create({
-    data: { orderId, reasonType, explanation, reportedById: session.staffId },
+    data: { orderId, reasonType, explanation, reportedById: session.staffId, businessId: await requireCurrentBusinessId() },
   });
 
   const owners = await db.staff.findMany({ where: { role: { in: ["OWNER", "ADMIN"] }, active: true } });
@@ -435,7 +438,7 @@ export async function addOrderComment(orderId: string, formData: FormData) {
   const documents = await saveUploadedImages(docFiles, "orders", true);
 
   await db.orderComment.create({
-    data: { orderId, staffId: session.staffId, body, photos, documents },
+    data: { orderId, staffId: session.staffId, body, photos, documents, businessId: await requireCurrentBusinessId() },
   });
 
   revalidatePath(`/orders/${orderId}`);
@@ -446,7 +449,7 @@ export async function submitForApproval(orderId: string) {
   const { order } = await requireOrderAccess(orderId, session);
 
   const approval = await db.orderApproval.create({
-    data: { orderId, requestedById: session.staffId },
+    data: { orderId, requestedById: session.staffId, businessId: await requireCurrentBusinessId() },
   });
 
   const managers = await db.staff.findMany({
@@ -481,6 +484,7 @@ export async function decideApproval(approvalId: string, formData: FormData) {
 
   const nextStatus: OrderStatus =
     decision === "APPROVED" ? "APPROVED" : decision === "REVISION_REQUESTED" ? "REVISION_REQUIRED" : approval.order.status;
+  const businessId = await requireCurrentBusinessId();
 
   await db.$transaction([
     db.orderApproval.update({
@@ -497,6 +501,7 @@ export async function decideApproval(approvalId: string, formData: FormData) {
             toStatus: nextStatus,
             reason: `Approval ${decision.toLowerCase().replace("_", " ")}${comments ? `: ${comments}` : ""}`,
             changedById: session.staffId,
+            businessId,
           },
         },
       },
@@ -536,6 +541,7 @@ export async function createLinkedTask(orderId: string, formData: FormData) {
       assignedById: session.staffId,
       orderId,
       dueDate: dueDate ? new Date(dueDate) : undefined,
+      businessId: await requireCurrentBusinessId(),
     },
   });
 
@@ -552,9 +558,10 @@ export async function updatePrioritySettings(formData: FormData) {
   const highHours = Math.max(criticalHours + 1, Number(formData.get("highHours")) || 48);
   const mediumDays = Math.max(1, Number(formData.get("mediumDays")) || 5);
 
+  const prioritySettingsBusinessId = await requireCurrentBusinessId();
   await db.orderPrioritySettings.upsert({
-    where: { id: "singleton" },
-    create: { id: "singleton", criticalHours, highHours, mediumDays },
+    where: { id: prioritySettingsBusinessId },
+    create: { id: prioritySettingsBusinessId, businessId: prioritySettingsBusinessId, criticalHours, highHours, mediumDays },
     update: { criticalHours, highHours, mediumDays },
   });
 

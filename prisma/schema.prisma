@@ -175,8 +175,94 @@ enum OrderApprovalDecision {
   REJECTED
 }
 
+model Business {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  branches                  Branch[]
+  brands                    Brand[]
+  projects                  Project[]
+  staffs                    Staff[]
+  performanceReviews        PerformanceReview[]
+  disciplinaryRecords       DisciplinaryRecord[]
+  inventoryItems            InventoryItem[]
+  inventoryAttributeOptions InventoryAttributeOption[]
+  customers                 Customer[]
+  customerNotes             CustomerNote[]
+  customerActivities        CustomerActivity[]
+  sales                     Sale[]
+  rewardProgramSettingses   RewardProgramSettings[]
+  rewardTransactions        RewardTransaction[]
+  saleItems                 SaleItem[]
+  expenses                  Expense[]
+  budgets                   Budget[]
+  ledgerEntries             LedgerEntry[]
+  tasks                     Task[]
+  taskComments              TaskComment[]
+  messages                  Message[]
+  notifications             Notification[]
+  pushSubscriptions         PushSubscription[]
+  leaveRequests             LeaveRequest[]
+  leaveEntitlements         LeaveEntitlement[]
+  onboardingTasks           OnboardingTask[]
+  attendanceLogs            AttendanceLog[]
+  repairOrders              RepairOrder[]
+  suppliers                 Supplier[]
+  purchaseOrders            PurchaseOrder[]
+  purchaseOrderItems        PurchaseOrderItem[]
+  staffGroups               StaffGroup[]
+  socialPosts               SocialPost[]
+  groupMessages             GroupMessage[]
+  salesTargets              SalesTarget[]
+  brokers                   Broker[]
+  brokerMemos               BrokerMemo[]
+  brokerMemoItems           BrokerMemoItem[]
+  brokerMemoEditRequests    BrokerMemoEditRequest[]
+  payrollRuns               PayrollRun[]
+  deletionRequests          DeletionRequest[]
+  editRequests              EditRequest[]
+  googleDriveConnections    GoogleDriveConnection[]
+  importBatches             ImportBatch[]
+  googleMailConnections     GoogleMailConnection[]
+  emailLogs                 EmailLog[]
+  accounts                  Account[]
+  journalEntries            JournalEntry[]
+  journalLines              JournalLine[]
+  bankStatementLines        BankStatementLine[]
+  voiceProfiles             VoiceProfile[]
+  voiceGenerations          VoiceGeneration[]
+  tours                     Tour[]
+  orders                    Order[]
+  orderMetalSpecs           OrderMetalSpec[]
+  orderGemstoneSpecs        OrderGemstoneSpec[]
+  orderComponents           OrderComponent[]
+  qCChecklistTemplates      QCChecklistTemplate[]
+  qCInspections             QCInspection[]
+  qCChecklistResults        QCChecklistResult[]
+  goldCertificates          GoldCertificate[]
+  orderHandovers            OrderHandover[]
+  workshopTools             WorkshopTool[]
+  toolMaintenanceLogs       ToolMaintenanceLog[]
+  supplyItems               SupplyItem[]
+  supplyIssues              SupplyIssue[]
+  orderStatusHistories      OrderStatusHistory[]
+  orderDeadlineChanges      OrderDeadlineChange[]
+  orderDelays               OrderDelay[]
+  orderApprovals            OrderApproval[]
+  orderComments             OrderComment[]
+  orderPrioritySettingses   OrderPrioritySettings[]
+  navSettingses             NavSettings[]
+  qRCodes                   QRCode[]
+  qRScans                   QRScan[]
+  whatsAppInboundOrders     WhatsAppInboundOrder[]
+}
+
 model Branch {
   id              String   @id @default(cuid())
+  businessId      String
   name            String
   address         String?
   phone           String?
@@ -206,6 +292,9 @@ model Branch {
   tours          Tour[]
   orders         Order[]
   supplyItems    SupplyItem[]
+  business       Business        @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // A house brand this business trades under (e.g. "Baza Boutique", "Silver
@@ -213,22 +302,26 @@ model Branch {
 // branch can sell for several brands; one brand can span several branches.
 // Owner/Admin can add more brands as the business grows.
 model Brand {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  active    Boolean  @default(true)
+  id                       String   @id @default(cuid())
+  businessId               String
+  name                     String   @unique
+  active                   Boolean  @default(true)
   // Dispatch is blocked on this brand's orders until >=2 gold certificates
   // reach VERIFIED — configurable per brand (Maison D'or today) rather than
   // a hardcoded brand-name check, per the spec's own requirement.
-  requiresGoldCertificates Boolean @default(false)
-  createdAt DateTime @default(now())
+  requiresGoldCertificates Boolean  @default(false)
+  createdAt                DateTime @default(now())
 
-  staff       Staff[]      @relation("StaffBrands")
-  socialPosts SocialPost[]
-  expenses    Expense[]
-  sales       Sale[]
+  staff          Staff[]         @relation("StaffBrands")
+  socialPosts    SocialPost[]
+  expenses       Expense[]
+  sales          Sale[]
   inventoryItems InventoryItem[]
-  orders      Order[]
-  project     Project?
+  orders         Order[]
+  project        Project?
+  business       Business        @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // Groups tasks the way Airtable groups records: every Brand automatically
@@ -239,125 +332,131 @@ model Brand {
 // showroom opening that isn't tied to any single brand.
 model Project {
   id          String   @id @default(cuid())
+  businessId  String
   name        String
   brandId     String?  @unique
   createdById String
   createdAt   DateTime @default(now())
 
-  brand     Brand?  @relation(fields: [brandId], references: [id])
-  createdBy Staff   @relation(fields: [createdById], references: [id])
+  brand     Brand?   @relation(fields: [brandId], references: [id])
+  createdBy Staff    @relation(fields: [createdById], references: [id])
   tasks     Task[]
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([brandId])
+  @@index([businessId])
 }
 
 model Staff {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  phone        String?
-  passwordHash String
-  role         Role
+  id                  String    @id @default(cuid())
+  businessId          String
+  name                String
+  email               String    @unique
+  phone               String?
+  passwordHash        String
+  role                Role
   /// Extra roles beyond the primary `role` above — e.g. a Craftsman who also covers Sales.
   /// Permissions are the union of role + additionalRoles; `role` alone still drives their
   /// dashboard home and the "Manager/Sales/etc." badges shown elsewhere in the app.
-  additionalRoles Role[] @default([])
-  branchId     String?
-  active       Boolean  @default(true)
+  additionalRoles     Role[]    @default([])
+  branchId            String?
+  active              Boolean   @default(true)
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?
-  createdAt    DateTime @default(now())
-  deletedAt    DateTime?
+  createdAt           DateTime  @default(now())
+  deletedAt           DateTime?
 
   // HR details
-  nic                    String?
-  dateOfBirth            DateTime?
-  address                String?
-  emergencyContactName   String?
-  emergencyContactPhone  String?
-  dateOfJoining          DateTime?
-  employmentType         EmploymentType?
-  bankName               String?
-  bankAccountNumber      String?
-  bankBranch             String?
-  baseSalary             Float?
-  documents              String[] @default([])
+  nic                   String?
+  dateOfBirth           DateTime?
+  address               String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  dateOfJoining         DateTime?
+  employmentType        EmploymentType?
+  bankName              String?
+  bankAccountNumber     String?
+  bankBranch            String?
+  baseSalary            Float?
+  documents             String[]        @default([])
 
   branch Branch? @relation(fields: [branchId], references: [id])
 
-  assignedTasks     Task[]            @relation("AssignedTo")
-  createdTasks      Task[]            @relation("AssignedBy")
-  taskComments      TaskComment[]
-  sales             Sale[]
-  expensesCreated   Expense[]
-  sentMessages      Message[]         @relation("Sender")
-  receivedMessages  Message[]         @relation("Recipient")
-  notifications     Notification[]
-  pushSubscriptions PushSubscription[]
-  customerNotes     CustomerNote[]
-  leaveRequests     LeaveRequest[]   @relation("LeaveRequester")
-  leaveReviews      LeaveRequest[]   @relation("LeaveReviewer")
-  attendanceLogs    AttendanceLog[]
-  repairOrdersAssigned RepairOrder[] @relation("RepairAssignedTo")
-  repairOrdersAssignedSales RepairOrder[] @relation("RepairAssignedSales")
-  repairOrdersCreated  RepairOrder[] @relation("RepairCreatedBy")
-  projectsCreated      Project[]
-  purchaseOrdersCreated PurchaseOrder[]
-  groups            StaffGroup[]    @relation("GroupMembers")
-  salesTargets      SalesTarget[]
-  brokersCreated    Broker[]
-  memosCreated      BrokerMemo[]            @relation("MemoCreatedBy")
-  memoEditsRequested BrokerMemoEditRequest[] @relation("MemoEditRequester")
-  memoEditsReviewed  BrokerMemoEditRequest[] @relation("MemoEditReviewer")
-  payrollRuns        PayrollRun[]            @relation("PayrollFor")
-  payrollRunsCreated PayrollRun[]            @relation("PayrollCreatedBy")
-  deletionRequestsMade     DeletionRequest[] @relation("DeletionRequester")
-  deletionRequestsReviewed DeletionRequest[] @relation("DeletionReviewer")
-  editRequestsMade     EditRequest[] @relation("EditRequester")
-  editRequestsReviewed EditRequest[] @relation("EditReviewer")
-  driveConnectionsMade GoogleDriveConnection[]
-  groupMessagesSent  GroupMessage[]
-  socialPostsAssigned SocialPost[] @relation("SocialPostAssignee")
-  socialPostsCreated  SocialPost[] @relation("SocialPostCreator")
-  leaveEntitlements   LeaveEntitlement[]
-  onboardingTasks     OnboardingTask[]
-  brands              Brand[] @relation("StaffBrands")
-  socialPostsApproved SocialPost[] @relation("SocialPostApprover")
-  importBatchesMade  ImportBatch[]
-  mailConnectionsMade GoogleMailConnection[]
-  emailsSent          EmailLog[]
-  journalEntriesMade  JournalEntry[]
-  bankStatementLinesUploaded BankStatementLine[]
-  voiceProfilesCreated VoiceProfile[]
-  voiceGenerationsCreated VoiceGeneration[]
-  customerActivitiesLogged CustomerActivity[]
-  performanceReviewsReceived PerformanceReview[] @relation("ReviewSubject")
-  performanceReviewsGiven    PerformanceReview[] @relation("ReviewGivenBy")
-  disciplinaryRecordsReceived DisciplinaryRecord[] @relation("DisciplinarySubject")
-  disciplinaryRecordsIssued   DisciplinaryRecord[] @relation("DisciplinaryIssuedBy")
+  assignedTasks               Task[]                  @relation("AssignedTo")
+  createdTasks                Task[]                  @relation("AssignedBy")
+  taskComments                TaskComment[]
+  sales                       Sale[]
+  expensesCreated             Expense[]
+  sentMessages                Message[]               @relation("Sender")
+  receivedMessages            Message[]               @relation("Recipient")
+  notifications               Notification[]
+  pushSubscriptions           PushSubscription[]
+  customerNotes               CustomerNote[]
+  leaveRequests               LeaveRequest[]          @relation("LeaveRequester")
+  leaveReviews                LeaveRequest[]          @relation("LeaveReviewer")
+  attendanceLogs              AttendanceLog[]
+  repairOrdersAssigned        RepairOrder[]           @relation("RepairAssignedTo")
+  repairOrdersAssignedSales   RepairOrder[]           @relation("RepairAssignedSales")
+  repairOrdersCreated         RepairOrder[]           @relation("RepairCreatedBy")
+  projectsCreated             Project[]
+  purchaseOrdersCreated       PurchaseOrder[]
+  groups                      StaffGroup[]            @relation("GroupMembers")
+  salesTargets                SalesTarget[]
+  brokersCreated              Broker[]
+  memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
+  memoEditsRequested          BrokerMemoEditRequest[] @relation("MemoEditRequester")
+  memoEditsReviewed           BrokerMemoEditRequest[] @relation("MemoEditReviewer")
+  payrollRuns                 PayrollRun[]            @relation("PayrollFor")
+  payrollRunsCreated          PayrollRun[]            @relation("PayrollCreatedBy")
+  deletionRequestsMade        DeletionRequest[]       @relation("DeletionRequester")
+  deletionRequestsReviewed    DeletionRequest[]       @relation("DeletionReviewer")
+  editRequestsMade            EditRequest[]           @relation("EditRequester")
+  editRequestsReviewed        EditRequest[]           @relation("EditReviewer")
+  driveConnectionsMade        GoogleDriveConnection[]
+  groupMessagesSent           GroupMessage[]
+  socialPostsAssigned         SocialPost[]            @relation("SocialPostAssignee")
+  socialPostsCreated          SocialPost[]            @relation("SocialPostCreator")
+  leaveEntitlements           LeaveEntitlement[]
+  onboardingTasks             OnboardingTask[]
+  brands                      Brand[]                 @relation("StaffBrands")
+  socialPostsApproved         SocialPost[]            @relation("SocialPostApprover")
+  importBatchesMade           ImportBatch[]
+  mailConnectionsMade         GoogleMailConnection[]
+  emailsSent                  EmailLog[]
+  journalEntriesMade          JournalEntry[]
+  bankStatementLinesUploaded  BankStatementLine[]
+  voiceProfilesCreated        VoiceProfile[]
+  voiceGenerationsCreated     VoiceGeneration[]
+  customerActivitiesLogged    CustomerActivity[]
+  performanceReviewsReceived  PerformanceReview[]     @relation("ReviewSubject")
+  performanceReviewsGiven     PerformanceReview[]     @relation("ReviewGivenBy")
+  disciplinaryRecordsReceived DisciplinaryRecord[]    @relation("DisciplinarySubject")
+  disciplinaryRecordsIssued   DisciplinaryRecord[]    @relation("DisciplinaryIssuedBy")
   rewardTransactionsProcessed RewardTransaction[]
-  toursCreated  Tour[] @relation("TourCreatedBy")
-  toursApproved Tour[] @relation("TourApprovedBy")
-  ordersPrimary    Order[] @relation("OrderPrimaryStaff")
-  ordersSupporting Order[] @relation("OrderSupportingStaff")
-  ordersCreated    Order[] @relation("OrderCreatedBy")
-  orderStatusChanges   OrderStatusHistory[]
-  orderDeadlineChanges OrderDeadlineChange[]
-  orderDelaysReported  OrderDelay[]
-  orderApprovalsRequested OrderApproval[] @relation("OrderApprovalRequester")
-  orderApprovalsReviewed  OrderApproval[] @relation("OrderApprovalReviewer")
-  orderComments        OrderComment[]
-  qcInspectionsPerformed QCInspection[]
-  goldCertificatesVerified GoldCertificate[]
-  handoversFrom OrderHandover[] @relation("HandoverFrom")
-  handoversTo   OrderHandover[] @relation("HandoverTo")
-  toolsAssigned WorkshopTool[]
-  toolMaintenanceLogged ToolMaintenanceLog[]
-  suppliesIssued SupplyIssue[]
-  qrCodesCreated QRCode[]
-  whatsappOrdersReviewed WhatsAppInboundOrder[]
+  toursCreated                Tour[]                  @relation("TourCreatedBy")
+  toursApproved               Tour[]                  @relation("TourApprovedBy")
+  ordersPrimary               Order[]                 @relation("OrderPrimaryStaff")
+  ordersSupporting            Order[]                 @relation("OrderSupportingStaff")
+  ordersCreated               Order[]                 @relation("OrderCreatedBy")
+  orderStatusChanges          OrderStatusHistory[]
+  orderDeadlineChanges        OrderDeadlineChange[]
+  orderDelaysReported         OrderDelay[]
+  orderApprovalsRequested     OrderApproval[]         @relation("OrderApprovalRequester")
+  orderApprovalsReviewed      OrderApproval[]         @relation("OrderApprovalReviewer")
+  orderComments               OrderComment[]
+  qcInspectionsPerformed      QCInspection[]
+  goldCertificatesVerified    GoldCertificate[]
+  handoversFrom               OrderHandover[]         @relation("HandoverFrom")
+  handoversTo                 OrderHandover[]         @relation("HandoverTo")
+  toolsAssigned               WorkshopTool[]
+  toolMaintenanceLogged       ToolMaintenanceLog[]
+  suppliesIssued              SupplyIssue[]
+  qrCodesCreated              QRCode[]
+  whatsappOrdersReviewed      WhatsAppInboundOrder[]
+  business                    Business                @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
+  @@index([businessId])
 }
 
 enum PerformanceRating {
@@ -369,6 +468,7 @@ enum PerformanceRating {
 
 model PerformanceReview {
   id                  String            @id @default(cuid())
+  businessId          String
   staffId             String
   reviewerId          String
   periodLabel         String
@@ -378,10 +478,12 @@ model PerformanceReview {
   goals               String?
   createdAt           DateTime          @default(now())
 
-  staff    Staff @relation("ReviewSubject", fields: [staffId], references: [id])
-  reviewer Staff @relation("ReviewGivenBy", fields: [reviewerId], references: [id])
+  staff    Staff    @relation("ReviewSubject", fields: [staffId], references: [id])
+  reviewer Staff    @relation("ReviewGivenBy", fields: [reviewerId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
+  @@index([businessId])
 }
 
 enum DisciplinarySeverity {
@@ -393,6 +495,7 @@ enum DisciplinarySeverity {
 
 model DisciplinaryRecord {
   id          String               @id @default(cuid())
+  businessId  String
   staffId     String
   issuedById  String
   severity    DisciplinarySeverity
@@ -401,49 +504,54 @@ model DisciplinaryRecord {
   occurredAt  DateTime
   createdAt   DateTime             @default(now())
 
-  staff    Staff @relation("DisciplinarySubject", fields: [staffId], references: [id])
-  issuedBy Staff @relation("DisciplinaryIssuedBy", fields: [issuedById], references: [id])
+  staff    Staff    @relation("DisciplinarySubject", fields: [staffId], references: [id])
+  issuedBy Staff    @relation("DisciplinaryIssuedBy", fields: [issuedById], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
+  @@index([businessId])
 }
 
 model InventoryItem {
-  id             String       @id @default(cuid())
-  sku            String       @unique
-  name           String
-  category       ItemCategory
-  metalType      String?
-  metalPurity    String?
-  grossWeightG   Float?
-  netWeightG     Float?
-  gemstoneType   String?
-  caratWeight    Float?
-  clarity        String?
-  cut            String?
-  certification  String?
-  costPrice      Float
-  sellingPrice   Float
-  images         String[]     @default([])
-  documents      String[]     @default([])
-  driveLink      String?
-  status         ItemStatus   @default(IN_STOCK)
-  quantity       Int          @default(1)
-  lowStockAt     Int          @default(1)
-  notes          String?
-  branchId       String
-  brandId        String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  id            String       @id @default(cuid())
+  businessId    String
+  sku           String       @unique
+  name          String
+  category      ItemCategory
+  metalType     String?
+  metalPurity   String?
+  grossWeightG  Float?
+  netWeightG    Float?
+  gemstoneType  String?
+  caratWeight   Float?
+  clarity       String?
+  cut           String?
+  certification String?
+  costPrice     Float
+  sellingPrice  Float
+  images        String[]     @default([])
+  documents     String[]     @default([])
+  driveLink     String?
+  status        ItemStatus   @default(IN_STOCK)
+  quantity      Int          @default(1)
+  lowStockAt    Int          @default(1)
+  notes         String?
+  branchId      String
+  brandId       String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
-  branch       Branch        @relation(fields: [branchId], references: [id])
-  brand        Brand?        @relation(fields: [brandId], references: [id])
-  saleItems    SaleItem[]
-  repairOrders RepairOrder[]
+  branch          Branch           @relation(fields: [branchId], references: [id])
+  brand           Brand?           @relation(fields: [brandId], references: [id])
+  saleItems       SaleItem[]
+  repairOrders    RepairOrder[]
   brokerMemoItems BrokerMemoItem[]
+  business        Business         @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([status])
   @@index([brandId])
+  @@index([businessId])
 }
 
 enum InventoryAttributeKind {
@@ -461,14 +569,17 @@ enum InventoryAttributeKind {
 /// keeps the canonical name ("Sapphire") in gemstoneType and the descriptive detail in the
 /// item's own name field, so "how many sapphires do we have" rolls up correctly.
 model InventoryAttributeOption {
-  id        String                 @id @default(cuid())
-  kind      InventoryAttributeKind
-  name      String
-  active    Boolean                @default(true)
-  createdAt DateTime               @default(now())
+  id         String                 @id @default(cuid())
+  businessId String
+  kind       InventoryAttributeKind
+  name       String
+  active     Boolean                @default(true)
+  createdAt  DateTime               @default(now())
+  business   Business               @relation(fields: [businessId], references: [id])
 
-  @@unique([kind, name])
+  @@unique([businessId, kind, name])
   @@index([kind])
+  @@index([businessId])
 }
 
 enum CustomerStage {
@@ -484,44 +595,50 @@ enum CustomerActivityType {
 }
 
 model Customer {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String?
-  email     String?
-  address   String?
-  birthday  DateTime?
-  anniversary DateTime?
-  tags      String[] @default([])
-  stage     CustomerStage @default(CUSTOMER)
-  rewardBalance Float @default(0)
-  branchId  String
-  createdAt DateTime @default(now())
+  id            String        @id @default(cuid())
+  businessId    String
+  name          String
+  phone         String?
+  email         String?
+  address       String?
+  birthday      DateTime?
+  anniversary   DateTime?
+  tags          String[]      @default([])
+  stage         CustomerStage @default(CUSTOMER)
+  rewardBalance Float         @default(0)
+  branchId      String
+  createdAt     DateTime      @default(now())
 
-  branch       Branch             @relation(fields: [branchId], references: [id])
-  sales        Sale[]
-  notes        CustomerNote[]
-  repairOrders RepairOrder[]
-  emails       EmailLog[]
-  activities   CustomerActivity[]
+  branch             Branch              @relation(fields: [branchId], references: [id])
+  sales              Sale[]
+  notes              CustomerNote[]
+  repairOrders       RepairOrder[]
+  emails             EmailLog[]
+  activities         CustomerActivity[]
   rewardTransactions RewardTransaction[]
-  orders       Order[]
+  orders             Order[]
+  business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
+  @@index([businessId])
 }
 
 model CustomerNote {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
+  businessId   String
   customerId   String
   staffId      String
   body         String
   followUpAt   DateTime?
-  followUpDone Boolean  @default(false)
-  createdAt    DateTime @default(now())
+  followUpDone Boolean   @default(false)
+  createdAt    DateTime  @default(now())
 
   customer Customer @relation(fields: [customerId], references: [id])
   staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([customerId])
+  @@index([businessId])
 }
 
 // The parts of a customer's activity timeline that don't already have a home
@@ -529,6 +646,7 @@ model CustomerNote {
 // timestamp and feed into the same merged timeline — see src/lib/customerTimeline.ts).
 model CustomerActivity {
   id         String               @id @default(cuid())
+  businessId String
   customerId String
   type       CustomerActivityType
   note       String
@@ -538,12 +656,15 @@ model CustomerActivity {
 
   customer Customer @relation(fields: [customerId], references: [id])
   staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([customerId])
+  @@index([businessId])
 }
 
 model Sale {
   id            String        @id @default(cuid())
+  businessId    String
   invoiceNumber String        @unique
   customerId    String?
   branchId      String
@@ -559,20 +680,22 @@ model Sale {
   notes         String?
   createdAt     DateTime      @default(now())
 
-  branch   Branch     @relation(fields: [branchId], references: [id])
-  brand    Brand?     @relation(fields: [brandId], references: [id])
-  staff    Staff      @relation(fields: [staffId], references: [id])
-  customer Customer?  @relation(fields: [customerId], references: [id])
-  items    SaleItem[]
-  ledgerEntry LedgerEntry?
-  journalEntry JournalEntry?
+  branch             Branch                @relation(fields: [branchId], references: [id])
+  brand              Brand?                @relation(fields: [brandId], references: [id])
+  staff              Staff                 @relation(fields: [staffId], references: [id])
+  customer           Customer?             @relation(fields: [customerId], references: [id])
+  items              SaleItem[]
+  ledgerEntry        LedgerEntry?
+  journalEntry       JournalEntry?
   rewardTransactions RewardTransaction[]
-  orders       Order[]
-  whatsappOrder WhatsAppInboundOrder?
+  orders             Order[]
+  whatsappOrder      WhatsAppInboundOrder?
+  business           Business              @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([brandId])
   @@index([customerId])
+  @@index([businessId])
 }
 
 // Singleton row (fixed id "default") holding the loyalty program's current
@@ -580,9 +703,13 @@ model Sale {
 // on first read. Owner/Admin only; a business policy, not a deploy-time config.
 model RewardProgramSettings {
   id            String   @id @default("default")
+  businessId    String
   rewardPer100k Float    @default(1000) // LKR rewarded per 100,000 LKR spent
   active        Boolean  @default(true)
   updatedAt     DateTime @updatedAt
+  business      Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 enum RewardTransactionType {
@@ -593,6 +720,7 @@ enum RewardTransactionType {
 
 model RewardTransaction {
   id          String                @id @default(cuid())
+  businessId  String
   customerId  String
   type        RewardTransactionType
   amount      Float
@@ -604,34 +732,40 @@ model RewardTransaction {
   customer  Customer @relation(fields: [customerId], references: [id])
   sale      Sale?    @relation(fields: [saleId], references: [id])
   createdBy Staff?   @relation(fields: [createdById], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([customerId])
   @@index([saleId])
+  @@index([businessId])
 }
 
 model SaleItem {
-  id              String  @id @default(cuid())
+  id              String @id @default(cuid())
+  businessId      String
   saleId          String
   inventoryItemId String
-  quantity        Int     @default(1)
+  quantity        Int    @default(1)
   priceEach       Float
 
   sale          Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  business      Business      @relation(fields: [businessId], references: [id])
 
   @@index([saleId])
+  @@index([businessId])
 }
 
 model Expense {
-  id          String   @id @default(cuid())
-  branchId    String
-  brandId     String?
-  category    String
-  description String
-  amount      Float
-  date        DateTime @default(now())
-  createdById String
-  createdAt   DateTime @default(now())
+  id           String   @id @default(cuid())
+  businessId   String
+  branchId     String
+  brandId      String?
+  category     String
+  description  String
+  amount       Float
+  date         DateTime @default(now())
+  createdById  String
+  createdAt    DateTime @default(now())
   receiptImage String?
 
   purchaseOrderId String?
@@ -642,29 +776,35 @@ model Expense {
   purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id])
   ledgerEntry   LedgerEntry?
   journalEntry  JournalEntry?
+  business      Business       @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([brandId])
   @@index([purchaseOrderId])
+  @@index([businessId])
 }
 
 // A monthly spending cap per expense category, so Accounting can flag
 // overspend and point at exactly where to cut cost.
 model Budget {
   id           String   @id @default(cuid())
+  businessId   String
   branchId     String
   category     String
   monthlyLimit Float
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  branch Branch @relation(fields: [branchId], references: [id])
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@unique([branchId, category])
+  @@index([businessId])
 }
 
 model LedgerEntry {
   id          String     @id @default(cuid())
+  businessId  String
   branchId    String
   type        LedgerType
   amount      Float
@@ -674,15 +814,18 @@ model LedgerEntry {
   expenseId   String?    @unique
   createdAt   DateTime   @default(now())
 
-  branch  Branch   @relation(fields: [branchId], references: [id])
-  sale    Sale?    @relation(fields: [saleId], references: [id])
-  expense Expense? @relation(fields: [expenseId], references: [id])
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  sale     Sale?    @relation(fields: [saleId], references: [id])
+  expense  Expense? @relation(fields: [expenseId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([branchId, date])
+  @@index([businessId])
 }
 
 model Task {
   id           String       @id @default(cuid())
+  businessId   String
   title        String
   description  String?
   type         TaskType     @default(DAILY)
@@ -706,72 +849,87 @@ model Task {
   order      Order?        @relation(fields: [orderId], references: [id])
   project    Project?      @relation(fields: [projectId], references: [id])
   comments   TaskComment[]
+  business   Business      @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([assignedToId])
   @@index([groupId])
   @@index([orderId])
   @@index([projectId])
+  @@index([businessId])
 }
 
 model TaskComment {
-  id        String   @id @default(cuid())
-  taskId    String
-  staffId   String
-  body      String
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  businessId String
+  taskId     String
+  staffId    String
+  body       String
+  createdAt  DateTime @default(now())
 
-  task  Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  staff Staff @relation(fields: [staffId], references: [id])
+  task     Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([taskId])
+  @@index([businessId])
 }
 
 model Message {
   id          String    @id @default(cuid())
+  businessId  String
   senderId    String
   recipientId String
   body        String
   readAt      DateTime?
   createdAt   DateTime  @default(now())
 
-  sender    Staff @relation("Sender", fields: [senderId], references: [id])
-  recipient Staff @relation("Recipient", fields: [recipientId], references: [id])
+  sender    Staff    @relation("Sender", fields: [senderId], references: [id])
+  recipient Staff    @relation("Recipient", fields: [recipientId], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([recipientId, readAt])
   @@index([senderId])
+  @@index([businessId])
 }
 
 model Notification {
-  id        String           @id @default(cuid())
-  staffId   String
-  type      NotificationType
-  title     String
-  body      String
-  link      String?
-  readAt    DateTime?
-  createdAt DateTime         @default(now())
+  id         String           @id @default(cuid())
+  businessId String
+  staffId    String
+  type       NotificationType
+  title      String
+  body       String
+  link       String?
+  readAt     DateTime?
+  createdAt  DateTime         @default(now())
 
-  staff Staff @relation(fields: [staffId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId, readAt])
+  @@index([businessId])
 }
 
 model PushSubscription {
-  id        String   @id @default(cuid())
-  staffId   String
-  endpoint  String   @unique
-  p256dh    String
-  auth      String
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  businessId String
+  staffId    String
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now())
 
-  staff Staff @relation(fields: [staffId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
+  @@index([businessId])
 }
 
 model LeaveRequest {
   id           String      @id @default(cuid())
+  businessId   String
   staffId      String
   type         LeaveType
   startDate    DateTime
@@ -782,16 +940,19 @@ model LeaveRequest {
   reviewedAt   DateTime?
   createdAt    DateTime    @default(now())
 
-  staff      Staff  @relation("LeaveRequester", fields: [staffId], references: [id])
-  reviewedBy Staff? @relation("LeaveReviewer", fields: [reviewedById], references: [id])
+  staff      Staff    @relation("LeaveRequester", fields: [staffId], references: [id])
+  reviewedBy Staff?   @relation("LeaveReviewer", fields: [reviewedById], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
+  @@index([businessId])
 }
 
 // How many days of each leave type a staff member gets in a given year —
 // set once by an Owner/Admin/Manager; balance is this minus approved requests.
 model LeaveEntitlement {
   id           String    @id @default(cuid())
+  businessId   String
   staffId      String
   type         LeaveType
   year         Int
@@ -799,28 +960,34 @@ model LeaveEntitlement {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  staff Staff @relation(fields: [staffId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@unique([staffId, type, year])
+  @@index([businessId])
 }
 
 // A simple new-hire checklist seeded automatically when a staff account is
 // created — nothing fancier than a fixed list of common onboarding steps.
 model OnboardingTask {
   id          String    @id @default(cuid())
+  businessId  String
   staffId     String
   label       String
   completed   Boolean   @default(false)
   completedAt DateTime?
   createdAt   DateTime  @default(now())
 
-  staff Staff @relation(fields: [staffId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
+  @@index([businessId])
 }
 
 model AttendanceLog {
   id          String    @id @default(cuid())
+  businessId  String
   staffId     String
   branchId    String
   clockInAt   DateTime  @default(now())
@@ -830,115 +997,133 @@ model AttendanceLog {
   clockOutLat Float?
   clockOutLng Float?
 
-  staff  Staff  @relation(fields: [staffId], references: [id])
-  branch Branch @relation(fields: [branchId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
   @@index([branchId, clockInAt])
+  @@index([businessId])
 }
 
 model RepairOrder {
-  id                  String       @id @default(cuid())
-  customerId          String
-  branchId            String
-  type                RepairType   @default(REPAIR)
-  description         String
-  intakeDate          DateTime     @default(now())
-  promisedDate        DateTime?
-  status              RepairStatus @default(RECEIVED)
-  estimatedCost       Float?
-  finalCost           Float?
+  id                     String       @id @default(cuid())
+  businessId             String
+  customerId             String
+  branchId               String
+  type                   RepairType   @default(REPAIR)
+  description            String
+  intakeDate             DateTime     @default(now())
+  promisedDate           DateTime?
+  status                 RepairStatus @default(RECEIVED)
+  estimatedCost          Float?
+  finalCost              Float?
   relatedInventoryItemId String?
-  assignedToId        String?
+  assignedToId           String?
   // The Sales staff who handled this customer stays attached to the order alongside the
   // Craftsman doing the work — both stay jointly accountable until the customer's follow-up
   // (e.g. a Google review) closes the loop, not just whoever did the intake.
-  assignedSalesId     String?
-  createdById         String
-  photos              String[]     @default([])
-  notes               String?
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
-  completedAt         DateTime?
+  assignedSalesId        String?
+  createdById            String
+  photos                 String[]     @default([])
+  notes                  String?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+  completedAt            DateTime?
 
-  customer            Customer       @relation(fields: [customerId], references: [id])
-  branch               Branch        @relation(fields: [branchId], references: [id])
+  customer             Customer       @relation(fields: [customerId], references: [id])
+  branch               Branch         @relation(fields: [branchId], references: [id])
   relatedInventoryItem InventoryItem? @relation(fields: [relatedInventoryItemId], references: [id])
   assignedTo           Staff?         @relation("RepairAssignedTo", fields: [assignedToId], references: [id])
   assignedSales        Staff?         @relation("RepairAssignedSales", fields: [assignedSalesId], references: [id])
   createdBy            Staff          @relation("RepairCreatedBy", fields: [createdById], references: [id])
+  business             Business       @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([customerId])
   @@index([assignedToId])
   @@index([assignedSalesId])
+  @@index([businessId])
 }
 
 model Supplier {
-  id        String   @id @default(cuid())
-  name      String
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
   contactName String?
-  phone     String?
-  email     String?
-  address   String?
-  notes     String?
-  createdAt DateTime @default(now())
+  phone       String?
+  email       String?
+  address     String?
+  notes       String?
+  createdAt   DateTime @default(now())
 
   purchaseOrders PurchaseOrder[]
   gemstoneSpecs  OrderGemstoneSpec[]
+  business       Business            @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 model PurchaseOrder {
-  id            String              @id @default(cuid())
-  orderNumber   String              @unique
-  supplierId    String
-  branchId      String
-  status        PurchaseOrderStatus @default(DRAFT)
-  orderDate     DateTime            @default(now())
-  expectedDate  DateTime?
-  totalAmount   Float               @default(0)
-  amountPaid    Float               @default(0)
-  notes         String?
-  createdById   String
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  id           String              @id @default(cuid())
+  businessId   String
+  orderNumber  String              @unique
+  supplierId   String
+  branchId     String
+  status       PurchaseOrderStatus @default(DRAFT)
+  orderDate    DateTime            @default(now())
+  expectedDate DateTime?
+  totalAmount  Float               @default(0)
+  amountPaid   Float               @default(0)
+  notes        String?
+  createdById  String
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
 
   supplier  Supplier            @relation(fields: [supplierId], references: [id])
   branch    Branch              @relation(fields: [branchId], references: [id])
   createdBy Staff               @relation(fields: [createdById], references: [id])
   items     PurchaseOrderItem[]
   expenses  Expense[]
+  business  Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([supplierId])
+  @@index([businessId])
 }
 
 model PurchaseOrderItem {
-  id              String        @id @default(cuid())
+  id              String @id @default(cuid())
+  businessId      String
   purchaseOrderId String
   description     String
-  quantity        Int           @default(1)
+  quantity        Int    @default(1)
   unitCost        Float
 
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  business      Business      @relation(fields: [businessId], references: [id])
 
   @@index([purchaseOrderId])
+  @@index([businessId])
 }
 
 model StaffGroup {
   id             String   @id @default(cuid())
+  businessId     String
   name           String
   branchId       String
   isCreativeTeam Boolean  @default(false)
   createdAt      DateTime @default(now())
 
-  branch      Branch       @relation(fields: [branchId], references: [id])
-  members     Staff[]      @relation("GroupMembers")
+  branch      Branch         @relation(fields: [branchId], references: [id])
+  members     Staff[]        @relation("GroupMembers")
   tasks       Task[]
   messages    GroupMessage[]
   socialPosts SocialPost[]
+  business    Business       @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
+  @@index([businessId])
 }
 
 enum SocialPlatform {
@@ -962,6 +1147,7 @@ enum ContentStatus {
 // Instagram/TikTok app) — this is the planning board, not a bot.
 model SocialPost {
   id           String         @id @default(cuid())
+  businessId   String
   groupId      String
   brandId      String
   platform     SocialPlatform @default(INSTAGRAM)
@@ -991,28 +1177,34 @@ model SocialPost {
   assignedTo Staff?     @relation("SocialPostAssignee", fields: [assignedToId], references: [id])
   createdBy  Staff      @relation("SocialPostCreator", fields: [createdById], references: [id])
   approvedBy Staff?     @relation("SocialPostApprover", fields: [approvedById], references: [id])
+  business   Business   @relation(fields: [businessId], references: [id])
 
   @@index([groupId, scheduledAt])
   @@index([brandId])
+  @@index([businessId])
 }
 
 // Simple in-app group chat scoped to a Staff Group (e.g. the Creatives team) —
 // a shared channel any member can post in, separate from 1:1 Messages.
 model GroupMessage {
-  id        String   @id @default(cuid())
-  groupId   String
-  senderId  String
-  body      String
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  businessId String
+  groupId    String
+  senderId   String
+  body       String
+  createdAt  DateTime @default(now())
 
-  group  StaffGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  sender Staff      @relation(fields: [senderId], references: [id])
+  group    StaffGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sender   Staff      @relation(fields: [senderId], references: [id])
+  business Business   @relation(fields: [businessId], references: [id])
 
   @@index([groupId, createdAt])
+  @@index([businessId])
 }
 
 model SalesTarget {
   id           String   @id @default(cuid())
+  businessId   String
   staffId      String
   branchId     String
   periodStart  DateTime
@@ -1020,11 +1212,13 @@ model SalesTarget {
   targetAmount Float
   createdAt    DateTime @default(now())
 
-  staff  Staff  @relation(fields: [staffId], references: [id])
-  branch Branch @relation(fields: [branchId], references: [id])
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
   @@index([branchId])
+  @@index([businessId])
 }
 
 enum MemoStatus {
@@ -1041,6 +1235,7 @@ enum MemoEditRequestStatus {
 
 model Broker {
   id          String   @id @default(cuid())
+  businessId  String
   name        String
   company     String?
   email       String?
@@ -1055,12 +1250,15 @@ model Broker {
   branch    Branch       @relation(fields: [branchId], references: [id])
   createdBy Staff        @relation(fields: [createdById], references: [id])
   memos     BrokerMemo[]
+  business  Business     @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
+  @@index([businessId])
 }
 
 model BrokerMemo {
   id               String     @id @default(cuid())
+  businessId       String
   memoNumber       String     @unique
   brokerId         String
   branchId         String
@@ -1077,13 +1275,16 @@ model BrokerMemo {
   createdBy    Staff                   @relation("MemoCreatedBy", fields: [createdById], references: [id])
   items        BrokerMemoItem[]
   editRequests BrokerMemoEditRequest[]
+  business     Business                @relation(fields: [businessId], references: [id])
 
   @@index([brokerId])
   @@index([branchId])
+  @@index([businessId])
 }
 
 model BrokerMemoItem {
   id               String @id @default(cuid())
+  businessId       String
   memoId           String
   inventoryItemId  String
   quantity         Int    @default(1)
@@ -1092,8 +1293,10 @@ model BrokerMemoItem {
 
   memo          BrokerMemo    @relation(fields: [memoId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  business      Business      @relation(fields: [businessId], references: [id])
 
   @@index([memoId])
+  @@index([businessId])
 }
 
 // Maker-checker control: a change to an already-created memo (recording a
@@ -1102,22 +1305,25 @@ model BrokerMemoItem {
 // their own request. itemReturns is a JSON array of
 // { memoItemId, returnQuantity }.
 model BrokerMemoEditRequest {
-  id            String                 @id @default(cuid())
+  id            String                @id @default(cuid())
+  businessId    String
   memoId        String
-  status        MemoEditRequestStatus  @default(PENDING)
+  status        MemoEditRequestStatus @default(PENDING)
   itemReturns   Json
   notesChange   String?
   reason        String?
   requestedById String
   reviewedById  String?
   reviewedAt    DateTime?
-  createdAt     DateTime               @default(now())
+  createdAt     DateTime              @default(now())
 
   memo        BrokerMemo @relation(fields: [memoId], references: [id], onDelete: Cascade)
   requestedBy Staff      @relation("MemoEditRequester", fields: [requestedById], references: [id])
   reviewedBy  Staff?     @relation("MemoEditReviewer", fields: [reviewedById], references: [id])
+  business    Business   @relation(fields: [businessId], references: [id])
 
   @@index([memoId])
+  @@index([businessId])
 }
 
 enum PayrollStatus {
@@ -1131,6 +1337,7 @@ enum PayrollStatus {
 // payroll record that's already been drafted or paid.
 model PayrollRun {
   id             String        @id @default(cuid())
+  businessId     String
   staffId        String
   branchId       String
   periodStart    DateTime
@@ -1147,12 +1354,14 @@ model PayrollRun {
   createdById    String
   createdAt      DateTime      @default(now())
 
-  staff     Staff  @relation("PayrollFor", fields: [staffId], references: [id])
-  branch    Branch @relation(fields: [branchId], references: [id])
-  createdBy Staff  @relation("PayrollCreatedBy", fields: [createdById], references: [id])
+  staff     Staff    @relation("PayrollFor", fields: [staffId], references: [id])
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  createdBy Staff    @relation("PayrollCreatedBy", fields: [createdById], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([staffId])
   @@index([branchId, periodStart])
+  @@index([businessId])
 }
 
 enum DeletionRequestStatus {
@@ -1166,21 +1375,24 @@ enum DeletionRequestStatus {
 // deleted. entityLabel keeps a human-readable snapshot so the request is
 // still legible even after the underlying record is gone.
 model DeletionRequest {
-  id            String                 @id @default(cuid())
+  id            String                @id @default(cuid())
+  businessId    String
   entityType    String
   entityId      String
   entityLabel   String
   reason        String?
-  status        DeletionRequestStatus  @default(PENDING)
+  status        DeletionRequestStatus @default(PENDING)
   requestedById String
   reviewedById  String?
   reviewedAt    DateTime?
-  createdAt     DateTime               @default(now())
+  createdAt     DateTime              @default(now())
 
-  requestedBy Staff  @relation("DeletionRequester", fields: [requestedById], references: [id])
-  reviewedBy  Staff? @relation("DeletionReviewer", fields: [reviewedById], references: [id])
+  requestedBy Staff    @relation("DeletionRequester", fields: [requestedById], references: [id])
+  reviewedBy  Staff?   @relation("DeletionReviewer", fields: [reviewedById], references: [id])
+  business    Business @relation(fields: [businessId], references: [id])
 
   @@index([entityType, entityId])
+  @@index([businessId])
 }
 
 enum EditRequestStatus {
@@ -1196,6 +1408,7 @@ enum EditRequestStatus {
 // change, so the Owner can review it without needing to know the schema.
 model EditRequest {
   id            String            @id @default(cuid())
+  businessId    String
   entityType    String
   entityId      String
   entityLabel   String
@@ -1208,25 +1421,31 @@ model EditRequest {
   reviewedAt    DateTime?
   createdAt     DateTime          @default(now())
 
-  requestedBy Staff  @relation("EditRequester", fields: [requestedById], references: [id])
-  reviewedBy  Staff? @relation("EditReviewer", fields: [reviewedById], references: [id])
+  requestedBy Staff    @relation("EditRequester", fields: [requestedById], references: [id])
+  reviewedBy  Staff?   @relation("EditReviewer", fields: [reviewedById], references: [id])
+  business    Business @relation(fields: [businessId], references: [id])
 
   @@index([entityType, entityId])
+  @@index([businessId])
 }
 
 // A single shared connection to one Google account's Drive, used for the
 // daily backup and (later) Sheets sync — not a per-staff login. Always
 // upserted at id "singleton" so there is at most one row.
 model GoogleDriveConnection {
-  id                     String   @id @default("singleton")
-  encryptedRefreshToken  String
-  googleEmail            String
-  driveFolderId          String?
-  connectedByStaffId     String
-  connectedAt            DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  id                    String   @id @default("singleton")
+  businessId            String
+  encryptedRefreshToken String
+  googleEmail           String
+  driveFolderId         String?
+  connectedByStaffId    String
+  connectedAt           DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  connectedBy Staff @relation(fields: [connectedByStaffId], references: [id])
+  connectedBy Staff    @relation(fields: [connectedByStaffId], references: [id])
+  business    Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // Holds a parsed, already-diffed Excel upload between the "preview" and
@@ -1237,12 +1456,16 @@ model GoogleDriveConnection {
 // here the way EditRequest has one.
 model ImportBatch {
   id          String   @id @default(cuid())
+  businessId  String
   entityType  String
   createdById String
   rowsJson    Json
   createdAt   DateTime @default(now())
 
-  createdBy Staff @relation(fields: [createdById], references: [id])
+  createdBy Staff    @relation(fields: [createdById], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // A single shared connection to one Google account's Gmail, used to send
@@ -1252,32 +1475,39 @@ model ImportBatch {
 // access can be granted, revoked, or re-authorized independently.
 model GoogleMailConnection {
   id                    String   @id @default("singleton")
+  businessId            String
   encryptedRefreshToken String
   googleEmail           String
   connectedByStaffId    String
   connectedAt           DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
-  connectedBy Staff @relation(fields: [connectedByStaffId], references: [id])
+  connectedBy Staff    @relation(fields: [connectedByStaffId], references: [id])
+  business    Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // One email sent to a customer through the connected Gmail account —
 // kept so staff can see what's already been said to a customer, not just
 // that an email button exists. Not a full inbox: outbound only.
 model EmailLog {
-  id          String   @id @default(cuid())
-  customerId  String
-  toEmail     String
-  subject     String
-  body        String
-  sentById    String
-  gmailMsgId  String?
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  businessId String
+  customerId String
+  toEmail    String
+  subject    String
+  body       String
+  sentById   String
+  gmailMsgId String?
+  createdAt  DateTime @default(now())
 
   customer Customer @relation(fields: [customerId], references: [id])
   sentBy   Staff    @relation(fields: [sentById], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([customerId])
+  @@index([businessId])
 }
 
 // --- Double-entry accounting (Chart of Accounts / General Ledger) ---
@@ -1296,18 +1526,22 @@ enum AccountType {
 }
 
 model Account {
-  id        String      @id @default(cuid())
-  code      String      @unique
-  name      String
-  type      AccountType
+  id         String      @id @default(cuid())
+  businessId String
+  code       String      @unique
+  name       String
+  type       AccountType
   // Seeded defaults (see src/lib/ledger.ts DEFAULT_ACCOUNTS) are protected
   // from deletion; a user-created account can be removed if unused.
-  isSystem  Boolean     @default(true)
-  active    Boolean     @default(true)
-  createdAt DateTime    @default(now())
+  isSystem   Boolean     @default(true)
+  active     Boolean     @default(true)
+  createdAt  DateTime    @default(now())
 
-  journalLines JournalLine[]
+  journalLines       JournalLine[]
   bankStatementLines BankStatementLine[]
+  business           Business            @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // One posted, balanced double-entry transaction. Never deleted once
@@ -1316,47 +1550,53 @@ model Account {
 // row (see "ACCOUNTING SECURITY" in the project's operating notes:
 // reversal entries only, never silent deletes).
 model JournalEntry {
-  id           String    @id @default(cuid())
-  entryNumber  String    @unique
-  date         DateTime  @default(now())
+  id           String   @id @default(cuid())
+  businessId   String
+  entryNumber  String   @unique
+  date         DateTime @default(now())
   description  String
   reference    String?
   branchId     String?
   department   String?
   createdById  String
-  createdAt    DateTime  @default(now())
-  reversalOfId String?   @unique
+  createdAt    DateTime @default(now())
+  reversalOfId String?  @unique
   // Links the live entry to the Sale/Expense it was auto-posted for, so it
   // can be found again to reverse or repost. Cleared (never cascade-deleted)
   // if the Sale/Expense itself is deleted — the entry is a permanent record.
-  saleId       String?   @unique
-  expenseId    String?   @unique
+  saleId       String?  @unique
+  expenseId    String?  @unique
 
-  lines       JournalLine[]
-  branch      Branch?       @relation(fields: [branchId], references: [id])
-  createdBy   Staff         @relation(fields: [createdById], references: [id])
-  reversalOf  JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id])
-  reversedBy  JournalEntry? @relation("Reversal")
-  sale        Sale?         @relation(fields: [saleId], references: [id], onDelete: SetNull)
-  expense     Expense?      @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  lines      JournalLine[]
+  branch     Branch?       @relation(fields: [branchId], references: [id])
+  createdBy  Staff         @relation(fields: [createdById], references: [id])
+  reversalOf JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy JournalEntry? @relation("Reversal")
+  sale       Sale?         @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  expense    Expense?      @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  business   Business      @relation(fields: [businessId], references: [id])
 
   @@index([date])
   @@index([branchId])
+  @@index([businessId])
 }
 
 model JournalLine {
   id             String @id @default(cuid())
+  businessId     String
   journalEntryId String
   accountId      String
   debit          Float  @default(0)
   credit         Float  @default(0)
 
-  journalEntry JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
-  account      Account      @relation(fields: [accountId], references: [id])
+  journalEntry    JournalEntry       @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account         Account            @relation(fields: [accountId], references: [id])
   matchedBankLine BankStatementLine?
+  business        Business           @relation(fields: [businessId], references: [id])
 
   @@index([accountId])
   @@index([journalEntryId])
+  @@index([businessId])
 }
 
 // One row from an uploaded bank statement (CSV/Excel) for a Cash/Bank
@@ -1365,23 +1605,26 @@ model JournalLine {
 // creates or edits a journal entry itself, only links to one that's
 // already posted.
 model BankStatementLine {
-  id            String   @id @default(cuid())
-  accountId     String
-  date          DateTime
-  description   String
+  id                   String   @id @default(cuid())
+  businessId           String
+  accountId            String
+  date                 DateTime
+  description          String
   // Signed from the bank's own point of view: positive = money in, negative = money out.
-  amount        Float
-  reconciled    Boolean  @default(false)
-  matchedJournalLineId String? @unique
-  uploadedById  String
-  createdAt     DateTime @default(now())
+  amount               Float
+  reconciled           Boolean  @default(false)
+  matchedJournalLineId String?  @unique
+  uploadedById         String
+  createdAt            DateTime @default(now())
 
   account            Account      @relation(fields: [accountId], references: [id])
   matchedJournalLine JournalLine? @relation(fields: [matchedJournalLineId], references: [id])
   uploadedBy         Staff        @relation(fields: [uploadedById], references: [id])
+  business           Business     @relation(fields: [businessId], references: [id])
 
   @@index([accountId])
   @@index([reconciled])
+  @@index([businessId])
 }
 
 // A voice cloned (with the speaker's consent) via ElevenLabs — consentNote
@@ -1391,6 +1634,7 @@ model BankStatementLine {
 // pattern for Staff.
 model VoiceProfile {
   id                String   @id @default(cuid())
+  businessId        String
   name              String
   elevenLabsVoiceId String   @unique
   consentNote       String
@@ -1399,10 +1643,14 @@ model VoiceProfile {
 
   createdBy   Staff             @relation(fields: [createdById], references: [id])
   generations VoiceGeneration[]
+  business    Business          @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 model VoiceGeneration {
   id             String   @id @default(cuid())
+  businessId     String
   voiceProfileId String
   text           String
   audioUrl       String
@@ -1411,8 +1659,10 @@ model VoiceGeneration {
 
   voiceProfile VoiceProfile @relation(fields: [voiceProfileId], references: [id])
   createdBy    Staff        @relation(fields: [createdById], references: [id])
+  business     Business     @relation(fields: [businessId], references: [id])
 
   @@index([voiceProfileId])
+  @@index([businessId])
 }
 
 // ── Travel & Experiences (Phase 1: internal tour management only) ──────────
@@ -1438,6 +1688,7 @@ enum TourType {
 
 model Tour {
   id                 String     @id @default(cuid())
+  businessId         String
   internalCode       String     @unique
   title              String
   category           String
@@ -1473,12 +1724,14 @@ model Tour {
   updatedAt          DateTime   @updatedAt
   archivedAt         DateTime?
 
-  branch     Branch? @relation(fields: [branchId], references: [id])
-  createdBy  Staff   @relation("TourCreatedBy", fields: [createdById], references: [id])
-  approvedBy Staff?  @relation("TourApprovedBy", fields: [approvedById], references: [id])
+  branch     Branch?  @relation(fields: [branchId], references: [id])
+  createdBy  Staff    @relation("TourCreatedBy", fields: [createdById], references: [id])
+  approvedBy Staff?   @relation("TourApprovedBy", fields: [approvedById], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([status])
+  @@index([businessId])
 }
 
 // ── Orders Handling ──────────────────────────────────────────────────────
@@ -1493,37 +1746,38 @@ model Tour {
 // buckets can be computed with plain date-range WHERE clauses (see
 // src/lib/orderPriority.ts) instead of a stored, staleness-prone status.
 model Order {
-  id                         String        @id @default(cuid())
-  orderNumber                String        @unique
-  brandId                    String?
-  customerId                 String?
-  customerContact            String?
-  orderType                  String
-  productOrService           String
-  description                String?
-  specifications             String?
-  customizationRequirements  String?
-  quantity                   Int?          @default(1)
-  orderValue                 Float?
-  department                 String?
-  orderDate                  DateTime      @default(now())
-  originalDeadline           DateTime
-  currentDeadline            DateTime
-  manualPriority             TaskPriority?
-  status                     OrderStatus   @default(NEW_ORDER)
-  progressPercent            Int           @default(0)
-  internalInstructions       String?
-  customerInstructions       String?
-  referenceImages            String[]      @default([])
-  supportingDocuments        String[]      @default([])
-  branchId                   String?
-  primaryStaffId             String
-  createdById                String
-  relatedSaleId              String?
-  completedAt                DateTime?
-  cancelledAt                DateTime?
-  createdAt                  DateTime      @default(now())
-  updatedAt                  DateTime      @updatedAt
+  id                        String        @id @default(cuid())
+  businessId                String
+  orderNumber               String        @unique
+  brandId                   String?
+  customerId                String?
+  customerContact           String?
+  orderType                 String
+  productOrService          String
+  description               String?
+  specifications            String?
+  customizationRequirements String?
+  quantity                  Int?          @default(1)
+  orderValue                Float?
+  department                String?
+  orderDate                 DateTime      @default(now())
+  originalDeadline          DateTime
+  currentDeadline           DateTime
+  manualPriority            TaskPriority?
+  status                    OrderStatus   @default(NEW_ORDER)
+  progressPercent           Int           @default(0)
+  internalInstructions      String?
+  customerInstructions      String?
+  referenceImages           String[]      @default([])
+  supportingDocuments       String[]      @default([])
+  branchId                  String?
+  primaryStaffId            String
+  createdById               String
+  relatedSaleId             String?
+  completedAt               DateTime?
+  cancelledAt               DateTime?
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
 
   brand           Brand?    @relation(fields: [brandId], references: [id])
   customer        Customer? @relation(fields: [customerId], references: [id])
@@ -1533,12 +1787,12 @@ model Order {
   relatedSale     Sale?     @relation(fields: [relatedSaleId], references: [id])
   supportingStaff Staff[]   @relation("OrderSupportingStaff")
 
-  statusHistory   OrderStatusHistory[]
-  deadlineHistory OrderDeadlineChange[]
-  delays          OrderDelay[]
-  approvals       OrderApproval[]
-  comments        OrderComment[]
-  tasks           Task[]
+  statusHistory    OrderStatusHistory[]
+  deadlineHistory  OrderDeadlineChange[]
+  delays           OrderDelay[]
+  approvals        OrderApproval[]
+  comments         OrderComment[]
+  tasks            Task[]
   metalSpecs       OrderMetalSpec[]
   gemstoneSpecs    OrderGemstoneSpec[]
   components       OrderComponent[]
@@ -1547,12 +1801,14 @@ model Order {
   handovers        OrderHandover[]
   supplyIssues     SupplyIssue[]
   whatsappOrder    WhatsAppInboundOrder?
+  business         Business              @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([brandId])
   @@index([primaryStaffId])
   @@index([status])
   @@index([currentDeadline])
+  @@index([businessId])
 }
 
 // --- Production, QC & Maison D'or compliance (Phase 3) ---
@@ -1575,6 +1831,7 @@ enum MetalType {
 // filled in once production reports real consumption/wastage/scrap.
 model OrderMetalSpec {
   id                   String    @id @default(cuid())
+  businessId           String
   orderId              String
   metalType            MetalType
   purity               String?
@@ -1586,16 +1843,19 @@ model OrderMetalSpec {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 // Per-stone record — deliberately one row per physical stone, not a
 // quantity field, since each gemstone's certificate/treatment/origin is
 // individual. Unverified fields must be entered as unknown, never guessed.
 model OrderGemstoneSpec {
-  id                String    @id @default(cuid())
+  id                String   @id @default(cuid())
+  businessId        String
   orderId           String
   gemstoneType      String
   caratWeight       Float?
@@ -1608,22 +1868,25 @@ model OrderGemstoneSpec {
   certificateNumber String?
   certificateDocUrl String?
   supplierId        String?
-  photos            String[]  @default([])
-  verified          Boolean   @default(false)
+  photos            String[] @default([])
+  verified          Boolean  @default(false)
   notes             String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   order    Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   supplier Supplier? @relation(fields: [supplierId], references: [id])
+  business Business  @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
   @@index([supplierId])
+  @@index([businessId])
 }
 
 // Findings, packaging and other non-metal/non-gemstone BOM lines.
 model OrderComponent {
   id           String   @id @default(cuid())
+  businessId   String
   orderId      String
   name         String
   estimatedQty Int?
@@ -1632,9 +1895,11 @@ model OrderComponent {
   notes        String?
   createdAt    DateTime @default(now())
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 enum QCDecision {
@@ -1646,13 +1911,17 @@ enum QCDecision {
 // Owner/Admin-configurable checklist items, so QC criteria can change
 // without a code deploy — satisfies "configurable, not hardcoded."
 model QCChecklistTemplate {
-  id        String   @id @default(cuid())
-  label     String
-  sortOrder Int      @default(0)
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  businessId String
+  label      String
+  sortOrder  Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
 
-  results QCChecklistResult[]
+  results  QCChecklistResult[]
+  business Business            @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // One inspection attempt. Multiple inspections per order are expected —
@@ -1660,6 +1929,7 @@ model QCChecklistTemplate {
 // every past inspection is preserved, never overwritten.
 model QCInspection {
   id           String     @id @default(cuid())
+  businessId   String
   orderId      String
   inspectorId  String
   decision     QCDecision
@@ -1669,13 +1939,16 @@ model QCInspection {
   order     Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   inspector Staff               @relation(fields: [inspectorId], references: [id])
   results   QCChecklistResult[]
+  business  Business            @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
   @@index([inspectorId])
+  @@index([businessId])
 }
 
 model QCChecklistResult {
   id           String     @id @default(cuid())
+  businessId   String
   inspectionId String
   templateId   String?
   label        String
@@ -1685,8 +1958,10 @@ model QCChecklistResult {
 
   inspection QCInspection         @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
   template   QCChecklistTemplate? @relation(fields: [templateId], references: [id])
+  business   Business             @relation(fields: [businessId], references: [id])
 
   @@index([inspectionId])
+  @@index([businessId])
 }
 
 enum CertificateVerificationStatus {
@@ -1699,22 +1974,25 @@ enum CertificateVerificationStatus {
 // (Maison D'or today, configurable to any brand) — dispatch is blocked
 // unless at least 2 certificates on the order reach VERIFIED.
 model GoldCertificate {
-  id                 String                         @id @default(cuid())
+  id                 String                        @id @default(cuid())
+  businessId         String
   orderId            String
   certificateNumber  String
   issuingAuthority   String?
   documentUrl        String?
   goldSpecification  String?
-  verificationStatus CertificateVerificationStatus  @default(UNVERIFIED)
+  verificationStatus CertificateVerificationStatus @default(UNVERIFIED)
   verifiedById       String?
   verifiedAt         DateTime?
   notes              String?
-  createdAt          DateTime                       @default(now())
+  createdAt          DateTime                      @default(now())
 
-  order      Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  verifiedBy Staff? @relation(fields: [verifiedById], references: [id])
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  verifiedBy Staff?   @relation(fields: [verifiedById], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 // Explicit staff-to-staff work handover, distinct from OrderStatusHistory
@@ -1722,6 +2000,7 @@ model GoldCertificate {
 // moved) — spec 11.6 asks for both employees, materials and acknowledgement.
 model OrderHandover {
   id             String    @id @default(cuid())
+  businessId     String
   orderId        String
   fromStaffId    String?
   toStaffId      String
@@ -1730,11 +2009,13 @@ model OrderHandover {
   photos         String[]  @default([])
   acknowledgedAt DateTime?
 
-  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  fromStaff Staff? @relation("HandoverFrom", fields: [fromStaffId], references: [id])
-  toStaff   Staff  @relation("HandoverTo", fields: [toStaffId], references: [id])
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStaff Staff?   @relation("HandoverFrom", fields: [fromStaffId], references: [id])
+  toStaff   Staff    @relation("HandoverTo", fields: [toStaffId], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 enum ToolCondition {
@@ -1749,6 +2030,7 @@ enum ToolCondition {
 // InventoryItem's sale-oriented quantity/status semantics.
 model WorkshopTool {
   id                 String        @id @default(cuid())
+  businessId         String
   toolId             String        @unique
   name               String
   assignedStaffId    String?
@@ -1762,12 +2044,15 @@ model WorkshopTool {
 
   assignedStaff   Staff?               @relation(fields: [assignedStaffId], references: [id])
   maintenanceLogs ToolMaintenanceLog[]
+  business        Business             @relation(fields: [businessId], references: [id])
 
   @@index([assignedStaffId])
+  @@index([businessId])
 }
 
 model ToolMaintenanceLog {
   id         String   @id @default(cuid())
+  businessId String
   toolId     String
   loggedById String
   date       DateTime @default(now())
@@ -1777,8 +2062,10 @@ model ToolMaintenanceLog {
 
   tool     WorkshopTool @relation(fields: [toolId], references: [id], onDelete: Cascade)
   loggedBy Staff        @relation(fields: [loggedById], references: [id])
+  business Business     @relation(fields: [businessId], references: [id])
 
   @@index([toolId])
+  @@index([businessId])
 }
 
 enum SupplyCategory {
@@ -1794,6 +2081,7 @@ enum SupplyCategory {
 // by giving this its own narrow model rather than a second full catalog.
 model SupplyItem {
   id              String         @id @default(cuid())
+  businessId      String
   sku             String         @unique
   name            String
   category        SupplyCategory
@@ -1807,15 +2095,18 @@ model SupplyItem {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
-  branch Branch?       @relation(fields: [branchId], references: [id])
-  issues SupplyIssue[]
+  branch   Branch?       @relation(fields: [branchId], references: [id])
+  issues   SupplyIssue[]
+  business Business      @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([category])
+  @@index([businessId])
 }
 
 model SupplyIssue {
   id              String   @id @default(cuid())
+  businessId      String
   supplyItemId    String
   quantity        Int
   issuedToStaffId String?
@@ -1826,13 +2117,16 @@ model SupplyIssue {
   supplyItem    SupplyItem @relation(fields: [supplyItemId], references: [id], onDelete: Cascade)
   issuedToStaff Staff?     @relation(fields: [issuedToStaffId], references: [id])
   order         Order?     @relation(fields: [orderId], references: [id])
+  business      Business   @relation(fields: [businessId], references: [id])
 
   @@index([supplyItemId])
   @@index([orderId])
+  @@index([businessId])
 }
 
 model OrderStatusHistory {
   id          String       @id @default(cuid())
+  businessId  String
   orderId     String
   fromStatus  OrderStatus?
   toStatus    OrderStatus
@@ -1840,16 +2134,19 @@ model OrderStatusHistory {
   changedById String
   createdAt   DateTime     @default(now())
 
-  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  changedBy Staff @relation(fields: [changedById], references: [id])
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy Staff    @relation(fields: [changedById], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 // Every deadline change is additive — previousDeadline/newDeadline on each
 // row preserves full history; Order.originalDeadline never changes once set.
 model OrderDeadlineChange {
   id               String   @id @default(cuid())
+  businessId       String
   orderId          String
   previousDeadline DateTime
   newDeadline      DateTime
@@ -1857,66 +2154,81 @@ model OrderDeadlineChange {
   changedById      String
   createdAt        DateTime @default(now())
 
-  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  changedBy Staff @relation(fields: [changedById], references: [id])
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy Staff    @relation(fields: [changedById], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 model OrderDelay {
-  id           String            @id @default(cuid())
+  id           String           @id @default(cuid())
+  businessId   String
   orderId      String
   reasonType   OrderDelayReason
   explanation  String
   reportedById String
-  createdAt    DateTime          @default(now())
+  createdAt    DateTime         @default(now())
 
-  order      Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  reportedBy Staff @relation(fields: [reportedById], references: [id])
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reportedBy Staff    @relation(fields: [reportedById], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 model OrderApproval {
-  id            String                  @id @default(cuid())
+  id            String                 @id @default(cuid())
+  businessId    String
   orderId       String
   decision      OrderApprovalDecision?
   comments      String?
   requestedById String
   reviewedById  String?
   reviewedAt    DateTime?
-  createdAt     DateTime                @default(now())
+  createdAt     DateTime               @default(now())
 
-  order       Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  requestedBy Staff  @relation("OrderApprovalRequester", fields: [requestedById], references: [id])
-  reviewedBy  Staff? @relation("OrderApprovalReviewer", fields: [reviewedById], references: [id])
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  requestedBy Staff    @relation("OrderApprovalRequester", fields: [requestedById], references: [id])
+  reviewedBy  Staff?   @relation("OrderApprovalReviewer", fields: [reviewedById], references: [id])
+  business    Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 model OrderComment {
-  id        String   @id @default(cuid())
-  orderId   String
-  staffId   String
-  body      String
-  photos    String[] @default([])
-  documents String[] @default([])
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  businessId String
+  orderId    String
+  staffId    String
+  body       String
+  photos     String[] @default([])
+  documents  String[] @default([])
+  createdAt  DateTime @default(now())
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  staff Staff @relation(fields: [staffId], references: [id])
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([orderId])
+  @@index([businessId])
 }
 
 // Owner/Admin-configurable urgency thresholds — a singleton row, same
 // pattern as GoogleDriveConnection. Defaults match the spec exactly.
 model OrderPrioritySettings {
   id            String   @id @default("singleton")
+  businessId    String
   criticalHours Int      @default(24)
   highHours     Int      @default(48)
   mediumDays    Int      @default(5)
   updatedAt     DateTime @updatedAt
+  business      Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // Owner/Admin-configurable sidebar order — a singleton row storing the
@@ -1925,9 +2237,13 @@ model OrderPrioritySettings {
 // added after this was last saved) simply keep their default position at
 // the end, in the order layout.tsx's NAV array defines them.
 model NavSettings {
-  id        String   @id @default("singleton")
-  order     String[] @default([])
-  updatedAt DateTime @updatedAt
+  id         String   @id @default("singleton")
+  businessId String
+  order      String[] @default([])
+  updatedAt  DateTime @updatedAt
+  business   Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
 }
 
 // --- QR Code Management ---
@@ -1948,22 +2264,25 @@ enum QRTargetType {
 }
 
 model QRCode {
-  id            String       @id @default(cuid())
-  code          String       @unique
-  label         String
-  targetType    QRTargetType
-  targetId      String?
-  externalUrl   String?
-  active        Boolean      @default(true)
-  createdById   String
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id          String       @id @default(cuid())
+  businessId  String
+  code        String       @unique
+  label       String
+  targetType  QRTargetType
+  targetId    String?
+  externalUrl String?
+  active      Boolean      @default(true)
+  createdById String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   createdBy Staff    @relation(fields: [createdById], references: [id])
   scans     QRScan[]
+  business  Business @relation(fields: [businessId], references: [id])
 
   @@index([createdById])
   @@index([targetType, targetId])
+  @@index([businessId])
 }
 
 // Deliberately minimal — no raw IP, no precise geolocation (would need an
@@ -1971,17 +2290,20 @@ model QRCode {
 // label is how a boutique/campaign scan gets attributed to a place or
 // promotion, not a derived location.
 model QRScan {
-  id        String   @id @default(cuid())
-  qrCodeId  String
-  scannedAt DateTime @default(now())
-  ipHash    String?
-  userAgent String?
-  referrer  String?
+  id         String   @id @default(cuid())
+  businessId String
+  qrCodeId   String
+  scannedAt  DateTime @default(now())
+  ipHash     String?
+  userAgent  String?
+  referrer   String?
 
-  qrCode QRCode @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+  qrCode   QRCode   @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
 
   @@index([qrCodeId])
   @@index([scannedAt])
+  @@index([businessId])
 }
 
 enum WhatsAppOrderStatus {
@@ -1997,26 +2319,29 @@ enum WhatsAppOrderStatus {
 // (same as the existing manual "Scan an order" flow on New Sale), so this
 // record isn't branch-scoped the way most of this app's data is.
 model WhatsAppInboundOrder {
-  id                 String              @id @default(cuid())
-  fromPhone          String
-  waMessageId        String              @unique
-  messageType        String
-  rawText            String?
-  mediaPath          String?
+  id                  String              @id @default(cuid())
+  businessId          String
+  fromPhone           String
+  waMessageId         String              @unique
+  messageType         String
+  rawText             String?
+  mediaPath           String?
   externalOrderNumber String?
-  customerNameGuess  String?
-  extractedJson      Json
-  status             WhatsAppOrderStatus @default(PENDING)
-  saleId             String?             @unique
-  orderId            String?             @unique
-  reviewedById       String?
-  reviewedAt         DateTime?
-  receivedAt         DateTime            @default(now())
+  customerNameGuess   String?
+  extractedJson       Json
+  status              WhatsAppOrderStatus @default(PENDING)
+  saleId              String?             @unique
+  orderId             String?             @unique
+  reviewedById        String?
+  reviewedAt          DateTime?
+  receivedAt          DateTime            @default(now())
 
-  sale       Sale?  @relation(fields: [saleId], references: [id])
-  order      Order? @relation(fields: [orderId], references: [id])
-  reviewedBy Staff? @relation(fields: [reviewedById], references: [id])
+  sale       Sale?    @relation(fields: [saleId], references: [id])
+  order      Order?   @relation(fields: [orderId], references: [id])
+  reviewedBy Staff?   @relation(fields: [reviewedById], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
 
   @@index([status])
   @@index([fromPhone])
+  @@index([businessId])
 }
