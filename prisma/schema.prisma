@@ -18,6 +18,17 @@ enum Role {
   CREATIVE
 }
 
+enum Plan {
+  FREE
+  BASIC
+  PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+}
+
 enum EmploymentType {
   FULL_TIME
   PART_TIME
@@ -181,6 +192,21 @@ model Business {
   slug      String   @unique
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+
+  // Subscription/billing state. Lives directly on Business (not a related
+  // model) deliberately: Business is the one model the tenant-scoping Prisma
+  // extension (see src/lib/db.ts) never auto-scopes, since scoping the
+  // tenant root by itself makes no sense — a separate model here would force
+  // the platform-admin screen to bypass that extension with its own client
+  // just to see every business at once, which is exactly the kind of
+  // cross-tenant escape hatch worth avoiding. No real payment processor is
+  // wired in yet — plan/status here are what the platform operator (never a
+  // business's own Owner) can see and set from /platform-admin.
+  plan               Plan               @default(FREE)
+  subscriptionStatus SubscriptionStatus @default(ACTIVE)
+  grantedFree        Boolean            @default(false)
+  grantedByEmail     String?
+  grantedAt          DateTime?
 
   branches                  Branch[]
   brands                    Brand[]

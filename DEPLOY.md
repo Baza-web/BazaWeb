@@ -159,6 +159,32 @@ first-login step above; use this to add a second, third, etc.
      separate logins with no switcher, which is simplest if different
      people will run each one.
 
+## Running this as a SaaS: subscriptions and who gets free access
+
+Once you have more than one business, you'll likely want to track which
+ones are paying, which are free trials, and which you've simply decided to
+comp. This is a `/platform-admin` page — separate from every business's own
+Owner account, since no single business's Owner should be able to see or
+change another business's subscription.
+
+1. In your `.env` on the server, list the email(s) allowed to open it
+   (must be an email you actually log into a Staff account with, on any
+   business — this doesn't create a new kind of account):
+   ```
+   PLATFORM_SUPERADMIN_EMAILS=you@example.com
+   ```
+   Redeploy (`docker compose up -d --build app`) so it takes effect.
+2. Visit `https://operation.baza-boutique.com/platform-admin` and sign in
+   as usual. You'll see every business on the deployment, each with a Plan
+   (Free / Basic $29/mo / Pro), a Status (Active / Canceled), and a "Free
+   (comped)" checkbox — check it and save to give that business free access
+   regardless of its listed plan.
+3. There's no real payment processor wired in yet — this page only tracks
+   who's meant to be paying and who isn't; it doesn't charge a card or stop
+   access when a plan is set to a paid tier. Hooking up real billing
+   (Stripe) is a separate piece of work to do once you're ready to actually
+   charge people.
+
 ## Optional: "Sign in with Google"
 
 Staff can sign in with their Google account instead of a password. This is
