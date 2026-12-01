@@ -1,5 +1,5 @@
 import "server-only";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Plan } from "@prisma/client";
 import { hashPassword } from "./auth";
 
 /**
@@ -47,6 +47,58 @@ export function slugify(name: string): string {
 export class BusinessSlugTakenError extends Error {}
 
 /**
+ * The actual creation logic, shared by both public entry points below.
+ * Takes an already-hashed password so the Stripe-driven path (which must
+ * hash the password BEFORE redirecting to Checkout — see
+ * provisionBusinessFromCheckout's own comment for why) and the plaintext
+ * path (provisionBusiness) can both funnel through one place.
+ */
+async function createBusinessRecord(params: {
+  businessName: string;
+  ownerEmail: string;
+  passwordHash: string;
+  ownerName?: string;
+  branchName?: string;
+  plan?: Plan;
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+}) {
+  const businessName = params.businessName.trim();
+  const ownerEmail = params.ownerEmail.trim().toLowerCase();
+  const ownerName = params.ownerName?.trim() || "Owner";
+  const branchName = params.branchName?.trim() || "Main Branch";
+
+  const slug = slugify(businessName);
+  const existingBusiness = await rawDb.business.findUnique({ where: { slug } });
+  if (existingBusiness) {
+    throw new BusinessSlugTakenError(`A business named "${businessName}" (slug "${slug}") already exists.`);
+  }
+
+  const business = await rawDb.business.create({
+    data: {
+      name: businessName,
+      slug,
+      ...(params.plan ? { plan: params.plan } : {}),
+      ...(params.stripeCustomerId ? { stripeCustomerId: params.stripeCustomerId } : {}),
+      ...(params.stripeSubscriptionId ? { stripeSubscriptionId: params.stripeSubscriptionId } : {}),
+    },
+  });
+  const branch = await rawDb.branch.create({ data: { name: branchName, businessId: business.id } });
+  const owner = await rawDb.staff.create({
+    data: {
+      name: ownerName,
+      email: ownerEmail,
+      passwordHash: params.passwordHash,
+      role: "OWNER",
+      branchId: branch.id,
+      businessId: business.id,
+    },
+  });
+
+  return { business, branch, owner };
+}
+
+/**
  * Creates a brand-new, fully independent Business — its own branch and its
  * first Owner account. Shared by /api/provision-business (token-gated URL,
  * for scripting) and the "Create a business" form on /platform-admin (for
@@ -60,34 +112,31 @@ export async function provisionBusiness(params: {
   ownerName?: string;
   branchName?: string;
 }) {
-  const businessName = params.businessName.trim();
-  const ownerEmail = params.ownerEmail.trim().toLowerCase();
-  const ownerName = params.ownerName?.trim() || "Owner";
-  const branchName = params.branchName?.trim() || "Main Branch";
-
   assertStrongOwnerPassword(params.ownerPassword);
-
-  const slug = slugify(businessName);
-  const existingBusiness = await rawDb.business.findUnique({ where: { slug } });
-  if (existingBusiness) {
-    throw new BusinessSlugTakenError(`A business named "${businessName}" (slug "${slug}") already exists.`);
-  }
-
-  const business = await rawDb.business.create({ data: { name: businessName, slug } });
-  const branch = await rawDb.branch.create({ data: { name: branchName, businessId: business.id } });
   const passwordHash = await hashPassword(params.ownerPassword);
-  const owner = await rawDb.staff.create({
-    data: {
-      name: ownerName,
-      email: ownerEmail,
-      passwordHash,
-      role: "OWNER",
-      branchId: branch.id,
-      businessId: business.id,
-    },
-  });
+  return createBusinessRecord({ ...params, passwordHash });
+}
 
-  return { business, branch, owner };
+/**
+ * Provisions a business from a completed Stripe Checkout session (see
+ * src/app/api/stripe/webhook/route.ts). Takes a password HASH, not a
+ * plaintext password: the signup form hashes it immediately, before ever
+ * redirecting the browser to Stripe's hosted Checkout page, so a plaintext
+ * password is never placed in Checkout session metadata (which Stripe
+ * dashboard users — not just us — can see) or transmitted anywhere after
+ * the user leaves our own server. The hash is exactly as safe to carry
+ * through metadata as it already is sitting in our own Staff table.
+ */
+export async function provisionBusinessFromCheckout(params: {
+  businessName: string;
+  ownerEmail: string;
+  passwordHash: string;
+  ownerName?: string;
+  plan: Plan;
+  stripeCustomerId: string;
+  stripeSubscriptionId: string;
+}) {
+  return createBusinessRecord(params);
 }
 
 export class BusinessHasDataError extends Error {}

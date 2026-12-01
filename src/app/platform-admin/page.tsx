@@ -2,13 +2,8 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime } from "@/lib/utils";
+import { PLAN_DETAILS } from "@/lib/stripe";
 import { updateBusinessSubscription, createTenant, deleteBusiness } from "./actions";
-
-const PLAN_LABELS: Record<string, string> = {
-  FREE: "Free",
-  BASIC: "Basic ($29/mo)",
-  PRO: "Pro",
-};
 
 export default async function PlatformAdminPage({
   searchParams,
@@ -96,13 +91,16 @@ export default async function PlatformAdminPage({
                       {b.grantedAt ? ` on ${formatDateTime(b.grantedAt)}` : ""}
                     </p>
                   )}
+                  {b.stripeSubscriptionId && (
+                    <p className="mt-1 text-xs text-stone-400">Paying via Stripe — don&apos;t change Plan by hand here.</p>
+                  )}
                 </div>
                 <div>
                   <label className="label">Plan</label>
                   <select className="input" name="plan" defaultValue={b.plan}>
-                    {Object.entries(PLAN_LABELS).map(([value, label]) => (
+                    {Object.entries(PLAN_DETAILS).map(([value, details]) => (
                       <option key={value} value={value}>
-                        {label}
+                        {details.label} ({details.priceLabel})
                       </option>
                     ))}
                   </select>

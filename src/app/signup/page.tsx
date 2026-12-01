@@ -1,0 +1,89 @@
+import { signup } from "./actions";
+import { PLAN_DETAILS } from "@/lib/stripe";
+import type { Plan } from "@prisma/client";
+
+const VALID_PLANS: Plan[] = ["FREE", "BASIC", "PRO"];
+
+export default async function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string; error?: string; canceled?: string }>;
+}) {
+  const { plan: planParam, error, canceled } = await searchParams;
+  const plan: Plan = VALID_PLANS.includes(planParam as Plan) ? (planParam as Plan) : "FREE";
+  const details = PLAN_DETAILS[plan];
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
+      <div className="w-full max-w-sm">
+        <div className="mb-8 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-32 w-auto" />
+          <p className="mt-1 text-sm text-ink-300">
+            {details.label} plan — {details.priceLabel}
+          </p>
+        </div>
+        <div className="card space-y-4">
+          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {canceled && !error && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">
+              Checkout was canceled — no charge was made. You can try again below.
+            </p>
+          )}
+          {plan !== "FREE" && (
+            <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-stone-600">
+              After this form, you&apos;ll be taken to Stripe&apos;s secure checkout to enter payment details —
+              we never see or store your card number.
+            </p>
+          )}
+
+          <form action={signup} className="space-y-4">
+            <input type="hidden" name="plan" value={plan} />
+            <div>
+              <label className="label" htmlFor="businessName">
+                Business name
+              </label>
+              <input className="input" id="businessName" name="businessName" required placeholder="Gem Boutique" />
+            </div>
+            <div>
+              <label className="label" htmlFor="ownerName">
+                Your name
+              </label>
+              <input className="input" id="ownerName" name="ownerName" placeholder="Owner (default)" />
+            </div>
+            <div>
+              <label className="label" htmlFor="ownerEmail">
+                Your email
+              </label>
+              <input className="input" id="ownerEmail" name="ownerEmail" type="email" required autoComplete="email" />
+            </div>
+            <div>
+              <label className="label" htmlFor="ownerPassword">
+                Password
+              </label>
+              <input
+                className="input"
+                id="ownerPassword"
+                name="ownerPassword"
+                type="password"
+                minLength={10}
+                required
+                autoComplete="new-password"
+              />
+              <p className="mt-1 text-xs text-stone-400">At least 10 characters.</p>
+            </div>
+            <button type="submit" className="btn-primary w-full">
+              {plan === "FREE" ? "Create my account" : "Continue to payment"}
+            </button>
+          </form>
+        </div>
+        <p className="mt-4 text-center text-xs text-ink-400">
+          Already have an account? <a href="/login" className="text-brand-300 hover:underline">Sign in</a> ·{" "}
+          <a href="/pricing" className="text-brand-300 hover:underline">
+            Change plan
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+}

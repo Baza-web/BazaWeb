@@ -208,6 +208,13 @@ model Business {
   grantedByEmail     String?
   grantedAt          DateTime?
 
+  // Set once a business signs up through Stripe Checkout (see
+  // src/app/api/stripe/webhook/route.ts) — null for businesses provisioned
+  // by hand via /platform-admin or the token-gated /api/provision-business
+  // route, which never touch Stripe at all.
+  stripeCustomerId     String? @unique
+  stripeSubscriptionId String? @unique
+
   branches                  Branch[]
   brands                    Brand[]
   projects                  Project[]

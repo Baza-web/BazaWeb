@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { Check } from "@phosphor-icons/react/dist/ssr";
+import { PLAN_DETAILS } from "@/lib/stripe";
+import type { Plan } from "@prisma/client";
+
+const FEATURE_ROWS: { label: string; plans: Partial<Record<Plan, true>> }[] = [
+  { label: "Inventory, Sales, Customers", plans: { FREE: true, BASIC: true, PRO: true } },
+  { label: "Accounting & Staff/HR", plans: { FREE: true, BASIC: true, PRO: true } },
+  { label: "Reports, Purchasing, Repairs & Custom Orders", plans: { BASIC: true, PRO: true } },
+  {
+    label: "Creative Hub, Voice Studio, QR Management, Travel, Orders Handling, WhatsApp",
+    plans: { PRO: true },
+  },
+];
+
+const SUPPORT_LABEL: Record<Plan, string> = {
+  FREE: "Community support",
+  BASIC: "Email support",
+  PRO: "Priority support",
+};
+
+const ORDER: Plan[] = ["FREE", "BASIC", "PRO"];
+
+export default function PricingPage() {
+  return (
+    <div className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-16 sm:px-8">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-12 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-24 w-auto" />
+          <h1 className="mt-6 font-display text-3xl font-semibold text-white sm:text-4xl">
+            Plans for every boutique
+          </h1>
+          <p className="mt-3 text-sm text-ink-300 sm:text-base">
+            Start free. Upgrade when you open a branch or grow your team — cancel anytime.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+          {ORDER.map((plan) => {
+            const details = PLAN_DETAILS[plan];
+            const isPro = plan === "PRO";
+            return (
+              <div
+                key={plan}
+                className={`relative flex flex-col rounded-2xl border p-6 ${
+                  isPro
+                    ? "border-brand-300 bg-ink-900 shadow-gold"
+                    : "border-white/10 bg-ink-900/60"
+                }`}
+              >
+                {isPro && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white">
+                    Most popular
+                  </span>
+                )}
+                <h2 className="font-display text-xl font-semibold text-white">{details.label}</h2>
+                <p className="mt-2 text-3xl font-semibold text-white">
+                  {details.priceLabel}
+                  {plan !== "FREE" && <span className="text-sm font-normal text-ink-400"> /month</span>}
+                </p>
+                <p className="mt-3 text-sm text-ink-300">{details.blurb}</p>
+
+                <ul className="mt-6 flex-1 space-y-3 text-sm text-ink-200">
+                  <li className="flex items-start gap-2">
+                    <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
+                    {details.maxBranches === null ? "Unlimited branches" : `Up to ${details.maxBranches} branch${details.maxBranches === 1 ? "" : "es"}`}
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
+                    {details.maxStaff === null ? "Unlimited staff accounts" : `Up to ${details.maxStaff} staff accounts`}
+                  </li>
+                  {FEATURE_ROWS.filter((row) => row.plans[plan]).map((row) => (
+                    <li key={row.label} className="flex items-start gap-2">
+                      <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
+                      {row.label}
+                    </li>
+                  ))}
+                  <li className="flex items-start gap-2">
+                    <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
+                    {SUPPORT_LABEL[plan]}
+                  </li>
+                </ul>
+
+                <Link
+                  href={`/signup?plan=${plan}`}
+                  className={isPro ? "btn-primary mt-6 w-full text-center" : "mt-6 w-full rounded-lg border border-white/20 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-white/5"}
+                >
+                  {plan === "FREE" ? "Start free" : "Get started"}
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="mt-10 text-center text-xs text-ink-400">
+          Already have an account?{" "}
+          <Link href="/login" className="text-brand-300 hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}

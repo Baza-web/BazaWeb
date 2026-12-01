@@ -179,11 +179,55 @@ change another business's subscription.
    (Free / Basic $29/mo / Pro), a Status (Active / Canceled), and a "Free
    (comped)" checkbox — check it and save to give that business free access
    regardless of its listed plan.
-3. There's no real payment processor wired in yet — this page only tracks
-   who's meant to be paying and who isn't; it doesn't charge a card or stop
-   access when a plan is set to a paid tier. Hooking up real billing
-   (Stripe) is a separate piece of work to do once you're ready to actually
-   charge people.
+3. This page's Plan/Status fields are also updated automatically once real
+   billing is wired in (below) — editing them by hand here is for
+   businesses you've provisioned directly (via "Create a business" or the
+   token-gated route) rather than through a paid signup.
+
+### Taking real payment: public pricing page, signup, and Stripe
+
+Once you're ready to let strangers sign up and pay, there are two public
+pages — `/pricing` and `/signup` — plus a webhook endpoint Stripe calls.
+Free signups provision instantly with no payment step; Basic/Pro go through
+Stripe Checkout first.
+
+1. **Create two Products in your Stripe Dashboard** (Product catalog → Add
+   product) — one priced at $29.00/month ("Basic"), one at $79.00/month
+   ("Pro"). Free has no Stripe product. Copy each one's **Price ID**
+   (`price_...`, shown under its Pricing section).
+2. **Add these to your `.env`** on the server:
+   ```
+   STRIPE_SECRET_KEY=sk_live_...        # or sk_test_... while testing
+   STRIPE_PRICE_ID_BASIC=price_...
+   STRIPE_PRICE_ID_PRO=price_...
+   ```
+   Get `STRIPE_SECRET_KEY` from Stripe Dashboard → Developers → API keys.
+   **Never commit this file or paste the key anywhere but your own `.env`.**
+3. **Register the webhook** in Stripe Dashboard → Developers → Webhooks →
+   Add endpoint:
+   - URL: `https://operation.baza-boutique.com/api/stripe/webhook`
+   - Events to send: `checkout.session.completed`,
+     `customer.subscription.updated`, `customer.subscription.deleted`
+   - After creating it, copy its **Signing secret** (`whsec_...`) and add:
+     ```
+     STRIPE_WEBHOOK_SECRET=whsec_...
+     ```
+4. Redeploy (`docker compose up -d --build app`) so all four variables take
+   effect.
+5. Test it: visit `/pricing`, pick Basic or Pro, fill in the signup form,
+   and complete a real Stripe Checkout payment (use one of
+   [Stripe's test card numbers](https://docs.stripe.com/testing) if
+   `STRIPE_SECRET_KEY` is still a `sk_test_...` key). Within a few seconds
+   of paying, the webhook provisions the business automatically — sign in
+   at `/login` with the email and password from the signup form.
+
+What this does and doesn't do: a successful Checkout payment creates the
+business with the right Plan and an `ACTIVE` subscription status; canceling
+the subscription in Stripe (or a failed renewal) flips it to `CANCELED`
+automatically, same as toggling Status by hand in `/platform-admin` — but
+this deployment doesn't yet gate access based on that status (an
+overdue/canceled business can still log in and use everything). Enforcing
+that lockout is a separate follow-up.
 
 ### Giving each new tenant its own subdomain (e.g. `*.gemflow.baza-boutique.com`)
 
