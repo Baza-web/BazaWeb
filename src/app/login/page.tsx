@@ -1,5 +1,7 @@
+import { headers } from "next/headers";
 import { login } from "./actions";
 import { googleSignInConfigured } from "@/lib/google-auth";
+import { db } from "@/lib/db";
 
 export default async function LoginPage({
   searchParams,
@@ -9,13 +11,23 @@ export default async function LoginPage({
   const { error } = await searchParams;
   const showGoogle = googleSignInConfigured();
 
+  // Set by middleware from the Host header (see src/middleware.ts) when
+  // TENANT_SUBDOMAIN_SUFFIX is configured and this request came in on a
+  // tenant subdomain, e.g. maisondor.gemflow.baza-boutique.com. A business
+  // lookup here is the only safe way to trust it — the header is just a
+  // raw string extracted from the hostname, never verified until now.
+  const tenantSlug = (await headers()).get("x-tenant-slug");
+  const tenantBusiness = tenantSlug ? await db.business.findUnique({ where: { slug: tenantSlug } }) : null;
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-full.png" alt="Baza Boutique" className="mx-auto h-40 w-auto" />
-          <p className="mt-1 text-sm text-ink-300">Jewelry &amp; Gem Business Suite</p>
+          <p className="mt-1 text-sm text-ink-300">
+            {tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Jewelry & Gem Business Suite"}
+          </p>
         </div>
         <div className="card space-y-4">
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -55,6 +67,7 @@ export default async function LoginPage({
           )}
 
           <form action={login} className="space-y-4">
+            {tenantBusiness && <input type="hidden" name="tenantSlug" value={tenantBusiness.slug} />}
             <div>
               <label className="label" htmlFor="email">
                 Email

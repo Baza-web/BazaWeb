@@ -240,6 +240,28 @@ existing certbot renewal cron/timer (see the SSL setup step above) — you
 only need to re-run the `--expand` command when *adding* a new tenant
 subdomain, not on a recurring schedule.
 
+### Making the subdomain actually sign a tenant in
+
+Once DNS + the certificate + nginx are sorted (above), set one more env var
+so the login page recognizes the subdomain instead of just serving the
+generic shared login:
+
+```
+TENANT_SUBDOMAIN_SUFFIX=.gemflow.baza-boutique.com
+```
+
+Redeploy (`docker compose up -d --build app`). From then on, visiting
+`maisondor.gemflow.baza-boutique.com/login` shows "Signing in to Maison
+D'or" and only checks that one business's Staff accounts — someone whose
+email also exists on a different business won't see the cross-business
+picker there, since the subdomain already says which one they mean. The
+generic login at your main domain (`operation.baza-boutique.com`) is
+unaffected either way.
+
+This only scopes the *login* screen. It doesn't change where someone lands
+after a bookmark, a shared link, or a push notification — all of those
+still use whatever URL they were given, same as before.
+
 ## Optional: "Sign in with Google"
 
 Staff can sign in with their Google account instead of a password. This is

@@ -60,9 +60,21 @@ export async function login(formData: FormData) {
   // Email is unique per business, not globally — the same person can have a
   // separate Staff row (own role, own password) in more than one business,
   // so a login looks up every row for this email and verifies the typed
-  // password against each one it's allowed to try.
+  // password against each one it's allowed to try. The one exception: a
+  // tenant subdomain (see src/middleware.ts + login/page.tsx) narrows this
+  // to that one business, so a visitor there never sees the cross-business
+  // chooser for an email that happens to also exist elsewhere. Re-resolving
+  // the slug here (not just trusting the hidden field) costs one indexed
+  // lookup and means a tampered value can only narrow the search, never
+  // widen it — it still can't authenticate an account whose own password
+  // check fails.
   const email = parsed.data.email.toLowerCase();
-  const candidates = await db.staff.findMany({ where: { email }, include: { business: true } });
+  const tenantSlug = String(formData.get("tenantSlug") ?? "").trim();
+  const tenantBusiness = tenantSlug ? await db.business.findUnique({ where: { slug: tenantSlug } }) : null;
+  const candidates = await db.staff.findMany({
+    where: tenantBusiness ? { email, businessId: tenantBusiness.id } : { email },
+    include: { business: true },
+  });
   const activeCandidates = candidates.filter((c) => c.active);
   if (activeCandidates.length === 0) {
     redirect("/login?error=" + encodeURIComponent("No active account found with that email."));
