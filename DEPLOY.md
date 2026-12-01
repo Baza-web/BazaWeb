@@ -185,6 +185,61 @@ change another business's subscription.
    (Stripe) is a separate piece of work to do once you're ready to actually
    charge people.
 
+### Giving each new tenant its own subdomain (e.g. `*.gemflow.baza-boutique.com`)
+
+A business you create in `/platform-admin` doesn't automatically get its own
+address — everyone still signs in at `operation.baza-boutique.com` unless you
+do the two one-time/per-tenant steps below. (The app itself doesn't yet read
+the subdomain to auto-select a business — that's still on the roadmap. This
+section only covers making a subdomain reachable over HTTPS at all.)
+
+**One-time setup**, already done if you've created the wildcard DNS record:
+
+- A wildcard `A` record, `*.gemflow` → your server's IP, in your DNS
+  provider (e.g. Hostinger's hpanel). Once this exists, DNS resolution for
+  *any* `<anything>.gemflow.baza-boutique.com` works immediately with no
+  further DNS changes — only the certificate and nginx need updating per
+  tenant.
+
+**Per new tenant**, once you've created their business in
+`/platform-admin`, pick a subdomain for them (their business's slug, shown
+under its name on that page, is a good choice) and run on the VPS:
+
+```bash
+docker compose run --rm --entrypoint certbot certbot certonly --webroot \
+  -w /var/www/certbot \
+  -d operation.baza-boutique.com \
+  -d maisondor.gemflow.baza-boutique.com \
+  --expand
+```
+
+Replace `maisondor.gemflow.baza-boutique.com` with the real tenant
+subdomain — and keep adding every subdomain you've issued so far with its
+own `-d` flag each time (not just the new one), since `--expand` replaces
+the certificate's whole domain list rather than appending to it. This
+reuses the same HTTP-01 webroot challenge the initial cert used, so there's
+no DNS provider API or extra credentials needed; it adds the new hostname
+as another name on the *same* certificate (same `/etc/letsencrypt/live/
+operation.baza-boutique.com/` files — nginx's `ssl_certificate` paths don't
+change).
+
+Then update `server_name` in your deployed nginx config (both the port 80
+and port 443 blocks — see `nginx/app.ssl.conf`) to also accept the new
+hostname, and reload:
+
+```nginx
+server_name operation.baza-boutique.com maisondor.gemflow.baza-boutique.com;
+```
+
+```bash
+docker compose exec nginx nginx -s reload
+```
+
+Certificates issued this way last 90 days and renew automatically via your
+existing certbot renewal cron/timer (see the SSL setup step above) — you
+only need to re-run the `--expand` command when *adding* a new tenant
+subdomain, not on a recurring schedule.
+
 ## Optional: "Sign in with Google"
 
 Staff can sign in with their Google account instead of a password. This is
