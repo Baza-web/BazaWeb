@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageStaff, canAddOrDeleteBranches } from "@/lib/rbac";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { assertBranchLimitNotReached } from "@/lib/planLimits";
 
 const numOrUndef = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
@@ -21,6 +22,7 @@ const schema = z.object({
 export async function createBranch(formData: FormData) {
   const session = await requireSessionOrRedirect();
   if (!canAddOrDeleteBranches(session.roles)) throw new Error("Forbidden");
+  await assertBranchLimitNotReached();
 
   const parsed = schema.parse({
     name: formData.get("name"),

@@ -20,6 +20,7 @@ import { initiateEdit } from "@/lib/editRequests";
 import { saveUploadedImages } from "@/lib/uploads";
 import { formatMoney } from "@/lib/utils";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { staffLimitError } from "@/lib/planLimits";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
   if (value === null) return undefined;
@@ -70,6 +71,11 @@ export async function createStaff(formData: FormData) {
   const existing = await db.staff.findFirst({ where: { email: parsed.email.toLowerCase() } });
   if (existing) {
     redirect("/staff/new?error=" + encodeURIComponent("That email is already used by another staff account here."));
+  }
+
+  const limitError = await staffLimitError();
+  if (limitError) {
+    redirect("/staff/new?error=" + encodeURIComponent(limitError));
   }
 
   const passwordHash = await hashPassword(parsed.password);
