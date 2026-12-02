@@ -10,9 +10,9 @@ import { requireCurrentBusinessId } from "./tenantContext";
 export type EditableEntityType = "STAFF" | "INVENTORY" | "CUSTOMER" | "SALE" | "BRAND" | "EXPENSE" | "BROKER";
 
 /** Admin edits/reviews these entity types directly, same as Owner; every other type stays Owner-only. */
-const ADMIN_DIRECT_ENTITY_TYPES = new Set<EditableEntityType>(["CUSTOMER", "STAFF", "BRAND"]);
+export const ADMIN_DIRECT_ENTITY_TYPES = new Set<EditableEntityType>(["CUSTOMER", "STAFF", "BRAND", "EXPENSE", "SALE"]);
 
-/** Customer/Staff requests also notify Admins, since Admin can review those too (every other entity type stays Owner-only). */
+/** Requests for an ADMIN_DIRECT_ENTITY_TYPES type also notify Admins, since Admin can review those too (every other entity type stays Owner-only). */
 async function notifyReviewers(entityType: EditableEntityType, title: string, body: string, link: string) {
   const roles = ADMIN_DIRECT_ENTITY_TYPES.has(entityType) ? (["OWNER", "ADMIN"] as const) : (["OWNER"] as const);
   const reviewers = await db.staff.findMany({ where: { role: { in: [...roles] }, active: true } });
@@ -181,8 +181,9 @@ export async function reviewEditRequest(session: SessionPayload, requestId: stri
   if (request.requestedById === session.staffId) {
     throw new Error("You can't approve or reject your own request — ask another Owner to review it.");
   }
-  // Admin may review Customer requests; every other entity type stays Owner-only, checked
-  // here (not just in the page that lists these) so this can't be reached by guessing a URL.
+  // Admin may review ADMIN_DIRECT_ENTITY_TYPES requests; every other entity type stays
+  // Owner-only, checked here (not just in the page that lists these) so this can't be
+  // reached by guessing a URL.
   const canReview =
     session.roles.includes("OWNER") ||
     (session.roles.includes("ADMIN") && ADMIN_DIRECT_ENTITY_TYPES.has(request.entityType as EditableEntityType));

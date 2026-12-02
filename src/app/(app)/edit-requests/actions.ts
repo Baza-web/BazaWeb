@@ -8,7 +8,7 @@ import { reviewEditRequest, cancelEditRequest } from "@/lib/editRequests";
 export async function decideEditRequest(requestId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
   // Coarse gate: Owner or Admin may be reviewing something. reviewEditRequest itself
-  // enforces the fine-grained rule (Admin: Customer requests only).
+  // enforces the fine-grained rule (Admin: ADMIN_DIRECT_ENTITY_TYPES only).
   if (!canReviewCustomerRequests(session.roles)) throw new Error("Forbidden");
 
   const decision = String(formData.get("decision"));

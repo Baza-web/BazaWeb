@@ -4,6 +4,7 @@ import { canReviewCustomerRequests } from "@/lib/rbac";
 import { formatDateTime, formatDate } from "@/lib/utils";
 import { decideEditRequest } from "./actions";
 import { PrintButton } from "@/components/PrintButton";
+import { ADMIN_DIRECT_ENTITY_TYPES } from "@/lib/editRequests";
 
 const TYPE_LABELS: Record<string, string> = {
   STAFF: "Staff account",
@@ -20,11 +21,11 @@ export default async function EditRequestsPage() {
   if (!canReviewCustomerRequests(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
-  // Admin reviews Customer, Staff, and Brand requests only — every other entity type stays Owner-only.
+  // Admin reviews ADMIN_DIRECT_ENTITY_TYPES requests only — every other entity type stays Owner-only.
   const adminFilteredTypes = !session.roles.includes("OWNER");
 
   const requests = await db.editRequest.findMany({
-    where: adminFilteredTypes ? { entityType: { in: ["CUSTOMER", "STAFF", "BRAND"] } } : undefined,
+    where: adminFilteredTypes ? { entityType: { in: Array.from(ADMIN_DIRECT_ENTITY_TYPES) } } : undefined,
     include: { requestedBy: true, reviewedBy: true },
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -38,9 +39,10 @@ export default async function EditRequestsPage() {
         <div>
           <h1 className="page-title">Edit requests</h1>
           <p className="text-sm text-stone-500">
-            When anyone other than the Owner edits a staff profile, inventory item, customer, sale, or brand, the
-            change shows up here for an Owner to approve or reject — nothing changes until you decide. Customer,
-            Staff, and Brand edits by anyone else can also be approved or rejected by an Admin.
+            When anyone other than the Owner edits a staff profile, inventory item, customer, sale, expense, or
+            brand, the change shows up here for an Owner to approve or reject — nothing changes until you decide.
+            Customer, Staff, Brand, Expense, and Sale edits by anyone else can also be approved or rejected by an
+            Admin.
           </p>
         </div>
         <PrintButton selector="#pending-edit-requests" label="Print" />
