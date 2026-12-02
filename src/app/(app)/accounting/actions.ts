@@ -4,13 +4,14 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageAccounting, canDeleteOrRequest, isCompanyWide, branchScope } from "@/lib/rbac";
+import { canManageAccounting, canDeleteOrRequest, isCompanyWide, branchScope, COMPANY_WIDE_ROLES } from "@/lib/rbac";
 import { saveUploadedFile, detectFileKind } from "@/lib/uploads";
 import { extractExpenseFromImage, extractExpenseFromText, aiConfigured, type ExtractedExpense } from "@/lib/ai";
 import { initiateEdit } from "@/lib/editRequests";
 import { initiateDeletion } from "@/lib/deletion";
 import { postExpenseJournalEntry } from "@/lib/ledger";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { notifyStaff } from "@/lib/notifications";
 
 const EXT_TO_MEDIA_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -143,6 +144,29 @@ export async function createExpense(formData: FormData) {
       tx,
     );
   });
+
+  // Real-time visibility for Owner/Admin/Accountant/the relevant branch Manager —
+  // mirrors createSale's own SALE_CREATED notification below exactly, since a new
+  // Expense previously notified nobody at all (unlike a new Sale).
+  const toNotify = await db.staff.findMany({
+    where: {
+      active: true,
+      OR: [{ branchId: parsed.branchId, role: "MANAGER" }, { role: { in: COMPANY_WIDE_ROLES } }],
+    },
+  });
+  await Promise.all(
+    toNotify
+      .filter((s) => s.id !== session.staffId)
+      .map((s) =>
+        notifyStaff(
+          s.id,
+          "EXPENSE_CREATED",
+          "New expense recorded",
+          `${session.name} recorded an expense — ${parsed.category}: ${parsed.description}, ${parsed.amount.toFixed(2)}.`,
+          "/accounting",
+        ),
+      ),
+  );
 
   revalidatePath("/accounting");
 }
