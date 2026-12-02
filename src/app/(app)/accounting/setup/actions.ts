@@ -8,6 +8,7 @@ import { canManageAccounting } from "@/lib/rbac";
 import { postJournalEntry, type JournalLineInput } from "@/lib/ledger";
 import { round2 } from "@/lib/utils";
 import { backfillMissingJournalEntries } from "@/lib/accountingHealth";
+import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const OPENING_BALANCES_REFERENCE = "OPENING-BALANCES";
 
@@ -88,6 +89,34 @@ export async function postOpeningBalances(formData: FormData): Promise<{ status:
   revalidatePath("/accounting/trial-balance");
   revalidatePath("/accounting/balance-sheet");
   return { status: "posted" };
+}
+
+const lockSchema = z.object({ lockedThrough: z.coerce.date() });
+
+/** Blocks any new Sale/Expense/manual Journal Entry dated on or before this date — see assertPeriodNotLocked in src/lib/ledger.ts. */
+export async function setAccountingLockThrough(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageAccounting(session.roles)) throw new Error("Forbidden");
+
+  const parsed = lockSchema.parse({ lockedThrough: formData.get("lockedThrough") });
+  const businessId = await requireCurrentBusinessId();
+  await db.business.update({
+    where: { id: businessId },
+    data: { accountingLockedThrough: parsed.lockedThrough, accountingLockedByEmail: session.email, accountingLockedAt: new Date() },
+  });
+  revalidatePath("/accounting/setup");
+}
+
+export async function clearAccountingLock() {
+  const session = await requireSessionOrRedirect();
+  if (!canManageAccounting(session.roles)) throw new Error("Forbidden");
+
+  const businessId = await requireCurrentBusinessId();
+  await db.business.update({
+    where: { id: businessId },
+    data: { accountingLockedThrough: null, accountingLockedByEmail: null, accountingLockedAt: null },
+  });
+  revalidatePath("/accounting/setup");
 }
 
 export async function runBackfill(): Promise<{ salesPosted: number; expensesPosted: number }> {

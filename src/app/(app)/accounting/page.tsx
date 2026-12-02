@@ -333,6 +333,24 @@ export default async function AccountingPage({
         </div>
         <div className="card flex flex-wrap items-center justify-between gap-3">
           <div>
+            <h2 className="font-medium">Tax Rates</h2>
+            <p className="text-sm text-stone-500">Named rates (e.g. VAT 18%) staff pick on a Sale, each posting to its own liability account.</p>
+          </div>
+          <Link href="/accounting/tax-rates" className="btn-primary">
+            Open
+          </Link>
+        </div>
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-medium">Cash Drawer</h2>
+            <p className="text-sm text-stone-500">Open a shift with a float, close it with a count — see the variance.</p>
+          </div>
+          <Link href="/accounting/cash-drawer" className="btn-primary">
+            Open
+          </Link>
+        </div>
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <div>
             <h2 className="font-medium">Journal Entries</h2>
             <p className="text-sm text-stone-500">Manual double-entry postings — debits must equal credits.</p>
           </div>

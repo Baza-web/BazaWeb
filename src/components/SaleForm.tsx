@@ -15,6 +15,7 @@ type InventoryOption = {
 type CustomerOption = { id: string; name: string; branchId: string };
 type BranchOption = { id: string; name: string };
 type BrandOption = { id: string; name: string };
+type TaxRateOption = { id: string; name: string; rate: number };
 
 type Line = { inventoryItemId: string; quantity: number; priceEach: number };
 
@@ -25,6 +26,7 @@ export function SaleForm({
   showBranchSelect,
   defaultBranchId,
   brands,
+  taxRates,
   whatsappOrderId,
 }: {
   inventory: InventoryOption[];
@@ -33,13 +35,15 @@ export function SaleForm({
   showBranchSelect: boolean;
   defaultBranchId: string;
   brands: BrandOption[];
+  taxRates: TaxRateOption[];
   whatsappOrderId?: string;
 }) {
   const [branchId, setBranchId] = useState(defaultBranchId);
   const [lines, setLines] = useState<Line[]>([]);
   const [customerId, setCustomerId] = useState("");
   const [discount, setDiscount] = useState(0);
-  const [tax, setTax] = useState(0);
+  const [taxRateId, setTaxRateId] = useState("");
+  const [manualTax, setManualTax] = useState(0);
   const [amountPaid, setAmountPaid] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "BANK_TRANSFER" | "MOBILE_MONEY" | "OTHER">("CASH");
   const [notes, setNotes] = useState("");
@@ -68,6 +72,8 @@ export function SaleForm({
       );
     }
     if (result.discount != null) setDiscount(result.discount);
+    // A scanned order has no concept of a tax rate pick — anything it finds goes to the free-typed field.
+    setTaxRateId("");
     if (result.amountPaid != null) setAmountPaid(result.amountPaid);
     if (result.paymentMethod) setPaymentMethod(result.paymentMethod);
     if (result.notes) setNotes(result.notes);
@@ -131,6 +137,10 @@ export function SaleForm({
     () => lines.reduce((sum, l) => sum + l.priceEach * l.quantity, 0),
     [lines],
   );
+  const selectedTaxRate = taxRates.find((r) => r.id === taxRateId);
+  // A picked rate always wins (and is what the server recomputes from —
+  // see createSale); the free-typed field only applies when none is picked.
+  const tax = selectedTaxRate ? Math.max(subtotal - discount, 0) * (selectedTaxRate.rate / 100) : manualTax;
   const total = Math.max(subtotal - discount + tax, 0);
 
   function onBranchChange(nextBranchId: string) {
@@ -330,14 +340,28 @@ export function SaleForm({
         </div>
         <div>
           <label className="label">Tax</label>
-          <input
-            className="input"
-            name="tax"
-            type="number"
-            step="0.01"
-            value={tax}
-            onChange={(e) => setTax(Number(e.target.value))}
-          />
+          {taxRates.length > 0 ? (
+            <>
+              <select className="input" name="taxRateId" value={taxRateId} onChange={(e) => setTaxRateId(e.target.value)}>
+                <option value="">No tax</option>
+                {taxRates.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              {selectedTaxRate && <p className="mt-1 text-xs text-stone-500">{tax.toFixed(2)}</p>}
+            </>
+          ) : (
+            <input
+              className="input"
+              name="tax"
+              type="number"
+              step="0.01"
+              value={manualTax}
+              onChange={(e) => setManualTax(Number(e.target.value))}
+            />
+          )}
         </div>
         <div>
           <label className="label">Amount paid now</label>

@@ -232,6 +232,16 @@ model Business {
   stripeCustomerId     String? @unique
   stripeSubscriptionId String? @unique
 
+  // Blocks any new/reposted Sale, Expense, or manual Journal Entry dated on
+  // or before this date (enforced in postJournalEntry, src/lib/ledger.ts) —
+  // for locking a month once it's been reported to an accountant/the tax
+  // authority. Null means nothing is locked. Set/cleared only from the
+  // Accounting Setup page by canManageAccounting roles (Owner/Admin/
+  // Manager/Accountant) — a business-level setting, not platform-admin's.
+  accountingLockedThrough DateTime?
+  accountingLockedByEmail String?
+  accountingLockedAt      DateTime?
+
   branches                  Branch[]
   brands                    Brand[]
   projects                  Project[]
@@ -310,6 +320,10 @@ model Business {
   qRCodes                   QRCode[]
   qRScans                   QRScan[]
   whatsAppInboundOrders     WhatsAppInboundOrder[]
+  taxRates                  TaxRate[]
+  salePayments              SalePayment[]
+  saleInstallments          SaleInstallment[]
+  cashDrawerSessions        CashDrawerSession[]
 }
 
 model Branch {
@@ -324,27 +338,28 @@ model Branch {
   geofenceRadiusM Int?
   createdAt       DateTime @default(now())
 
-  staff          Staff[]
-  inventoryItems InventoryItem[]
-  customers      Customer[]
-  sales          Sale[]
-  expenses       Expense[]
-  ledgerEntries  LedgerEntry[]
-  tasks          Task[]
-  attendanceLogs AttendanceLog[]
-  repairOrders   RepairOrder[]
-  purchaseOrders PurchaseOrder[]
-  staffGroups    StaffGroup[]
-  salesTargets   SalesTarget[]
-  brokers        Broker[]
-  brokerMemos    BrokerMemo[]
-  payrollRuns    PayrollRun[]
-  budgets        Budget[]
-  journalEntries JournalEntry[]
-  tours          Tour[]
-  orders         Order[]
-  supplyItems    SupplyItem[]
-  business       Business        @relation(fields: [businessId], references: [id])
+  staff              Staff[]
+  inventoryItems     InventoryItem[]
+  customers          Customer[]
+  sales              Sale[]
+  expenses           Expense[]
+  ledgerEntries      LedgerEntry[]
+  tasks              Task[]
+  attendanceLogs     AttendanceLog[]
+  repairOrders       RepairOrder[]
+  purchaseOrders     PurchaseOrder[]
+  staffGroups        StaffGroup[]
+  salesTargets       SalesTarget[]
+  brokers            Broker[]
+  brokerMemos        BrokerMemo[]
+  payrollRuns        PayrollRun[]
+  budgets            Budget[]
+  journalEntries     JournalEntry[]
+  tours              Tour[]
+  orders             Order[]
+  supplyItems        SupplyItem[]
+  cashDrawerSessions CashDrawerSession[]
+  business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
 }
@@ -512,6 +527,9 @@ model Staff {
   suppliesIssued              SupplyIssue[]
   qrCodesCreated              QRCode[]
   whatsappOrdersReviewed      WhatsAppInboundOrder[]
+  salePaymentsRecorded        SalePayment[]
+  cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
+  cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
   business                    Business                @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, email])
@@ -733,6 +751,12 @@ model Sale {
   subtotal      Float
   discount      Float         @default(0)
   tax           Float         @default(0)
+  // Which named TaxRate (if any) was picked when this sale was made — kept
+  // only for reference/reporting; the `tax` amount above is what's actually
+  // owed and never recomputed if this rate is later changed. Null means no
+  // tax rate was selected (an untaxed sale, or one made before tax rates
+  // existed).
+  taxRateId     String?
   total         Float
   amountPaid    Float         @default(0)
   paymentStatus PaymentStatus @default(UNPAID)
@@ -744,7 +768,10 @@ model Sale {
   brand              Brand?                @relation(fields: [brandId], references: [id])
   staff              Staff                 @relation(fields: [staffId], references: [id])
   customer           Customer?             @relation(fields: [customerId], references: [id])
+  taxRate            TaxRate?              @relation(fields: [taxRateId], references: [id])
   items              SaleItem[]
+  payments           SalePayment[]
+  installments       SaleInstallment[]
   ledgerEntry        LedgerEntry?
   journalEntry       JournalEntry?
   rewardTransactions RewardTransaction[]
@@ -755,6 +782,7 @@ model Sale {
   @@index([branchId])
   @@index([brandId])
   @@index([customerId])
+  @@index([taxRateId])
   @@index([businessId])
 }
 
@@ -1644,6 +1672,7 @@ model Account {
   journalLines       JournalLine[]
   bankStatementLines BankStatementLine[]
   business           Business            @relation(fields: [businessId], references: [id])
+  TaxRate            TaxRate[]
 
   @@index([businessId])
 }
@@ -1729,6 +1758,108 @@ model BankStatementLine {
   @@index([accountId])
   @@index([reconciled])
   @@index([businessId])
+}
+
+// A reusable, named tax rate (e.g. "VAT 18%") a Sale can be tagged with —
+// replaces free-typing a tax amount. Each rate is permanently linked to the
+// Chart of Accounts liability account its collected tax posts to (see
+// postSaleJournalEntry in src/lib/ledger.ts), so revenue and tax owed to
+// the authorities are never lumped into one number. A Sale keeps whatever
+// rate/amount applied at the time it was made even if this row is later
+// changed — see Sale.taxRateId being optional and Sale.tax staying the
+// source of truth for the amount actually charged.
+model TaxRate {
+  id         String   @id @default(cuid())
+  businessId String
+  name       String
+  // Percent, e.g. 18 for 18%.
+  rate       Float
+  accountId  String
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  account  Account  @relation(fields: [accountId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
+  sales    Sale[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+}
+
+// One actual payment received against a Sale — date, amount, method, and
+// who recorded it. Sale.amountPaid stays the single running total every
+// other page already reads (dashboard, AR aging, reports); this is the
+// audit trail underneath it, kept in sync by recordSalePayment (see
+// src/app/(app)/sales/actions.ts) every time a payment is logged. Lets a
+// high-value piece be paid off over several visits with a real history,
+// not just one editable number.
+model SalePayment {
+  id           String        @id @default(cuid())
+  businessId   String
+  saleId       String
+  amount       Float
+  method       PaymentMethod
+  reference    String?
+  recordedById String
+  paidAt       DateTime      @default(now())
+  createdAt    DateTime      @default(now())
+
+  sale       Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  recordedBy Staff    @relation(fields: [recordedById], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@index([saleId])
+}
+
+// A planned installment on a Sale — due date and amount, purely a schedule
+// for staff/customer reference (e.g. a layaway plan on a bespoke piece).
+// Actual money received is still recorded as a SalePayment regardless of
+// what was scheduled; this table is never itself debited/credited.
+model SaleInstallment {
+  id         String   @id @default(cuid())
+  businessId String
+  saleId     String
+  dueDate    DateTime
+  amount     Float
+  note       String?
+  createdAt  DateTime @default(now())
+
+  sale     Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@index([saleId])
+}
+
+// A cashier's shift at one branch's cash drawer/register: opened with a
+// declared float, closed with a declared counted amount. Expected cash is
+// computed from openingFloat plus every SalePayment with method CASH
+// recorded at this branch between openedAt and closedAt — never from the
+// ledger's own Cash account, which doesn't split by payment method. See
+// src/lib/cashDrawer.ts.
+model CashDrawerSession {
+  id           String    @id @default(cuid())
+  businessId   String
+  branchId     String
+  openedById   String
+  openedAt     DateTime  @default(now())
+  openingFloat Float
+  closedById   String?
+  closedAt     DateTime?
+  countedCash  Float?
+  expectedCash Float?
+  variance     Float?
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  branch   Branch   @relation(fields: [branchId], references: [id])
+  openedBy Staff    @relation("CashDrawerOpenedBy", fields: [openedById], references: [id])
+  closedBy Staff?   @relation("CashDrawerClosedBy", fields: [closedById], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@index([branchId])
 }
 
 // A voice cloned (with the speaker's consent) via ElevenLabs — consentNote

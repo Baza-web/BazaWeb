@@ -1,13 +1,19 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { branchScope, canDeleteOrRequest } from "@/lib/rbac";
-import { formatMoney, formatDateTime } from "@/lib/utils";
+import { branchScope, canDeleteOrRequest, canRecordSale } from "@/lib/rbac";
+import { formatMoney, formatDateTime, formatDate } from "@/lib/utils";
 import { PrintButton } from "@/components/PrintButton";
 import { DeleteRecordButton } from "@/components/DeleteRecordButton";
 import { CancelRequestButton } from "@/components/CancelRequestButton";
 import { withdrawEditRequest } from "../../edit-requests/actions";
-import { deleteSalePermanently, updateSale } from "../actions";
+import {
+  deleteSalePermanently,
+  updateSale,
+  recordSalePayment,
+  addSaleInstallment,
+  removeSaleInstallment,
+} from "../actions";
 
 const PAYMENT_METHODS = ["CASH", "CARD", "BANK_TRANSFER", "MOBILE_MONEY", "OTHER"] as const;
 
@@ -22,9 +28,14 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
       branch: true,
       staff: true,
       items: { include: { inventoryItem: true } },
+      payments: { include: { recordedBy: true }, orderBy: { paidAt: "desc" } },
+      installments: { orderBy: { dueDate: "asc" } },
     },
   });
   if (!sale) notFound();
+
+  const canRecord = canRecordSale(session.roles);
+  const outstanding = Math.max(sale.total - sale.amountPaid, 0);
 
   const [pendingEdit, customers, brands] = await Promise.all([
     db.editRequest.findFirst({ where: { entityType: "SALE", entityId: sale.id, status: "PENDING" } }),
@@ -123,6 +134,120 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
           <p className="mt-4 border-t border-stone-100 pt-3 text-sm text-stone-500">{sale.notes}</p>
         )}
       </div>
+
+      <div className="card print:hidden">
+        <h2 className="mb-3 font-medium">Payment history</h2>
+        {sale.payments.length === 0 ? (
+          <p className="text-sm text-stone-400">No payments logged yet.</p>
+        ) : (
+          <table className="table-base mb-4">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Method</th>
+                <th>Reference</th>
+                <th>Recorded by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sale.payments.map((p) => (
+                <tr key={p.id}>
+                  <td>{formatDateTime(p.paidAt)}</td>
+                  <td>{formatMoney(p.amount)}</td>
+                  <td className="text-xs text-stone-500">{p.method.replace("_", " ")}</td>
+                  <td className="text-xs text-stone-500">{p.reference ?? "—"}</td>
+                  <td className="text-xs text-stone-500">{p.recordedBy.name}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {canRecord && outstanding > 0 && (
+          <form action={recordSalePayment.bind(null, sale.id)} className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="label">Amount (balance {formatMoney(outstanding)})</label>
+              <input className="input w-32" type="number" step="0.01" min="0.01" max={outstanding} name="amount" required />
+            </div>
+            <div>
+              <label className="label">Method</label>
+              <select className="input" name="method" defaultValue={sale.paymentMethod}>
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {m.replace("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Reference (optional)</label>
+              <input className="input" type="text" name="reference" placeholder="e.g. receipt #" />
+            </div>
+            <button type="submit" className="btn-primary">
+              Record payment
+            </button>
+          </form>
+        )}
+        {canRecord && outstanding <= 0 && <p className="text-sm text-green-700">Paid in full.</p>}
+      </div>
+
+      {canRecord && (
+        <div className="card print:hidden">
+          <h2 className="mb-3 font-medium">Installment schedule</h2>
+          <p className="mb-3 text-xs text-stone-500">
+            A plan for reference only — e.g. for a layaway piece. Actual payments still go through Payment
+            history above regardless of what&apos;s scheduled here.
+          </p>
+          {sale.installments.length === 0 ? (
+            <p className="mb-3 text-sm text-stone-400">No installments scheduled.</p>
+          ) : (
+            <table className="table-base mb-4">
+              <thead>
+                <tr>
+                  <th>Due</th>
+                  <th>Amount</th>
+                  <th>Note</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sale.installments.map((inst) => (
+                  <tr key={inst.id}>
+                    <td>{formatDate(inst.dueDate)}</td>
+                    <td>{formatMoney(inst.amount)}</td>
+                    <td className="text-xs text-stone-500">{inst.note ?? "—"}</td>
+                    <td>
+                      <form action={removeSaleInstallment.bind(null, inst.id)}>
+                        <button type="submit" className="text-xs text-red-600 hover:underline">
+                          Remove
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <form action={addSaleInstallment.bind(null, sale.id)} className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="label">Due date</label>
+              <input className="input" type="date" name="dueDate" required />
+            </div>
+            <div>
+              <label className="label">Amount</label>
+              <input className="input w-32" type="number" step="0.01" min="0.01" name="amount" required />
+            </div>
+            <div>
+              <label className="label">Note (optional)</label>
+              <input className="input" type="text" name="note" placeholder="e.g. 2nd of 3" />
+            </div>
+            <button type="submit" className="btn-secondary">
+              Add installment
+            </button>
+          </form>
+        </div>
+      )}
 
       {canDeleteOrRequest(session.roles) && (
         <div className="card print:hidden">

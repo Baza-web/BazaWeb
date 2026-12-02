@@ -17,7 +17,7 @@ export default async function NewSalePage({
   const scope = branchScope(session);
   const defaultBranchId = session.branchId ?? "";
 
-  const [inventory, customers, branches, brands] = await Promise.all([
+  const [inventory, customers, branches, brands, taxRates] = await Promise.all([
     db.inventoryItem.findMany({
       where: { ...scope, status: "IN_STOCK", quantity: { gt: 0 } },
       orderBy: { name: "asc" },
@@ -25,6 +25,7 @@ export default async function NewSalePage({
     db.customer.findMany({ where: scope, orderBy: { name: "asc" }, select: { id: true, name: true, branchId: true } }),
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    db.taxRate.findMany({ where: { enabled: true }, orderBy: { name: "asc" }, select: { id: true, name: true, rate: true } }),
   ]);
 
   return (
@@ -44,6 +45,7 @@ export default async function NewSalePage({
         showBranchSelect={isCompanyWide(session.roles)}
         defaultBranchId={defaultBranchId}
         brands={brands}
+        taxRates={taxRates}
         whatsappOrderId={whatsappOrderId}
       />
     </div>

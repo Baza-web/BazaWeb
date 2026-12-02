@@ -4,8 +4,10 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageAccounting } from "@/lib/rbac";
 import { getAccountingHealth } from "@/lib/accountingHealth";
 import { seedDefaultChartOfAccounts } from "../chart-of-accounts/actions";
+import { setAccountingLockThrough, clearAccountingLock } from "./actions";
 import { OpeningBalancesForm } from "@/components/OpeningBalancesForm";
 import { BackfillButton } from "@/components/BackfillButton";
+import { formatDate } from "@/lib/utils";
 
 export default async function AccountingSetupPage() {
   const session = await requireSessionOrRedirect();
@@ -13,10 +15,14 @@ export default async function AccountingSetupPage() {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
 
-  const [accountCount, openingAlready, health] = await Promise.all([
+  const [accountCount, openingAlready, health, business] = await Promise.all([
     db.account.count(),
     db.journalEntry.findFirst({ where: { reference: "OPENING-BALANCES" } }),
     getAccountingHealth(),
+    db.business.findUniqueOrThrow({
+      where: { id: session.businessId },
+      select: { accountingLockedThrough: true, accountingLockedByEmail: true, accountingLockedAt: true },
+    }),
   ]);
 
   return (
@@ -79,6 +85,40 @@ export default async function AccountingSetupPage() {
         <Link href="/accounting/health-check" className="btn-secondary">
           Open Health Check
         </Link>
+      </div>
+
+      <div className="card space-y-3">
+        <h2 className="font-medium">5. Close an accounting period</h2>
+        <p className="text-sm text-stone-500">
+          Once a month&apos;s been reported to your accountant or the tax authority, lock it — any new Sale, Expense, or
+          manual Journal Entry dated on or before that date gets refused until it&apos;s reopened.
+        </p>
+        {business.accountingLockedThrough ? (
+          <>
+            <p className="text-sm text-green-700">
+              Locked through {formatDate(business.accountingLockedThrough)} — by {business.accountingLockedByEmail}
+              {business.accountingLockedAt && ` on ${formatDate(business.accountingLockedAt)}`}.
+            </p>
+            <form action={clearAccountingLock}>
+              <button type="submit" className="btn-secondary">
+                Reopen (clear the lock)
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-stone-500">Nothing is locked — every date is still open to post to.</p>
+            <form action={setAccountingLockThrough} className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="label">Lock through</label>
+                <input className="input" type="date" name="lockedThrough" required />
+              </div>
+              <button type="submit" className="btn-primary">
+                Lock period
+              </button>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

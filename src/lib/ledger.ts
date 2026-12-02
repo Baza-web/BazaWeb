@@ -60,9 +60,18 @@ export async function seedDefaultAccounts(client: DbClient = db) {
   return { created: toCreate.length };
 }
 
+/**
+ * Based on the highest entryNumber that actually exists, never a row
+ * count — a count desyncs the moment any entry is ever deleted (e.g.
+ * voiding a sale deletes the Sale row, but its JournalEntry/reversal pair
+ * stay forever per this file's own reversal-only policy, so the count
+ * only ever drops relative to numbers already issued) and then collides
+ * with an existing entryNumber on the very next post.
+ */
 async function nextEntryNumber(client: DbClient): Promise<string> {
-  const count = await client.journalEntry.count();
-  return `JE-${String(count + 1).padStart(6, "0")}`;
+  const last = await client.journalEntry.findFirst({ orderBy: { entryNumber: "desc" }, select: { entryNumber: true } });
+  const lastSeq = last ? parseInt(last.entryNumber.replace("JE-", ""), 10) : 0;
+  return `JE-${String(lastSeq + 1).padStart(6, "0")}`;
 }
 
 /** Looks an account up by its chart-of-accounts code, seeding the defaults once (idempotent) if it isn't there yet — covers an install that predates a newly-added default account code. Throws if the code is genuinely unknown. */
@@ -87,6 +96,33 @@ async function resolveExpenseDebitAccountId(category: string, client: DbClient):
   const key = category.trim().toLowerCase();
   const code = EXPENSE_CATEGORY_OVERRIDES[key] ?? EXPENSE_NAME_TO_CODE.get(key) ?? "5900";
   return getAccountIdByCode(code, client);
+}
+
+/**
+ * Blocks posting a fresh journal entry (Sale, Expense, Payroll, or a manual
+ * one) dated on or before the business's locked-through date, if it has
+ * one — see Business.accountingLockedThrough, set from Accounting Setup.
+ * Deliberately does NOT apply to reverseJournalEntry, which bypasses
+ * postJournalEntry entirely: correcting a mistake must always stay
+ * possible even inside a closed period, only *new* activity is blocked.
+ */
+async function assertPeriodNotLocked(businessId: string, date: Date, client: DbClient) {
+  const business = await client.business.findUniqueOrThrow({
+    where: { id: businessId },
+    select: { accountingLockedThrough: true },
+  });
+  // "Locked through" is a calendar date, not an instant — compare against
+  // the END of that day, or anything posted later the same day (almost
+  // everything, since a lock is normally set first thing that morning)
+  // would wrongly slip through a plain timestamp comparison.
+  const lockEnd = business.accountingLockedThrough ? new Date(business.accountingLockedThrough) : null;
+  lockEnd?.setHours(23, 59, 59, 999);
+  if (lockEnd && date <= lockEnd) {
+    const lockedThrough = business.accountingLockedThrough!.toISOString().slice(0, 10);
+    throw new Error(
+      `This date falls inside a closed accounting period (locked through ${lockedThrough}). Reopen it from Accounting Setup first if this entry is genuinely needed.`,
+    );
+  }
 }
 
 export type JournalLineInput = { accountId: string; debit: number; credit: number };
@@ -138,6 +174,7 @@ export async function postJournalEntry(
   if (totalDebit === 0) throw new Error("Entry has no amount.");
 
   const businessId = await requireCurrentBusinessId();
+  await assertPeriodNotLocked(businessId, input.date, client);
   const entryNumber = await nextEntryNumber(client);
   return client.journalEntry.create({
     data: {
@@ -190,13 +227,30 @@ export async function reverseJournalEntry(session: SessionPayload, entryId: stri
  * sold) the moment the sale itself is recorded. Debits Cash for what was
  * actually paid and Accounts Receivable for the rest (a sale is never
  * fully "unpaid" in the ledger sense — whatever isn't paid yet is owed),
- * credits Jewelry Sales for the invoice total, and — when the sold
- * items have a cost basis — debits Cost of Goods Sold and credits
+ * credits Jewelry Sales for the sale total minus tax, and — when the
+ * sold items have a cost basis — debits Cost of Goods Sold and credits
  * Inventory for the sum of their cost prices.
+ *
+ * When the sale has a `taxAccountId` (its TaxRate's linked liability
+ * account), the tax portion is split into its own credit line there
+ * instead of being lumped into revenue — so Jewelry Sales reflects real
+ * revenue and the tax collected on the authorities' behalf shows up as
+ * what it actually is: a liability, not income. A sale with no tax (or
+ * tax typed before TaxRate existed) behaves exactly as before: the whole
+ * total credits revenue.
  */
 export async function postSaleJournalEntry(
   session: SessionPayload,
-  sale: { id: string; invoiceNumber: string; branchId: string; total: number; amountPaid: number; date?: Date },
+  sale: {
+    id: string;
+    invoiceNumber: string;
+    branchId: string;
+    total: number;
+    amountPaid: number;
+    date?: Date;
+    tax?: number;
+    taxAccountId?: string | null;
+  },
   costOfGoodsSold: number,
   client: DbClient = db,
 ) {
@@ -208,11 +262,15 @@ export async function postSaleJournalEntry(
 
   const amountPaid = round2(Math.min(sale.amountPaid, sale.total));
   const receivable = round2(Math.max(sale.total - amountPaid, 0));
+  const tax = round2(sale.tax ?? 0);
+  const splitTax = Boolean(sale.taxAccountId) && tax > 0;
+  const revenueAmount = round2(sale.total - (splitTax ? tax : 0));
 
   const lines: JournalLineInput[] = [];
   if (amountPaid > 0) lines.push({ accountId: cashId, debit: amountPaid, credit: 0 });
   if (receivable > 0) lines.push({ accountId: arId, debit: receivable, credit: 0 });
-  lines.push({ accountId: revenueId, debit: 0, credit: sale.total });
+  lines.push({ accountId: revenueId, debit: 0, credit: revenueAmount });
+  if (splitTax) lines.push({ accountId: sale.taxAccountId!, debit: 0, credit: tax });
 
   if (costOfGoodsSold > 0) {
     const [cogsId, inventoryId] = await Promise.all([
@@ -243,7 +301,15 @@ export async function reverseSaleJournalEntry(session: SessionPayload, saleId: s
 /** Reverses a sale's current journal entry (if any) and posts a fresh one reflecting its new discount/amountPaid — the only way a posted entry's numbers ever change, since posted entries themselves are never edited. */
 export async function repostSaleJournalEntry(
   session: SessionPayload,
-  sale: { id: string; invoiceNumber: string; branchId: string; total: number; amountPaid: number },
+  sale: {
+    id: string;
+    invoiceNumber: string;
+    branchId: string;
+    total: number;
+    amountPaid: number;
+    tax?: number;
+    taxAccountId?: string | null;
+  },
   costOfGoodsSold: number,
   client: DbClient = db,
 ) {

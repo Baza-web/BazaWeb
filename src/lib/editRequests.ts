@@ -20,8 +20,10 @@ async function notifyReviewers(entityType: EditableEntityType, title: string, bo
 }
 
 /**
- * A sale's total/paymentStatus are derived from its items (unaffected here)
- * and discount/amountPaid (what this edit can change) — never store the
+ * A sale's total/paymentStatus are derived from its items (unaffected here),
+ * its tax (fixed at the rate that applied when it was made — never
+ * recomputed here even if that TaxRate's percentage later changes), and
+ * discount/amountPaid (what this edit can change) — never store the
  * client's proposed `total` directly, or it can drift from the real
  * subtotal and desync from the ledger entry that records its income.
  */
@@ -30,9 +32,12 @@ async function applySaleEdit(id: string, data: Prisma.JsonObject, session: Sessi
   const { discount: rawDiscount, amountPaid: rawAmountPaid, ...rest } = data;
   const discount = typeof rawDiscount === "number" ? rawDiscount : sale.discount;
   const amountPaid = typeof rawAmountPaid === "number" ? rawAmountPaid : sale.amountPaid;
-  const total = Math.max(round2(sale.subtotal - discount), 0);
+  const total = Math.max(round2(sale.subtotal - discount + sale.tax), 0);
   const paymentStatus = amountPaid >= total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
   const costOfGoodsSold = round2(sale.items.reduce((s, it) => s + it.inventoryItem.costPrice * it.quantity, 0));
+  const taxAccountId = sale.taxRateId
+    ? (await db.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null
+    : null;
 
   await db.$transaction(async (tx) => {
     await tx.sale.update({
@@ -42,7 +47,7 @@ async function applySaleEdit(id: string, data: Prisma.JsonObject, session: Sessi
     await tx.ledgerEntry.updateMany({ where: { saleId: id }, data: { amount: total } });
     await repostSaleJournalEntry(
       session,
-      { id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total, amountPaid },
+      { id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total, amountPaid, tax: sale.tax, taxAccountId },
       costOfGoodsSold,
       tx,
     );

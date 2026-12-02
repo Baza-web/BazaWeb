@@ -14,7 +14,7 @@ import { extractOrderFromImage, extractOrderFromText, aiConfigured } from "@/lib
 import { normalize, normalizePhone } from "@/lib/matching";
 import { initiateDeletion } from "@/lib/deletion";
 import { initiateEdit } from "@/lib/editRequests";
-import { postSaleJournalEntry } from "@/lib/ledger";
+import { postSaleJournalEntry, repostSaleJournalEntry } from "@/lib/ledger";
 import { earnRewardsForSale } from "@/lib/rewards";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
@@ -205,7 +205,10 @@ const saleSchema = z.object({
   branchId: z.string().min(1),
   brandId: z.string().optional(),
   discount: z.coerce.number().min(0).default(0),
+  // Free-typed fallback for businesses that haven't set up tax rates yet —
+  // ignored (recomputed server-side from the rate) whenever taxRateId is set.
   tax: z.coerce.number().min(0).default(0),
+  taxRateId: z.string().optional(),
   amountPaid: z.coerce.number().min(0).default(0),
   paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER", "MOBILE_MONEY", "OTHER"]),
   notes: z.string().optional(),
@@ -234,6 +237,7 @@ export async function createSale(formData: FormData) {
     brandId: formData.get("brandId") || undefined,
     discount: formData.get("discount") || 0,
     tax: formData.get("tax") || 0,
+    taxRateId: formData.get("taxRateId") || undefined,
     amountPaid: formData.get("amountPaid") || 0,
     paymentMethod: formData.get("paymentMethod"),
     notes: formData.get("notes") || undefined,
@@ -272,7 +276,19 @@ export async function createSale(formData: FormData) {
   costOfGoodsSold = round2(costOfGoodsSold);
 
   const discount = round2(parsed.discount);
-  const tax = round2(parsed.tax);
+
+  // A selected tax rate is always the source of truth for the amount — never
+  // trust a client-submitted `tax` number once a rate is picked, or a staff
+  // member could alter it via devtools even though the form auto-computes it.
+  let tax = round2(parsed.tax);
+  let taxAccountId: string | null = null;
+  if (parsed.taxRateId) {
+    const rate = await db.taxRate.findFirst({ where: { id: parsed.taxRateId, enabled: true } });
+    if (!rate) throw new Error("That tax rate isn't available.");
+    tax = round2((subtotal - discount) * (rate.rate / 100));
+    taxAccountId = rate.accountId;
+  }
+
   const amountPaid = round2(parsed.amountPaid);
   const total = round2(Math.max(subtotal - discount + tax, 0));
   const paymentStatus = amountPaid >= total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
@@ -289,6 +305,7 @@ export async function createSale(formData: FormData) {
         subtotal,
         discount,
         tax,
+        taxRateId: parsed.taxRateId || null,
         total,
         amountPaid,
         paymentStatus,
@@ -303,6 +320,19 @@ export async function createSale(formData: FormData) {
             businessId: saleBusinessId,
           })),
         },
+        // The payment log's first row — every later top-up (see
+        // recordSalePayment) is recorded the same way, so the log is always
+        // the complete history, not just what happened after the sale.
+        payments: amountPaid > 0
+          ? {
+              create: {
+                amount: amountPaid,
+                method: parsed.paymentMethod,
+                recordedById: session.staffId,
+                businessId: saleBusinessId,
+              },
+            }
+          : undefined,
       },
     });
 
@@ -358,7 +388,7 @@ export async function createSale(formData: FormData) {
 
     await postSaleJournalEntry(
       session,
-      { id: created.id, invoiceNumber: created.invoiceNumber, branchId: parsed.branchId, total, amountPaid },
+      { id: created.id, invoiceNumber: created.invoiceNumber, branchId: parsed.branchId, total, amountPaid, tax, taxAccountId },
       costOfGoodsSold,
       tx,
     );
@@ -479,4 +509,113 @@ export async function updateSale(saleId: string, formData: FormData) {
   revalidatePath(`/sales/${saleId}`);
   revalidatePath("/sales");
   revalidatePath("/edit-requests");
+}
+
+const recordPaymentSchema = z.object({
+  amount: z.coerce.number().positive(),
+  method: z.enum(["CASH", "CARD", "BANK_TRANSFER", "MOBILE_MONEY", "OTHER"]),
+  reference: z.string().optional(),
+});
+
+/**
+ * Logs one actual payment received against a sale — e.g. a customer paying
+ * off the rest of a layaway/installment piece on a later visit. Unlike
+ * updateSale's "Amount paid" field (a correction, approval-gated for
+ * non-Owners), this is routine day-to-day work: any sale-recording role can
+ * log one immediately, and it always adds to the running total rather than
+ * overwriting it, with a full history underneath (see SalePayment).
+ */
+export async function recordSalePayment(saleId: string, formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canRecordSale(session.roles)) throw new Error("Forbidden");
+
+  const sale = await db.sale.findFirst({
+    where: { id: saleId, ...branchScope(session) },
+    include: { items: { include: { inventoryItem: true } } },
+  });
+  if (!sale) throw new Error("Forbidden");
+
+  const parsed = recordPaymentSchema.parse({
+    amount: formData.get("amount"),
+    method: formData.get("method"),
+    reference: formData.get("reference") || undefined,
+  });
+
+  const amount = round2(parsed.amount);
+  const outstanding = round2(Math.max(sale.total - sale.amountPaid, 0));
+  if (amount > outstanding + 0.01) {
+    throw new Error(`That's more than the outstanding balance (${formatMoney(outstanding)}).`);
+  }
+
+  const amountPaid = round2(Math.min(sale.amountPaid + amount, sale.total));
+  const paymentStatus = amountPaid >= sale.total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
+  const costOfGoodsSold = round2(sale.items.reduce((s, it) => s + it.inventoryItem.costPrice * it.quantity, 0));
+  const taxAccountId = sale.taxRateId
+    ? (await db.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null
+    : null;
+
+  await db.$transaction(async (tx) => {
+    await tx.salePayment.create({
+      data: {
+        saleId: sale.id,
+        amount,
+        method: parsed.method,
+        reference: parsed.reference,
+        recordedById: session.staffId,
+        businessId: sale.businessId,
+      },
+    });
+    await tx.sale.update({ where: { id: sale.id }, data: { amountPaid, paymentStatus } });
+    await repostSaleJournalEntry(
+      session,
+      { id: sale.id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total: sale.total, amountPaid, tax: sale.tax, taxAccountId },
+      costOfGoodsSold,
+      tx,
+    );
+  });
+
+  revalidatePath(`/sales/${saleId}`);
+}
+
+const installmentSchema = z.object({
+  dueDate: z.coerce.date(),
+  amount: z.coerce.number().positive(),
+  note: z.string().optional(),
+});
+
+/** Purely a reference schedule for staff/customer (e.g. a layaway plan) — see SaleInstallment's doc comment. Doesn't itself move any money. */
+export async function addSaleInstallment(saleId: string, formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canRecordSale(session.roles)) throw new Error("Forbidden");
+
+  const sale = await db.sale.findFirst({ where: { id: saleId, ...branchScope(session) } });
+  if (!sale) throw new Error("Forbidden");
+
+  const parsed = installmentSchema.parse({
+    dueDate: formData.get("dueDate"),
+    amount: formData.get("amount"),
+    note: formData.get("note") || undefined,
+  });
+
+  await db.saleInstallment.create({
+    data: {
+      saleId: sale.id,
+      dueDate: parsed.dueDate,
+      amount: round2(parsed.amount),
+      note: parsed.note,
+      businessId: sale.businessId,
+    },
+  });
+  revalidatePath(`/sales/${saleId}`);
+}
+
+export async function removeSaleInstallment(installmentId: string) {
+  const session = await requireSessionOrRedirect();
+  if (!canRecordSale(session.roles)) throw new Error("Forbidden");
+
+  const installment = await db.saleInstallment.findFirst({ where: { id: installmentId, sale: branchScope(session) } });
+  if (!installment) throw new Error("Forbidden");
+
+  await db.saleInstallment.delete({ where: { id: installmentId } });
+  revalidatePath(`/sales/${installment.saleId}`);
 }
