@@ -11,6 +11,8 @@ const PLATFORM_LABELS: Record<string, string> = {
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
   PINTEREST: "Pinterest",
+  TELEGRAM: "Telegram",
+  BLUESKY: "Bluesky",
   TIKTOK: "TikTok",
   WHATSAPP_STATUS: "WhatsApp Status",
   OTHER: "Other",
@@ -47,7 +49,8 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
 
   const brands = await db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } });
 
-  const publishedAt = post.publishedToInstagramAt ?? post.publishedToFacebookAt ?? post.publishedToPinterestAt;
+  const publishedAt =
+    post.publishedToInstagramAt ?? post.publishedToFacebookAt ?? post.publishedToPinterestAt ?? post.publishedToTelegramAt ?? post.publishedToBlueskyAt;
   const isAutoPublishablePlatform = AUTO_PUBLISHABLE_PLATFORMS.includes(
     post.platform as (typeof AUTO_PUBLISHABLE_PLATFORMS)[number],
   );

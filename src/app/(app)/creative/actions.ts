@@ -47,7 +47,7 @@ export async function sendGroupMessage(groupId: string, formData: FormData) {
   revalidatePath("/creative");
 }
 
-const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TIKTOK", "WHATSAPP_STATUS", "OTHER"]);
+const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "TIKTOK", "WHATSAPP_STATUS", "OTHER"]);
 const statusSchema = z.enum(["IDEA", "DRAFTING", "READY", "SCHEDULED", "POSTED"]);
 
 const postSchema = z.object({
@@ -178,7 +178,12 @@ export async function updateSocialPost(postId: string, formData: FormData) {
   // Any edit to an already-approved post needs a fresh look before it can
   // auto-publish again — approval isn't a one-time rubber stamp.
   const wasApproved =
-    Boolean(post.approvedById) && !post.publishedToInstagramAt && !post.publishedToFacebookAt && !post.publishedToPinterestAt;
+    Boolean(post.approvedById) &&
+    !post.publishedToInstagramAt &&
+    !post.publishedToFacebookAt &&
+    !post.publishedToPinterestAt &&
+    !post.publishedToTelegramAt &&
+    !post.publishedToBlueskyAt;
 
   await db.socialPost.update({
     where: { id: postId },

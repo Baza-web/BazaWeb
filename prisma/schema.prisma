@@ -420,6 +420,8 @@ enum ConnectedPlatform {
   INSTAGRAM
   FACEBOOK
   PINTEREST
+  TELEGRAM
+  BLUESKY
   SHOPIFY
 }
 
@@ -1321,6 +1323,8 @@ enum SocialPlatform {
   INSTAGRAM
   FACEBOOK
   PINTEREST
+  TELEGRAM
+  BLUESKY
   TIKTOK
   WHATSAPP_STATUS
   OTHER
@@ -1367,6 +1371,10 @@ model SocialPost {
   facebookPostId         String?
   publishedToPinterestAt DateTime?
   pinterestPinId         String?
+  publishedToTelegramAt  DateTime?
+  telegramMessageId      String?
+  publishedToBlueskyAt   DateTime?
+  blueskyPostUri         String?
   publishError           String?
 
   group      StaffGroup          @relation(fields: [groupId], references: [id], onDelete: Cascade)

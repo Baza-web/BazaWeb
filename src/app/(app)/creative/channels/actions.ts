@@ -8,20 +8,22 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { upsertBrandAccount, removeBrandAccount } from "@/lib/brandSocialAccounts";
 
-const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "SHOPIFY"]);
+const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "SHOPIFY"]);
 
 const EXTERNAL_ID_LABEL: Record<z.infer<typeof platformSchema>, string> = {
   INSTAGRAM: "Instagram business account id",
   FACEBOOK: "Facebook Page id",
   PINTEREST: "Pinterest board id",
+  TELEGRAM: "Telegram channel chat id",
+  BLUESKY: "Bluesky handle",
   SHOPIFY: "Shopify shop domain",
 };
 
 /**
- * Connecting a brand's own Instagram/Facebook/Pinterest/Shopify account —
- * Owner-only (canManageIntegrations), same bar as the Google Drive
- * connection: this hands the app a live, reusable external credential.
- * Only ever stores the token encrypted (see brandSocialAccounts.ts).
+ * Connecting a brand's own account on any platform — Owner-only
+ * (canManageIntegrations), same bar as the Google Drive connection: this
+ * hands the app a live, reusable external credential. Only ever stores the
+ * token encrypted (see brandSocialAccounts.ts).
  */
 export async function connectChannel(brandId: string, platformRaw: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
@@ -37,7 +39,7 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
       "/creative/channels?brand=" +
         encodeURIComponent(brandId) +
         "&error=" +
-        encodeURIComponent(`Access token and ${EXTERNAL_ID_LABEL[platform]} are both required.`),
+        encodeURIComponent(`The access credential and ${EXTERNAL_ID_LABEL[platform]} are both required.`),
     );
   }
 

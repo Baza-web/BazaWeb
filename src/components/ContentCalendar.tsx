@@ -17,6 +17,9 @@ export type CalendarPost = {
 const PLATFORM_LABELS: Record<string, string> = {
   INSTAGRAM: "IG",
   FACEBOOK: "FB",
+  PINTEREST: "PIN",
+  TELEGRAM: "TG",
+  BLUESKY: "BSKY",
   TIKTOK: "TT",
   WHATSAPP_STATUS: "WA",
   OTHER: "—",

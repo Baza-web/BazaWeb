@@ -8,6 +8,8 @@ const PLATFORM_LABELS: Record<string, string> = {
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
   PINTEREST: "Pinterest",
+  TELEGRAM: "Telegram",
+  BLUESKY: "Bluesky",
   TIKTOK: "TikTok",
   WHATSAPP_STATUS: "WhatsApp Status",
   OTHER: "Other",
@@ -16,7 +18,7 @@ const PLATFORM_LABELS: Record<string, string> = {
 // Duplicated from socialPublish.ts's AUTO_PUBLISHABLE_PLATFORMS (plain client-safe
 // values only) — that file transitively imports server-only platform libs, which a
 // "use client" component can't pull in directly.
-const AUTO_PUBLISHABLE_PLATFORMS = new Set(["INSTAGRAM", "FACEBOOK", "PINTEREST"]);
+const AUTO_PUBLISHABLE_PLATFORMS = new Set(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY"]);
 
 export function SocialPostModal({
   open,
@@ -137,7 +139,7 @@ export function SocialPostModal({
           {showAutoPublishOption && (
             <label className="flex items-center gap-2 text-sm text-stone-600">
               <input type="checkbox" name="autoPublish" className="h-4 w-4 rounded border-stone-300" />
-              Auto-publish once approved (Instagram/Facebook/Pinterest posts only)
+              Auto-publish once approved (Instagram/Facebook/Pinterest/Telegram/Bluesky posts only)
             </label>
           )}
           <div className="flex justify-end gap-2 pt-2">

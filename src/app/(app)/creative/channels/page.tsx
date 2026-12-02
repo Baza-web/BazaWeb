@@ -5,19 +5,28 @@ import { canAccessCreativeHub, canManageIntegrations } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/utils";
 import { listBrandAccounts } from "@/lib/brandSocialAccounts";
 import { TokenField } from "@/components/TokenField";
-import { InstagramLogo, FacebookLogo, PinterestLogo, Storefront, FileText, CheckCircle, WarningCircle } from "@/components/icons";
+import { InstagramLogo, FacebookLogo, PinterestLogo, TelegramLogo, Butterfly, Storefront, FileText, CheckCircle, WarningCircle } from "@/components/icons";
 import { connectChannel, disconnectChannel } from "./actions";
 import type { ConnectedPlatform } from "@prisma/client";
 
 const PLATFORM_META: Record<
   ConnectedPlatform,
-  { label: string; description: string; externalIdLabel: string; externalIdPlaceholder: string; icon: typeof InstagramLogo; iconBg: string }
+  {
+    label: string;
+    description: string;
+    externalIdLabel: string;
+    externalIdPlaceholder: string;
+    tokenLabel: string;
+    icon: typeof InstagramLogo;
+    iconBg: string;
+  }
 > = {
   INSTAGRAM: {
     label: "Instagram",
     description: "Auto-publishes approved posts to this business account the moment their scheduled time arrives.",
     externalIdLabel: "Business account ID",
     externalIdPlaceholder: "17841400000000000",
+    tokenLabel: "Access token",
     icon: InstagramLogo,
     iconBg: "linear-gradient(135deg,#f58529,#dd2a7b,#8134af)",
   },
@@ -26,6 +35,7 @@ const PLATFORM_META: Record<
     description: "Posts a photo and caption directly to this Page.",
     externalIdLabel: "Page ID",
     externalIdPlaceholder: "100000000000000",
+    tokenLabel: "Access token",
     icon: FacebookLogo,
     iconBg: "#1877f2",
   },
@@ -34,20 +44,40 @@ const PLATFORM_META: Record<
     description: "Pins straight to this board — good for new-arrival lookbooks.",
     externalIdLabel: "Board ID",
     externalIdPlaceholder: "548943too0000000",
+    tokenLabel: "Access token",
     icon: PinterestLogo,
     iconBg: "#e60023",
+  },
+  TELEGRAM: {
+    label: "Telegram",
+    description: "Posts a photo and caption to this channel — add the bot as an admin of the channel first.",
+    externalIdLabel: "Channel chat ID",
+    externalIdPlaceholder: "@yourchannel or -1001234567890",
+    tokenLabel: "Bot token",
+    icon: TelegramLogo,
+    iconBg: "#229ED9",
+  },
+  BLUESKY: {
+    label: "Bluesky",
+    description: "Posts an image and text to this account — create an App Password in Bluesky Settings, never your real password.",
+    externalIdLabel: "Handle",
+    externalIdPlaceholder: "yourbrand.bsky.social",
+    tokenLabel: "App password",
+    icon: Butterfly,
+    iconBg: "#1185FE",
   },
   SHOPIFY: {
     label: "Shopify",
     description: "Marking an inventory item \"Feature online\" will sync it to this store (coming soon).",
     externalIdLabel: "Shop domain",
     externalIdPlaceholder: "my-store.myshopify.com",
+    tokenLabel: "Access token",
     icon: Storefront,
     iconBg: "#95bf47",
   },
 };
 
-const PLATFORM_ORDER: ConnectedPlatform[] = ["INSTAGRAM", "FACEBOOK", "PINTEREST", "SHOPIFY"];
+const PLATFORM_ORDER: ConnectedPlatform[] = ["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "SHOPIFY"];
 
 export default async function ChannelsPage({
   searchParams,
@@ -169,7 +199,7 @@ export default async function ChannelsPage({
                                 <input className="input" name="externalAccountId" placeholder={meta.externalIdPlaceholder} required />
                               </div>
                               <div>
-                                <label className="label">Access token</label>
+                                <label className="label">{meta.tokenLabel}</label>
                                 <TokenField name="accessToken" required />
                               </div>
                               <button type="submit" className="btn-primary text-xs">
@@ -194,7 +224,7 @@ export default async function ChannelsPage({
                         <input className="input" name="externalAccountId" placeholder={meta.externalIdPlaceholder} required />
                       </div>
                       <div>
-                        <label className="label">Access token</label>
+                        <label className="label">{meta.tokenLabel}</label>
                         <TokenField name="accessToken" required />
                       </div>
                       <button type="submit" className="btn-primary text-sm">

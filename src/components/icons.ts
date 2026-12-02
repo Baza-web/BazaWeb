@@ -86,6 +86,8 @@ import {
   EyeSlash,
   Plugs,
   PlugsConnected,
+  TelegramLogo,
+  Butterfly,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -210,4 +212,6 @@ export {
   EyeSlash,
   Plugs,
   PlugsConnected,
+  TelegramLogo,
+  Butterfly,
 };
