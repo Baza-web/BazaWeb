@@ -294,6 +294,7 @@ model Business {
   socialPosts               SocialPost[]
   socialPostComments        SocialPostComment[]
   socialPostTemplates       SocialPostTemplate[]
+  blogPosts                 BlogPost[]
   groupMessages             GroupMessage[]
   salesTargets              SalesTarget[]
   brokers                   Broker[]
@@ -406,6 +407,7 @@ model Brand {
   socialPosts         SocialPost[]
   socialPostTemplates SocialPostTemplate[]
   socialAccounts      BrandSocialAccount[]
+  blogPosts           BlogPost[]
   expenses            Expense[]
   sales               Sale[]
   inventoryItems      InventoryItem[]
@@ -422,6 +424,7 @@ enum ConnectedPlatform {
   PINTEREST
   TELEGRAM
   BLUESKY
+  WORDPRESS
   SHOPIFY
 }
 
@@ -554,6 +557,8 @@ model Staff {
   onboardingTasks             OnboardingTask[]
   brands                      Brand[]                 @relation("StaffBrands")
   socialPostsApproved         SocialPost[]            @relation("SocialPostApprover")
+  blogPostsCreated            BlogPost[]              @relation("BlogPostCreator")
+  blogPostsApproved           BlogPost[]              @relation("BlogPostApprover")
   socialPostComments          SocialPostComment[]
   socialPostTemplatesCreated  SocialPostTemplate[]
   importBatchesMade           ImportBatch[]
@@ -1425,6 +1430,53 @@ model SocialPostTemplate {
   brand     Brand    @relation(fields: [brandId], references: [id])
   createdBy Staff    @relation(fields: [createdById], references: [id])
   business  Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@index([brandId])
+}
+
+enum BlogStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+}
+
+/// A long-form blog post (title + full HTML body), brand-scoped, distinct
+/// from SocialPost (a short caption + image for the social platforms). Goes
+/// through the same approval gate as auto-publish social posts — a Creative
+/// drafts and schedules it, an Owner/Admin approves, and the publish cron
+/// pushes it to the brand's connected WordPress site once scheduledAt
+/// arrives. SEO fields aren't in this first pass: WordPress itself has no
+/// native meta-description field (that's normally an SEO plugin like Yoast,
+/// which we can't assume is installed), and there's no public blog route of
+/// our own yet to render them on — worth adding once one of those exists.
+model BlogPost {
+  id          String     @id @default(cuid())
+  businessId  String
+  brandId     String
+  title       String
+  bodyHtml    String
+  excerpt     String?
+  featuredImage String?
+  status      BlogStatus @default(DRAFT)
+  scheduledAt DateTime?
+  publishedAt DateTime?
+  createdById String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Auto-publish approval (same reasoning as SocialPost's own fields).
+  approvedById String?
+  approvedAt   DateTime?
+
+  // WordPress publish tracking.
+  wordpressPostId String?
+  publishError    String?
+
+  brand      Brand    @relation(fields: [brandId], references: [id])
+  createdBy  Staff    @relation("BlogPostCreator", fields: [createdById], references: [id])
+  approvedBy Staff?   @relation("BlogPostApprover", fields: [approvedById], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
   @@index([brandId])

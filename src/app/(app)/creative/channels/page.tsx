@@ -17,6 +17,9 @@ const PLATFORM_META: Record<
     externalIdLabel: string;
     externalIdPlaceholder: string;
     tokenLabel: string;
+    /** WordPress needs a username alongside the application password — no other platform does. */
+    extraFieldLabel?: string;
+    extraFieldPlaceholder?: string;
     icon: typeof InstagramLogo;
     iconBg: string;
   }
@@ -66,6 +69,17 @@ const PLATFORM_META: Record<
     icon: Butterfly,
     iconBg: "#1185FE",
   },
+  WORDPRESS: {
+    label: "WordPress",
+    description: "Publishes Blog posts to this site via the REST API using an Application Password (Users > Profile > Application Passwords, WordPress 5.6+).",
+    externalIdLabel: "Site URL",
+    externalIdPlaceholder: "https://yourbrand.com",
+    tokenLabel: "Application password",
+    extraFieldLabel: "WordPress username",
+    extraFieldPlaceholder: "admin",
+    icon: FileText,
+    iconBg: "#21759B",
+  },
   SHOPIFY: {
     label: "Shopify",
     description: "Marking an inventory item \"Feature online\" will sync it to this store (coming soon).",
@@ -77,7 +91,7 @@ const PLATFORM_META: Record<
   },
 };
 
-const PLATFORM_ORDER: ConnectedPlatform[] = ["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "SHOPIFY"];
+const PLATFORM_ORDER: ConnectedPlatform[] = ["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "WORDPRESS", "SHOPIFY"];
 
 export default async function ChannelsPage({
   searchParams,
@@ -198,6 +212,12 @@ export default async function ChannelsPage({
                                 <label className="label">{meta.externalIdLabel}</label>
                                 <input className="input" name="externalAccountId" placeholder={meta.externalIdPlaceholder} required />
                               </div>
+                              {meta.extraFieldLabel && (
+                                <div>
+                                  <label className="label">{meta.extraFieldLabel}</label>
+                                  <input className="input" name="extraField" placeholder={meta.extraFieldPlaceholder} required />
+                                </div>
+                              )}
                               <div>
                                 <label className="label">{meta.tokenLabel}</label>
                                 <TokenField name="accessToken" required />
@@ -223,6 +243,12 @@ export default async function ChannelsPage({
                         <label className="label">{meta.externalIdLabel}</label>
                         <input className="input" name="externalAccountId" placeholder={meta.externalIdPlaceholder} required />
                       </div>
+                      {meta.extraFieldLabel && (
+                        <div>
+                          <label className="label">{meta.extraFieldLabel}</label>
+                          <input className="input" name="extraField" placeholder={meta.extraFieldPlaceholder} required />
+                        </div>
+                      )}
                       <div>
                         <label className="label">{meta.tokenLabel}</label>
                         <TokenField name="accessToken" required />

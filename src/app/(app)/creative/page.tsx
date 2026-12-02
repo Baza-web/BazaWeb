@@ -92,6 +92,9 @@ export default async function CreativeHubPage({
           <Link href="/creative/channels" className="btn-secondary">
             Channels
           </Link>
+          <Link href="/creative/blog" className="btn-secondary">
+            Blog
+          </Link>
           <Link href="/creative/voice-studio" className="btn-secondary">
             AI Voice Studio
           </Link>

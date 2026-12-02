@@ -7,8 +7,9 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { upsertBrandAccount, removeBrandAccount } from "@/lib/brandSocialAccounts";
+import { packWordPressCredential } from "@/lib/wordpress";
 
-const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "SHOPIFY"]);
+const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "WORDPRESS", "SHOPIFY"]);
 
 const EXTERNAL_ID_LABEL: Record<z.infer<typeof platformSchema>, string> = {
   INSTAGRAM: "Instagram business account id",
@@ -16,6 +17,7 @@ const EXTERNAL_ID_LABEL: Record<z.infer<typeof platformSchema>, string> = {
   PINTEREST: "Pinterest board id",
   TELEGRAM: "Telegram channel chat id",
   BLUESKY: "Bluesky handle",
+  WORDPRESS: "WordPress site URL",
   SHOPIFY: "Shopify shop domain",
 };
 
@@ -32,15 +34,24 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
   const platform = platformSchema.parse(platformRaw);
   await db.brand.findUniqueOrThrow({ where: { id: brandId } });
 
-  const accessToken = String(formData.get("accessToken") ?? "").trim();
+  let accessToken = String(formData.get("accessToken") ?? "").trim();
   const externalAccountId = String(formData.get("externalAccountId") ?? "").trim();
-  if (!accessToken || !externalAccountId) {
+  const extraField = String(formData.get("extraField") ?? "").trim();
+
+  if (!accessToken || !externalAccountId || (platform === "WORDPRESS" && !extraField)) {
     redirect(
       "/creative/channels?brand=" +
         encodeURIComponent(brandId) +
         "&error=" +
         encodeURIComponent(`The access credential and ${EXTERNAL_ID_LABEL[platform]} are both required.`),
     );
+  }
+
+  // WordPress needs a username alongside the application password — the
+  // generic BrandSocialAccount model only has one opaque token string, so
+  // they're packed together (see wordpress.ts's own doc comment).
+  if (platform === "WORDPRESS") {
+    accessToken = packWordPressCredential({ username: extraField, applicationPassword: accessToken });
   }
 
   await upsertBrandAccount({ brandId, platform, accessToken, externalAccountId, connectedByEmail: session.email });
