@@ -1,8 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createSocialPost } from "@/app/(app)/creative/actions";
-import { X } from "./icons";
+import { useEffect, useState, useTransition } from "react";
+import { createSocialPost, draftCaption } from "@/app/(app)/creative/actions";
+import { X, Sparkle } from "./icons";
+
+// Duplicated from ai.ts's CAPTION_FRAMEWORK_LABELS (plain client-safe values
+// only) — that file has "server-only" imports a "use client" component can't
+// pull in directly, same reasoning as the AUTO_PUBLISHABLE_PLATFORMS below.
+const FRAMEWORK_LABELS: Record<string, string> = {
+  STRAIGHT: "Straightforward",
+  PAS: "Problem → Agitate → Solution",
+  AIDA: "Attention → Interest → Desire → Action",
+  BAB: "Before → After → Bridge",
+  STORY: "Short story → call to action",
+};
 
 const PLATFORM_LABELS: Record<string, string> = {
   INSTAGRAM: "Instagram",
@@ -36,6 +47,20 @@ export function SocialPostModal({
   defaultDate?: string;
 }) {
   const [platforms, setPlatforms] = useState<string[]>(["INSTAGRAM"]);
+  const [caption, setCaption] = useState("");
+  const [topic, setTopic] = useState("");
+  const [framework, setFramework] = useState("STRAIGHT");
+  const [drafting, startDraft] = useTransition();
+  const [draftError, setDraftError] = useState<string | null>(null);
+
+  function runDraft() {
+    setDraftError(null);
+    startDraft(async () => {
+      const result = await draftCaption(brandId, platforms[0] ?? "social media", framework, topic);
+      if (result.error) setDraftError(result.error);
+      if (result.caption) setCaption(result.caption);
+    });
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -124,9 +149,42 @@ export function SocialPostModal({
             <input className="input" name="scheduledAt" type="datetime-local" defaultValue={defaultDate} />
             <p className="mt-1 text-xs text-stone-400">Leave blank to keep it as an unscheduled idea.</p>
           </div>
+          <div className="rounded-lg border border-dashed border-brand-300 bg-brand-50/40 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink-900">
+              <Sparkle size={15} className="text-brand-600" aria-hidden="true" />
+              AI Assist (optional)
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                className="input flex-1 text-xs"
+                style={{ minWidth: "10rem" }}
+                placeholder="What's this post about?"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+              />
+              <select className="input text-xs" value={framework} onChange={(e) => setFramework(e.target.value)}>
+                {Object.entries(FRAMEWORK_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <button type="button" onClick={runDraft} disabled={drafting} className="btn-primary text-xs">
+                {drafting ? "Drafting…" : "Draft caption"}
+              </button>
+            </div>
+            {draftError && <p className="mt-2 text-xs text-red-600">{draftError}</p>}
+          </div>
           <div>
             <label className="label">Caption</label>
-            <textarea className="input" name="caption" rows={3} placeholder="The post copy…" />
+            <textarea
+              className="input"
+              name="caption"
+              rows={3}
+              placeholder="The post copy…"
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+            />
           </div>
           <div>
             <label className="label">Notes</label>

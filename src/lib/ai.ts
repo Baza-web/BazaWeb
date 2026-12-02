@@ -242,3 +242,124 @@ export async function extractOrderFromText(text: string): Promise<ExtractedOrder
     return EMPTY_ORDER;
   }
 }
+
+export type BrandVoice = {
+  tone: string | null;
+  audience: string | null;
+  guidelines: string | null;
+  examples: string | null;
+};
+
+export const CAPTION_FRAMEWORKS = ["STRAIGHT", "PAS", "AIDA", "BAB", "STORY"] as const;
+export type CaptionFramework = (typeof CAPTION_FRAMEWORKS)[number];
+
+export const CAPTION_FRAMEWORK_LABELS: Record<CaptionFramework, string> = {
+  STRAIGHT: "Straightforward",
+  PAS: "Problem → Agitate → Solution",
+  AIDA: "Attention → Interest → Desire → Action",
+  BAB: "Before → After → Bridge",
+  STORY: "Short story → gentle call to action",
+};
+
+const FRAMEWORK_GUIDE: Record<CaptionFramework, string> = {
+  STRAIGHT: "A warm, straightforward product description that ends with a clear call to action (visit the store, DM to order, etc).",
+  PAS: "Problem (something the reader struggles with) -> Agitate (why it matters) -> Solution (this piece/offer), ending with a call to action.",
+  AIDA: "Attention (an opening line that stops the scroll) -> Interest (a specific detail) -> Desire (why they'd want this) -> Action (a clear call to action).",
+  BAB: "Before (the reader's current situation) -> After (how this piece/offer changes it) -> Bridge (how to get there — the call to action).",
+  STORY: "A short, concrete moment or story (a customer, an occasion, a craftsman's detail), then a gentle call to action.",
+};
+
+function voiceBlock(voice: BrandVoice): string {
+  const lines: string[] = [];
+  if (voice.tone) lines.push(`Tone: ${voice.tone}`);
+  if (voice.audience) lines.push(`Audience: ${voice.audience}`);
+  if (voice.guidelines) lines.push(`Do's and don'ts: ${voice.guidelines}`);
+  if (voice.examples) lines.push(`Example captions this brand has used before (match this style, don't copy them):\n${voice.examples}`);
+  return lines.length ? lines.join("\n") : "No brand voice profile has been set — write in a warm, professional retail jewelry voice.";
+}
+
+/**
+ * Drafts a single social caption from a topic, a chosen persuasion framework,
+ * and the brand's own voice profile (src/lib/brandVoice equivalent fields on
+ * Brand). Returns null if AI isn't configured or the call fails — the caller
+ * (connectChannel's sibling action) just leaves the caption field for the
+ * Creative to write by hand, same graceful-degrade pattern as receipt-scan.
+ */
+export async function draftSocialCaption(params: {
+  topic: string;
+  framework: CaptionFramework;
+  platform: string;
+  voice: BrandVoice;
+}): Promise<string | null> {
+  const prompt = `You are writing a social media caption for a jewelry retail business's ${params.platform} account.
+
+Brand voice:
+${voiceBlock(params.voice)}
+
+Structure to follow: ${FRAMEWORK_GUIDE[params.framework]}
+
+Topic: ${params.topic}
+
+Write ONE caption only. Reply with ONLY the caption text itself — no preamble, no labels, no quotation marks around it, no markdown code block. Keep it between 50 and 150 words unless the topic clearly needs more. Never invent a price, a specific product detail, or a customer claim that wasn't given in the topic.`;
+
+  try {
+    const text = await runPrompt(prompt);
+    if (!text) return null;
+    return text.trim().replace(/^["'`]+|["'`]+$/g, "");
+  } catch (err) {
+    console.error("AI caption draft failed:", err);
+    return null;
+  }
+}
+
+export type ContentIdea = { pillar: string; format: string; idea: string };
+
+const IDEA_FORMATS = [
+  "New arrival showcase",
+  "Behind the scenes / craftsmanship",
+  "Customer story",
+  "Styling tip",
+  "Comparison (two styles, metals, or occasions)",
+  "Seasonal or occasion tie-in",
+  "Before & after / transformation",
+  "Quick list (tips, care, mistakes to avoid)",
+] as const;
+
+/**
+ * Pairs the brand's own content pillars with 8 fixed content formats into a
+ * grid of concrete post ideas — one per cell, not a theme. Returns null if
+ * AI isn't configured or the call fails.
+ */
+export async function generateContentIdeas(params: { pillars: string[]; voice: BrandVoice }): Promise<ContentIdea[] | null> {
+  const prompt = `You are a content planner for a jewelry retail business's social media.
+
+Brand voice:
+${voiceBlock(params.voice)}
+
+Content pillars: ${params.pillars.join(", ")}
+
+Content formats (always use exactly these ${IDEA_FORMATS.length}, in this order):
+${IDEA_FORMATS.map((f, i) => `${i + 1}. ${f}`).join("\n")}
+
+For every pillar, give one concrete, specific post idea per format — a specific headline/concept, not a generic theme. Example of specific: "Macro close-up of the filigree work on our bridal sets, captioned with how long one piece takes to hand-finish." Example of too generic (do not do this): "Post about craftsmanship."
+
+Reply with ONLY a JSON array, no other text, in this exact shape:
+[{"pillar": "<pillar name>", "format": "<format name exactly as listed above>", "idea": "<the specific idea>"}]
+
+Include one object for every pillar x format combination (${params.pillars.length} pillars x ${IDEA_FORMATS.length} formats = ${params.pillars.length * IDEA_FORMATS.length} objects total).`;
+
+  try {
+    const text = await runPrompt(prompt);
+    if (!text) return null;
+    const match = text.match(/\[[\s\S]*\]/);
+    const parsed = JSON.parse(match ? match[0] : text);
+    if (!Array.isArray(parsed)) return null;
+    const ideas = parsed
+      .filter((i): i is ContentIdea => i && typeof i.pillar === "string" && typeof i.format === "string" && typeof i.idea === "string")
+      .map((i) => ({ pillar: i.pillar, format: i.format, idea: i.idea }));
+    return ideas.length ? ideas : null;
+  } catch (err) {
+    console.error("AI content idea generation failed:", err);
+    return null;
+  }
+}

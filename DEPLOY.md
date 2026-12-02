@@ -833,6 +833,15 @@ is used. Either way, **always use `--force-recreate` when changing
 these in `.env`** — `docker compose up -d --build` alone can skip
 recreating the container and leave it running on the old (missing) key.
 
+**The same key also now powers Creative Hub's AI content assist** —
+AI-drafted captions in the post composer (pick a brand, a framework,
+and a topic) and the Content Ideas generator (**Creative Hub > Content
+Ideas**, needs at least 3 content pillars set on **Creative Hub > Brand
+Voice** first). No separate setup: whichever of the two keys above is
+already configured for receipt scanning covers this too. Without a key,
+both features explain they're not set up yet and leave the fields for a
+Creative to fill in by hand, same as the Scan buttons above.
+
 ## WhatsApp order ingestion (Business Platform / Cloud API)
 
 **What this is not:** there is no official, safe way to have the app

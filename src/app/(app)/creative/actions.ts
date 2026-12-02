@@ -10,6 +10,7 @@ import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import { AUTO_PUBLISHABLE_PLATFORMS, AUTO_PUBLISHABLE_PLATFORM_LABELS, autoPublishConfigured } from "@/lib/socialPublish";
+import { aiConfigured, draftSocialCaption, generateContentIdeas, CAPTION_FRAMEWORKS, type CaptionFramework, type BrandVoice, type ContentIdea } from "@/lib/ai";
 
 type GroupWithMembers = { id: string; name: string; members: { id: string }[] };
 
@@ -256,4 +257,81 @@ export async function deleteSocialPost(postId: string) {
   await db.socialPost.delete({ where: { id: postId } });
   revalidatePath("/creative");
   redirect("/creative");
+}
+
+/**
+ * Called from the "AI Assist" section of the post composer (SocialPostModal)
+ * via useTransition, not a form submit — see ExpenseForm's scanReceipt for
+ * the same not-a-form-submit AI pattern. Same graceful-degrade shape: a
+ * clear message instead of a caption when no provider is configured, never a
+ * thrown error the composer would have to catch.
+ */
+export async function draftCaption(
+  brandId: string,
+  platform: string,
+  framework: string,
+  topic: string,
+): Promise<{ caption: string | null; error?: string }> {
+  const session = await requireSessionOrRedirect();
+  if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
+
+  if (!topic.trim()) return { caption: null, error: "Give it a topic to write about first." };
+
+  if (!aiConfigured()) {
+    return { caption: null, error: "AI drafting isn't set up yet — ask an Owner to add ANTHROPIC_API_KEY. You can still write the caption yourself below." };
+  }
+
+  const parsedFramework = (CAPTION_FRAMEWORKS as readonly string[]).includes(framework) ? (framework as CaptionFramework) : "STRAIGHT";
+  const brand = await db.brand.findUnique({
+    where: { id: brandId },
+    select: { voiceTone: true, voiceAudience: true, voiceGuidelines: true, voiceExamples: true },
+  });
+  const voice: BrandVoice = {
+    tone: brand?.voiceTone ?? null,
+    audience: brand?.voiceAudience ?? null,
+    guidelines: brand?.voiceGuidelines ?? null,
+    examples: brand?.voiceExamples ?? null,
+  };
+
+  const caption = await draftSocialCaption({ topic: topic.trim(), framework: parsedFramework, platform, voice });
+  if (caption === null) return { caption: null, error: "Couldn't draft one just now — try again, or write it yourself below." };
+  return { caption };
+}
+
+/**
+ * Called from the Content Ideas page's "Generate ideas" button. Ideas are
+ * intentionally not persisted — this is a planning aid, regenerated on
+ * request, not a record anything else reads; a Creative turns a good one
+ * into an actual post by hand via "Plan a post".
+ */
+export async function generateIdeas(brandId: string): Promise<{ ideas: ContentIdea[] | null; error?: string }> {
+  const session = await requireSessionOrRedirect();
+  if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
+
+  if (!aiConfigured()) {
+    return { ideas: null, error: "AI drafting isn't set up yet — ask an Owner to add ANTHROPIC_API_KEY." };
+  }
+
+  const brand = await db.brand.findUnique({
+    where: { id: brandId },
+    select: { contentPillars: true, voiceTone: true, voiceAudience: true, voiceGuidelines: true, voiceExamples: true },
+  });
+  const pillars = (brand?.contentPillars ?? "")
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (pillars.length < 3) {
+    return { ideas: null, error: "Set at least 3 content pillars for this brand first, in Brand Voice." };
+  }
+
+  const voice: BrandVoice = {
+    tone: brand?.voiceTone ?? null,
+    audience: brand?.voiceAudience ?? null,
+    guidelines: brand?.voiceGuidelines ?? null,
+    examples: brand?.voiceExamples ?? null,
+  };
+
+  const ideas = await generateContentIdeas({ pillars, voice });
+  if (ideas === null) return { ideas: null, error: "Couldn't generate ideas just now — try again." };
+  return { ideas };
 }

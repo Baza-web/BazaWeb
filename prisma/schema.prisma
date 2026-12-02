@@ -403,6 +403,16 @@ model Brand {
   requiresGoldCertificates Boolean  @default(false)
   createdAt                DateTime @default(now())
 
+  // AI content-assist inputs (Creative Hub) — free text, nullable, edited by
+  // Creative staff directly (not structural, so no edit-request gate). Read
+  // by draftSocialCaption/generateContentIdeas in src/lib/ai.ts; blank ones
+  // are just omitted from the prompt, never defaulted to anything invented.
+  voiceTone       String?
+  voiceAudience   String?
+  voiceGuidelines String?
+  voiceExamples   String?
+  contentPillars  String?
+
   staff               Staff[]              @relation("StaffBrands")
   socialPosts         SocialPost[]
   socialPostTemplates SocialPostTemplate[]
