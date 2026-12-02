@@ -56,6 +56,11 @@ enum ItemStatus {
   SOLD
   IN_REPAIR
   CONSIGNMENT
+  // Sent from one branch toward another (see StockTransfer) but not yet
+  // confirmed received — deliberately unsellable at EITHER branch while in
+  // this state, same as every other non-IN_STOCK status (Sales only ever
+  // queries status: "IN_STOCK").
+  IN_TRANSIT
 }
 
 enum TaskType {
@@ -324,6 +329,9 @@ model Business {
   salePayments              SalePayment[]
   saleInstallments          SaleInstallment[]
   cashDrawerSessions        CashDrawerSession[]
+  assets                    Asset[]
+  assetDepreciationEntries  AssetDepreciationEntry[]
+  stockTransfers            StockTransfer[]
 }
 
 model Branch {
@@ -359,6 +367,9 @@ model Branch {
   orders             Order[]
   supplyItems        SupplyItem[]
   cashDrawerSessions CashDrawerSession[]
+  assets             Asset[]
+  stockTransfersFrom StockTransfer[]     @relation("StockTransferFrom")
+  stockTransfersTo   StockTransfer[]     @relation("StockTransferTo")
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -530,6 +541,9 @@ model Staff {
   salePaymentsRecorded        SalePayment[]
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
+  assetsCreated               Asset[]
+  stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
+  stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   business                    Business                @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, email])
@@ -624,12 +638,52 @@ model InventoryItem {
   saleItems       SaleItem[]
   repairOrders    RepairOrder[]
   brokerMemoItems BrokerMemoItem[]
+  stockTransfers  StockTransfer[]
   business        Business         @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([status])
   @@index([brandId])
   @@index([businessId])
+}
+
+// Moves one InventoryItem's entire quantity from one branch to another.
+// sku is globally unique and each row belongs to exactly one branch (see
+// InventoryItem), so a transfer can't split a row across two branches —
+// it moves the whole thing, going IN_TRANSIT (unsellable at either branch,
+// same as every other non-IN_STOCK status) between send and receipt. The
+// item's own branchId only changes on receipt, not on send, so it's never
+// silently "at" a branch it hasn't physically reached yet.
+model StockTransfer {
+  id              String              @id @default(cuid())
+  businessId      String
+  inventoryItemId String
+  fromBranchId    String
+  toBranchId      String
+  status          StockTransferStatus @default(IN_TRANSIT)
+  notes           String?
+  sentById        String
+  sentAt          DateTime            @default(now())
+  receivedById    String?
+  receivedAt      DateTime?
+
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  fromBranch    Branch        @relation("StockTransferFrom", fields: [fromBranchId], references: [id])
+  toBranch      Branch        @relation("StockTransferTo", fields: [toBranchId], references: [id])
+  sentBy        Staff         @relation("StockTransferSentBy", fields: [sentById], references: [id])
+  receivedBy    Staff?        @relation("StockTransferReceivedBy", fields: [receivedById], references: [id])
+  business      Business      @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@index([inventoryItemId])
+  @@index([fromBranchId])
+  @@index([toBranchId])
+}
+
+enum StockTransferStatus {
+  IN_TRANSIT
+  RECEIVED
+  CANCELLED
 }
 
 enum InventoryAttributeKind {
@@ -1860,6 +1914,63 @@ model CashDrawerSession {
 
   @@index([businessId])
   @@index([branchId])
+}
+
+// A fixed asset (workshop equipment, display cases, a vehicle — not
+// resale inventory, which is InventoryItem) the business owns long-term.
+// Straight-line depreciated monthly via AssetDepreciationEntry/runDepreciation
+// (see src/app/(app)/accounting/assets/actions.ts), posting Depreciation
+// Expense/Accumulated Depreciation so the ledger's own "1500 Fixed Assets"
+// line (seeded in src/lib/ledger.ts, never populated before this) reflects
+// real net book value, not zero.
+model Asset {
+  id                      String      @id @default(cuid())
+  businessId              String
+  branchId                String
+  name                    String
+  category                String
+  purchaseDate            DateTime
+  purchaseCost            Float
+  salvageValue            Float       @default(0)
+  usefulLifeMonths        Int
+  accumulatedDepreciation Float       @default(0)
+  status                  AssetStatus @default(ACTIVE)
+  disposedAt              DateTime?
+  disposalProceeds        Float?
+  notes                   String?
+  createdById             String
+  createdAt               DateTime    @default(now())
+
+  branch              Branch                   @relation(fields: [branchId], references: [id])
+  createdBy           Staff                    @relation(fields: [createdById], references: [id])
+  business            Business                 @relation(fields: [businessId], references: [id])
+  depreciationEntries AssetDepreciationEntry[]
+
+  @@index([businessId])
+  @@index([branchId])
+}
+
+enum AssetStatus {
+  ACTIVE
+  DISPOSED
+}
+
+// One month's posted depreciation for one Asset — the @@unique is what
+// makes re-running "Run depreciation" for a month that's already been
+// posted a safe no-op instead of double-counting.
+model AssetDepreciationEntry {
+  id          String   @id @default(cuid())
+  businessId  String
+  assetId     String
+  periodMonth DateTime
+  amount      Float
+  createdAt   DateTime @default(now())
+
+  asset    Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([assetId, periodMonth])
+  @@index([businessId])
 }
 
 // A voice cloned (with the speaker's consent) via ElevenLabs — consentNote

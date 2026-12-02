@@ -18,6 +18,9 @@ export const DEFAULT_ACCOUNTS: { code: string; name: string; type: AccountType }
   { code: "1100", name: "Accounts Receivable", type: "ASSET" },
   { code: "1200", name: "Inventory", type: "ASSET" },
   { code: "1500", name: "Fixed Assets", type: "ASSET" },
+  // Contra-asset: a credit balance that nets against Fixed Assets' debit
+  // balance to give real net book value — see src/lib/assets.ts.
+  { code: "1510", name: "Accumulated Depreciation", type: "ASSET" },
   { code: "1900", name: "Other Assets", type: "ASSET" },
   // Liabilities
   { code: "2000", name: "Accounts Payable", type: "LIABILITY" },
@@ -46,6 +49,7 @@ export const DEFAULT_ACCOUNTS: { code: string; name: string; type: AccountType }
   { code: "5060", name: "Administration", type: "EXPENSE" },
   { code: "5070", name: "Workshop Expenses", type: "EXPENSE" },
   { code: "5080", name: "Bank Charges", type: "EXPENSE" },
+  { code: "5110", name: "Depreciation Expense", type: "EXPENSE" },
   { code: "5900", name: "Other Expenses", type: "EXPENSE" },
 ];
 
@@ -56,7 +60,14 @@ export async function seedDefaultAccounts(client: DbClient = db) {
   const toCreate = DEFAULT_ACCOUNTS.filter((a) => !existingCodes.has(a.code));
   if (toCreate.length === 0) return { created: 0 };
   const businessId = await requireCurrentBusinessId();
-  await client.account.createMany({ data: toCreate.map((a) => ({ ...a, isSystem: true, businessId })) });
+  // skipDuplicates matters here, not just belt-and-braces: getAccountIdByCode can call this
+  // from two concurrent lookups (see Promise.all in postSaleJournalEntry/assets.ts) that both
+  // read "code X is missing" before either has inserted it — without this, the second insert
+  // hits a unique constraint violation instead of silently becoming a no-op.
+  await client.account.createMany({
+    data: toCreate.map((a) => ({ ...a, isSystem: true, businessId })),
+    skipDuplicates: true,
+  });
   return { created: toCreate.length };
 }
 
@@ -75,7 +86,7 @@ async function nextEntryNumber(client: DbClient): Promise<string> {
 }
 
 /** Looks an account up by its chart-of-accounts code, seeding the defaults once (idempotent) if it isn't there yet — covers an install that predates a newly-added default account code. Throws if the code is genuinely unknown. */
-async function getAccountIdByCode(code: string, client: DbClient): Promise<string> {
+export async function getAccountIdByCode(code: string, client: DbClient): Promise<string> {
   const found = await client.account.findUnique({ where: { code } });
   if (found) return found.id;
   await seedDefaultAccounts(client);

@@ -342,6 +342,15 @@ export default async function AccountingPage({
         </div>
         <div className="card flex flex-wrap items-center justify-between gap-3">
           <div>
+            <h2 className="font-medium">Fixed Assets</h2>
+            <p className="text-sm text-stone-500">Workshop equipment, display cases, vehicles — depreciated monthly.</p>
+          </div>
+          <Link href="/accounting/assets" className="btn-primary">
+            Open
+          </Link>
+        </div>
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <div>
             <h2 className="font-medium">Cash Drawer</h2>
             <p className="text-sm text-stone-500">Open a shift with a float, close it with a count — see the variance.</p>
           </div>

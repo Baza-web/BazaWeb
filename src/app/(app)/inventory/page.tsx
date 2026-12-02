@@ -15,6 +15,7 @@ const STATUS_COLORS: Record<string, string> = {
   SOLD: "bg-stone-200 text-stone-600",
   IN_REPAIR: "bg-blue-100 text-blue-700",
   CONSIGNMENT: "bg-purple-100 text-purple-700",
+  IN_TRANSIT: "bg-orange-100 text-orange-700",
 };
 
 export default async function InventoryPage({
@@ -73,6 +74,11 @@ export default async function InventoryPage({
             }).toString()}`}
           />
           <PrintButton selector="#inventory-table" />
+          {canAdd && (
+            <Link href="/inventory/transfers" className="btn-secondary print:hidden">
+              Transfers
+            </Link>
+          )}
           {canAdd && (
             <Link href="/inventory/bulk-add" className="btn-secondary print:hidden">
               Import

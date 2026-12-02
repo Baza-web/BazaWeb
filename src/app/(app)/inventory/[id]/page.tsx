@@ -1,10 +1,12 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageInventory, canViewCost, canViewSellingPrice, isCompanyWide } from "@/lib/rbac";
 import { formatMoney, formatDateTime, formatDate } from "@/lib/utils";
 import { updateInventoryStatus, addInventoryDocuments, updateInventoryDriveLink, updateInventoryItem } from "../actions";
+import { initiateTransfer } from "../transfers/actions";
 import { FileText, Plus, GoogleDriveLogo } from "@/components/icons";
 import { CancelRequestButton } from "@/components/CancelRequestButton";
 import { withdrawEditRequest } from "../../edit-requests/actions";
@@ -52,7 +54,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
   // belong to their own branch, even though they can now *view* any branch's stock.
   const canEditThisItem = canManageInventory(session.roles) && (isCompanyWide(session.roles) || item.branchId === session.branchId);
 
-  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications] = await Promise.all([
+  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications, otherBranches] = await Promise.all([
     canEditThisItem
       ? db.editRequest.findFirst({ where: { entityType: "INVENTORY", entityId: item.id, status: "PENDING" } })
       : Promise.resolve(null),
@@ -61,6 +63,9 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
     canEditThisItem ? attributeOptions("CLARITY") : Promise.resolve([]),
     canEditThisItem ? attributeOptions("CUT") : Promise.resolve([]),
     canEditThisItem ? attributeOptions("CERTIFICATION") : Promise.resolve([]),
+    canEditThisItem && item.status === "IN_STOCK"
+      ? db.branch.findMany({ where: { id: { not: item.branchId } }, orderBy: { name: "asc" } })
+      : Promise.resolve([]),
   ]);
 
   const detail: { label: string; value: string | null }[] = [
@@ -183,6 +188,38 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               Changing this won&apos;t take effect until an Owner approves it.
             </p>
           )}
+        </div>
+      )}
+
+      {canEditThisItem && otherBranches.length > 0 && (
+        <div className="card print:hidden">
+          <p className="mb-2 text-sm font-medium">Transfer to another branch</p>
+          <p className="mb-3 text-xs text-stone-500">
+            Unsellable at either branch until the destination confirms receipt — see{" "}
+            <Link href="/inventory/transfers" className="text-brand-700 hover:underline">
+              Stock Transfers
+            </Link>
+            .
+          </p>
+          <form action={initiateTransfer.bind(null, item.id)} className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="label">Send to</label>
+              <select className="input" name="toBranchId" required>
+                {otherBranches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Notes (optional)</label>
+              <input className="input" type="text" name="notes" placeholder="e.g. requested by Downtown" />
+            </div>
+            <button type="submit" className="btn-secondary">
+              Send
+            </button>
+          </form>
         </div>
       )}
 

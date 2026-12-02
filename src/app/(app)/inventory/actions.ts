@@ -203,6 +203,10 @@ const STATUS_LABELS: Record<string, string> = {
   SOLD: "Sold",
   IN_REPAIR: "In repair",
   CONSIGNMENT: "Consignment",
+  // Not a selectable target here (see statusSchema above) — only reached via
+  // initiateTransfer — but still needs a label when showing the *previous*
+  // status in a change summary.
+  IN_TRANSIT: "In transit",
 };
 
 /** Owner's status change applies immediately; anyone else's is a pending request an Owner must approve first. */
@@ -211,6 +215,9 @@ export async function updateInventoryStatus(itemId: string, formData: FormData) 
   if (!canManageInventory(session.roles)) throw new Error("Forbidden");
   const item = await requireItemInScope(itemId, session);
 
+  if (item.status === "IN_TRANSIT") {
+    throw new Error("This item is mid-transfer — receive or cancel it from Stock Transfers before changing its status.");
+  }
   const status = statusSchema.parse(formData.get("status"));
   if (status === item.status) return;
 
