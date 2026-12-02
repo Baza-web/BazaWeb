@@ -68,5 +68,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/whatsapp-orders/:path*", "/", "/login", "/login/:path*"],
+  matcher: ["/whatsapp-orders/:path*", "/", "/login", "/login/:path*", "/shop", "/shop/:path*"],
 };

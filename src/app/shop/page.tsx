@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { formatMoney } from "@/lib/utils";
+import { resolveStorefrontBusiness } from "@/lib/storefront";
+import { GemflowMark } from "@/components/GemflowLogo";
+
+function titleCase(value: string) {
+  return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
+}
+
+export default async function StorefrontPage() {
+  const business = await resolveStorefrontBusiness();
+
+  if (!business) {
+    return (
+      <main className="mx-auto max-w-md px-5 py-16 text-center">
+        <h1 className="text-lg font-semibold text-ink-900">This storefront isn&apos;t available</h1>
+        <p className="mt-2 text-sm text-stone-500">It may not be set up yet, or this link is incorrect.</p>
+      </main>
+    );
+  }
+
+  // Unscoped (no session on this public route) but explicitly filtered to
+  // this one resolved business — same reasoning as the public QR scan route.
+  const items = await db.inventoryItem.findMany({
+    where: { businessId: business.id, featuredOnline: true, status: "IN_STOCK", quantity: { gt: 0 } },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  return (
+    <main className="mx-auto max-w-5xl px-5 py-10">
+      <header className="mb-8 flex items-center gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-ink-950">
+          {business.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={business.logoUrl} alt="" className="h-9 w-9 object-contain" />
+          ) : (
+            <GemflowMark size={28} />
+          )}
+        </div>
+        <div>
+          <h1 className="text-xl font-semibold text-ink-900">{business.name}</h1>
+          <p className="text-sm text-stone-500">Browse our collection</p>
+        </div>
+      </header>
+
+      {items.length === 0 ? (
+        <p className="rounded-lg bg-stone-50 px-4 py-6 text-center text-sm text-stone-500">
+          Nothing featured online right now — check back soon.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item) => (
+            <Link
+              key={item.id}
+              href={`/shop/${encodeURIComponent(item.sku)}`}
+              className="card block overflow-hidden transition hover:shadow-card-hover"
+            >
+              <div className="-m-5 mb-3 aspect-square bg-stone-100">
+                {item.images[0] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.images[0]} alt={item.name} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-stone-300">
+                    <GemflowMark size={48} />
+                  </div>
+                )}
+              </div>
+              <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{titleCase(item.category)}</p>
+              <p className="mt-0.5 font-medium text-ink-900">{item.name}</p>
+              <p className="mt-1 text-sm font-semibold text-brand-700">{formatMoney(item.sellingPrice)}</p>
+            </Link>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

@@ -61,3 +61,31 @@ export async function removeBusinessLogo() {
   revalidatePath("/settings");
   revalidatePath("/", "layout");
 }
+
+const PHONE_DIGITS_ONLY = /^\d{8,15}$/;
+
+/**
+ * Public storefront (Phase 1 — src/app/shop/, read-only catalog). The
+ * number is kept as digits only (no "+", spaces or leading zero) because
+ * that's exactly the format a wa.me link needs — see buildWhatsAppLink in
+ * src/app/shop/page.tsx.
+ */
+export async function updateStorefrontSettings(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+
+  const enabled = formData.get("storefrontEnabled") === "on";
+  const rawNumber = String(formData.get("whatsappContactNumber") ?? "").replace(/[^\d]/g, "");
+
+  if (rawNumber && !PHONE_DIGITS_ONLY.test(rawNumber)) {
+    redirect("/settings?error=" + encodeURIComponent("That WhatsApp number doesn't look right — digits only, country code first (e.g. 94771234567)."));
+  }
+
+  await db.business.update({
+    where: { id: session.businessId },
+    data: { storefrontEnabled: enabled, whatsappContactNumber: rawNumber || null },
+  });
+
+  revalidatePath("/settings");
+  redirect("/settings?success=" + encodeURIComponent("Storefront settings saved."));
+}

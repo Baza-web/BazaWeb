@@ -1,0 +1,96 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { formatMoney } from "@/lib/utils";
+import { resolveStorefrontBusiness, buildWhatsAppLink } from "@/lib/storefront";
+import { GemflowMark } from "@/components/GemflowLogo";
+import { ArrowLeft, WhatsappLogo } from "@/components/icons";
+
+function titleCase(value: string) {
+  return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
+}
+
+function Spec({ label, value }: { label: string; value: React.ReactNode }) {
+  if (value === null || value === undefined || value === "") return null;
+  return (
+    <p className="py-1 text-sm">
+      <span className="text-stone-500">{label}: </span>
+      <span className="font-medium text-ink-900">{value}</span>
+    </p>
+  );
+}
+
+export default async function StorefrontItemPage({ params }: { params: Promise<{ sku: string }> }) {
+  const { sku } = await params;
+  const business = await resolveStorefrontBusiness();
+  if (!business) notFound();
+
+  // Unscoped (public route) but explicitly filtered to this resolved business
+  // AND featuredOnline — never trust the sku alone to decide what's public.
+  const item = await db.inventoryItem.findFirst({
+    where: { sku, businessId: business.id, featuredOnline: true, status: "IN_STOCK", quantity: { gt: 0 } },
+  });
+  if (!item) notFound();
+
+  const whatsappLink = buildWhatsAppLink(business.whatsappContactNumber, item.name, item.sku);
+
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-10">
+      <Link href="/shop" className="mb-6 flex items-center gap-1.5 text-sm text-stone-500 hover:text-ink-900">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to {business.name}
+      </Link>
+
+      <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
+        <div>
+          {item.images[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.images[0]} alt={item.name} className="aspect-square w-full rounded-xl object-cover" />
+          ) : (
+            <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-stone-100 text-stone-300">
+              <GemflowMark size={64} />
+            </div>
+          )}
+          {item.images.length > 1 && (
+            <div className="mt-2 grid grid-cols-4 gap-2">
+              {item.images.slice(1, 5).map((src) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={src} src={src} alt="" className="aspect-square rounded-lg object-cover" />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{titleCase(item.category)}</p>
+          <h1 className="mt-1 text-2xl font-semibold text-ink-900">{item.name}</h1>
+          <p className="mt-2 text-xl font-semibold text-brand-700">{formatMoney(item.sellingPrice)}</p>
+
+          {item.onlineDescription && <p className="mt-4 text-sm leading-relaxed text-stone-700">{item.onlineDescription}</p>}
+
+          <div className="mt-4 divide-y divide-stone-100 border-y border-stone-100">
+            <Spec label="Metal" value={[item.metalType, item.metalPurity].filter(Boolean).join(" ")} />
+            <Spec label="Weight" value={item.grossWeightG ? `${item.grossWeightG}g` : null} />
+            <Spec label="Gemstone" value={item.gemstoneType} />
+            <Spec label="Carat weight" value={item.caratWeight} />
+            <Spec label="Clarity" value={item.clarity} />
+            <Spec label="Cut" value={item.cut} />
+            <Spec label="Certification" value={item.certification} />
+          </div>
+
+          {whatsappLink && (
+            <a
+              href={whatsappLink}
+              target="_blank"
+              rel="noreferrer"
+              className="btn-primary mt-6 inline-flex items-center gap-2"
+            >
+              <WhatsappLogo size={18} aria-hidden="true" />
+              Enquire on WhatsApp
+            </a>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

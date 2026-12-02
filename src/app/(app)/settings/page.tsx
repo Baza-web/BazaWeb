@@ -4,8 +4,8 @@ import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "
 import { getMailConnection, mailConnectConfigured } from "@/lib/googleMail";
 import { formatDateTime } from "@/lib/utils";
 import { db } from "@/lib/db";
-import { disconnectGoogleDrive, disconnectGmail, updateBusinessLogo, removeBusinessLogo } from "./actions";
-import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle } from "@/components/icons";
+import { disconnectGoogleDrive, disconnectGmail, updateBusinessLogo, removeBusinessLogo, updateStorefrontSettings } from "./actions";
+import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront } from "@/components/icons";
 import { Image as ImageIcon } from "@phosphor-icons/react/dist/ssr";
 import { GemflowMark } from "@/components/GemflowLogo";
 
@@ -25,8 +25,14 @@ export default async function SettingsPage({
     Promise.resolve(driveConnectConfigured()),
     getMailConnection(),
     Promise.resolve(mailConnectConfigured()),
-    db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true } }),
+    db.business.findUnique({
+      where: { id: session.businessId },
+      select: { logoUrl: true, slug: true, subdomainEnabled: true, storefrontEnabled: true, whatsappContactNumber: true },
+    }),
   ]);
+
+  const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
+  const storefrontUrl = business ? `https://${business.slug}${suffix}/shop` : null;
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -167,6 +173,60 @@ export default async function SettingsPage({
               Connect Gmail
             </a>
           </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h2 className="section-title mb-1 flex items-center gap-2">
+          <Storefront size={20} className="text-brand-500" aria-hidden="true" />
+          Public storefront
+        </h2>
+        <p className="mb-4 text-sm text-stone-500">
+          A read-only catalog page at your own subdomain, showing whichever Inventory items you&apos;ve marked
+          &quot;Feature online&quot;. No checkout yet — visitors enquire over WhatsApp.
+        </p>
+
+        {!business?.subdomainEnabled ? (
+          <p className="rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-500">
+            Your business doesn&apos;t have its own subdomain set up yet — ask the platform operator to enable it
+            first (Platform Admin &gt; Subdomain setup).
+          </p>
+        ) : (
+          <form action={updateStorefrontSettings} className="space-y-3">
+            <label className="flex items-center gap-2 text-sm text-stone-700">
+              <input
+                type="checkbox"
+                name="storefrontEnabled"
+                defaultChecked={business.storefrontEnabled}
+                className="h-4 w-4 rounded border-stone-300"
+              />
+              Enable the public storefront
+            </label>
+            <div>
+              <label className="label">WhatsApp contact number</label>
+              <input
+                className="input"
+                name="whatsappContactNumber"
+                defaultValue={business.whatsappContactNumber ?? ""}
+                placeholder="94771234567"
+              />
+              <p className="mt-1 text-xs text-stone-400">
+                Country code first, digits only — this is where a visitor&apos;s &quot;Enquire&quot; tap on the
+                storefront opens a chat. Leave blank to hide the enquire button for now.
+              </p>
+            </div>
+            <button type="submit" className="btn-primary text-sm">
+              Save
+            </button>
+            {business.storefrontEnabled && storefrontUrl && (
+              <p className="pt-1 text-sm text-stone-500">
+                Live at{" "}
+                <a href={storefrontUrl} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                  {storefrontUrl}
+                </a>
+              </p>
+            )}
+          </form>
         )}
       </div>
     </div>

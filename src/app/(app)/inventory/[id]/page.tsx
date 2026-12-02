@@ -340,6 +340,33 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
                 </select>
               </div>
             )}
+            <div className="sm:col-span-2 rounded-lg border border-dashed border-brand-300 bg-brand-50/40 p-3">
+              <label className="flex items-center gap-2 text-sm text-stone-700">
+                <input
+                  type="checkbox"
+                  name="featuredOnline"
+                  defaultChecked={item.featuredOnline}
+                  disabled={!!pendingEdit}
+                  className="h-4 w-4 rounded border-stone-300"
+                />
+                Feature on the public storefront
+              </label>
+              <p className="mt-1 text-xs text-stone-400">
+                Shows this item at your storefront URL (see Settings &gt; Public storefront) once it&apos;s enabled
+                there. Needs quantity &gt; 0 and status In Stock to actually appear.
+              </p>
+              <div className="mt-2">
+                <label className="label">Online description (optional)</label>
+                <textarea
+                  className="input"
+                  name="onlineDescription"
+                  defaultValue={item.onlineDescription ?? ""}
+                  disabled={!!pendingEdit}
+                  rows={2}
+                  placeholder="Customer-facing description — falls back to the item name alone if left blank."
+                />
+              </div>
+            </div>
             <div className="sm:col-span-2">
               <label className="label">Notes</label>
               <textarea className="input" name="notes" defaultValue={item.notes ?? ""} disabled={!!pendingEdit} rows={2} />

@@ -261,6 +261,8 @@ const editableItemSchema = z.object({
   lowStockAt: z.coerce.number().int().min(0).default(1),
   notes: z.string().optional(),
   brandId: z.string().optional(),
+  featuredOnline: z.coerce.boolean().optional().default(false),
+  onlineDescription: z.string().optional(),
 });
 
 /**
@@ -297,6 +299,8 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     lowStockAt: formData.get("lowStockAt") || 1,
     notes: emptyToUndefined(formData.get("notes")),
     brandId: emptyToUndefined(formData.get("brandId")),
+    featuredOnline: formData.get("featuredOnline"),
+    onlineDescription: emptyToUndefined(formData.get("onlineDescription")),
   });
 
   const changeNotes: string[] = [];
@@ -304,6 +308,7 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
   if (parsed.costPrice !== item.costPrice) changeNotes.push(`Cost: ${formatMoney(item.costPrice)} → ${formatMoney(parsed.costPrice)}`);
   if (parsed.sellingPrice !== item.sellingPrice) changeNotes.push(`Price: ${formatMoney(item.sellingPrice)} → ${formatMoney(parsed.sellingPrice)}`);
   if ((parsed.brandId ?? null) !== item.brandId) changeNotes.push("Brand changed");
+  if (parsed.featuredOnline !== item.featuredOnline) changeNotes.push(parsed.featuredOnline ? "Featured online" : "Removed from storefront");
   const fieldSummary = changeNotes.length > 0 ? changeNotes.join("; ") : "Updated item details";
 
   await initiateEdit(
@@ -312,7 +317,7 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     itemId,
     `${item.sku} — ${item.name}`,
     fieldSummary,
-    { ...parsed, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null },
+    { ...parsed, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null, onlineDescription: parsed.onlineDescription ?? null },
   );
 
   await upsertAttributeOptions([

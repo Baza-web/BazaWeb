@@ -208,6 +208,14 @@ model Business {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
+  // Public storefront (Phase 1 — read-only catalog, no checkout; see
+  // src/app/shop/). Owner-gated the same as the rest of /settings.
+  // whatsappContactNumber is E.164-ish digits only (e.g. "94771234567"), used
+  // to build a wa.me enquiry link — storefrontEnabled alone doesn't show
+  // "Enquire on WhatsApp" if this is blank.
+  storefrontEnabled      Boolean @default(false)
+  whatsappContactNumber  String?
+
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
   // extension (see src/lib/db.ts) never auto-scopes, since scoping the
@@ -694,6 +702,12 @@ model InventoryItem {
   quantity      Int          @default(1)
   lowStockAt    Int          @default(1)
   notes         String?
+  // Public storefront (Phase 1 — see src/app/shop/). Shown only when the
+  // owning Business also has storefrontEnabled=true; onlineDescription is
+  // separate from the internal `notes` field deliberately — notes is
+  // internal-only shorthand, this is customer-facing prose.
+  featuredOnline    Boolean @default(false)
+  onlineDescription String?
   branchId      String
   brandId       String?
   createdAt     DateTime     @default(now())

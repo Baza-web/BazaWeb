@@ -349,6 +349,20 @@ This only scopes the *login* screen. It doesn't change where someone lands
 after a bookmark, a shared link, or a push notification — all of those
 still use whatever URL they were given, same as before.
 
+### Public storefront (Phase 1 — read-only catalog, no checkout)
+
+Once a business's subdomain is reachable (the three steps above —
+DNS/certificate/nginx, plus `TENANT_SUBDOMAIN_SUFFIX` set), each business's
+own Owner can turn on a public product catalog at
+`<their-subdomain>/shop` from **Settings > Public storefront** — no extra
+server config, no new env var. They mark individual Inventory items
+"Feature online" (on that item's own page), set a WhatsApp number in that
+same Settings card, and the page lists everything featured, in stock, with
+quantity above zero. There's no checkout: a visitor taps "Enquire on
+WhatsApp" and it opens a chat pre-filled with that item's name and SKU.
+Nothing here affects a business that hasn't turned it on — `/shop` 404s
+cleanly for any subdomain that hasn't enabled it.
+
 ## Optional: "Sign in with Google"
 
 Staff can sign in with their Google account instead of a password. This is
