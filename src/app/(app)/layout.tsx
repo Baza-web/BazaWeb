@@ -3,6 +3,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder } from "@/lib/rbac";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
+import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
 import { logout, updateNavOrder } from "./actions";
 
@@ -91,10 +92,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true } }),
   ]);
 
-  const visibleNav = applyNavOrder(
-    NAV.filter((item) => !item.roles || item.roles.some((r) => session.roles.includes(r))),
-    navOrder,
-  );
+  // Platform Admin isn't a Role (it has to work the same no matter which
+  // business the superadmin is currently logged into — see platformAdmin.ts),
+  // so it's appended here instead of living in NAV's roles-based filter.
+  const roleFilteredNav = NAV.filter((item) => !item.roles || item.roles.some((r) => session.roles.includes(r)));
+  const nav = isPlatformSuperadmin(session.email)
+    ? [...roleFilteredNav, { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" }]
+    : roleFilteredNav;
+  const visibleNav = applyNavOrder(nav, navOrder);
 
   return (
     <AppShell

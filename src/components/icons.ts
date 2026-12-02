@@ -78,6 +78,7 @@ import {
   Check,
   DotsSixVertical,
   WhatsappLogo,
+  ShieldCheck,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -111,6 +112,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   workshop: Toolbox,
   qr: QrCode,
   whatsapp: WhatsappLogo,
+  platformAdmin: ShieldCheck,
 };
 
 export {
@@ -193,4 +195,5 @@ export {
   Check,
   DotsSixVertical,
   WhatsappLogo,
+  ShieldCheck,
 };

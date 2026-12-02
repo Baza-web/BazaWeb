@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime } from "@/lib/utils";
 import { PLAN_DETAILS } from "@/lib/stripe";
+import { ShieldCheck, ArrowLeft } from "@/components/icons";
 import { updateBusinessSubscription, createTenant, deleteBusiness } from "./actions";
 
 export default async function PlatformAdminPage({
@@ -27,8 +29,22 @@ export default async function PlatformAdminPage({
   const businesses = await db.business.findMany({ orderBy: { createdAt: "asc" } });
 
   return (
-    <div className="min-h-screen bg-stone-50 px-4 py-10 sm:px-8">
-      <div className="mx-auto max-w-3xl space-y-6">
+    <div className="min-h-screen bg-stone-50">
+      {/* Deliberately styled nothing like AppShell's light content area or dark sidebar — this page
+          spans every business on the deployment, not just session.businessId, so it must never be
+          mistaken for a regular tenant page. */}
+      <div className="flex items-center justify-between gap-3 bg-ink-950 px-4 py-3 text-white sm:px-8">
+        <div className="flex items-center gap-2">
+          <ShieldCheck size={20} className="text-amber-400" aria-hidden="true" />
+          <span className="text-sm font-semibold tracking-wide">Platform Admin — viewing every business</span>
+        </div>
+        <Link href="/dashboard" className="flex items-center gap-1.5 text-sm text-ink-300 hover:text-white">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to my business
+        </Link>
+      </div>
+
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-8">
         <div>
           <h1 className="page-title">Platform admin</h1>
           <p className="text-sm text-stone-500">
