@@ -38,3 +38,67 @@ export function buildWhatsAppLink(whatsappContactNumber: string | null, itemName
   const text = `Hi, I'm interested in ${itemName} (SKU: ${sku}) from your online storefront.`;
   return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(text)}`;
 }
+
+export type MarketplaceListing = {
+  itemId: string;
+  sku: string;
+  name: string;
+  category: string;
+  sellingPrice: number;
+  images: string[];
+  business: { name: string; slug: string };
+};
+
+/**
+ * Builds this business's absolute storefront URL on its own subdomain — the
+ * marketplace lives on the platform's bare GEMFLOW_HOME_HOST, a different
+ * host than any one tenant's own, so every link out of it must be absolute.
+ * Returns null if TENANT_SUBDOMAIN_SUFFIX isn't configured (a single-tenant
+ * deployment has no tenant subdomains to link to, so the marketplace page
+ * itself just doesn't render a link in that case).
+ */
+export function buildTenantShopUrl(slug: string, path = ""): string | null {
+  const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX;
+  if (!suffix) return null;
+  return `https://${slug}${suffix}/shop${path}`;
+}
+
+/**
+ * Every featured, in-stock item across every business that has turned its
+ * storefront on — read for the platform's own marketplace homepage (see
+ * src/app/page.tsx), never for a tenant's own /shop (that one stays scoped
+ * to resolveStorefrontBusiness's single business). Unscoped by design: this
+ * is the one place in the app meant to cross tenant boundaries, deliberately
+ * and only for these two public, non-sensitive fields (name, price).
+ */
+export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
+  const items = await db.inventoryItem.findMany({
+    where: {
+      featuredOnline: true,
+      status: "IN_STOCK",
+      quantity: { gt: 0 },
+      business: { active: true, storefrontEnabled: true },
+    },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      category: true,
+      sellingPrice: true,
+      images: true,
+      business: { select: { name: true, slug: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+  });
+
+  return items.map((item) => ({
+    itemId: item.id,
+    sku: item.sku,
+    name: item.name,
+    category: item.category,
+    sellingPrice: item.sellingPrice,
+    images: item.images,
+    business: item.business,
+  }));
+}

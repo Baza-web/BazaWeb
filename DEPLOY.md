@@ -363,6 +363,19 @@ WhatsApp" and it opens a chat pre-filled with that item's name and SKU.
 Nothing here affects a business that hasn't turned it on — `/shop` 404s
 cleanly for any subdomain that hasn't enabled it.
 
+### The GEMFLOW Marketplace (bare GEMFLOW_HOME_HOST, cross-tenant)
+
+If `GEMFLOW_HOME_HOST` is set (see "Making the subdomain actually sign a
+tenant in" above), visiting that bare host's root now shows a live
+marketplace aggregating every business's storefront-enabled, featured
+items — not the old static marketing page. Each card links out to that
+item's own business's `<subdomain>/shop/<sku>` (needs
+`TENANT_SUBDOMAIN_SUFFIX` set too, same as the per-tenant storefront
+above — without it, a card simply doesn't render a link). The marketing
+pitch that used to live at the root moved to `/about`, still linked from
+the marketplace's own nav. No new env var beyond the two already covered
+in this section.
+
 ## Optional: "Sign in with Google"
 
 Staff can sign in with their Google account instead of a password. This is

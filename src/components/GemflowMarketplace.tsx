@@ -1,0 +1,90 @@
+import Link from "next/link";
+import { formatMoney } from "@/lib/utils";
+import { buildTenantShopUrl, type MarketplaceListing } from "@/lib/storefront";
+import { GemflowLogo, GemflowMark } from "@/components/GemflowLogo";
+
+function titleCase(value: string) {
+  return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
+}
+
+/**
+ * The platform's own public storefront, aggregating every business that has
+ * turned its own /shop on (see src/lib/storefront.ts's listMarketplaceListings).
+ * Lives at the bare GEMFLOW_HOME_HOST root (src/app/page.tsx) — a different
+ * host than any one tenant's subdomain, so every card links out to that
+ * business's own /shop/[sku] as an absolute, external URL.
+ */
+export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[] }) {
+  return (
+    <div className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)]">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 sm:px-8">
+        <GemflowLogo size={32} wordmarkClassName="text-lg" />
+        <nav className="flex items-center gap-4 text-sm">
+          <Link href="/about" className="text-ink-300 hover:text-white">
+            About
+          </Link>
+          <Link href="/pricing" className="text-ink-300 hover:text-white">
+            Pricing
+          </Link>
+          <Link
+            href="/login"
+            className="rounded-lg border border-white/20 px-4 py-2 font-medium text-white transition-colors hover:bg-white/5"
+          >
+            Sign in
+          </Link>
+        </nav>
+      </header>
+
+      <section className="mx-auto max-w-4xl px-4 pb-10 pt-6 text-center sm:px-8">
+        <h1 className="font-display text-3xl font-semibold text-white sm:text-4xl">The GEMFLOW Marketplace</h1>
+        <p className="mx-auto mt-4 max-w-2xl text-sm text-ink-300 sm:text-base">
+          Browse new arrivals from jewelry boutiques running on GEMFLOW. Each piece belongs to its own
+          business — tap through to enquire directly with them.
+        </p>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
+        {listings.length === 0 ? (
+          <p className="rounded-2xl border border-white/10 bg-ink-900/60 px-4 py-10 text-center text-sm text-ink-300">
+            Nothing featured yet — check back soon.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {listings.map((listing) => {
+              const url = buildTenantShopUrl(listing.business.slug, `/${encodeURIComponent(listing.sku)}`);
+              if (!url) return null;
+              return (
+                <a
+                  key={listing.itemId}
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block overflow-hidden rounded-2xl border border-white/10 bg-ink-900/60 p-5 transition hover:border-white/20"
+                >
+                  <div className="-m-5 mb-3 aspect-square bg-ink-950/60">
+                    {listing.images[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={listing.images[0]} alt={listing.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-ink-700">
+                        <GemflowMark size={40} />
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{titleCase(listing.category)}</p>
+                  <p className="mt-0.5 font-medium text-white">{listing.name}</p>
+                  <p className="mt-1 text-sm font-semibold text-brand-300">{formatMoney(listing.sellingPrice)}</p>
+                  <p className="mt-2 text-xs text-ink-400">{listing.business.name}</p>
+                </a>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <footer className="border-t border-white/10 py-8 text-center text-xs text-ink-400">
+        GEMFLOW — a product of Baza Boutique.
+      </footer>
+    </div>
+  );
+}
