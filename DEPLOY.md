@@ -603,6 +603,45 @@ due date until it's marked done:
 (crontab -l 2>/dev/null; echo "0 8 * * * curl -s 'https://operation.baza-boutique.com/api/cron/customer-followups?token=YOUR_CRON_TOKEN'") | crontab -
 ```
 
+## Creative Hub: per-brand connected accounts (Channels page)
+
+As of the Pinterest/Telegram/Bluesky/WordPress round, every brand can
+connect its own Instagram, Facebook, Pinterest, Telegram, Bluesky, and
+WordPress account directly from **Creative Hub > Channels** — no `.env`
+vars, no redeploy. An Owner pastes that brand's access token/app
+password once; it's encrypted at rest with the same key as `AUTH_SECRET`
+below. This is now the recommended way to connect Instagram/Facebook too,
+not just the four newer platforms — the `.env`-based setup in this
+section still works as a deployment-wide fallback for a brand that hasn't
+connected its own account yet, but a new single-tenant deployment should
+just use the Channels page.
+
+**What every one of the six platforms still needs, regardless of how the
+account is connected, is the matching cron job below** — that's what
+actually fires the publish, on a schedule, independent of which brand
+connected which account. Add a cron line for every platform any brand on
+this server uses; skip the rest.
+
+```bash
+(crontab -l 2>/dev/null; echo "*/10 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/publish-pinterest?token=YOUR_CRON_TOKEN'") | crontab -
+(crontab -l 2>/dev/null; echo "*/10 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/publish-telegram?token=YOUR_CRON_TOKEN'") | crontab -
+(crontab -l 2>/dev/null; echo "*/10 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/publish-bluesky?token=YOUR_CRON_TOKEN'") | crontab -
+(crontab -l 2>/dev/null; echo "*/10 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/publish-wordpress?token=YOUR_CRON_TOKEN'") | crontab -
+```
+
+(Reuses the same `CRON_TOKEN` as every other cron job on this page — set
+it once, it covers all of them.) The Blog section's WordPress posts ride
+the same `publish-wordpress` cron line above; there's no separate job for
+Blog vs. social.
+
+No platform here needs Developer-app review to connect per-brand:
+Pinterest's board ID + access token still comes from a Pinterest
+Developer app (see the table below), same friction as before — only
+Instagram/Facebook/Pinterest need a developer app at all. Telegram
+(bot token), Bluesky (app password), and WordPress (Application Password)
+are plain credentials any store owner can generate themselves from that
+platform's own settings page, no app review.
+
 ## Creative Hub: auto-publishing approved posts to Instagram and Facebook
 
 The Creative Hub's content calendar can automatically post to Instagram
@@ -611,7 +650,10 @@ and an Owner/Admin approves it. Nothing publishes without that explicit
 approval. Without this setup, everything still works — planning,
 scheduling, and approval — the post just has to be posted manually from the
 Instagram/Facebook app instead. The two platforms are configured and cron'd
-independently — set up only the one(s) you need.
+independently — set up only the one(s) you need. (As of the Channels page
+above, a brand can skip all of this and just connect its own account
+instead — this `.env` route is only needed for a deployment-wide fallback
+account.)
 
 ### Instagram
 
