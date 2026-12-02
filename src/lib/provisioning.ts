@@ -62,6 +62,7 @@ async function createBusinessRecord(params: {
   plan?: Plan;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
+  subdomainEnabled?: boolean;
 }) {
   const businessName = params.businessName.trim();
   const ownerEmail = params.ownerEmail.trim().toLowerCase();
@@ -78,6 +79,7 @@ async function createBusinessRecord(params: {
     data: {
       name: businessName,
       slug,
+      subdomainEnabled: params.subdomainEnabled ?? false,
       ...(params.plan ? { plan: params.plan } : {}),
       ...(params.stripeCustomerId ? { stripeCustomerId: params.stripeCustomerId } : {}),
       ...(params.stripeSubscriptionId ? { stripeSubscriptionId: params.stripeSubscriptionId } : {}),
@@ -111,6 +113,7 @@ export async function provisionBusiness(params: {
   ownerPassword: string;
   ownerName?: string;
   branchName?: string;
+  subdomainEnabled?: boolean;
 }) {
   assertStrongOwnerPassword(params.ownerPassword);
   const passwordHash = await hashPassword(params.ownerPassword);

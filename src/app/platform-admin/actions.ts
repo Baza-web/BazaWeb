@@ -19,6 +19,7 @@ export async function createTenant(formData: FormData) {
   const ownerPassword = String(formData.get("ownerPassword") ?? "");
   const ownerName = String(formData.get("ownerName") ?? "").trim() || undefined;
   const branchName = String(formData.get("branchName") ?? "").trim() || undefined;
+  const subdomainEnabled = formData.get("subdomainEnabled") === "on";
 
   if (!businessName || !ownerEmail || !ownerPassword) {
     redirect("/platform-admin?error=" + encodeURIComponent("Business name, owner email, and a password are all required."));
@@ -26,7 +27,7 @@ export async function createTenant(formData: FormData) {
 
   let result;
   try {
-    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName });
+    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled });
   } catch (err) {
     const message = err instanceof BusinessSlugTakenError ? err.message : (err as Error).message;
     redirect("/platform-admin?error=" + encodeURIComponent(message));
@@ -62,6 +63,7 @@ export async function updateBusinessSubscription(businessId: string, formData: F
   const plan = planSchema.parse(formData.get("plan"));
   const subscriptionStatus = statusSchema.parse(formData.get("subscriptionStatus"));
   const grantedFree = formData.get("grantedFree") === "on";
+  const subdomainEnabled = formData.get("subdomainEnabled") === "on";
 
   if (!name) {
     redirect("/platform-admin?error=" + encodeURIComponent("Business name can't be empty."));
@@ -76,6 +78,7 @@ export async function updateBusinessSubscription(businessId: string, formData: F
       grantedFree,
       grantedByEmail: grantedFree ? session.email : null,
       grantedAt: grantedFree ? new Date() : null,
+      subdomainEnabled,
     },
   });
 

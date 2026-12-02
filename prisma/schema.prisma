@@ -230,6 +230,17 @@ model Business {
   grantedByEmail     String?
   grantedAt          DateTime?
 
+  // Whether this business is included in the VPS setup commands the
+  // platform-admin page generates (see "Subdomain setup" there) — purely
+  // bookkeeping so that panel can rebuild the full certbot --expand -d list
+  // (which must always include every previously-issued subdomain, not just
+  // the newest) without the operator having to track that by hand. Setting
+  // this to true does NOT itself make the subdomain reachable: DNS, the
+  // cert, and nginx's server_name still have to be applied on the VPS by
+  // running the commands the panel shows — see DEPLOY.md's "Giving each new
+  // tenant its own subdomain" section.
+  subdomainEnabled Boolean @default(false)
+
   // Set once a business signs up through Stripe Checkout (see
   // src/app/api/stripe/webhook/route.ts) — null for businesses provisioned
   // by hand via /platform-admin or the token-gated /api/provision-business
