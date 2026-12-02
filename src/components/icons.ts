@@ -79,6 +79,13 @@ import {
   DotsSixVertical,
   WhatsappLogo,
   ShieldCheck,
+  InstagramLogo,
+  FacebookLogo,
+  PinterestLogo,
+  Eye,
+  EyeSlash,
+  Plugs,
+  PlugsConnected,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -196,4 +203,11 @@ export {
   DotsSixVertical,
   WhatsappLogo,
   ShieldCheck,
+  InstagramLogo,
+  FacebookLogo,
+  PinterestLogo,
+  Eye,
+  EyeSlash,
+  Plugs,
+  PlugsConnected,
 };

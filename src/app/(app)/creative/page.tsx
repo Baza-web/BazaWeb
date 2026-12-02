@@ -89,6 +89,9 @@ export default async function CreativeHubPage({
           </p>
         </div>
         <div className="flex items-end gap-2">
+          <Link href="/creative/channels" className="btn-secondary">
+            Channels
+          </Link>
           <Link href="/creative/voice-studio" className="btn-secondary">
             AI Voice Studio
           </Link>

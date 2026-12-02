@@ -260,6 +260,7 @@ model Business {
 
   branches                  Branch[]
   brands                    Brand[]
+  brandSocialAccounts       BrandSocialAccount[]
   projects                  Project[]
   staffs                    Staff[]
   performanceReviews        PerformanceReview[]
@@ -404,6 +405,7 @@ model Brand {
   staff               Staff[]              @relation("StaffBrands")
   socialPosts         SocialPost[]
   socialPostTemplates SocialPostTemplate[]
+  socialAccounts      BrandSocialAccount[]
   expenses            Expense[]
   sales               Sale[]
   inventoryItems      InventoryItem[]
@@ -411,6 +413,42 @@ model Brand {
   project             Project?
   business            Business             @relation(fields: [businessId], references: [id])
 
+  @@index([businessId])
+}
+
+enum ConnectedPlatform {
+  INSTAGRAM
+  FACEBOOK
+  PINTEREST
+  SHOPIFY
+}
+
+/// A brand's own connection to an external marketing platform — never
+/// shared across brands, even ones under the same business (see task
+/// "each brand under a business will have its own"). The access token is
+/// encrypted at rest with tokenCrypto.ts, the same helper the Google Drive
+/// backup connection already uses — never stored or returned in plaintext.
+/// externalAccountId is NOT secret (an Instagram business account id, a
+/// Facebook Page id, a Pinterest board id, or a Shopify shop domain), so it's
+/// safe to display as-is. Connecting/disconnecting is Owner-only
+/// (canManageIntegrations in rbac.ts) — same bar as the Google Drive
+/// connection, since this hands the app a live, reusable external
+/// credential too.
+model BrandSocialAccount {
+  id                   String            @id @default(cuid())
+  businessId           String
+  brandId              String
+  platform             ConnectedPlatform
+  accessTokenEncrypted String
+  externalAccountId    String
+  connectedByEmail     String
+  connectedAt          DateTime          @default(now())
+  lastError            String?
+
+  brand    Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([brandId, platform])
   @@index([businessId])
 }
 
@@ -1282,6 +1320,7 @@ model StaffGroup {
 enum SocialPlatform {
   INSTAGRAM
   FACEBOOK
+  PINTEREST
   TIKTOK
   WHATSAPP_STATUS
   OTHER
@@ -1326,6 +1365,8 @@ model SocialPost {
   instagramMediaId       String?
   publishedToFacebookAt  DateTime?
   facebookPostId         String?
+  publishedToPinterestAt DateTime?
+  pinterestPinId         String?
   publishError           String?
 
   group      StaffGroup          @relation(fields: [groupId], references: [id], onDelete: Cascade)

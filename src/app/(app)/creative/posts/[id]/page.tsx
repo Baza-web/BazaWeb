@@ -5,11 +5,12 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/utils";
 import { updateSocialPost, updateSocialPostStatus, deleteSocialPost, approveSocialPost } from "../../actions";
-import { AUTO_PUBLISHABLE_PLATFORMS } from "@/lib/socialPublish";
+import { AUTO_PUBLISHABLE_PLATFORMS, AUTO_PUBLISHABLE_PLATFORM_LABELS } from "@/lib/socialPublish";
 
 const PLATFORM_LABELS: Record<string, string> = {
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",
+  PINTEREST: "Pinterest",
   TIKTOK: "TikTok",
   WHATSAPP_STATUS: "WhatsApp Status",
   OTHER: "Other",
@@ -46,7 +47,7 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
 
   const brands = await db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } });
 
-  const publishedAt = post.publishedToInstagramAt ?? post.publishedToFacebookAt;
+  const publishedAt = post.publishedToInstagramAt ?? post.publishedToFacebookAt ?? post.publishedToPinterestAt;
   const isAutoPublishablePlatform = AUTO_PUBLISHABLE_PLATFORMS.includes(
     post.platform as (typeof AUTO_PUBLISHABLE_PLATFORMS)[number],
   );
@@ -95,7 +96,8 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
             </p>
           ) : !isAutoPublishablePlatform ? (
             <p className="text-sm text-amber-700">
-              Auto-publish only supports Instagram and Facebook right now — change the platform above to use it.
+              Auto-publish only supports {AUTO_PUBLISHABLE_PLATFORMS.map((p) => AUTO_PUBLISHABLE_PLATFORM_LABELS[p]).join(", ")} right
+              now — change the platform above to use it.
             </p>
           ) : post.approvedById ? (
             <p className="text-sm text-stone-600">
@@ -211,7 +213,8 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
               defaultChecked={post.autoPublish}
               className="h-4 w-4 rounded border-stone-300"
             />
-            Auto-publish once approved (Instagram or Facebook posts only)
+            Auto-publish once approved (
+            {AUTO_PUBLISHABLE_PLATFORMS.map((p) => AUTO_PUBLISHABLE_PLATFORM_LABELS[p]).join(", ")} posts only)
           </label>
           {post.approvedById && !publishedAt && (
             <p className="text-xs text-amber-700">

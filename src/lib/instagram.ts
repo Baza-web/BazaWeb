@@ -1,9 +1,28 @@
 import "server-only";
+import { getBrandAccount } from "./brandSocialAccounts";
 
 const GRAPH_API_VERSION = "v21.0";
 
-export function instagramConfigured() {
-  return Boolean(process.env.INSTAGRAM_ACCESS_TOKEN && process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID);
+/**
+ * Resolves which Instagram account a brand should publish through: its own
+ * connected account (Channels page) first, falling back to the single
+ * deployment-wide INSTAGRAM_ACCESS_TOKEN/INSTAGRAM_BUSINESS_ACCOUNT_ID env
+ * vars if the brand hasn't connected its own yet. This keeps the original
+ * single-account setup working untouched for anyone who configured it
+ * before per-brand connections existed.
+ */
+export async function resolveInstagramAccount(brandId: string): Promise<{ accessToken: string; businessAccountId: string } | null> {
+  const brandAccount = await getBrandAccount(brandId, "INSTAGRAM");
+  if (brandAccount) return { accessToken: brandAccount.accessToken, businessAccountId: brandAccount.externalAccountId };
+
+  const token = process.env.INSTAGRAM_ACCESS_TOKEN;
+  const igUserId = process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
+  if (token && igUserId) return { accessToken: token, businessAccountId: igUserId };
+  return null;
+}
+
+export async function instagramConfigured(brandId: string) {
+  return (await resolveInstagramAccount(brandId)) !== null;
 }
 
 /** Builds a full, public URL for an uploaded file, since Instagram's API must fetch the image itself. */
@@ -19,12 +38,13 @@ export function toPublicUrl(path: string) {
  * Content Publishing flow: create a media container, then publish it.
  * https://developers.facebook.com/docs/instagram-platform/content-publishing
  */
-export async function publishToInstagram(params: { imageUrl: string; caption: string }): Promise<{ mediaId: string }> {
-  const token = process.env.INSTAGRAM_ACCESS_TOKEN;
-  const igUserId = process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
-  if (!token || !igUserId) {
-    throw new Error("Instagram isn't configured — set INSTAGRAM_ACCESS_TOKEN and INSTAGRAM_BUSINESS_ACCOUNT_ID.");
-  }
+export async function publishToInstagram(params: {
+  accessToken: string;
+  businessAccountId: string;
+  imageUrl: string;
+  caption: string;
+}): Promise<{ mediaId: string }> {
+  const { accessToken: token, businessAccountId: igUserId } = params;
 
   const containerRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${igUserId}/media`, {
     method: "POST",

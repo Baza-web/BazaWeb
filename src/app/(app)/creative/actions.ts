@@ -9,7 +9,7 @@ import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
-import { AUTO_PUBLISHABLE_PLATFORMS, autoPublishConfigured } from "@/lib/socialPublish";
+import { AUTO_PUBLISHABLE_PLATFORMS, AUTO_PUBLISHABLE_PLATFORM_LABELS, autoPublishConfigured } from "@/lib/socialPublish";
 
 type GroupWithMembers = { id: string; name: string; members: { id: string }[] };
 
@@ -47,7 +47,7 @@ export async function sendGroupMessage(groupId: string, formData: FormData) {
   revalidatePath("/creative");
 }
 
-const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "TIKTOK", "WHATSAPP_STATUS", "OTHER"]);
+const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TIKTOK", "WHATSAPP_STATUS", "OTHER"]);
 const statusSchema = z.enum(["IDEA", "DRAFTING", "READY", "SCHEDULED", "POSTED"]);
 
 const postSchema = z.object({
@@ -177,7 +177,8 @@ export async function updateSocialPost(postId: string, formData: FormData) {
 
   // Any edit to an already-approved post needs a fresh look before it can
   // auto-publish again — approval isn't a one-time rubber stamp.
-  const wasApproved = Boolean(post.approvedById) && !post.publishedToInstagramAt && !post.publishedToFacebookAt;
+  const wasApproved =
+    Boolean(post.approvedById) && !post.publishedToInstagramAt && !post.publishedToFacebookAt && !post.publishedToPinterestAt;
 
   await db.socialPost.update({
     where: { id: postId },
@@ -208,10 +209,13 @@ export async function approveSocialPost(postId: string) {
   if (!post.autoPublish) throw new Error("Turn on auto-publish for this post before approving it.");
   if (!post.scheduledAt) throw new Error("This post needs a scheduled date before it can be approved.");
   if (!AUTO_PUBLISHABLE_PLATFORMS.includes(post.platform as (typeof AUTO_PUBLISHABLE_PLATFORMS)[number])) {
-    throw new Error("Auto-publish only supports Instagram and Facebook right now.");
+    throw new Error(
+      `Auto-publish only supports ${AUTO_PUBLISHABLE_PLATFORMS.map((p) => AUTO_PUBLISHABLE_PLATFORM_LABELS[p]).join(", ")} right now.`,
+    );
   }
-  if (!autoPublishConfigured(post.platform)) {
-    throw new Error(`${post.platform === "FACEBOOK" ? "Facebook" : "Instagram"} isn't connected yet — ask an Admin to add the API credentials first.`);
+  if (!(await autoPublishConfigured(post.brandId, post.platform))) {
+    const label = AUTO_PUBLISHABLE_PLATFORM_LABELS[post.platform as (typeof AUTO_PUBLISHABLE_PLATFORMS)[number]];
+    throw new Error(`${label} isn't connected for this brand yet — connect it under Creative Hub › Channels first.`);
   }
 
   await db.socialPost.update({

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { instagramConfigured, publishToInstagram, toPublicUrl } from "@/lib/instagram";
+import { resolveInstagramAccount, publishToInstagram, toPublicUrl } from "@/lib/instagram";
+import { recordBrandAccountError } from "@/lib/brandSocialAccounts";
 import { notifyStaff } from "@/lib/notifications";
 
 /**
@@ -8,7 +9,9 @@ import { notifyStaff } from "@/lib/notifications";
  * Publishes any Instagram post that a Creative scheduled, turned on
  * auto-publish for, and an Owner/Admin has approved — only once its
  * scheduled time has arrived. Nothing here is published without that
- * explicit approval step.
+ * explicit approval step. Each post's own brand resolves its own connected
+ * account (see resolveInstagramAccount) — this cron has no session, so the
+ * scoped `db` client runs unscoped and genuinely checks every business.
  */
 export async function GET(request: Request) {
   const cronToken = process.env.CRON_TOKEN;
@@ -19,10 +22,6 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   if (searchParams.get("token") !== cronToken) {
     return NextResponse.json({ error: "Invalid or missing token." }, { status: 403 });
-  }
-
-  if (!instagramConfigured()) {
-    return NextResponse.json({ skipped: true, reason: "Instagram API credentials are not configured." });
   }
 
   const duePosts = await db.socialPost.findMany({
@@ -38,13 +37,22 @@ export async function GET(request: Request) {
 
   let published = 0;
   let failed = 0;
+  let skipped = 0;
 
   for (const post of duePosts) {
+    const account = await resolveInstagramAccount(post.brandId);
+    if (!account) {
+      skipped++;
+      continue;
+    }
+
     try {
       if (post.images.length === 0) {
         throw new Error("This post has no image to publish.");
       }
       const { mediaId } = await publishToInstagram({
+        accessToken: account.accessToken,
+        businessAccountId: account.businessAccountId,
         imageUrl: toPublicUrl(post.images[0]),
         caption: post.caption ?? "",
       });
@@ -64,6 +72,7 @@ export async function GET(request: Request) {
       failed++;
       const message = err instanceof Error ? err.message : "Unknown error publishing to Instagram.";
       await db.socialPost.update({ where: { id: post.id }, data: { publishError: message } });
+      await recordBrandAccountError(post.brandId, "INSTAGRAM", message);
       await notifyStaff(
         post.approvedById!,
         "SYSTEM",
@@ -74,5 +83,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ checked: duePosts.length, published, failed });
+  return NextResponse.json({ checked: duePosts.length, published, failed, skipped });
 }
