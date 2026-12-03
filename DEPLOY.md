@@ -661,13 +661,120 @@ it once, it covers all of them.) The Blog section's WordPress posts ride
 the same `publish-wordpress` cron line above; there's no separate job for
 Blog vs. social.
 
-No platform here needs Developer-app review to connect per-brand:
-Pinterest's board ID + access token still comes from a Pinterest
-Developer app (see the table below), same friction as before — only
-Instagram/Facebook/Pinterest need a developer app at all. Telegram
+### Optional: "Connect with Facebook" login (instead of pasting a token)
+
+By default, connecting Instagram/Facebook on the Channels page means an
+Owner has to generate a Page access token themselves (Graph API Explorer)
+and paste it in — accurate, but not something a non-technical shop owner
+wants to do. Setting this up adds a **"Connect with Facebook"** button
+instead: click it, log in on Facebook's own screen, pick the Page (and its
+linked Instagram account, if any), done. The manual-token form stays
+available underneath, for anyone who prefers it.
+
+1. In [Meta for Developers](https://developers.facebook.com/), create an
+   app (or reuse the one from the Instagram/Facebook sections above) →
+   add the **Facebook Login** product.
+2. Under **Facebook Login > Settings**, add this exact **Valid OAuth
+   Redirect URI**:
+   ```
+   https://operation.baza-boutique.com/api/auth/meta/callback
+   ```
+3. Under **App Review > Permissions and Features**, request **Advanced
+   Access** for `pages_show_list`, `pages_read_engagement`,
+   `pages_manage_posts`, `instagram_basic`, and `instagram_content_publish`
+   — this is what lets the login button work for *any* customer's Page,
+   not just Pages you personally administer. Meta requires your Business
+   to be verified first, and reviews each permission separately
+   (typically a few business days; a short screen recording of the
+   connect flow usually speeds this up). **While the app is still in
+   Development Mode or Advanced Access is pending, the button only works
+   for Pages administered by people added as Admins/Developers/Testers on
+   this Facebook app** — fine for your own testing, not yet for other
+   businesses.
+4. Copy the app's **App ID** and **App Secret** (App Settings > Basic).
+5. In your `.env` on the server, add:
+   ```bash
+   META_APP_ID=<the app id>
+   META_APP_SECRET=<the app secret>
+   META_OAUTH_REDIRECT_URI=https://operation.baza-boutique.com/api/auth/meta/callback
+   ```
+6. Redeploy (`docker compose up -d --build app`). The "Connect with
+   Facebook" button now appears on the Channels page automatically.
+7. Add one more cron line so connected tokens silently refresh themselves
+   every 7 days, well before Meta's ~60-day expiry (reuses the same
+   `CRON_TOKEN` as every other cron job on this page):
+   ```bash
+   (crontab -l 2>/dev/null; echo "0 3 */7 * * curl -s 'https://operation.baza-boutique.com/api/cron/refresh-meta-tokens?token=YOUR_CRON_TOKEN'") | crontab -
+   ```
+   If a refresh ever does fail (token revoked, permission pulled), the
+   Channels page shows it under "Last attempt failed" the same way a
+   failed publish does — reconnecting with the button fixes it.
+
+Most platforms here don't need Developer-app review to connect per-brand
+(Google Business Profile, just below, is the one exception): Pinterest's
+board ID + access token still comes from a Pinterest Developer app (see
+the table below), same friction as before — only Instagram/Facebook/
+Pinterest/Google Business Profile need a developer app at all. Telegram
 (bot token), Bluesky (app password), and WordPress (Application Password)
 are plain credentials any store owner can generate themselves from that
 platform's own settings page, no app review.
+
+### Optional: "Connect with Google" login for Google Business Profile
+
+Adds a **"Connect with Google"** button on the Channels page for Google
+Business Profile — there's no manual-token fallback for this one (unlike
+Facebook above), because Google doesn't offer a simple self-serve way for
+a shop owner to generate their own location token the way Meta's Graph
+API Explorer does for a Page.
+
+**Important — this has a tighter gate than Facebook's above.** Facebook's
+App Review only blocks *other* businesses from connecting until it's
+approved (your own testing works immediately). Google's Business Profile
+APIs are different: even *listing* a Google account's own locations can
+return an empty/quota-zero result until Google separately approves a
+one-time **"Basic API Access"** request for your Google Cloud project —
+this blocks your own first connection too, not just other businesses'.
+There's no sandbox to test against before that approval lands, and Google
+doesn't publish a guaranteed turnaround time.
+
+1. In the same Google Cloud project as "Sign in with Google" above (or a
+   new one): **APIs & Services** → **Library** → enable both **"My
+   Business Account Management API"** and **"My Business Business
+   Information API"**.
+2. Request access at Google's [GBP API prerequisites
+   page](https://developers.google.com/my-business/content/prereqs#request-access)
+   ("Application for Basic API Access") — do this as early as possible,
+   since it's the long pole, not the last step.
+3. **APIs & Services** → **OAuth consent screen** → **Data Access** → **Add
+   or remove scopes** → add `.../auth/business.manage` ("Manage your
+   business listings on Google"). While your project is still in
+   **Testing** publishing status, add the Google account that manages
+   your Business Profile listing as a test user (same as the Drive/Gmail
+   steps above) — that part needs no Google review, only this scope's
+   actual API calls do.
+4. **APIs & Services** → **Credentials** → open your existing OAuth
+   client → under **Authorized redirect URIs**, add:
+   ```
+   https://operation.baza-boutique.com/api/auth/google/business/callback
+   ```
+5. In your `.env` on the server, add:
+   ```bash
+   GOOGLE_BUSINESS_REDIRECT_URI=https://operation.baza-boutique.com/api/auth/google/business/callback
+   ```
+   (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are the same ones already set
+   up for "Sign in with Google" — add those too if you skipped that.)
+6. Redeploy (`docker compose up -d --build app`). The "Connect with
+   Google" button now appears on the Google Business Profile card on the
+   Channels page.
+7. Once connected, the Creative Hub's post composer can target "Google
+   Business Profile" as a platform and draft a caption with AI, same as
+   any other platform — but it stays **manual**: there's no auto-publish
+   button for it yet, since Google hasn't approved this app to actually
+   create posts via its API (a separate, even narrower approval than step
+   2's listing access). A Creative drafts the text here and copies it
+   into [business.google.com](https://business.google.com) by hand. If
+   Google later approves posting access too, auto-publish for this
+   platform is a follow-up, not a redo of any of the above.
 
 ## Creative Hub: auto-publishing approved posts to Instagram and Facebook
 

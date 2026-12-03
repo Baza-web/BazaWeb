@@ -4,8 +4,10 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub, canManageIntegrations } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/utils";
 import { listBrandAccounts } from "@/lib/brandSocialAccounts";
+import { metaConnectConfigured } from "@/lib/metaOAuth";
+import { googleBusinessConnectConfigured } from "@/lib/googleBusiness";
 import { TokenField } from "@/components/TokenField";
-import { InstagramLogo, FacebookLogo, PinterestLogo, TelegramLogo, Butterfly, Storefront, FileText, CheckCircle, WarningCircle } from "@/components/icons";
+import { InstagramLogo, FacebookLogo, PinterestLogo, TelegramLogo, Butterfly, Storefront, FileText, MapPin, CheckCircle, WarningCircle } from "@/components/icons";
 import { connectChannel, disconnectChannel } from "./actions";
 import type { ConnectedPlatform } from "@prisma/client";
 
@@ -22,6 +24,8 @@ const PLATFORM_META: Record<
     extraFieldPlaceholder?: string;
     icon: typeof InstagramLogo;
     iconBg: string;
+    /** No self-serve manual token exists for this platform — it can only be connected via its own login button, never pasted in. */
+    oauthOnly?: boolean;
   }
 > = {
   INSTAGRAM: {
@@ -89,9 +93,29 @@ const PLATFORM_META: Record<
     icon: Storefront,
     iconBg: "#95bf47",
   },
+  GOOGLE_BUSINESS: {
+    label: "Google Business Profile",
+    description:
+      "Drafts a post for a Creative to copy across by hand — Google hasn't approved auto-publish access for this app yet, so this just remembers which location this brand is.",
+    externalIdLabel: "Location",
+    externalIdPlaceholder: "locations/12345678901234567890",
+    tokenLabel: "Access token",
+    icon: MapPin,
+    iconBg: "#4285F4",
+    oauthOnly: true,
+  },
 };
 
-const PLATFORM_ORDER: ConnectedPlatform[] = ["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "WORDPRESS", "SHOPIFY"];
+const PLATFORM_ORDER: ConnectedPlatform[] = [
+  "INSTAGRAM",
+  "FACEBOOK",
+  "GOOGLE_BUSINESS",
+  "PINTEREST",
+  "TELEGRAM",
+  "BLUESKY",
+  "WORDPRESS",
+  "SHOPIFY",
+];
 
 export default async function ChannelsPage({
   searchParams,
@@ -169,6 +193,8 @@ export default async function ChannelsPage({
               const meta = PLATFORM_META[platform];
               const Icon = meta.icon;
               const account = accounts.get(platform);
+              const showMetaLogin = (platform === "FACEBOOK" || platform === "INSTAGRAM") && metaConnectConfigured();
+              const showGoogleLogin = platform === "GOOGLE_BUSINESS" && googleBusinessConnectConfigured();
 
               return (
                 <div key={platform} className="card space-y-4">
@@ -204,39 +230,103 @@ export default async function ChannelsPage({
                         </p>
                       )}
                       {canManage && (
-                        <div className="flex items-center justify-between gap-2 pt-1">
-                          <details className="text-xs">
-                            <summary className="cursor-pointer text-brand-700 hover:underline">Replace connection</summary>
-                            <form action={connectChannel.bind(null, selectedBrand.id, platform)} className="mt-2 space-y-2">
-                              <div>
-                                <label className="label">{meta.externalIdLabel}</label>
-                                <input className="input" name="externalAccountId" placeholder={meta.externalIdPlaceholder} required />
-                              </div>
-                              {meta.extraFieldLabel && (
-                                <div>
-                                  <label className="label">{meta.extraFieldLabel}</label>
-                                  <input className="input" name="extraField" placeholder={meta.extraFieldPlaceholder} required />
-                                </div>
-                              )}
-                              <div>
-                                <label className="label">{meta.tokenLabel}</label>
-                                <TokenField name="accessToken" required />
-                              </div>
-                              <button type="submit" className="btn-primary text-xs">
-                                Save new token
+                        <div className="space-y-2 pt-1">
+                          {showMetaLogin && (
+                            <a href={`/api/auth/meta/connect?brand=${selectedBrand.id}`} className="block text-xs font-medium text-brand-700 hover:underline">
+                              Reconnect via Facebook login
+                            </a>
+                          )}
+                          {showGoogleLogin && (
+                            <a href={`/api/auth/google/business/connect?brand=${selectedBrand.id}`} className="block text-xs font-medium text-brand-700 hover:underline">
+                              Reconnect via Google login
+                            </a>
+                          )}
+                          {meta.oauthOnly ? (
+                            <form action={disconnectChannel.bind(null, selectedBrand.id, platform)}>
+                              <button type="submit" className="text-xs font-medium text-red-600 hover:underline">
+                                Disconnect
                               </button>
                             </form>
-                          </details>
-                          <form action={disconnectChannel.bind(null, selectedBrand.id, platform)}>
-                            <button type="submit" className="text-xs font-medium text-red-600 hover:underline">
-                              Disconnect
-                            </button>
-                          </form>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2">
+                              <details className="text-xs">
+                                <summary className="cursor-pointer text-brand-700 hover:underline">
+                                  {showMetaLogin ? "Paste a token manually instead" : "Replace connection"}
+                                </summary>
+                                <form action={connectChannel.bind(null, selectedBrand.id, platform)} className="mt-2 space-y-2">
+                                  <div>
+                                    <label className="label">{meta.externalIdLabel}</label>
+                                    <input className="input" name="externalAccountId" placeholder={meta.externalIdPlaceholder} required />
+                                  </div>
+                                  {meta.extraFieldLabel && (
+                                    <div>
+                                      <label className="label">{meta.extraFieldLabel}</label>
+                                      <input className="input" name="extraField" placeholder={meta.extraFieldPlaceholder} required />
+                                    </div>
+                                  )}
+                                  <div>
+                                    <label className="label">{meta.tokenLabel}</label>
+                                    <TokenField name="accessToken" required />
+                                  </div>
+                                  <button type="submit" className="btn-primary text-xs">
+                                    Save new token
+                                  </button>
+                                </form>
+                              </details>
+                              <form action={disconnectChannel.bind(null, selectedBrand.id, platform)}>
+                                <button type="submit" className="text-xs font-medium text-red-600 hover:underline">
+                                  Disconnect
+                                </button>
+                              </form>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
                   ) : !canManage ? (
                     <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">Not connected.</p>
+                  ) : platform === "GOOGLE_BUSINESS" && !showGoogleLogin ? (
+                    <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">
+                      Ask your developer to set up Google Business Profile login (see DEPLOY.md) — there&apos;s no manual
+                      token to paste for this one.
+                    </p>
+                  ) : showGoogleLogin ? (
+                    <div className="space-y-2">
+                      <a href={`/api/auth/google/business/connect?brand=${selectedBrand.id}`} className="btn-primary block text-center text-sm">
+                        Connect with Google
+                      </a>
+                      <p className="text-xs text-stone-400">
+                        Drafts stay manual until Google approves this app for auto-publish — connecting just remembers
+                        which location this brand is.
+                      </p>
+                    </div>
+                  ) : showMetaLogin ? (
+                    <div className="space-y-2">
+                      <a href={`/api/auth/meta/connect?brand=${selectedBrand.id}`} className="btn-primary block text-center text-sm">
+                        Connect with Facebook
+                      </a>
+                      {platform === "INSTAGRAM" && (
+                        <p className="text-xs text-stone-400">
+                          Instagram connects through its linked Facebook Page — you&apos;ll pick the Page on the next screen.
+                        </p>
+                      )}
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-stone-500 hover:underline">Paste a token manually instead</summary>
+                        <form action={connectChannel.bind(null, selectedBrand.id, platform)} className="mt-2 space-y-2">
+                          <div>
+                            <label className="label">{meta.externalIdLabel}</label>
+                            <input className="input" name="externalAccountId" placeholder={meta.externalIdPlaceholder} required />
+                          </div>
+                          <div>
+                            <label className="label">{meta.tokenLabel}</label>
+                            <TokenField name="accessToken" required />
+                          </div>
+                          <button type="submit" className="btn-primary text-xs">
+                            Connect
+                          </button>
+                        </form>
+                      </details>
+                    </div>
                   ) : (
                     <form action={connectChannel.bind(null, selectedBrand.id, platform)} className="space-y-2">
                       <div>

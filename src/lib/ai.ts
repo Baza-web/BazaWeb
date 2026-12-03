@@ -293,6 +293,7 @@ const PLATFORM_HASHTAG_GUIDE: Record<string, string> = {
   TELEGRAM: "0 hashtags — Telegram captions don't use them",
   BLUESKY: "2 to 4 hashtags",
   WHATSAPP_STATUS: "0 hashtags — this is a status update, not a public feed post",
+  GOOGLE_BUSINESS: "0 hashtags — Google Business Profile posts don't use them",
   OTHER: "3 to 5 general-purpose hashtags",
 };
 

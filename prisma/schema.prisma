@@ -447,6 +447,7 @@ enum ConnectedPlatform {
   BLUESKY
   WORDPRESS
   SHOPIFY
+  GOOGLE_BUSINESS
 }
 
 /// A brand's own connection to an external marketing platform — never
@@ -455,8 +456,9 @@ enum ConnectedPlatform {
 /// encrypted at rest with tokenCrypto.ts, the same helper the Google Drive
 /// backup connection already uses — never stored or returned in plaintext.
 /// externalAccountId is NOT secret (an Instagram business account id, a
-/// Facebook Page id, a Pinterest board id, or a Shopify shop domain), so it's
-/// safe to display as-is. Connecting/disconnecting is Owner-only
+/// Facebook Page id, a Pinterest board id, a Shopify shop domain, or a
+/// Google Business Profile location resource name), so it's safe to display
+/// as-is. Connecting/disconnecting is Owner-only
 /// (canManageIntegrations in rbac.ts) — same bar as the Google Drive
 /// connection, since this hands the app a live, reusable external
 /// credential too.
@@ -1359,6 +1361,7 @@ enum SocialPlatform {
   BLUESKY
   TIKTOK
   WHATSAPP_STATUS
+  GOOGLE_BUSINESS
   OTHER
 }
 

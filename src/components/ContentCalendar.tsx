@@ -22,6 +22,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   BLUESKY: "BSKY",
   TIKTOK: "TT",
   WHATSAPP_STATUS: "WA",
+  GOOGLE_BUSINESS: "GBP",
   OTHER: "—",
 };
 
