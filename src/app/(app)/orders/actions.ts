@@ -9,6 +9,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageOrdersScoped, canManageOrdersCompanyWide, canCreateOrders, isCompanyWide } from "@/lib/rbac";
 import { saveUploadedImages } from "@/lib/uploads";
 import { notifyStaff } from "@/lib/notifications";
+import { logActivity } from "@/lib/activityLog";
 import { assertDispatchAllowed } from "@/lib/qc";
 import { normalize, normalizePhone } from "@/lib/matching";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
@@ -360,6 +361,14 @@ export async function changeOrderStatus(orderId: string, formData: FormData) {
     await notifyStaff(order.createdById, "ORDER_STATUS_CHANGED", "Order completed", `${order.orderNumber} is complete.`, `/orders/${order.id}`);
   }
 
+  await logActivity(session, {
+    action: "Changed order status",
+    entityType: "ORDER",
+    entityId: orderId,
+    entityLabel: order.orderNumber,
+    summary: `Changed ${order.orderNumber} from ${order.status} to ${status}${reason ? ` — ${reason}` : ""}`,
+  });
+
   revalidatePath(`/orders/${orderId}`);
   revalidatePath("/orders/all");
   revalidatePath("/orders");
@@ -367,10 +376,18 @@ export async function changeOrderStatus(orderId: string, formData: FormData) {
 
 export async function updateProgress(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
-  await requireOrderAccess(orderId, session);
+  const { order } = await requireOrderAccess(orderId, session);
 
   const progressPercent = Math.max(0, Math.min(100, Number(formData.get("progressPercent")) || 0));
   await db.order.update({ where: { id: orderId }, data: { progressPercent } });
+
+  await logActivity(session, {
+    action: "Updated order progress",
+    entityType: "ORDER",
+    entityId: orderId,
+    entityLabel: order.orderNumber,
+    summary: `Set ${order.orderNumber} progress to ${progressPercent}%`,
+  });
 
   revalidatePath(`/orders/${orderId}`);
   revalidatePath("/orders/all");
@@ -392,6 +409,14 @@ export async function changeDeadline(orderId: string, formData: FormData) {
         create: { previousDeadline: order.currentDeadline, newDeadline, reason, changedById: session.staffId, businessId: await requireCurrentBusinessId() },
       },
     },
+  });
+
+  await logActivity(session, {
+    action: "Changed order deadline",
+    entityType: "ORDER",
+    entityId: orderId,
+    entityLabel: order.orderNumber,
+    summary: `Moved ${order.orderNumber}'s deadline to ${newDeadline.toDateString()} — ${reason}`,
   });
 
   revalidatePath(`/orders/${orderId}`);
@@ -423,13 +448,21 @@ export async function reportDelay(orderId: string, formData: FormData) {
     ),
   );
 
+  await logActivity(session, {
+    action: "Reported order delay",
+    entityType: "ORDER",
+    entityId: orderId,
+    entityLabel: order.orderNumber,
+    summary: `Reported a delay on ${order.orderNumber} (${reasonType}): ${explanation}`,
+  });
+
   revalidatePath(`/orders/${orderId}`);
   revalidatePath("/orders/delayed");
 }
 
 export async function addOrderComment(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
-  await requireOrderAccess(orderId, session);
+  const { order } = await requireOrderAccess(orderId, session);
 
   const body = z.string().min(1).parse(formData.get("body"));
   const photoFiles = formData.getAll("photos").filter((f) => f instanceof File) as File[];
@@ -439,6 +472,14 @@ export async function addOrderComment(orderId: string, formData: FormData) {
 
   await db.orderComment.create({
     data: { orderId, staffId: session.staffId, body, photos, documents, businessId: await requireCurrentBusinessId() },
+  });
+
+  await logActivity(session, {
+    action: "Commented on order",
+    entityType: "ORDER",
+    entityId: orderId,
+    entityLabel: order.orderNumber,
+    summary: `Commented on ${order.orderNumber}: ${body.slice(0, 120)}`,
   });
 
   revalidatePath(`/orders/${orderId}`);

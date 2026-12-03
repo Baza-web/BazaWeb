@@ -8,8 +8,22 @@ import { requireCurrentBusinessId } from "./tenantContext";
 
 export type DeletableEntityType = "STAFF" | "INVENTORY" | "SALE" | "CUSTOMER" | "EXPENSE" | "BROKER" | "BRAND";
 
-/** Customer and Brand requests also notify Admins, since Admin can review those too (every other entity type stays Owner-only). */
-const ADMIN_DIRECT_ENTITY_TYPES = new Set<DeletableEntityType>(["CUSTOMER", "BRAND"]);
+/**
+ * Every entity type notifies and can be reviewed by Admin as well as Owner —
+ * Admin has full visibility into whatever any staff member updates or
+ * deletes, not just a narrow subset. Kept as its own named set (rather than
+ * just "always true") so a future entity type can still be made Owner-only
+ * deliberately, and to mirror ADMIN_DIRECT_ENTITY_TYPES in editRequests.ts.
+ */
+export const ADMIN_DIRECT_ENTITY_TYPES = new Set<DeletableEntityType>([
+  "STAFF",
+  "INVENTORY",
+  "SALE",
+  "CUSTOMER",
+  "EXPENSE",
+  "BROKER",
+  "BRAND",
+]);
 
 async function notifyReviewers(entityType: DeletableEntityType, title: string, body: string, link: string) {
   const roles = ADMIN_DIRECT_ENTITY_TYPES.has(entityType) ? (["OWNER", "ADMIN"] as const) : (["OWNER"] as const);
@@ -213,8 +227,9 @@ export async function reviewDeletionRequest(
   if (request.requestedById === session.staffId) {
     throw new Error("You can't approve or reject your own request — ask another Owner to review it.");
   }
-  // Admin may review Customer or Brand requests; every other entity type stays Owner-only,
-  // checked here (not just in the page that lists these) so this can't be reached by guessing a URL.
+  // Admin may review any entity type's deletion requests (ADMIN_DIRECT_ENTITY_TYPES now covers
+  // all of them), checked here (not just in the page that lists these) so this can't be reached
+  // by guessing a URL.
   const canReview =
     session.roles.includes("OWNER") ||
     (session.roles.includes("ADMIN") && ADMIN_DIRECT_ENTITY_TYPES.has(request.entityType as DeletableEntityType));

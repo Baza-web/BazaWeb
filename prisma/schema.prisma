@@ -369,6 +369,7 @@ model Business {
   assets                    Asset[]
   assetDepreciationEntries  AssetDepreciationEntry[]
   stockTransfers            StockTransfer[]
+  staffActivityLogs         StaffActivityLog[]
 }
 
 model Branch {
@@ -639,6 +640,7 @@ model Staff {
   assetsCreated               Asset[]
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
+  activityLogs                StaffActivityLog[]
   business                    Business                @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, email])
@@ -1780,6 +1782,34 @@ model EditRequest {
 
   @@index([entityType, entityId])
   @@index([businessId])
+}
+
+// Company-wide activity feed for routine staff actions that bypass the
+// maker-checker queue entirely (order status changes, task updates,
+// attendance, leave) — Owner/Admin visibility into "whatever any staff
+// member updates", distinct from EditRequest/DeletionRequest which only
+// cover actions that need approval. Written explicitly by each action after
+// its mutation succeeds (see src/lib/activityLog.ts) rather than inferred
+// automatically, since AsyncLocalStorage-based implicit context is
+// unreliable across awaits in this app's Server Components.
+model StaffActivityLog {
+  id          String   @id @default(cuid())
+  businessId  String
+  staffId     String
+  branchId    String?
+  action      String
+  entityType  String
+  entityId    String?
+  entityLabel String
+  summary     String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  staff    Staff    @relation(fields: [staffId], references: [id])
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, createdAt])
+  @@index([businessId, staffId])
 }
 
 // A single shared connection to one Google account's Drive, used for the

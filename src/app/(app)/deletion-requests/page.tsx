@@ -3,6 +3,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canReviewCustomerRequests } from "@/lib/rbac";
 import { formatDateTime, formatDate } from "@/lib/utils";
 import { decideDeletionRequest } from "./actions";
+import { ADMIN_DIRECT_ENTITY_TYPES } from "@/lib/deletion";
 import { PrintButton } from "@/components/PrintButton";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -20,11 +21,13 @@ export default async function DeletionRequestsPage() {
   if (!canReviewCustomerRequests(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
-  // Admin reviews Customer and Brand requests only — every other entity type stays Owner-only.
+  // Admin reviews ADMIN_DIRECT_ENTITY_TYPES requests — which is every entity type, so Admin
+  // and Owner both have full visibility here; kept as a filter (not removed) so a future
+  // entity type can still be made Owner-only deliberately.
   const adminFilteredTypes = !session.roles.includes("OWNER");
 
   const requests = await db.deletionRequest.findMany({
-    where: adminFilteredTypes ? { entityType: { in: ["CUSTOMER", "BRAND"] } } : undefined,
+    where: adminFilteredTypes ? { entityType: { in: Array.from(ADMIN_DIRECT_ENTITY_TYPES) } } : undefined,
     include: { requestedBy: true, reviewedBy: true },
     orderBy: { createdAt: "desc" },
     take: 100,

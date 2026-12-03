@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canReviewLeave, canManageStaffScoped, isCompanyWide } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
+import { logActivity } from "@/lib/activityLog";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const createSchema = z
@@ -30,8 +31,16 @@ export async function createLeaveRequest(formData: FormData) {
     reason: formData.get("reason") || undefined,
   });
 
-  await db.leaveRequest.create({
+  const leaveRequest = await db.leaveRequest.create({
     data: { ...parsed, staffId: session.staffId, businessId: await requireCurrentBusinessId() },
+  });
+
+  await logActivity(session, {
+    action: "Requested leave",
+    entityType: "LEAVE",
+    entityId: leaveRequest.id,
+    entityLabel: session.name,
+    summary: `${session.name} requested ${parsed.type.toLowerCase()} leave (${parsed.startDate.toDateString()} – ${parsed.endDate.toDateString()})`,
   });
 
   const reviewers = await db.staff.findMany({
@@ -82,6 +91,14 @@ export async function setLeaveEntitlement(staffId: string, formData: FormData) {
     update: { daysAllotted: parsed.daysAllotted },
   });
 
+  await logActivity(session, {
+    action: "Set leave entitlement",
+    entityType: "LEAVE",
+    entityId: staffId,
+    entityLabel: staff.name,
+    summary: `Set ${staff.name}'s ${parsed.type.toLowerCase()} leave entitlement for ${parsed.year} to ${parsed.daysAllotted} days`,
+  });
+
   revalidatePath(`/staff/${staffId}`);
 }
 
@@ -114,6 +131,14 @@ export async function reviewLeaveRequest(requestId: string, formData: FormData) 
     `${session.name} ${decision === "APPROVED" ? "approved" : "rejected"} your ${request.type.toLowerCase()} leave request.`,
     "/leave",
   );
+
+  await logActivity(session, {
+    action: "Reviewed leave request",
+    entityType: "LEAVE",
+    entityId: requestId,
+    entityLabel: request.staff.name,
+    summary: `${decision === "APPROVED" ? "Approved" : "Rejected"} ${request.staff.name}'s ${request.type.toLowerCase()} leave request`,
+  });
 
   revalidatePath("/leave");
 }
