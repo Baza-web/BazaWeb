@@ -631,7 +631,8 @@ model Staff {
   toolMaintenanceLogged       ToolMaintenanceLog[]
   suppliesIssued              SupplyIssue[]
   qrCodesCreated              QRCode[]
-  whatsappOrdersReviewed      WhatsAppInboundOrder[]
+  whatsappOrdersReviewed      WhatsAppInboundOrder[] @relation("WhatsAppReviewedBy")
+  whatsappMessagesSent        WhatsAppInboundOrder[] @relation("WhatsAppSenderStaff")
   salePaymentsRecorded        SalePayment[]
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
@@ -2312,8 +2313,9 @@ model Order {
   goldCertificates GoldCertificate[]
   handovers        OrderHandover[]
   supplyIssues     SupplyIssue[]
-  whatsappOrder    WhatsAppInboundOrder?
-  business         Business              @relation(fields: [businessId], references: [id])
+  whatsappOrder              WhatsAppInboundOrder?   @relation("WhatsAppCreatedOrder")
+  whatsappUpdateSuggestions  WhatsAppInboundOrder[]  @relation("WhatsAppTargetOrder")
+  business                   Business                @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([brandId])
@@ -2824,6 +2826,16 @@ enum WhatsAppOrderStatus {
   DISMISSED
 }
 
+/// Phase 0 "WhatsApp as centralized platform" (business-data scope, see
+/// WhatsAppInboundOrder.kind): NEW_ORDER is today's existing flow (a message
+/// from anyone becomes an unreviewed order draft). ORDER_UPDATE is new — a
+/// message from a verified Staff phone number proposing a change to an
+/// EXISTING order — and is only ever classified for staff senders.
+enum WhatsAppOrderKind {
+  NEW_ORDER
+  ORDER_UPDATE
+}
+
 // An inbound message received on the business's dedicated WhatsApp Business
 // Platform (Cloud API) number — captured via webhook, AI-extracted, and held
 // here for a staff member to review. Nothing here ever becomes a Sale on its
@@ -2848,12 +2860,28 @@ model WhatsAppInboundOrder {
   reviewedAt          DateTime?
   receivedAt          DateTime            @default(now())
 
-  sale       Sale?    @relation(fields: [saleId], references: [id])
-  order      Order?   @relation(fields: [orderId], references: [id])
-  reviewedBy Staff?   @relation(fields: [reviewedById], references: [id])
-  business   Business @relation(fields: [businessId], references: [id])
+  // ORDER_UPDATE fields (see WhatsAppOrderKind doc comment above). Nothing
+  // here is ever auto-applied: targetOrderId/proposedUpdate are only ever a
+  // SUGGESTION a staff member reviews and approves on /whatsapp-orders,
+  // which runs the exact same server actions (changeOrderStatus,
+  // addOrderComment) and RBAC/branch checks as a manual edit would — see
+  // approveWhatsAppOrderUpdate in whatsapp-orders/actions.ts. targetOrderId
+  // is resolved from the sender's OWN businessId, never from orderNumber
+  // alone, so a staff member can never reference another business's order.
+  kind           WhatsAppOrderKind @default(NEW_ORDER)
+  senderStaffId  String?
+  targetOrderId  String?
+  proposedUpdate Json?
+
+  sale        Sale?    @relation(fields: [saleId], references: [id])
+  order       Order?   @relation("WhatsAppCreatedOrder", fields: [orderId], references: [id])
+  targetOrder Order?   @relation("WhatsAppTargetOrder", fields: [targetOrderId], references: [id])
+  reviewedBy  Staff?   @relation("WhatsAppReviewedBy", fields: [reviewedById], references: [id])
+  senderStaff Staff?   @relation("WhatsAppSenderStaff", fields: [senderStaffId], references: [id])
+  business    Business @relation(fields: [businessId], references: [id])
 
   @@index([status])
   @@index([fromPhone])
   @@index([businessId])
+  @@index([targetOrderId])
 }

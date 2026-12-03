@@ -243,6 +243,81 @@ export async function extractOrderFromText(text: string): Promise<ExtractedOrder
   }
 }
 
+/**
+ * Phase 0 of "WhatsApp as a centralized platform" (business-data scope —
+ * see WhatsAppInboundOrder.kind in prisma/schema.prisma). Deliberately a
+ * narrow, closed set of statuses rather than letting the AI propose
+ * anything: these are the plain-language order-progress announcements a
+ * staff member would actually send over WhatsApp. Workshop-internal
+ * statuses (QUALITY_CHECK, APPROVED, IN_PRODUCTION, etc.) are intentionally
+ * excluded — those belong to the Production/QC flow, not a chat message.
+ */
+export const WHATSAPP_UPDATE_STATUSES = [
+  "ORDER_CONFIRMED",
+  "READY_FOR_DELIVERY",
+  "DISPATCHED",
+  "DELIVERED",
+  "COMPLETED",
+  "ON_HOLD",
+  "CANCELLED",
+] as const;
+export type WhatsAppUpdateStatus = (typeof WHATSAPP_UPDATE_STATUSES)[number];
+
+export type OrderUpdateIntent =
+  | { isOrderUpdate: false }
+  | { isOrderUpdate: true; orderNumber: string | null; status: WhatsAppUpdateStatus | null; note: string | null };
+
+const ORDER_UPDATE_INTENT_PROMPT = `You are reading a WhatsApp message sent BY A STAFF MEMBER of a jewelry business to the business's own WhatsApp number, to decide whether it reports an update to an order the business ALREADY has on file — not a brand-new customer order, and not an unrelated message. Reply with ONLY a JSON object, no other text:
+
+{
+  "isOrderUpdate": <true only if this message is clearly reporting or instructing a status change — a confirmation, dispatch, delivery, hold, or cancellation — on an EXISTING order; false for a brand-new order, a general question, small talk, or anything else>,
+  "orderNumber": <the order reference mentioned, exactly as written (e.g. "ORD-M1X2Y3-A1B2C3D4", or a shorter customer-facing number/name the business uses), or null if none is given>,
+  "status": <one of "ORDER_CONFIRMED", "READY_FOR_DELIVERY", "DISPATCHED", "DELIVERED", "COMPLETED", "ON_HOLD", "CANCELLED" if the message clearly maps to one of these, or null if it's an update but doesn't cleanly map (e.g. a free-form note)>,
+  "note": <a short plain-English restatement of what the message says, for a staff member to double-check before it's applied, or null>
+}
+
+If isOrderUpdate is false, reply with {"isOrderUpdate": false, "orderNumber": null, "status": null, "note": null}.`;
+
+const VALID_UPDATE_STATUSES = new Set<string>(WHATSAPP_UPDATE_STATUSES);
+
+function parseOrderUpdateIntent(text: string): OrderUpdateIntent {
+  try {
+    const match = text.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(match ? match[0] : text);
+    if (parsed.isOrderUpdate !== true) return { isOrderUpdate: false };
+    return {
+      isOrderUpdate: true,
+      orderNumber: typeof parsed.orderNumber === "string" ? parsed.orderNumber : null,
+      status:
+        typeof parsed.status === "string" && VALID_UPDATE_STATUSES.has(parsed.status)
+          ? (parsed.status as WhatsAppUpdateStatus)
+          : null,
+      note: typeof parsed.note === "string" ? parsed.note : null,
+    };
+  } catch {
+    return { isOrderUpdate: false };
+  }
+}
+
+/**
+ * Classifies a WhatsApp message from a VERIFIED STAFF sender as either an
+ * existing-order update or not (see OrderUpdateIntent). Only ever called
+ * for senders already matched to an active Staff row in the receiving
+ * business — see the sender-resolution step in the webhook route. Returns
+ * {isOrderUpdate: false} if AI isn't configured, so callers always fall
+ * back to today's new-order path rather than blocking on this.
+ */
+export async function classifyOrderUpdateIntent(text: string): Promise<OrderUpdateIntent> {
+  try {
+    const response = await runPrompt(`${ORDER_UPDATE_INTENT_PROMPT}\n\nMessage:\n${text}`);
+    if (response === null) return { isOrderUpdate: false };
+    return parseOrderUpdateIntent(response);
+  } catch (err) {
+    console.error("AI order-update intent classification failed:", err);
+    return { isOrderUpdate: false };
+  }
+}
+
 export type BrandVoice = {
   tone: string | null;
   audience: string | null;

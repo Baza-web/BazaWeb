@@ -3,22 +3,46 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canRecordSale, canCreateOrders } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { formatDateTime, formatMoney } from "@/lib/utils";
-import { WhatsappLogo } from "@/components/icons";
+import { WhatsappLogo, WarningCircle, CheckCircle } from "@/components/icons";
 import { dismissWhatsAppOrder } from "../sales/actions";
+import { approveWhatsAppOrderUpdate, dismissWhatsAppOrderUpdate } from "./actions";
+import { ORDER_STATUS_LABELS, ORDER_STATUS_STYLES } from "../orders/shared";
+import { WHATSAPP_UPDATE_STATUSES } from "@/lib/ai";
 import type { ExtractedOrder } from "@/lib/ai";
 
-export default async function WhatsAppOrdersPage() {
+type UpdateExtractedJson = { orderNumber: string | null; status: string | null; note: string | null };
+
+export default async function WhatsAppOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; success?: string }>;
+}) {
   const session = await requireSessionOrRedirect();
   if (!canRecordSale(session.roles) && !canCreateOrders(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
   const showRecordSale = canRecordSale(session.roles);
   const showCreateOrder = canCreateOrders(session.roles);
+  const { error, success } = await searchParams;
 
-  const orders = await db.whatsAppInboundOrder.findMany({
-    where: { status: "PENDING" },
-    orderBy: { receivedAt: "desc" },
-  });
+  const [orders, updateSuggestions, openOrders] = await Promise.all([
+    db.whatsAppInboundOrder.findMany({ where: { status: "PENDING", kind: "NEW_ORDER" }, orderBy: { receivedAt: "desc" } }),
+    showCreateOrder
+      ? db.whatsAppInboundOrder.findMany({
+          where: { status: "PENDING", kind: "ORDER_UPDATE" },
+          orderBy: { receivedAt: "desc" },
+          include: { senderStaff: { select: { name: true } }, targetOrder: { select: { id: true, orderNumber: true, status: true } } },
+        })
+      : Promise.resolve([]),
+    showCreateOrder
+      ? db.order.findMany({
+          where: { status: { notIn: ["COMPLETED", "CANCELLED"] } },
+          orderBy: { updatedAt: "desc" },
+          take: 50,
+          select: { id: true, orderNumber: true, productOrService: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -32,6 +56,100 @@ export default async function WhatsAppOrdersPage() {
         branch, and either record it as a sale (an existing stock item) or create a custom order (a bespoke piece
         to be made) yourself.
       </p>
+
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <WarningCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <p>{error}</p>
+        </div>
+      )}
+      {success && (
+        <div role="status" aria-live="polite" className="flex items-start gap-2 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">
+          <CheckCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <p>{success}</p>
+        </div>
+      )}
+
+      {showCreateOrder && updateSuggestions.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="section-title">Order update suggestions</h2>
+          <p className="text-sm text-stone-500">
+            A staff member sent one of these over WhatsApp — review what it would change and apply it yourself.
+            Nothing here is ever applied automatically.
+          </p>
+          {updateSuggestions.map((s) => {
+            const extracted = s.extractedJson as unknown as UpdateExtractedJson;
+            const proposedStatus = WHATSAPP_UPDATE_STATUSES.includes(extracted.status as (typeof WHATSAPP_UPDATE_STATUSES)[number])
+              ? extracted.status
+              : null;
+            return (
+              <div key={s.id} className="card space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <p>
+                    <span className="font-medium">{s.senderStaff?.name ?? "A staff member"}</span>
+                    <span className="text-stone-400"> · {formatDateTime(s.receivedAt)} · {s.fromPhone}</span>
+                  </p>
+                  {s.targetOrder && (
+                    <span className={`badge ${ORDER_STATUS_STYLES[s.targetOrder.status]}`}>
+                      Currently {ORDER_STATUS_LABELS[s.targetOrder.status]}
+                    </span>
+                  )}
+                </div>
+                {s.rawText && <p className="rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-600">&quot;{s.rawText}&quot;</p>}
+
+                <form action={approveWhatsAppOrderUpdate.bind(null, s.id)} className="space-y-3">
+                  {!s.targetOrder ? (
+                    <div>
+                      <label className="label">
+                        Which order? {extracted.orderNumber && (
+                          <span className="text-stone-400">(couldn&apos;t match &quot;{extracted.orderNumber}&quot; to an open order)</span>
+                        )}
+                      </label>
+                      <select name="targetOrderId" className="input" required defaultValue="">
+                        <option value="" disabled>Select an order…</option>
+                        {openOrders.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.orderNumber} — {o.productOrService.length > 40 ? `${o.productOrService.slice(0, 40)}…` : o.productOrService}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <p className="text-sm">
+                      Order <span className="font-medium">{s.targetOrder.orderNumber}</span>
+                    </p>
+                  )}
+
+                  <div>
+                    <label className="label">Change status to</label>
+                    <select name="status" className="input" defaultValue={proposedStatus ?? ""}>
+                      <option value="">No status change — just add the note below</option>
+                      {WHATSAPP_UPDATE_STATUSES.map((status) => (
+                        <option key={status} value={status}>{ORDER_STATUS_LABELS[status]}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Note (added to the order either way)</label>
+                    <textarea name="note" className="input" rows={2} defaultValue={extracted.note ?? ""} />
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button type="submit" className="btn-primary text-sm">Apply</button>
+                    <button
+                      type="submit"
+                      formAction={dismissWhatsAppOrderUpdate.bind(null, s.id)}
+                      className="btn-secondary text-sm"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </form>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="card">
         {orders.length === 0 ? (

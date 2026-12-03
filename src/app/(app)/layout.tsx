@@ -17,9 +17,12 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
     iconKey: "sales",
     roles: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"],
   },
-  // WhatsApp Orders: hidden from nav for now per owner request (Meta Business
-  // API setup not finished yet) — also blocked in middleware.ts. Remove both
-  // to bring it back once it's actually in use.
+  {
+    href: "/whatsapp-orders",
+    label: "WhatsApp Orders",
+    iconKey: "whatsapp",
+    roles: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"],
+  },
   {
     href: "/targets",
     label: "Targets",

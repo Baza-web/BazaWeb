@@ -1,11 +1,98 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { notifyStaff } from "@/lib/notifications";
-import { extractOrderFromImage, extractOrderFromText, aiConfigured } from "@/lib/ai";
+import { extractOrderFromImage, extractOrderFromText, classifyOrderUpdateIntent, aiConfigured } from "@/lib/ai";
+import type { OrderUpdateIntent } from "@/lib/ai";
 import { saveUploadedFile } from "@/lib/uploads";
+import { normalizePhone } from "@/lib/matching";
 import { verifyWebhookSignature, fetchWhatsAppMedia, parseWebhookMessages, extractPhoneNumberId } from "@/lib/whatsapp";
+import type { Business, Staff } from "@prisma/client";
 
 const SALE_RECORDER_ROLES = ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] as const;
+const ORDER_MANAGER_ROLES = ["OWNER", "ADMIN", "MANAGER"] as const;
+
+/**
+ * Phase 0 "WhatsApp as centralized platform" (business-data scope): only a
+ * message from a phone number matching an ACTIVE Staff row in the SAME
+ * business the number belongs to (resolved just above, by
+ * phone_number_id) can ever propose an order update — never a customer,
+ * and never a staff member of a different business. Same last-9-digit
+ * suffix match already used for customer-phone matching in
+ * sales/actions.ts and orders/actions.ts.
+ */
+async function resolveSenderStaff(fromPhone: string, businessId: string): Promise<Staff | null> {
+  const digits = normalizePhone(fromPhone);
+  const suffix = digits.slice(-9);
+  if (!suffix) return null;
+  const staff = await db.staff.findMany({ where: { businessId, active: true, phone: { not: null } } });
+  return staff.find((s) => s.phone && normalizePhone(s.phone).endsWith(suffix)) ?? null;
+}
+
+/**
+ * Stores an ORDER_UPDATE suggestion — never applies anything itself. A
+ * staff member reviews and approves it on /whatsapp-orders, which runs the
+ * exact same changeOrderStatus/addOrderComment server actions (with their
+ * normal RBAC/branch checks) as a manual edit would. targetOrderId is
+ * resolved from intent.orderNumber scoped to THIS business only — a bare
+ * order number is never trusted on its own, so a staff member can't
+ * reference (or discover the existence of) another business's order.
+ */
+async function createOrderUpdateSuggestion(
+  business: Business,
+  senderStaff: Staff,
+  message: { waMessageId: string; fromPhone: string; messageType: string; text: string | null },
+  intent: Extract<OrderUpdateIntent, { isOrderUpdate: true }>,
+) {
+  const targetOrder = intent.orderNumber
+    ? await db.order.findFirst({
+        where: { orderNumber: { equals: intent.orderNumber.trim(), mode: "insensitive" }, businessId: business.id },
+      })
+    : null;
+
+  await db.whatsAppInboundOrder.create({
+    data: {
+      fromPhone: message.fromPhone,
+      waMessageId: message.waMessageId,
+      messageType: message.messageType,
+      rawText: message.text,
+      externalOrderNumber: intent.orderNumber,
+      extractedJson: { orderNumber: intent.orderNumber, status: intent.status, note: intent.note },
+      kind: "ORDER_UPDATE",
+      senderStaffId: senderStaff.id,
+      targetOrderId: targetOrder?.id ?? null,
+      proposedUpdate: intent.status
+        ? { type: "STATUS_CHANGE", status: intent.status, note: intent.note }
+        : { type: "NOTE", note: intent.note ?? message.text },
+      businessId: business.id,
+    },
+  });
+
+  const managers = await db.staff.findMany({
+    where: {
+      businessId: business.id,
+      active: true,
+      id: { not: senderStaff.id },
+      OR: [
+        { role: { in: [...ORDER_MANAGER_ROLES] } },
+        { additionalRoles: { hasSome: [...ORDER_MANAGER_ROLES] } },
+        ...(targetOrder ? [{ id: targetOrder.primaryStaffId }] : []),
+      ],
+    },
+  });
+  await Promise.all(
+    managers.map((staff) =>
+      notifyStaff(
+        staff.id,
+        "WHATSAPP_ORDER_RECEIVED",
+        "WhatsApp order update",
+        targetOrder
+          ? `${senderStaff.name} proposed an update to ${targetOrder.orderNumber} — review on WhatsApp Orders.`
+          : `${senderStaff.name} sent an order update that couldn't be matched to an order — review on WhatsApp Orders.`,
+        `/whatsapp-orders`,
+      ),
+    ),
+  );
+}
 
 /**
  * Meta's subscription verification handshake — called once when the webhook
@@ -73,6 +160,21 @@ export async function POST(request: Request) {
     try {
       const existing = await db.whatsAppInboundOrder.findUnique({ where: { waMessageId: message.waMessageId } });
       if (existing) continue;
+
+      // Phase 0 "WhatsApp as centralized platform" (business-data scope): only a
+      // verified staff sender's message is ever offered as an order UPDATE —
+      // anyone else (customers, as always) only ever lands on the unchanged
+      // new-order path below, regardless of what they write.
+      if (message.text && aiConfigured()) {
+        const senderStaff = await resolveSenderStaff(message.fromPhone, business.id);
+        if (senderStaff) {
+          const intent = await classifyOrderUpdateIntent(message.text);
+          if (intent.isOrderUpdate) {
+            await createOrderUpdateSuggestion(business, senderStaff, message, intent);
+            continue;
+          }
+        }
+      }
 
       let extracted: Awaited<ReturnType<typeof extractOrderFromText>>;
       let mediaPath: string | null = null;

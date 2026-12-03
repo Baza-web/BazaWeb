@@ -2,14 +2,6 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 /**
- * Modules temporarily hidden from the nav (owner request) — blocked here too,
- * since a hidden nav entry alone isn't access control; staff could otherwise
- * still reach the page by typing the URL. Remove an entry (and its matching
- * nav item in layout.tsx) to bring that module back.
- */
-const TEMPORARILY_DISABLED_PREFIXES = ["/whatsapp-orders"];
-
-/**
  * Tenant-subdomain hint for the login flow. e.g. with
  * TENANT_SUBDOMAIN_SUFFIX=".gemflow.baza-boutique.com", a visit to
  * maisondor.gemflow.baza-boutique.com extracts "maisondor" and forwards it
@@ -43,12 +35,6 @@ function isGemflowHome(host: string | null): boolean {
 }
 
 export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const disabled = TEMPORARILY_DISABLED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  if (disabled) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
   const host = request.headers.get("host");
   const requestHeaders = new Headers(request.headers);
   let changed = false;
@@ -68,5 +54,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/whatsapp-orders/:path*", "/", "/login", "/login/:path*", "/shop", "/shop/:path*"],
+  matcher: ["/", "/login", "/login/:path*", "/shop", "/shop/:path*"],
 };
