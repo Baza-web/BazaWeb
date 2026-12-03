@@ -837,6 +837,20 @@ account.)
 Meta's long-lived tokens expire after about 60 days and need refreshing —
 there's no automatic renewal here, so put a reminder on your own calendar.
 
+### Stories (Instagram/Facebook only)
+
+A Creative can plan a post as a regular feed **Post** or a **Story**
+instead — the toggle appears in the composer and on an existing post's
+edit form whenever Instagram and/or Facebook is picked (no other
+connected platform has a "Story" surface, so it's hidden for everything
+else). No separate setup, env vars, or cron line — it reuses whichever
+Instagram/Facebook connection is already configured above (or a brand's
+own "Connect with Facebook" account from the Channels page) and the same
+two cron jobs already publish Stories, branching automatically on each
+post's Post/Story choice. The only thing to apply is this migration (`npx
+prisma migrate deploy` picks up `20261206000000_social_post_content_type`
+like any other migration — see "Updating the app later" below).
+
 ## Staff attendance: clock in/out and on-site enforcement (geofencing)
 
 Everyone with a staff account clocks in and out from the header button —
