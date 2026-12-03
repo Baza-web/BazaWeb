@@ -34,22 +34,31 @@ export function toPublicUrl(path: string) {
 }
 
 /**
- * Publishes a single image post to Instagram via the Graph API's two-step
- * Content Publishing flow: create a media container, then publish it.
+ * Publishes a single image post (or, with `asStory`, an Instagram Story) via
+ * the Graph API's two-step Content Publishing flow: create a media
+ * container, then publish it. A Story container just adds `media_type:
+ * STORIES` — the rest of the flow is identical. Stories don't render a
+ * caption at all (the API silently ignores one), so it's omitted for those.
  * https://developers.facebook.com/docs/instagram-platform/content-publishing
+ * https://developers.facebook.com/docs/instagram-platform/content-publishing#stories
  */
 export async function publishToInstagram(params: {
   accessToken: string;
   businessAccountId: string;
   imageUrl: string;
   caption: string;
+  asStory?: boolean;
 }): Promise<{ mediaId: string }> {
   const { accessToken: token, businessAccountId: igUserId } = params;
 
   const containerRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${igUserId}/media`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ image_url: params.imageUrl, caption: params.caption, access_token: token }),
+    body: JSON.stringify({
+      image_url: params.imageUrl,
+      ...(params.asStory ? { media_type: "STORIES" } : { caption: params.caption }),
+      access_token: token,
+    }),
   });
   const containerData = await containerRes.json();
   if (!containerRes.ok || !containerData.id) {

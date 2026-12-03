@@ -55,17 +55,19 @@ export async function GET(request: Request) {
         businessAccountId: account.businessAccountId,
         imageUrl: toPublicUrl(post.images[0]),
         caption: post.caption ?? "",
+        asStory: post.contentType === "STORY",
       });
       await db.socialPost.update({
         where: { id: post.id },
         data: { status: "POSTED", postedAt: new Date(), publishedToInstagramAt: new Date(), instagramMediaId: mediaId, publishError: null },
       });
       published++;
+      const surface = post.contentType === "STORY" ? "Instagram Story" : "Instagram";
       await notifyStaff(
         post.createdById,
         "SYSTEM",
-        "Published to Instagram",
-        `"${post.title}" was automatically posted to Instagram.`,
+        `Published to ${surface}`,
+        `"${post.title}" was automatically posted to ${surface}.`,
         "/creative",
       );
     } catch (err) {

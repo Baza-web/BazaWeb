@@ -1373,6 +1373,14 @@ enum ContentStatus {
   POSTED
 }
 
+// Story is an Instagram/Facebook-only content surface (ephemeral, vertical,
+// different Graph API endpoints) — every other platform here has no concept
+// of a "story", so this field is simply ignored by their publish crons.
+enum SocialContentType {
+  POST
+  STORY
+}
+
 // A planned social-media post for a creative team: what/when/for which
 // platform. Publishing itself stays manual (posted from the real
 // Instagram/TikTok app) — this is the planning board, not a bot.
@@ -1381,7 +1389,8 @@ model SocialPost {
   businessId  String
   groupId     String
   brandId     String
-  platform    SocialPlatform @default(INSTAGRAM)
+  platform    SocialPlatform    @default(INSTAGRAM)
+  contentType SocialContentType @default(POST)
   title       String
   caption     String?
   notes       String?

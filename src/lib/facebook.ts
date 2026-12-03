@@ -45,3 +45,40 @@ export async function publishToFacebook(params: {
   // A page photo post's own post id is `post_id` (the id field is the photo/attachment id).
   return { postId: data.post_id || data.id };
 }
+
+/**
+ * Publishes a Facebook Page Story — a two-step flow unlike a regular photo
+ * post: first upload the photo unpublished (published=false, so it never
+ * appears as a feed post on its own), then turn that photo into a Story via
+ * /{page-id}/photo_stories. Stories have no caption field at all.
+ * https://developers.facebook.com/docs/page-stories-api
+ */
+export async function publishFacebookStory(params: {
+  accessToken: string;
+  pageId: string;
+  imageUrl: string;
+}): Promise<{ postId: string }> {
+  const { accessToken: token, pageId } = params;
+
+  const photoRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${pageId}/photos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: params.imageUrl, published: false, access_token: token }),
+  });
+  const photoData = await photoRes.json();
+  if (!photoRes.ok || !photoData.id) {
+    throw new Error(photoData?.error?.message || "Failed to upload the photo for this Facebook Story.");
+  }
+
+  const storyRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${pageId}/photo_stories`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ photo_id: photoData.id, access_token: token }),
+  });
+  const storyData = await storyRes.json();
+  if (!storyRes.ok || !storyData.post_id) {
+    throw new Error(storyData?.error?.message || "Failed to publish this Facebook Story.");
+  }
+
+  return { postId: storyData.post_id };
+}

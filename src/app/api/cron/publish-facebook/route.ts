@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { toPublicUrl } from "@/lib/instagram";
-import { resolveFacebookAccount, publishToFacebook } from "@/lib/facebook";
+import { resolveFacebookAccount, publishToFacebook, publishFacebookStory } from "@/lib/facebook";
 import { recordBrandAccountError } from "@/lib/brandSocialAccounts";
 import { notifyStaff } from "@/lib/notifications";
 
@@ -50,22 +50,30 @@ export async function GET(request: Request) {
       if (post.images.length === 0) {
         throw new Error("This post has no image to publish.");
       }
-      const { postId } = await publishToFacebook({
-        accessToken: account.accessToken,
-        pageId: account.pageId,
-        imageUrl: toPublicUrl(post.images[0]),
-        caption: post.caption ?? "",
-      });
+      const { postId } =
+        post.contentType === "STORY"
+          ? await publishFacebookStory({
+              accessToken: account.accessToken,
+              pageId: account.pageId,
+              imageUrl: toPublicUrl(post.images[0]),
+            })
+          : await publishToFacebook({
+              accessToken: account.accessToken,
+              pageId: account.pageId,
+              imageUrl: toPublicUrl(post.images[0]),
+              caption: post.caption ?? "",
+            });
       await db.socialPost.update({
         where: { id: post.id },
         data: { status: "POSTED", postedAt: new Date(), publishedToFacebookAt: new Date(), facebookPostId: postId, publishError: null },
       });
       published++;
+      const surface = post.contentType === "STORY" ? "Facebook Story" : "Facebook";
       await notifyStaff(
         post.createdById,
         "SYSTEM",
-        "Published to Facebook",
-        `"${post.title}" was automatically posted to Facebook.`,
+        `Published to ${surface}`,
+        `"${post.title}" was automatically posted to ${surface}.`,
         "/creative",
       );
     } catch (err) {

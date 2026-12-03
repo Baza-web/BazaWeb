@@ -230,6 +230,7 @@ export default async function CreativeHubPage({
                     title: p.title,
                     platform: p.platform,
                     status: p.status,
+                    contentType: p.contentType,
                     scheduledAt: p.scheduledAt!.toISOString(),
                     assigneeNames: p.assignees.map((a) => a.name),
                   }))}

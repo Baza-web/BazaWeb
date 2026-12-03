@@ -10,6 +10,7 @@ export type CalendarPost = {
   title: string;
   platform: string;
   status: string;
+  contentType: string;
   scheduledAt: string;
   assigneeNames: string[];
 };
@@ -156,13 +157,14 @@ export function ContentCalendar({
                       key={post.id}
                       href={`/creative/posts/${post.id}`}
                       className="flex items-start gap-1 rounded bg-stone-50 px-1 py-0.5 text-[10px] text-ink-800 hover:bg-stone-100"
-                      title={`${post.title} · ${PLATFORM_LABELS[post.platform]} · ${post.status}${
+                      title={`${post.title} · ${PLATFORM_LABELS[post.platform]}${post.contentType === "STORY" ? " Story" : ""} · ${post.status}${
                         post.assigneeNames.length > 0 ? ` · ${post.assigneeNames.join(", ")}` : ""
                       }`}
                     >
                       <span className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[post.status]}`} aria-hidden="true" />
                       <span className="line-clamp-2 break-words leading-tight">
-                        {PLATFORM_LABELS[post.platform]} {post.title}
+                        {PLATFORM_LABELS[post.platform]}
+                        {post.contentType === "STORY" ? " Story" : ""} {post.title}
                       </span>
                     </Link>
                   ))}

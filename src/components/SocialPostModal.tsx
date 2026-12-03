@@ -32,6 +32,9 @@ const PLATFORM_LABELS: Record<string, string> = {
 // "use client" component can't pull in directly.
 const AUTO_PUBLISHABLE_PLATFORMS = new Set(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY"]);
 
+// Duplicated from socialPublish.ts's STORY_CAPABLE_PLATFORMS for the same reason.
+const STORY_CAPABLE_PLATFORMS = new Set(["INSTAGRAM", "FACEBOOK"]);
+
 export function SocialPostModal({
   open,
   onClose,
@@ -48,6 +51,7 @@ export function SocialPostModal({
   defaultDate?: string;
 }) {
   const [platforms, setPlatforms] = useState<string[]>(["INSTAGRAM"]);
+  const [contentType, setContentType] = useState<"POST" | "STORY">("POST");
   const [caption, setCaption] = useState("");
   const [topic, setTopic] = useState("");
   const [framework, setFramework] = useState("STRAIGHT");
@@ -93,6 +97,7 @@ export function SocialPostModal({
   if (!open) return null;
 
   const showAutoPublishOption = platforms.some((p) => AUTO_PUBLISHABLE_PLATFORMS.has(p));
+  const showStoryToggle = platforms.some((p) => STORY_CAPABLE_PLATFORMS.has(p));
 
   function togglePlatform(value: string) {
     setPlatforms((prev) => (prev.includes(value) ? prev.filter((p) => p !== value) : [...prev, value]));
@@ -148,6 +153,30 @@ export function SocialPostModal({
               ))}
             </div>
           </div>
+          {showStoryToggle && (
+            <div>
+              <label className="label">Post or Story?</label>
+              <p className="mb-1.5 text-xs text-stone-400">
+                Story only applies to Instagram/Facebook — other platforms picked above always go out as a
+                regular post regardless of this.
+              </p>
+              <div className="flex gap-4">
+                {(["POST", "STORY"] as const).map((value) => (
+                  <label key={value} className="flex items-center gap-1.5 text-sm text-stone-700">
+                    <input
+                      type="radio"
+                      name="contentType"
+                      value={value}
+                      checked={contentType === value}
+                      onChange={() => setContentType(value)}
+                      className="h-4 w-4 border-stone-300"
+                    />
+                    {value === "POST" ? "Post" : "Story"}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <label className="label">Assign to</label>
             {memberOptions.length === 0 ? (

@@ -50,11 +50,13 @@ export async function sendGroupMessage(groupId: string, formData: FormData) {
 
 const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "TIKTOK", "WHATSAPP_STATUS", "GOOGLE_BUSINESS", "OTHER"]);
 const statusSchema = z.enum(["IDEA", "DRAFTING", "READY", "SCHEDULED", "POSTED"]);
+const contentTypeSchema = z.enum(["POST", "STORY"]).default("POST");
 
 const postSchema = z.object({
   title: z.string().min(2),
   brandId: z.string().min(1),
   platform: platformSchema,
+  contentType: contentTypeSchema,
   caption: z.string().optional(),
   notes: z.string().optional(),
   scheduledAt: z.coerce.date().optional(),
@@ -96,6 +98,7 @@ export async function createSocialPost(groupId: string, formData: FormData) {
     title: formData.get("title"),
     brandId: formData.get("brandId"),
     platforms: formData.getAll("platform"),
+    contentType: emptyToUndefined(formData.get("contentType")),
     caption: emptyToUndefined(formData.get("caption")),
     notes: emptyToUndefined(formData.get("notes")),
     scheduledAt: emptyToUndefined(formData.get("scheduledAt")),
@@ -119,6 +122,7 @@ export async function createSocialPost(groupId: string, formData: FormData) {
           brandId: parsed.brandId,
           title: parsed.title,
           platform,
+          contentType: parsed.contentType,
           caption: parsed.caption,
           notes: parsed.notes,
           scheduledAt: parsed.scheduledAt,
@@ -164,6 +168,7 @@ export async function updateSocialPost(postId: string, formData: FormData) {
     title: formData.get("title"),
     brandId: formData.get("brandId"),
     platform: formData.get("platform"),
+    contentType: emptyToUndefined(formData.get("contentType")),
     caption: emptyToUndefined(formData.get("caption")),
     notes: emptyToUndefined(formData.get("notes")),
     scheduledAt: emptyToUndefined(formData.get("scheduledAt")),
@@ -192,6 +197,7 @@ export async function updateSocialPost(postId: string, formData: FormData) {
       title: parsed.title,
       brandId: parsed.brandId,
       platform: parsed.platform,
+      contentType: parsed.contentType,
       caption: parsed.caption,
       notes: parsed.notes,
       scheduledAt: parsed.scheduledAt,

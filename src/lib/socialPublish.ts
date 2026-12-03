@@ -7,6 +7,9 @@ import { blueskyConfigured } from "@/lib/bluesky";
 /** Platforms the scheduled publish cron actually knows how to post to. */
 export const AUTO_PUBLISHABLE_PLATFORMS = ["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY"] as const;
 
+/** The only platforms with a "Story" content surface — every other platform ignores SocialPost.contentType entirely. */
+export const STORY_CAPABLE_PLATFORMS = ["INSTAGRAM", "FACEBOOK"] as const;
+
 export const AUTO_PUBLISHABLE_PLATFORM_LABELS: Record<(typeof AUTO_PUBLISHABLE_PLATFORMS)[number], string> = {
   INSTAGRAM: "Instagram",
   FACEBOOK: "Facebook",

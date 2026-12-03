@@ -5,7 +5,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/utils";
 import { updateSocialPost, updateSocialPostStatus, deleteSocialPost, approveSocialPost } from "../../actions";
-import { AUTO_PUBLISHABLE_PLATFORMS, AUTO_PUBLISHABLE_PLATFORM_LABELS } from "@/lib/socialPublish";
+import { AUTO_PUBLISHABLE_PLATFORMS, AUTO_PUBLISHABLE_PLATFORM_LABELS, STORY_CAPABLE_PLATFORMS } from "@/lib/socialPublish";
 
 const PLATFORM_LABELS: Record<string, string> = {
   INSTAGRAM: "Instagram",
@@ -55,6 +55,9 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
   const isAutoPublishablePlatform = AUTO_PUBLISHABLE_PLATFORMS.includes(
     post.platform as (typeof AUTO_PUBLISHABLE_PLATFORMS)[number],
   );
+  const isStoryCapablePlatform = STORY_CAPABLE_PLATFORMS.includes(
+    post.platform as (typeof STORY_CAPABLE_PLATFORMS)[number],
+  );
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -62,6 +65,11 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
         <div>
           <p className="text-sm text-stone-500">
             {post.group.name} · {post.brand.name} · {PLATFORM_LABELS[post.platform]}
+            {post.contentType === "STORY" && (
+              <span className="ml-1.5 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">
+                Story
+              </span>
+            )}
           </p>
           <h1 className="page-title">{post.title}</h1>
           <p className="text-sm text-stone-500">
@@ -168,6 +176,37 @@ export default async function SocialPostDetailPage({ params }: { params: Promise
               </p>
             </div>
           </div>
+          {isStoryCapablePlatform && (
+            <div>
+              <label className="label">Post or Story?</label>
+              <p className="mb-1.5 text-xs text-stone-400">
+                Story only applies to Instagram/Facebook. If you change the platform above to one that doesn&apos;t
+                support it, this is ignored.
+              </p>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-1.5 text-sm text-stone-700">
+                  <input
+                    type="radio"
+                    name="contentType"
+                    value="POST"
+                    defaultChecked={post.contentType === "POST"}
+                    className="h-4 w-4 border-stone-300"
+                  />
+                  Post
+                </label>
+                <label className="flex items-center gap-1.5 text-sm text-stone-700">
+                  <input
+                    type="radio"
+                    name="contentType"
+                    value="STORY"
+                    defaultChecked={post.contentType === "STORY"}
+                    className="h-4 w-4 border-stone-300"
+                  />
+                  Story
+                </label>
+              </div>
+            </div>
+          )}
           <div>
             <label className="label">Assign to</label>
             {post.group.members.length === 0 ? (
