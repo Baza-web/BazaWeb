@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub } from "@/lib/rbac";
 import { ContentIdeasPanel } from "./ContentIdeasPanel";
+import { VideoIdeasPanel } from "./VideoIdeasPanel";
 
 export default async function ContentIdeasPage({
   searchParams,
@@ -57,6 +58,8 @@ export default async function ContentIdeasPage({
           pillarCount={(selectedBrand.contentPillars ?? "").split(",").map((p) => p.trim()).filter(Boolean).length}
         />
       )}
+
+      <VideoIdeasPanel />
     </div>
   );
 }

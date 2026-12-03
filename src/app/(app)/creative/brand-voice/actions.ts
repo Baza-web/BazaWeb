@@ -13,6 +13,8 @@ const voiceSchema = z.object({
   voiceGuidelines: z.string().trim().max(2000).optional(),
   voiceExamples: z.string().trim().max(4000).optional(),
   contentPillars: z.string().trim().max(500).optional(),
+  voiceLexicon: z.string().trim().max(1000).optional(),
+  voiceBannedWords: z.string().trim().max(1000).optional(),
 });
 
 function emptyToNull(value: string | undefined): string | null {
@@ -35,6 +37,8 @@ export async function updateBrandVoice(brandId: string, formData: FormData) {
     voiceGuidelines: String(formData.get("voiceGuidelines") ?? ""),
     voiceExamples: String(formData.get("voiceExamples") ?? ""),
     contentPillars: String(formData.get("contentPillars") ?? ""),
+    voiceLexicon: String(formData.get("voiceLexicon") ?? ""),
+    voiceBannedWords: String(formData.get("voiceBannedWords") ?? ""),
   });
   if (!parsed.success) {
     redirect("/creative/brand-voice?brand=" + encodeURIComponent(brandId) + "&error=" + encodeURIComponent("One of those fields is too long."));
@@ -48,6 +52,8 @@ export async function updateBrandVoice(brandId: string, formData: FormData) {
       voiceGuidelines: emptyToNull(parsed.data.voiceGuidelines),
       voiceExamples: emptyToNull(parsed.data.voiceExamples),
       contentPillars: emptyToNull(parsed.data.contentPillars),
+      voiceLexicon: emptyToNull(parsed.data.voiceLexicon),
+      voiceBannedWords: emptyToNull(parsed.data.voiceBannedWords),
     },
   });
 

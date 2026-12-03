@@ -52,14 +52,32 @@ export function SocialPostModal({
   const [framework, setFramework] = useState("STRAIGHT");
   const [drafting, startDraft] = useTransition();
   const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftOptions, setDraftOptions] = useState<{ caption: string; angle: string }[]>([]);
+  const [hashtags, setHashtags] = useState<string[]>([]);
 
   function runDraft() {
     setDraftError(null);
+    setDraftOptions([]);
+    setHashtags([]);
     startDraft(async () => {
       const result = await draftCaption(brandId, platforms[0] ?? "social media", framework, topic);
       if (result.error) setDraftError(result.error);
-      if (result.caption) setCaption(result.caption);
+      if (result.draft) {
+        setDraftOptions(result.draft.options);
+        setHashtags(result.draft.hashtags);
+      }
     });
+  }
+
+  function useOption(text: string) {
+    setCaption(text);
+    setDraftOptions([]);
+  }
+
+  function addHashtags() {
+    if (!hashtags.length) return;
+    const tagLine = hashtags.map((h) => `#${h}`).join(" ");
+    setCaption((prev) => (prev ? `${prev}\n\n${tagLine}` : tagLine));
   }
 
   useEffect(() => {
@@ -174,6 +192,33 @@ export function SocialPostModal({
               </button>
             </div>
             {draftError && <p className="mt-2 text-xs text-red-600">{draftError}</p>}
+            {draftOptions.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {draftOptions.map((option, i) => (
+                  <div key={i} className="rounded-lg border border-stone-200 bg-white p-2.5">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-wide text-brand-600">{option.angle}</span>
+                      <button type="button" onClick={() => useOption(option.caption)} className="btn-secondary px-2 py-0.5 text-[11px]">
+                        Use this
+                      </button>
+                    </div>
+                    <p className="whitespace-pre-wrap text-xs text-stone-600">{option.caption}</p>
+                  </div>
+                ))}
+                {hashtags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {hashtags.map((tag) => (
+                      <span key={tag} className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] text-brand-700">
+                        #{tag}
+                      </span>
+                    ))}
+                    <button type="button" onClick={addHashtags} className="btn-secondary px-2 py-0.5 text-[11px]">
+                      Add to caption
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <div>
             <label className="label">Caption</label>

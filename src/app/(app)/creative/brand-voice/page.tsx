@@ -92,6 +92,26 @@ export default async function BrandVoicePage({
             />
           </div>
           <div>
+            <label className="label">Words we use</label>
+            <p className="mb-1.5 text-xs text-stone-400">Signature words/phrases this brand likes — e.g. &quot;handcrafted&quot;, &quot;heirloom&quot;, &quot;timeless&quot;. The AI works these in naturally, comma-separated.</p>
+            <input
+              className="input"
+              name="voiceLexicon"
+              defaultValue={selectedBrand.voiceLexicon ?? ""}
+              placeholder="handcrafted, heirloom, timeless, atelier"
+            />
+          </div>
+          <div>
+            <label className="label">Words we never use</label>
+            <p className="mb-1.5 text-xs text-stone-400">Words/phrases to keep out of every draft, no exceptions — comma-separated.</p>
+            <input
+              className="input"
+              name="voiceBannedWords"
+              defaultValue={selectedBrand.voiceBannedWords ?? ""}
+              placeholder="cheap, bargain, discount, sale"
+            />
+          </div>
+          <div>
             <label className="label">Example captions</label>
             <p className="mb-1.5 text-xs text-stone-400">2-3 captions this brand has actually posted before — the AI matches their style, never copies them verbatim.</p>
             <textarea

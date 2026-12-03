@@ -248,6 +248,8 @@ export type BrandVoice = {
   audience: string | null;
   guidelines: string | null;
   examples: string | null;
+  lexicon: string | null;
+  bannedWords: string | null;
 };
 
 export const CAPTION_FRAMEWORKS = ["STRAIGHT", "PAS", "AIDA", "BAB", "STORY"] as const;
@@ -274,24 +276,42 @@ function voiceBlock(voice: BrandVoice): string {
   if (voice.tone) lines.push(`Tone: ${voice.tone}`);
   if (voice.audience) lines.push(`Audience: ${voice.audience}`);
   if (voice.guidelines) lines.push(`Do's and don'ts: ${voice.guidelines}`);
+  if (voice.lexicon) lines.push(`Words/phrases this brand likes to use (work these in naturally where they fit, don't force all of them): ${voice.lexicon}`);
+  if (voice.bannedWords) lines.push(`Words/phrases this brand NEVER uses — do not write any of these: ${voice.bannedWords}`);
   if (voice.examples) lines.push(`Example captions this brand has used before (match this style, don't copy them):\n${voice.examples}`);
   return lines.length ? lines.join("\n") : "No brand voice profile has been set — write in a warm, professional retail jewelry voice.";
 }
 
+export type CaptionOption = { caption: string; angle: string };
+export type CaptionDraft = { options: CaptionOption[]; hashtags: string[] };
+
+const PLATFORM_HASHTAG_GUIDE: Record<string, string> = {
+  INSTAGRAM: "5 to 8 hashtags, mixing broad jewelry/fashion tags with a couple of niche/local ones",
+  FACEBOOK: "2 to 3 hashtags at most — Facebook captions read better with very few",
+  PINTEREST: "3 to 5 descriptive, search-friendly hashtags",
+  TIKTOK: "3 to 5 hashtags, favoring trend/discovery tags over broad ones",
+  TELEGRAM: "0 hashtags — Telegram captions don't use them",
+  BLUESKY: "2 to 4 hashtags",
+  WHATSAPP_STATUS: "0 hashtags — this is a status update, not a public feed post",
+  OTHER: "3 to 5 general-purpose hashtags",
+};
+
 /**
- * Drafts a single social caption from a topic, a chosen persuasion framework,
- * and the brand's own voice profile (src/lib/brandVoice equivalent fields on
- * Brand). Returns null if AI isn't configured or the call fails — the caller
- * (connectChannel's sibling action) just leaves the caption field for the
- * Creative to write by hand, same graceful-degrade pattern as receipt-scan.
+ * Drafts 2-3 distinct social caption options (each with a one-line angle so
+ * the Creative can pick without reading all three in full) plus one shared,
+ * platform-aware hashtag set, from a topic, a chosen persuasion framework,
+ * and the brand's own voice profile. Returns null if AI isn't configured or
+ * the call fails — the caller just leaves the caption field for the Creative
+ * to write by hand, same graceful-degrade pattern as receipt-scan.
  */
 export async function draftSocialCaption(params: {
   topic: string;
   framework: CaptionFramework;
   platform: string;
   voice: BrandVoice;
-}): Promise<string | null> {
-  const prompt = `You are writing a social media caption for a jewelry retail business's ${params.platform} account.
+}): Promise<CaptionDraft | null> {
+  const hashtagGuide = PLATFORM_HASHTAG_GUIDE[params.platform] ?? PLATFORM_HASHTAG_GUIDE.OTHER;
+  const prompt = `You are writing social media captions for a jewelry retail business's ${params.platform} account.
 
 Brand voice:
 ${voiceBlock(params.voice)}
@@ -300,12 +320,31 @@ Structure to follow: ${FRAMEWORK_GUIDE[params.framework]}
 
 Topic: ${params.topic}
 
-Write ONE caption only. Reply with ONLY the caption text itself — no preamble, no labels, no quotation marks around it, no markdown code block. Keep it between 50 and 150 words unless the topic clearly needs more. Never invent a price, a specific product detail, or a customer claim that wasn't given in the topic.`;
+Write exactly 3 DIFFERENT caption options for the same topic and structure — vary the opening hook/angle between them (e.g. one leads with a question, one with a vivid detail, one with a short story), not just rephrasing the same sentence. Each caption should be 50-150 words unless the topic clearly needs more. Never invent a price, a specific product detail, or a customer claim that wasn't given in the topic.
+
+Also suggest a hashtag set for this platform: ${hashtagGuide}. Hashtags should fit a jewelry retail business and this specific topic — no generic unrelated tags.
+
+Reply with ONLY a JSON object, no other text, in this exact shape:
+{"options": [{"angle": "<3-6 word label for this option's hook, e.g. 'Opens with a question'>", "caption": "<the full caption text>"}], "hashtags": ["<tag without #>", "..."]}`;
 
   try {
     const text = await runPrompt(prompt);
     if (!text) return null;
-    return text.trim().replace(/^["'`]+|["'`]+$/g, "");
+    const match = text.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(match ? match[0] : text);
+    const options: CaptionOption[] = Array.isArray(parsed.options)
+      ? parsed.options
+          .filter((o: unknown) => o && typeof (o as { caption?: unknown }).caption === "string")
+          .map((o: { caption: string; angle?: unknown }) => ({
+            caption: o.caption.trim().replace(/^["'`]+|["'`]+$/g, ""),
+            angle: typeof o.angle === "string" ? o.angle : "Option",
+          }))
+      : [];
+    const hashtags: string[] = Array.isArray(parsed.hashtags)
+      ? parsed.hashtags.filter((h: unknown): h is string => typeof h === "string").map((h: string) => h.replace(/^#/, ""))
+      : [];
+    if (!options.length) return null;
+    return { options, hashtags };
   } catch (err) {
     console.error("AI caption draft failed:", err);
     return null;
