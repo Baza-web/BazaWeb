@@ -4,8 +4,15 @@ import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "
 import { getMailConnection, mailConnectConfigured } from "@/lib/googleMail";
 import { formatDateTime } from "@/lib/utils";
 import { db } from "@/lib/db";
-import { disconnectGoogleDrive, disconnectGmail, updateBusinessLogo, removeBusinessLogo, updateStorefrontSettings } from "./actions";
-import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront } from "@/components/icons";
+import {
+  disconnectGoogleDrive,
+  disconnectGmail,
+  updateBusinessLogo,
+  removeBusinessLogo,
+  updateStorefrontSettings,
+  updateWhatsAppInboundSettings,
+} from "./actions";
+import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo } from "@/components/icons";
 import { Image as ImageIcon } from "@phosphor-icons/react/dist/ssr";
 import { GemflowMark } from "@/components/GemflowLogo";
 
@@ -27,7 +34,14 @@ export default async function SettingsPage({
     Promise.resolve(mailConnectConfigured()),
     db.business.findUnique({
       where: { id: session.businessId },
-      select: { logoUrl: true, slug: true, subdomainEnabled: true, storefrontEnabled: true, whatsappContactNumber: true },
+      select: {
+        logoUrl: true,
+        slug: true,
+        subdomainEnabled: true,
+        storefrontEnabled: true,
+        whatsappContactNumber: true,
+        whatsappPhoneNumberId: true,
+      },
     }),
   ]);
 
@@ -228,6 +242,40 @@ export default async function SettingsPage({
             )}
           </form>
         )}
+      </div>
+
+      <div className="card">
+        <h2 className="section-title mb-1 flex items-center gap-2">
+          <WhatsappLogo size={20} className="text-brand-500" aria-hidden="true" />
+          WhatsApp orders (inbound)
+        </h2>
+        <p className="mb-4 text-sm text-stone-500">
+          Lets customers message your business&apos;s own WhatsApp number and have the order land on the{" "}
+          <a href="/whatsapp-orders" className="text-brand-700 hover:underline">
+            WhatsApp Orders
+          </a>{" "}
+          review queue. This is a different id from the contact number above — it&apos;s the <strong>Phone number
+          ID</strong> Meta shows once your number is registered under this platform&apos;s shared WhatsApp App (Meta
+          Business Suite &gt; WhatsApp &gt; API Setup), not a phone number you type in yourself.
+        </p>
+        <form action={updateWhatsAppInboundSettings} className="space-y-3">
+          <div>
+            <label className="label">Phone number ID</label>
+            <input
+              className="input"
+              name="whatsappPhoneNumberId"
+              defaultValue={business?.whatsappPhoneNumberId ?? ""}
+              placeholder="109xxxxxxxxxxxxxx"
+            />
+            <p className="mt-1 text-xs text-stone-400">
+              Leave blank if you haven&apos;t connected a WhatsApp number yet — inbound messages to an unconnected
+              number are simply ignored, never routed to another business.
+            </p>
+          </div>
+          <button type="submit" className="btn-primary text-sm">
+            Save
+          </button>
+        </form>
       </div>
     </div>
   );

@@ -217,6 +217,21 @@ model Business {
   storefrontEnabled      Boolean @default(false)
   whatsappContactNumber  String?
 
+  // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
+  // This is Meta's own per-number id for THIS business's connected WhatsApp
+  // Business phone number — NOT the human-readable number above, and not
+  // settable by the business itself typing a phone number: it's copied from
+  // the Meta dashboard when the business's number is registered under the
+  // platform's single WhatsApp App (WHATSAPP_APP_SECRET/WHATSAPP_ACCESS_TOKEN/
+  // WHATSAPP_VERIFY_TOKEN stay global per deployment — only the number itself
+  // is per-business). Every inbound delivery carries the receiving number's
+  // phone_number_id in its payload metadata, so the webhook looks up the
+  // business by this field rather than ever guessing which business a
+  // message belongs to. Null means this business hasn't connected a number
+  // yet — its inbound messages are logged and dropped, never attributed to
+  // some other business by default.
+  whatsappPhoneNumberId String? @unique
+
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
   // extension (see src/lib/db.ts) never auto-scopes, since scoping the

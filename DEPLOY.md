@@ -1026,8 +1026,9 @@ Scan feature.
    access token for a System User (not the temporary 24-hour token the
    page shows by default) with the `whatsapp_business_messaging`
    permission.
-4. Note the **Phone number ID** shown on that same page, and the
-   **App Secret** from App Settings > Basic.
+4. Note the **Phone number ID** shown on that same page (you'll need
+   this again below, but it goes into the app's Settings page, not
+   `.env`), and the **App Secret** from App Settings > Basic.
 5. Under WhatsApp > Configuration, set the webhook URL to
    `https://operation.baza-boutique.com/api/whatsapp/webhook`, set a
    **Verify token** of your choosing (any random string — it just has
@@ -1036,11 +1037,15 @@ Scan feature.
 
 ### Configure the app
 
-Add these four to your `.env` on the VPS:
+This platform registers **one** Meta App/WhatsApp Business Account for
+every business on the deployment — Meta lets more than one phone
+number live under the same App, so each business gets its own number
+under this one App rather than each needing its own App. Add these
+three to your `.env` on the VPS (shared by every business — not
+per-business):
 
 ```
 WHATSAPP_ACCESS_TOKEN=<the permanent System User token from step 3>
-WHATSAPP_PHONE_NUMBER_ID=<the Phone number ID from step 4>
 WHATSAPP_APP_SECRET=<the App Secret from step 4>
 WHATSAPP_VERIFY_TOKEN=<the same random string you set in step 5>
 ```
@@ -1054,6 +1059,14 @@ Every inbound message is verified against `WHATSAPP_APP_SECRET` (Meta
 signs each delivery; a request without a valid signature is rejected
 outright) before anything is read or stored, so the webhook URL can
 safely sit on the public internet the way `/api/whatsapp/webhook` does.
+
+**Each business then connects its own number from Settings** (Owner/
+Admin, under "WhatsApp orders (inbound)") by pasting in the **Phone
+number ID** from step 4 above — this is how an inbound message gets
+routed to the right business now that more than one can share this
+deployment's WhatsApp App. A business that leaves this blank simply
+has WhatsApp order ingestion off; its messages are never attributed to
+some other business by default.
 
 ### Who sees new orders
 

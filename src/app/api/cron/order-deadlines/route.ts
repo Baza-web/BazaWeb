@@ -11,6 +11,14 @@ import { getOrderPrioritySettings, overdueWhere, criticalWhere, highPriorityWher
  * nudging daily rather than on every run, and never duplicates same-day
  * alerts. This exists so urgency surfaces without anyone needing to open
  * the Order Command Centre.
+ *
+ * No session cookie exists on this unauthenticated route, so this loops over
+ * every business explicitly and scopes every query (orders, priority
+ * settings, Owner/Admin recipients) to that one business's id — never a
+ * single global query, which would mix every business's overdue orders
+ * together and notify one business's Owner about another's orders (see
+ * src/lib/tenantContext.ts and the identical fix already applied to
+ * cron/drive-backup).
  */
 export async function GET(request: Request) {
   const cronToken = process.env.CRON_TOKEN;
@@ -23,18 +31,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid or missing token." }, { status: 403 });
   }
 
-  const settings = await getOrderPrioritySettings();
   const now = new Date();
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
-
-  const [overdueOrders, criticalOrders, highOrders] = await Promise.all([
-    db.order.findMany({ where: overdueWhere(now), include: { primaryStaff: true, supportingStaff: true } }),
-    db.order.findMany({ where: criticalWhere(settings, now), include: { primaryStaff: true, supportingStaff: true } }),
-    db.order.findMany({ where: highPriorityWhere(settings, now), include: { primaryStaff: true, supportingStaff: true } }),
-  ]);
-
-  const owners = await db.staff.findMany({ where: { role: { in: ["OWNER", "ADMIN"] }, active: true } });
 
   let sent = 0;
 
@@ -48,24 +47,41 @@ export async function GET(request: Request) {
     sent++;
   }
 
-  for (const order of overdueOrders) {
-    const assignees = new Set([order.primaryStaffId, ...order.supportingStaff.map((s) => s.id), ...owners.map((o) => o.id)]);
-    for (const staffId of assignees) {
-      await notifyOnce(staffId, order.id, "Order overdue", `${order.orderNumber}: ${order.productOrService} is overdue.`);
-    }
-  }
+  // Unscoped on purpose — there's no session cookie in this cron context, so
+  // the Prisma extension's tenant-scoping is a no-op here anyway; this
+  // genuinely needs every business to loop over.
+  const businesses = await db.business.findMany({ select: { id: true } });
 
-  for (const order of criticalOrders) {
-    const assignees = new Set([order.primaryStaffId, ...order.supportingStaff.map((s) => s.id), ...owners.map((o) => o.id)]);
-    for (const staffId of assignees) {
-      await notifyOnce(staffId, order.id, "Order critical", `${order.orderNumber}: ${order.productOrService} is due within ${settings.criticalHours}h.`);
-    }
-  }
+  for (const { id: businessId } of businesses) {
+    const settings = await getOrderPrioritySettings(businessId);
 
-  for (const order of highOrders) {
-    const assignees = new Set([order.primaryStaffId, ...order.supportingStaff.map((s) => s.id)]);
-    for (const staffId of assignees) {
-      await notifyOnce(staffId, order.id, "Order due soon", `${order.orderNumber}: ${order.productOrService} is due within ${settings.highHours}h.`);
+    const [overdueOrders, criticalOrders, highOrders] = await Promise.all([
+      db.order.findMany({ where: { businessId, ...overdueWhere(now) }, include: { primaryStaff: true, supportingStaff: true } }),
+      db.order.findMany({ where: { businessId, ...criticalWhere(settings, now) }, include: { primaryStaff: true, supportingStaff: true } }),
+      db.order.findMany({ where: { businessId, ...highPriorityWhere(settings, now) }, include: { primaryStaff: true, supportingStaff: true } }),
+    ]);
+
+    const owners = await db.staff.findMany({ where: { businessId, role: { in: ["OWNER", "ADMIN"] }, active: true } });
+
+    for (const order of overdueOrders) {
+      const assignees = new Set([order.primaryStaffId, ...order.supportingStaff.map((s) => s.id), ...owners.map((o) => o.id)]);
+      for (const staffId of assignees) {
+        await notifyOnce(staffId, order.id, "Order overdue", `${order.orderNumber}: ${order.productOrService} is overdue.`);
+      }
+    }
+
+    for (const order of criticalOrders) {
+      const assignees = new Set([order.primaryStaffId, ...order.supportingStaff.map((s) => s.id), ...owners.map((o) => o.id)]);
+      for (const staffId of assignees) {
+        await notifyOnce(staffId, order.id, "Order critical", `${order.orderNumber}: ${order.productOrService} is due within ${settings.criticalHours}h.`);
+      }
+    }
+
+    for (const order of highOrders) {
+      const assignees = new Set([order.primaryStaffId, ...order.supportingStaff.map((s) => s.id)]);
+      for (const staffId of assignees) {
+        await notifyOnce(staffId, order.id, "Order due soon", `${order.orderNumber}: ${order.productOrService} is due within ${settings.highHours}h.`);
+      }
     }
   }
 

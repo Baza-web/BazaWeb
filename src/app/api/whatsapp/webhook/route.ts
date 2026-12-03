@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { notifyStaff } from "@/lib/notifications";
 import { extractOrderFromImage, extractOrderFromText, aiConfigured } from "@/lib/ai";
 import { saveUploadedFile } from "@/lib/uploads";
-import { verifyWebhookSignature, fetchWhatsAppMedia, parseWebhookMessages } from "@/lib/whatsapp";
+import { verifyWebhookSignature, fetchWhatsAppMedia, parseWebhookMessages, extractPhoneNumberId } from "@/lib/whatsapp";
 
 const SALE_RECORDER_ROLES = ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] as const;
 
@@ -41,23 +41,28 @@ export async function POST(request: Request) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  // WHATSAPP_APP_SECRET/WHATSAPP_VERIFY_TOKEN are configured once per deployment, with no
-  // per-business WhatsApp number mapping yet (that's Stage 4 tenant-provisioning work) — so
-  // for now this webhook always resolves to the single Business this deployment serves.
-  // Revisit once a deployment can host more than one tenant's WhatsApp number.
-  const business = await db.business.findFirst();
-  if (!business) {
-    console.error("WhatsApp webhook: no Business row exists yet — ignoring delivery.");
-    return NextResponse.json({ ok: true });
-  }
-  // No session cookie exists on this unauthenticated route, so every query below is
-  // scoped to `business.id` explicitly rather than relying on the Prisma extension's
-  // automatic (cookie-derived) scoping — see src/lib/tenantContext.ts.
-
   let payload: unknown;
   try {
     payload = JSON.parse(rawBody);
   } catch {
+    return NextResponse.json({ ok: true });
+  }
+
+  // No session cookie exists on this unauthenticated route, so every query below is
+  // scoped to `business.id` explicitly rather than relying on the Prisma extension's
+  // automatic (cookie-derived) scoping — see src/lib/tenantContext.ts. Which business
+  // owns this delivery is resolved from the receiving number's phone_number_id in the
+  // payload itself (Business.whatsappPhoneNumberId), never guessed or defaulted to
+  // "the first business" — more than one tenant can have WhatsApp connected now.
+  const phoneNumberId = extractPhoneNumberId(payload);
+  if (!phoneNumberId) {
+    // A status-update-only delivery (message read/delivered receipts) has no
+    // metadata.phone_number_id and carries no order to ingest — not an error.
+    return NextResponse.json({ ok: true });
+  }
+  const business = await db.business.findUnique({ where: { whatsappPhoneNumberId: phoneNumberId } });
+  if (!business) {
+    console.error(`WhatsApp webhook: no business has connected phone_number_id ${phoneNumberId} — ignoring delivery.`);
     return NextResponse.json({ ok: true });
   }
 

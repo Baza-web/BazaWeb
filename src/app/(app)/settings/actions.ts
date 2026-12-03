@@ -8,6 +8,7 @@ import { disconnectDrive } from "@/lib/googleDrive";
 import { disconnectMail } from "@/lib/googleMail";
 import { db } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
+import { Prisma } from "@prisma/client";
 
 export async function disconnectGoogleDrive() {
   const session = await requireSessionOrRedirect();
@@ -88,4 +89,37 @@ export async function updateStorefrontSettings(formData: FormData) {
 
   revalidatePath("/settings");
   redirect("/settings?success=" + encodeURIComponent("Storefront settings saved."));
+}
+
+/**
+ * The id Meta assigns to THIS business's own WhatsApp Business phone number
+ * (found in the Meta dashboard once the number is registered under the
+ * platform's shared WhatsApp App — not a phone number itself, so no digits-
+ * only format check). The inbound webhook (src/app/api/whatsapp/webhook/route.ts)
+ * uses this to know which business a message belongs to; see
+ * Business.whatsappPhoneNumberId in prisma/schema.prisma for why.
+ */
+export async function updateWhatsAppInboundSettings(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+
+  const raw = String(formData.get("whatsappPhoneNumberId") ?? "").trim();
+
+  try {
+    await db.business.update({
+      where: { id: session.businessId },
+      data: { whatsappPhoneNumberId: raw || null },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      redirect(
+        "/settings?error=" +
+          encodeURIComponent("That phone number id is already connected to another business — check the Meta dashboard."),
+      );
+    }
+    throw err;
+  }
+
+  revalidatePath("/settings");
+  redirect("/settings?success=" + encodeURIComponent("WhatsApp inbound settings saved."));
 }

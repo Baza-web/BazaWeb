@@ -50,6 +50,31 @@ export async function fetchWhatsAppMedia(
   }
 }
 
+/**
+ * Pulls the receiving number's `phone_number_id` out of a webhook payload's
+ * `entry[].changes[].value.metadata.phone_number_id` — this identifies WHICH
+ * business's WhatsApp number the delivery is for (see
+ * Business.whatsappPhoneNumberId), independent of who sent the message.
+ * Returns null if the shape doesn't match (e.g. a status-update-only
+ * delivery with no metadata), so callers can't mistake "absent" for a real id.
+ */
+export function extractPhoneNumberId(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const entries = (body as { entry?: unknown }).entry;
+  if (!Array.isArray(entries)) return null;
+
+  for (const entry of entries) {
+    const changes = (entry as { changes?: unknown }).changes;
+    if (!Array.isArray(changes)) continue;
+    for (const change of changes) {
+      const value = (change as { value?: unknown }).value as { metadata?: { phone_number_id?: string } } | undefined;
+      const id = value?.metadata?.phone_number_id;
+      if (id) return id;
+    }
+  }
+  return null;
+}
+
 export type WhatsAppInboundMessage = {
   waMessageId: string;
   fromPhone: string;

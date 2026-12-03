@@ -10,12 +10,20 @@ export const CLOSED_ORDER_STATUSES: OrderStatus[] = ["COMPLETED", "CANCELLED"];
 
 export type PrioritySettings = { criticalHours: number; highHours: number; mediumDays: number };
 
-/** Owner/Admin-configurable urgency thresholds, one row per tenant keyed by businessId (not a single global "singleton" row) — created with the spec's defaults on first read. */
-export async function getOrderPrioritySettings(): Promise<PrioritySettings> {
-  const businessId = await requireCurrentBusinessId();
-  const existing = await db.orderPrioritySettings.findUnique({ where: { id: businessId } });
+/**
+ * Owner/Admin-configurable urgency thresholds, one row per tenant keyed by
+ * businessId (not a single global "singleton" row) — created with the
+ * spec's defaults on first read. `businessId` is required from an
+ * unauthenticated context (the order-deadlines cron, which has no session
+ * cookie to resolve one from) — pass it explicitly there. Authenticated
+ * call sites can omit it and it falls back to the current session's
+ * business, same as before.
+ */
+export async function getOrderPrioritySettings(businessId?: string): Promise<PrioritySettings> {
+  const id = businessId ?? (await requireCurrentBusinessId());
+  const existing = await db.orderPrioritySettings.findUnique({ where: { id } });
   if (existing) return existing;
-  return db.orderPrioritySettings.create({ data: { id: businessId, businessId } });
+  return db.orderPrioritySettings.create({ data: { id, businessId: id } });
 }
 
 /** Recalculated from the current deadline every time it's read — never stored, so it can't go stale. */
