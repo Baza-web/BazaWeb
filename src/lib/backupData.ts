@@ -7,9 +7,17 @@ import { buildExportSheet, buildExportWorkbook } from "./xlsxExport";
 // Company-wide, unredacted versions of the /api/export/* queries — this is
 // an internal disaster-recovery backup, not a user-facing export, so there's
 // no branch scoping or role-based field hiding here on purpose.
+//
+// Every query below takes `businessId` explicitly and filters by it directly,
+// rather than relying on the Prisma client's cookie-based tenant scoping
+// (src/lib/db.ts) — the backup cron that calls these has no session cookie
+// (it's triggered by `curl` + CRON_TOKEN, not a logged-in request), so that
+// scoping never kicks in there and an unscoped query would silently mix
+// every business's data into one sheet.
 
-export async function buildCustomersBackup() {
+export async function buildCustomersBackup(businessId: string) {
   const customers = await db.customer.findMany({
+    where: { businessId },
     include: { branch: true, _count: { select: { sales: true } } },
     orderBy: { createdAt: "desc" },
   });
@@ -27,8 +35,9 @@ export async function buildCustomersBackup() {
   return buildExportSheet("Customers", columns, customers, (r) => r.id);
 }
 
-export async function buildSalesBackup() {
+export async function buildSalesBackup(businessId: string) {
   const sales = await db.sale.findMany({
+    where: { businessId },
     include: { customer: true, branch: true, brand: true },
     orderBy: { createdAt: "desc" },
   });
@@ -50,8 +59,9 @@ export async function buildSalesBackup() {
   return buildExportSheet("Sales", columns, sales, (r) => r.id);
 }
 
-export async function buildInventoryBackup() {
+export async function buildInventoryBackup(businessId: string) {
   const items = await db.inventoryItem.findMany({
+    where: { businessId },
     include: { branch: true, brand: true },
     orderBy: { createdAt: "desc" },
   });
@@ -76,10 +86,11 @@ export async function buildInventoryBackup() {
   return buildExportSheet("Inventory", columns, items, (r) => r.id);
 }
 
-export async function buildPurchasingBackup() {
+export async function buildPurchasingBackup(businessId: string) {
   const [suppliers, orders] = await Promise.all([
-    db.supplier.findMany({ orderBy: { name: "asc" } }),
+    db.supplier.findMany({ where: { businessId }, orderBy: { name: "asc" } }),
     db.purchaseOrder.findMany({
+      where: { businessId },
       include: { supplier: true, branch: true, items: true },
       orderBy: { createdAt: "desc" },
     }),
@@ -110,8 +121,9 @@ export async function buildPurchasingBackup() {
   ]);
 }
 
-export async function buildAccountingBackup() {
+export async function buildAccountingBackup(businessId: string) {
   const entries = await db.ledgerEntry.findMany({
+    where: { businessId },
     include: { branch: true, sale: true, expense: true },
     orderBy: { date: "desc" },
   });
@@ -126,9 +138,9 @@ export async function buildAccountingBackup() {
   return buildExportSheet("Ledger", columns, entries, (r) => r.id);
 }
 
-export async function buildStaffBackup() {
+export async function buildStaffBackup(businessId: string) {
   const staff = await db.staff.findMany({
-    where: { deletedAt: null },
+    where: { businessId, deletedAt: null },
     include: { branch: true, brands: true },
     orderBy: [{ active: "desc" }, { name: "asc" }],
   });
@@ -150,7 +162,7 @@ export async function buildStaffBackup() {
   return buildExportSheet("Staff", columns, staff, (r) => r.id);
 }
 
-export const BACKUP_SHEETS: { name: string; build: () => Promise<Buffer> }[] = [
+export const BACKUP_SHEETS: { name: string; build: (businessId: string) => Promise<Buffer> }[] = [
   { name: "customers", build: buildCustomersBackup },
   { name: "sales", build: buildSalesBackup },
   { name: "inventory", build: buildInventoryBackup },

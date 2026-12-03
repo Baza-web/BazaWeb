@@ -71,13 +71,20 @@ export function emailFromIdToken(idToken: string): string {
   return String(payload.email ?? "unknown");
 }
 
-export async function getDriveConnection() {
-  return db.googleDriveConnection.findUnique({ where: { id: await requireCurrentBusinessId() }, include: { connectedBy: true } });
+/**
+ * `businessId` is required from an unauthenticated context (the daily backup
+ * cron, which has no session cookie to resolve one from) — pass it
+ * explicitly there. Authenticated call sites (the Settings page) can omit it
+ * and it falls back to the current session's business, same as before.
+ */
+export async function getDriveConnection(businessId?: string) {
+  const id = businessId ?? (await requireCurrentBusinessId());
+  return db.googleDriveConnection.findUnique({ where: { id }, include: { connectedBy: true } });
 }
 
-/** Returns a fresh access token for Drive API calls, or null if nothing is connected. */
-export async function getValidAccessToken(): Promise<string | null> {
-  const connection = await getDriveConnection();
+/** Returns a fresh access token for Drive API calls, or null if nothing is connected. See getDriveConnection for `businessId`. */
+export async function getValidAccessToken(businessId?: string): Promise<string | null> {
+  const connection = await getDriveConnection(businessId);
   if (!connection) return null;
   const refreshToken = decryptToken(connection.encryptedRefreshToken);
   return refreshAccessToken(refreshToken);
