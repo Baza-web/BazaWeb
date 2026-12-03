@@ -84,13 +84,15 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSessionOrRedirect();
 
-  const [unreadNotifications, unreadMessages, openAttendanceLog, navOrder, business] = await Promise.all([
-    db.notification.count({ where: { staffId: session.staffId, readAt: null } }),
-    db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
-    db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
-    getNavOrder(),
-    db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true } }),
-  ]);
+  const [unreadNotifications, unreadMessages, openAttendanceLog, navOrder, business, pushSubscriptionCount] =
+    await Promise.all([
+      db.notification.count({ where: { staffId: session.staffId, readAt: null } }),
+      db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
+      db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
+      getNavOrder(),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true } }),
+      db.pushSubscription.count({ where: { staffId: session.staffId } }),
+    ]);
 
   // Platform Admin isn't a Role (it has to work the same no matter which
   // business the superadmin is currently logged into — see platformAdmin.ts),
@@ -117,6 +119,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       currentBusinessId={session.businessId}
       businessName={session.businessName}
       businessLogoUrl={business?.logoUrl ?? null}
+      showPushNudge={pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
     >
       {children}
     </AppShell>

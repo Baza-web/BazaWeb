@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SidebarNav } from "./SidebarNav";
@@ -29,6 +29,7 @@ export function AppShell({
   currentBusinessId,
   businessName,
   businessLogoUrl,
+  showPushNudge,
   children,
 }: {
   nav: NavItem[];
@@ -45,10 +46,55 @@ export function AppShell({
   currentBusinessId: string;
   businessName: string;
   businessLogoUrl: string | null;
+  showPushNudge: boolean;
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [liveUnreadMessages, setLiveUnreadMessages] = useState(unreadMessages);
+  const [liveUnreadNotifications, setLiveUnreadNotifications] = useState(unreadNotifications);
+  const [nudgeDismissed, setNudgeDismissed] = useState(true);
   const router = useRouter();
+
+  // The counts above are computed once by the server layout and don't change
+  // again until the next full navigation. Poll a lightweight endpoint so the
+  // badges update while someone stays on one page (e.g. the Owner sitting on
+  // the Dashboard while an Accountant records an Expense elsewhere).
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch("/api/notifications/unread-count");
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        setLiveUnreadMessages(data.messages);
+        setLiveUnreadNotifications(data.notifications);
+      } catch {
+        // Offline or a transient network hiccup — keep showing the last known counts.
+      }
+    };
+    const interval = setInterval(poll, 20_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      setNudgeDismissed(localStorage.getItem("gemflow-push-nudge-dismissed") === "1");
+    } catch {
+      // Private browsing or blocked storage — just don't show the nudge.
+    }
+  }, []);
+
+  function dismissNudge() {
+    setNudgeDismissed(true);
+    try {
+      localStorage.setItem("gemflow-push-nudge-dismissed", "1");
+    } catch {
+      // Nothing to persist — it'll just show again next load, which is fine.
+    }
+  }
 
   return (
     <div className="flex min-h-screen">
@@ -135,9 +181,9 @@ export function AppShell({
             >
               <ChatCircle size={19} aria-hidden="true" />
               <span className="hidden sm:inline">Inbox</span>
-              {unreadMessages > 0 && (
+              {liveUnreadMessages > 0 && (
                 <span className="badge absolute -right-1 -top-1 h-5 min-w-[1.25rem] justify-center bg-brand-600 px-1 text-[10px] text-white sm:static sm:ml-1">
-                  {unreadMessages}
+                  {liveUnreadMessages}
                 </span>
               )}
             </Link>
@@ -148,9 +194,9 @@ export function AppShell({
             >
               <Bell size={19} aria-hidden="true" />
               <span className="hidden sm:inline">Notifications</span>
-              {unreadNotifications > 0 && (
+              {liveUnreadNotifications > 0 && (
                 <span className="badge absolute -right-1 -top-1 h-5 min-w-[1.25rem] justify-center bg-brand-600 px-1 text-[10px] text-white sm:static sm:ml-1">
-                  {unreadNotifications}
+                  {liveUnreadNotifications}
                 </span>
               )}
             </Link>
@@ -165,6 +211,28 @@ export function AppShell({
             <LogoutButton logoutAction={logoutAction} />
           </div>
         </header>
+        {showPushNudge && !nudgeDismissed && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden sm:px-6">
+            <span>
+              <Bell size={15} className="mr-1 inline" aria-hidden="true" />
+              Turn on push notifications to get alerted the moment staff record a sale, expense, or other update —
+              even when GEMFLOW isn&apos;t open.
+            </span>
+            <span className="flex items-center gap-3">
+              <Link href="/notifications" className="font-medium text-amber-900 underline hover:no-underline">
+                Enable now
+              </Link>
+              <button
+                type="button"
+                onClick={dismissNudge}
+                className="cursor-pointer text-amber-700 hover:text-amber-900"
+                aria-label="Dismiss"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </span>
+          </div>
+        )}
         <main className="min-w-0 p-4 sm:p-6 print:p-0">{children}</main>
       </div>
     </div>
