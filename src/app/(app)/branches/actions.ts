@@ -2,11 +2,12 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageStaff, canAddOrDeleteBranches } from "@/lib/rbac";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
-import { assertBranchLimitNotReached } from "@/lib/planLimits";
+import { branchLimitError } from "@/lib/planLimits";
 
 const numOrUndef = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
@@ -22,13 +23,17 @@ const schema = z.object({
 export async function createBranch(formData: FormData) {
   const session = await requireSessionOrRedirect();
   if (!canAddOrDeleteBranches(session.roles)) throw new Error("Forbidden");
-  await assertBranchLimitNotReached();
 
   const parsed = schema.parse({
     name: formData.get("name"),
     address: formData.get("address") || undefined,
     phone: formData.get("phone") || undefined,
   });
+
+  const limitError = await branchLimitError();
+  if (limitError) {
+    redirect("/branches?error=" + encodeURIComponent(limitError));
+  }
 
   await db.branch.create({ data: { ...parsed, businessId: await requireCurrentBusinessId() } });
   revalidatePath("/branches");

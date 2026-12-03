@@ -235,9 +235,18 @@ or the customer cancels first and it never charges. Canceling later (or a
 failed renewal) flips `subscriptionStatus` to `CANCELED` automatically,
 same as toggling Status by hand in `/platform-admin` — but this deployment
 doesn't yet gate access based on that status (an overdue/canceled business
-can still log in and use everything). Enforcing that lockout, and the
-per-plan branch/staff limits shown on `/pricing`, are both separate
-follow-ups not yet built.
+can still log in and use everything). Per-plan branch/staff seat limits
+(task #201) are enforced as of this build — see `src/lib/planLimits.ts`.
+Per-plan **feature** restrictions `/pricing` advertises are also enforced as
+of this build (Reports/Purchasing/Repairs require Growth or Pro; Creative Hub
+— Voice Studio included, since it's a nested route under `/creative` — QR
+Management, Travel & Experiences, Orders Handling and WhatsApp Orders require
+Pro) via a `layout.tsx` in each top-level gated route calling
+`hasPlanFeature()`, so every nested page under it is covered automatically.
+A business with `grantedFree = true` bypasses all of this, same as the seat
+limits. One gap remains, a separate follow-up not yet built: the
+subscriptionStatus lockout described above (an overdue/canceled business can
+still log in and use every feature its plan allows).
 
 ### GEMFLOW's own front end (`gemflow.baza-boutique.com`)
 

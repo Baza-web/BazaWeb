@@ -12,7 +12,8 @@ import {
   updateStorefrontSettings,
   updateWhatsAppInboundSettings,
 } from "./actions";
-import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo } from "@/components/icons";
+import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown } from "@/components/icons";
+import { PLAN_DETAILS } from "@/lib/stripe";
 import { Image as ImageIcon } from "@phosphor-icons/react/dist/ssr";
 import { GemflowMark } from "@/components/GemflowLogo";
 
@@ -27,7 +28,7 @@ export default async function SettingsPage({
   }
 
   const { error, success } = await searchParams;
-  const [connection, configured, mailConnection, mailConfigured, business] = await Promise.all([
+  const [connection, configured, mailConnection, mailConfigured, business, branchCount, staffCount] = await Promise.all([
     getDriveConnection(),
     Promise.resolve(driveConnectConfigured()),
     getMailConnection(),
@@ -41,8 +42,12 @@ export default async function SettingsPage({
         storefrontEnabled: true,
         whatsappContactNumber: true,
         whatsappPhoneNumberId: true,
+        plan: true,
+        grantedFree: true,
       },
     }),
+    db.branch.count(),
+    db.staff.count({ where: { active: true } }),
   ]);
 
   const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
@@ -62,6 +67,49 @@ export default async function SettingsPage({
         <div className="flex items-start gap-2 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">
           <CheckCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p>{success}</p>
+        </div>
+      )}
+
+      {business && (
+        <div className="card">
+          <h2 className="section-title mb-1 flex items-center gap-2">
+            <Crown size={20} className="text-brand-500" aria-hidden="true" />
+            Plan &amp; usage
+          </h2>
+          <p className="mb-4 text-sm text-stone-500">
+            {business.grantedFree
+              ? `Free lifetime access on the ${PLAN_DETAILS[business.plan].label} plan — no seat or branch limits apply.`
+              : `You're on the ${PLAN_DETAILS[business.plan].label} plan (${PLAN_DETAILS[business.plan].priceLabel}).`}
+          </p>
+          <div className="grid grid-cols-2 gap-4 sm:max-w-sm">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-stone-400">Branches</p>
+              <p className="text-lg font-medium text-ink-900">
+                {branchCount}
+                {!business.grantedFree && PLAN_DETAILS[business.plan].maxBranches !== null && (
+                  <span className="text-sm font-normal text-stone-500"> / {PLAN_DETAILS[business.plan].maxBranches}</span>
+                )}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-stone-400">Active staff</p>
+              <p className="text-lg font-medium text-ink-900">
+                {staffCount}
+                {!business.grantedFree && PLAN_DETAILS[business.plan].maxStaff !== null && (
+                  <span className="text-sm font-normal text-stone-500"> / {PLAN_DETAILS[business.plan].maxStaff}</span>
+                )}
+              </p>
+            </div>
+          </div>
+          {!business.grantedFree && (
+            <p className="mt-4 text-sm text-stone-500">
+              Need more seats or branches?{" "}
+              <a href="/pricing" target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                Compare plans
+              </a>
+              .
+            </p>
+          )}
         </div>
       )}
 
