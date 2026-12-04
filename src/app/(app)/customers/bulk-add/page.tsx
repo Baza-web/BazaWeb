@@ -1,10 +1,17 @@
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { previewBulkCreateCustomers, applyBulkCreateCustomers } from "../actions";
+import { isCompanyWide } from "@/lib/rbac";
+import { db } from "@/lib/db";
+import { previewBulkCreateCustomers, applyBulkCreateCustomers, previewShopifyCustomerImport } from "../actions";
 import { discardImportBatch } from "../../import/actions";
 import { BulkCreatePanel } from "@/components/BulkCreatePanel";
 
 export default async function CustomersBulkAddPage() {
-  await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect();
+
+  const [shopifyAccounts, branches] = await Promise.all([
+    db.brandSocialAccount.findMany({ where: { platform: "SHOPIFY" }, include: { brand: true } }),
+    isCompanyWide(session.roles) ? db.branch.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+  ]);
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -25,6 +32,11 @@ export default async function CustomersBulkAddPage() {
           entityPlural="customers"
           googleClientId={process.env.GOOGLE_CLIENT_ID}
           googlePickerApiKey={process.env.GOOGLE_PICKER_API_KEY}
+          shopify={{
+            brands: shopifyAccounts.map((a) => ({ id: a.brandId, name: a.brand.name, shopDomain: a.externalAccountId })),
+            branches: branches.length > 0 ? branches : undefined,
+            action: previewShopifyCustomerImport,
+          }}
         />
       </div>
     </div>

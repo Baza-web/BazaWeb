@@ -724,9 +724,38 @@ Most platforms here don't need Developer-app review to connect per-brand
 board ID + access token still comes from a Pinterest Developer app (see
 the table below), same friction as before — only Instagram/Facebook/
 Pinterest/Google Business Profile need a developer app at all. Telegram
-(bot token), Bluesky (app password), and WordPress (Application Password)
-are plain credentials any store owner can generate themselves from that
-platform's own settings page, no app review.
+(bot token), Bluesky (app password), WordPress (Application Password), and
+Shopify (custom-app access token, see below) are plain credentials any
+store owner can generate themselves from that platform's own settings
+page, no app review.
+
+### Shopify: one-way customer/inventory pull (no new env vars, no redeploy)
+
+A brand connects Shopify from **Creative Hub > Channels** the same way as
+Telegram/Bluesky/WordPress above (shop domain + access token, pasted once,
+encrypted at rest with the same key as `AUTH_SECRET`). Once connected, two
+existing pages pick it up automatically — no setup beyond the Channels
+connection itself:
+
+- **Customers > Bulk add customers** — "Or pull from Shopify" fetches every
+  customer in that store and proposes the new ones, same preview-before-save
+  flow as uploading a template file.
+- **Inventory > Add new items in bulk** — same thing for products
+  (`read_products`), with a best-effort category guess (falls back to
+  "Other") and cost price left blank — Shopify doesn't return per-variant
+  cost in the same call, so the Owner backfills it afterward via the
+  existing **Bulk import** (`/import`) update flow, same as a blank cost
+  cell on an uploaded `.xlsx` would be.
+
+This is deliberately **on-demand, one-way (Shopify → BazaWeb), not a live
+sync** — re-run the pull anytime for fresh data; nothing watches Shopify in
+the background, and nothing BazaWeb does ever writes back to Shopify.
+
+To get the merchant's token: in their own Shopify Admin, **Settings > Apps
+and sales channels > Develop apps > Create an app**, grant the Admin API
+scopes `read_customers` and `read_products`, install the app, and copy the
+generated **Admin API access token** — that, plus their `*.myshopify.com`
+shop domain, is what they paste into the Channels connect form.
 
 ### Optional: "Connect with Google" login for Google Business Profile
 

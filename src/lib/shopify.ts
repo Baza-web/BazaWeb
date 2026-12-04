@@ -1,0 +1,186 @@
+import "server-only";
+
+/**
+ * One-way pull from a merchant's own Shopify store (customers + products),
+ * feeding the same "preview before create" bulk-add flow used for .xlsx
+ * uploads (see previewShopifyCustomerImport/previewShopifyInventoryImport in
+ * customers/actions.ts and inventory/actions.ts). Deliberately NOT a live
+ * two-way sync — see the design discussion that led here: webhooks + stored
+ * continuous sync + conflict resolution is a much bigger, riskier feature
+ * than most shops actually need. This only ever reads from Shopify.
+ *
+ * Auth model: a merchant creates a custom app in their own Shopify Admin
+ * (Settings → Apps and sales channels → Develop apps), grants it
+ * read_customers + read_products, and pastes the generated Admin API access
+ * token into Creative Hub → Channels (platform "Shopify", already built —
+ * see BrandSocialAccount). No OAuth flow, no Partner app review, nothing to
+ * register with Shopify ourselves.
+ *
+ * API version is pinned (not "latest") so a Shopify version bump can't
+ * silently change response shape under us — bump deliberately and re-check
+ * the mapping below when it's time to move past this one.
+ */
+const API_VERSION = "2024-01";
+const PAGE_LIMIT = 250;
+
+export class ShopifyApiError extends Error {}
+
+type ShopifyCustomer = {
+  id: number;
+  first_name: string | null;
+  last_name: string | null;
+  phone: string | null;
+  email: string | null;
+  default_address?: {
+    address1?: string | null;
+    address2?: string | null;
+    city?: string | null;
+    province?: string | null;
+    country?: string | null;
+    phone?: string | null;
+  } | null;
+};
+
+type ShopifyVariant = {
+  id: number;
+  sku: string | null;
+  title: string | null;
+  price: string | null;
+  inventory_quantity: number | null;
+};
+
+type ShopifyProduct = {
+  id: number;
+  title: string;
+  product_type: string | null;
+  tags: string | null;
+  variants: ShopifyVariant[];
+};
+
+function normalizeShopDomain(shopDomain: string): string {
+  const trimmed = shopDomain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return trimmed.endsWith(".myshopify.com") ? trimmed : `${trimmed}.myshopify.com`;
+}
+
+/** Follows Shopify's Link-header pagination until it runs out, or 5000 rows (a sane cap for an on-demand pull — the merchant can re-run after trimming their catalogue, or we revisit this as a background job if someone actually hits it). */
+async function fetchAllPages<T extends Record<string, unknown>>(
+  shopDomain: string,
+  accessToken: string,
+  path: string,
+  resourceKey: string,
+): Promise<T[]> {
+  const domain = normalizeShopDomain(shopDomain);
+  let url = `https://${domain}/admin/api/${API_VERSION}/${path}${path.includes("?") ? "&" : "?"}limit=${PAGE_LIMIT}`;
+  const results: T[] = [];
+  let pages = 0;
+
+  while (url && pages < 20) {
+    pages++;
+    const res = await fetch(url, {
+      headers: { "X-Shopify-Access-Token": accessToken, Accept: "application/json" },
+    });
+
+    if (res.status === 401 || res.status === 403) {
+      throw new ShopifyApiError("That Shopify access token was rejected — reconnect it from Creative Hub → Channels.");
+    }
+    if (res.status === 404) {
+      throw new ShopifyApiError(`Couldn't reach "${domain}" — check the shop domain under Creative Hub → Channels.`);
+    }
+    if (res.status === 429) {
+      const retryAfter = Number(res.headers.get("Retry-After") ?? "2");
+      await new Promise((r) => setTimeout(r, Math.min(retryAfter, 10) * 1000));
+      continue; // retry the same url
+    }
+    if (!res.ok) {
+      throw new ShopifyApiError(`Shopify returned an error (${res.status}) while fetching ${resourceKey}.`);
+    }
+
+    const body = (await res.json()) as Record<string, T[]>;
+    results.push(...(body[resourceKey] ?? []));
+
+    const link = res.headers.get("Link") ?? res.headers.get("link");
+    const next = link?.split(",").find((part) => part.includes('rel="next"'));
+    const match = next?.match(/<([^>]+)>/);
+    url = match ? match[1] : "";
+  }
+
+  return results;
+}
+
+function formatAddress(addr: ShopifyCustomer["default_address"]): string | null {
+  if (!addr) return null;
+  const parts = [addr.address1, addr.address2, addr.city, addr.province, addr.country].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
+export type ShopifyCustomerRow = { name: string; phone: string | null; email: string | null; address: string | null };
+
+/** Fetches every customer in the store. Cost/discount history, order history etc. are deliberately left out — this feeds the Customers bulk-add preview, which only has Name/Phone/Email/Address/Birthday/Anniversary fields anyway. */
+export async function fetchShopifyCustomers(shopDomain: string, accessToken: string): Promise<ShopifyCustomerRow[]> {
+  const raw = await fetchAllPages<ShopifyCustomer>(shopDomain, accessToken, "customers.json", "customers");
+  return raw.map((c) => {
+    const name = [c.first_name, c.last_name].filter(Boolean).join(" ").trim();
+    return {
+      name: name || c.email || `Shopify customer ${c.id}`,
+      phone: c.phone || c.default_address?.phone || null,
+      email: c.email || null,
+      address: formatAddress(c.default_address),
+    };
+  });
+}
+
+const CATEGORY_KEYWORDS: [RegExp, string][] = [
+  [/ring/i, "RING"],
+  [/necklace|chain|choker/i, "NECKLACE"],
+  [/earring|stud|hoop/i, "EARRING"],
+  [/bracelet/i, "BRACELET"],
+  [/bangle/i, "BANGLE"],
+  [/pendant/i, "PENDANT"],
+  [/loose.?stone|gem(stone)?\b/i, "LOOSE_STONE"],
+];
+
+/**
+ * Shopify's product_type/tags are free text with no fixed vocabulary, so
+ * this is a best-effort keyword guess, not a real mapping — anything that
+ * doesn't match falls back to OTHER (always a valid category, so it never
+ * blocks the row) and the Owner can bulk-correct categories afterward via
+ * the existing Bulk import (update) flow once records exist.
+ */
+function guessCategory(productType: string | null, tags: string | null): string {
+  const haystack = `${productType ?? ""} ${tags ?? ""}`;
+  for (const [pattern, category] of CATEGORY_KEYWORDS) {
+    if (pattern.test(haystack)) return category;
+  }
+  return "OTHER";
+}
+
+export type ShopifyInventoryRow = { sku: string | null; name: string; category: string; sellingPrice: number; quantity: number };
+
+/**
+ * Fetches every product, flattened to one row per variant (a product with
+ * size/color variants becomes several rows, same as how this shop would
+ * track them as separate SKUs in Inventory). Cost price is deliberately
+ * left unset (0, same default the .xlsx bulk-add path already uses when
+ * cost is left blank) — Shopify's Products endpoint doesn't return cost;
+ * it lives on a separate per-variant InventoryItem call we're not making
+ * here to keep this to one request per page. The Owner can fill costPrice
+ * in afterward via Bulk import (update).
+ */
+export async function fetchShopifyInventory(shopDomain: string, accessToken: string): Promise<ShopifyInventoryRow[]> {
+  const products = await fetchAllPages<ShopifyProduct>(shopDomain, accessToken, "products.json", "products");
+  const rows: ShopifyInventoryRow[] = [];
+  for (const product of products) {
+    const category = guessCategory(product.product_type, product.tags);
+    for (const variant of product.variants ?? []) {
+      const variantTitle = variant.title && variant.title !== "Default Title" ? variant.title : null;
+      rows.push({
+        sku: variant.sku?.trim() || null,
+        name: variantTitle ? `${product.title} — ${variantTitle}` : product.title,
+        category,
+        sellingPrice: variant.price ? Number(variant.price) : 0,
+        quantity: typeof variant.inventory_quantity === "number" ? variant.inventory_quantity : 1,
+      });
+    }
+  }
+  return rows;
+}

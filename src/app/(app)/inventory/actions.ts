@@ -14,6 +14,8 @@ import { formatMoney } from "@/lib/utils";
 import { parsePlainSheet, type PlainRow } from "@/lib/xlsxImport";
 import { inventoryBulkCreateHeaders } from "@/lib/bulkCreateColumns";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { getBrandAccount } from "@/lib/brandSocialAccounts";
+import { fetchShopifyInventory, ShopifyApiError } from "@/lib/shopify";
 
 /**
  * Lets whoever can already create/edit inventory items add a new canonical name to one of
@@ -500,6 +502,83 @@ export async function previewBulkCreateInventory(formData: FormData): Promise<{ 
   };
 
   const rows = parsedRows.map((row) => parseInventoryCreateRow(row, ctx));
+  const batch = await db.importBatch.create({
+    data: {
+      entityType: "INVENTORY_CREATE",
+      createdById: session.staffId,
+      rowsJson: rows as unknown as object,
+      businessId: await requireCurrentBusinessId(),
+    },
+  });
+  return { batchId: batch.id, rows };
+}
+
+/**
+ * Same preview as previewBulkCreateInventory above, but the rows come from
+ * a brand's connected Shopify store instead of an uploaded .xlsx — reuses
+ * parseInventoryCreateRow and the INVENTORY_CREATE batch shape unchanged,
+ * so applyBulkCreateInventory below needs no changes at all. See
+ * src/lib/shopify.ts's own doc comment for what this does and doesn't pull
+ * (no cost price, a guessed category, one-way/on-demand only).
+ *
+ * targetBranchId is required for a company-wide Owner/Admin (Shopify has no
+ * concept of this shop's branches) — for a branch-scoped session it's
+ * ignored in favor of session.branchId, same as the .xlsx path.
+ */
+export async function previewShopifyInventoryImport(
+  brandId: string,
+  targetBranchId?: string,
+): Promise<{ batchId: string | null; rows: BulkCreateRow[] }> {
+  const session = await requireSessionOrRedirect();
+  if (!canManageInventory(session.roles)) throw new Error("Forbidden");
+
+  const account = await getBrandAccount(brandId, "SHOPIFY");
+  if (!account) throw new Error("Connect Shopify for this brand first, from Creative Hub → Channels.");
+
+  let shopifyRows;
+  try {
+    shopifyRows = await fetchShopifyInventory(account.externalAccountId, account.accessToken);
+  } catch (err) {
+    throw new Error(err instanceof ShopifyApiError ? err.message : "Couldn't reach Shopify — try again in a moment.");
+  }
+  if (shopifyRows.length === 0) throw new Error("That Shopify store has no products to import.");
+
+  const companyWide = isCompanyWide(session.roles);
+  const defaultBranchId = companyWide ? targetBranchId ?? null : session.branchId;
+  if (companyWide && !defaultBranchId) throw new Error("Choose a branch to assign these items to first.");
+
+  const [branches, brands, existing] = await Promise.all([
+    db.branch.findMany({ select: { id: true, name: true } }),
+    db.brand.findMany({ where: { active: true }, select: { id: true, name: true } }),
+    db.inventoryItem.findMany({ select: { sku: true } }),
+  ]);
+
+  const ctx = {
+    showCost: canViewCost(session.roles),
+    companyWide,
+    defaultBranchId,
+    branchByName: new Map(branches.map((b) => [b.name.toLowerCase(), b.id])),
+    brandByName: new Map(brands.map((b) => [b.name.toLowerCase(), b.id])),
+    existingSkus: new Set(existing.map((i) => i.sku.toLowerCase())),
+    seenSkusInFile: new Set<string>(),
+  };
+
+  const rows = shopifyRows.map((r, i) =>
+    parseInventoryCreateRow(
+      {
+        rowNumber: i + 1,
+        cells: {
+          SKU: r.sku ?? "",
+          Name: r.name,
+          Category: r.category,
+          "Selling price": r.sellingPrice,
+          Quantity: r.quantity,
+        },
+      },
+      ctx,
+    ),
+  );
+
   const batch = await db.importBatch.create({
     data: {
       entityType: "INVENTORY_CREATE",

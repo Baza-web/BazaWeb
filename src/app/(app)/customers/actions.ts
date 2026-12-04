@@ -12,6 +12,8 @@ import { redeemRewards, setRewardRate } from "@/lib/rewards";
 import { parsePlainSheet, type PlainRow } from "@/lib/xlsxImport";
 import { customerBulkCreateHeaders } from "@/lib/bulkCreateColumns";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { getBrandAccount } from "@/lib/brandSocialAccounts";
+import { fetchShopifyCustomers, ShopifyApiError } from "@/lib/shopify";
 import type { CustomerStage, Prisma } from "@prisma/client";
 
 const STAGE_LABELS: Record<CustomerStage, string> = { LEAD: "Lead", PROSPECT: "Prospect", CUSTOMER: "Customer" };
@@ -312,6 +314,59 @@ export async function previewBulkCreateCustomers(formData: FormData): Promise<{ 
   };
 
   const rows = parsedRows.map((row) => parseCustomerCreateRow(row, ctx));
+  const batch = await db.importBatch.create({
+    data: {
+      entityType: "CUSTOMER_CREATE",
+      createdById: session.staffId,
+      rowsJson: rows as unknown as object,
+      businessId: await requireCurrentBusinessId(),
+    },
+  });
+  return { batchId: batch.id, rows };
+}
+
+/**
+ * Same preview as previewBulkCreateCustomers above, but the rows come from
+ * a brand's connected Shopify store instead of an uploaded .xlsx — reuses
+ * parseCustomerCreateRow and the CUSTOMER_CREATE batch shape unchanged, so
+ * applyBulkCreateCustomers below needs no changes. brandId only picks which
+ * Shopify credential to pull from (Customer has no brandId of its own).
+ */
+export async function previewShopifyCustomerImport(
+  brandId: string,
+  targetBranchId?: string,
+): Promise<{ batchId: string | null; rows: BulkCreateCustomerRow[] }> {
+  const session = await requireSessionOrRedirect();
+
+  const account = await getBrandAccount(brandId, "SHOPIFY");
+  if (!account) throw new Error("Connect Shopify for this brand first, from Creative Hub → Channels.");
+
+  let shopifyRows;
+  try {
+    shopifyRows = await fetchShopifyCustomers(account.externalAccountId, account.accessToken);
+  } catch (err) {
+    throw new Error(err instanceof ShopifyApiError ? err.message : "Couldn't reach Shopify — try again in a moment.");
+  }
+  if (shopifyRows.length === 0) throw new Error("That Shopify store has no customers to import.");
+
+  const companyWide = isCompanyWide(session.roles);
+  const defaultBranchId = companyWide ? targetBranchId ?? null : session.branchId;
+  if (companyWide && !defaultBranchId) throw new Error("Choose a branch to assign these customers to first.");
+
+  const branches = await db.branch.findMany({ select: { id: true, name: true } });
+  const ctx = {
+    companyWide,
+    defaultBranchId,
+    branchByName: new Map(branches.map((b) => [b.name.toLowerCase(), b.id])),
+  };
+
+  const rows = shopifyRows.map((r, i) =>
+    parseCustomerCreateRow(
+      { rowNumber: i + 1, cells: { Name: r.name, Phone: r.phone ?? "", Email: r.email ?? "", Address: r.address ?? "" } },
+      ctx,
+    ),
+  );
+
   const batch = await db.importBatch.create({
     data: {
       entityType: "CUSTOMER_CREATE",
