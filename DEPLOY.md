@@ -732,7 +732,7 @@ page, no app review.
 ### Shopify: one-way customer/inventory pull (no new env vars, no redeploy)
 
 A brand connects Shopify from **Creative Hub > Channels** the same way as
-Telegram/Bluesky/WordPress above (shop domain + access token, pasted once,
+Telegram/Bluesky/WordPress above (shop domain + credential, pasted once,
 encrypted at rest with the same key as `AUTH_SECRET`). Once connected, two
 existing pages pick it up automatically — no setup beyond the Channels
 connection itself:
@@ -751,11 +751,31 @@ This is deliberately **on-demand, one-way (Shopify → BazaWeb), not a live
 sync** — re-run the pull anytime for fresh data; nothing watches Shopify in
 the background, and nothing BazaWeb does ever writes back to Shopify.
 
-To get the merchant's token: in their own Shopify Admin, **Settings > Apps
-and sales channels > Develop apps > Create an app**, grant the Admin API
-scopes `read_customers` and `read_products`, install the app, and copy the
-generated **Admin API access token** — that, plus their `*.myshopify.com`
-shop domain, is what they paste into the Channels connect form.
+**Getting the merchant's credential:** Shopify discontinued issuing a plain
+Admin API access token for newly-created custom apps — merchants now land
+in Shopify's **Dev Dashboard**, which only hands out a **Client ID** and
+**Client Secret** (good for stores in the same Shopify organization as the
+app, i.e. exactly the merchant's own store). This code exchanges those for
+a short-lived (~24h) access token fresh at the start of every pull — see
+`src/lib/shopify.ts` — rather than storing a long-lived token, which suits
+an on-demand feature well.
+
+In their own Shopify Admin: **Settings > Apps and sales channels > Develop
+apps**. If it redirects to **"Build apps in Dev Dashboard,"** that's
+expected now — follow it, then:
+1. **Create an app** → name it anything (e.g. "BazaWeb").
+2. Under API access / Admin API scopes, grant `read_customers` and
+   `read_products`.
+3. Install the app on their store.
+4. Copy the **Client ID** and **Client Secret** from the app's credentials
+   page — those two, plus the `*.myshopify.com` shop domain, go into the
+   Channels connect form (Client ID is the small "extra field" alongside
+   Shop domain; Client Secret is the main token field).
+
+If a store still shows the old "Create an app" flow with a single Admin API
+access token (some older stores/organizations may), that token alone won't
+fit this form — it expects Client ID + Client Secret specifically. Treat
+that as not yet supported rather than forcing it in.
 
 ### Optional: "Connect with Google" login for Google Business Profile
 

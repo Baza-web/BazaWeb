@@ -19,7 +19,7 @@ const PLATFORM_META: Record<
     externalIdLabel: string;
     externalIdPlaceholder: string;
     tokenLabel: string;
-    /** WordPress needs a username alongside the application password — no other platform does. */
+    /** Set when this platform's credential has two parts packed together (WordPress: username; Shopify: Client ID) — see each platform's own lib. */
     extraFieldLabel?: string;
     extraFieldPlaceholder?: string;
     icon: typeof InstagramLogo;
@@ -86,10 +86,13 @@ const PLATFORM_META: Record<
   },
   SHOPIFY: {
     label: "Shopify",
-    description: "Marking an inventory item \"Feature online\" will sync it to this store (coming soon).",
+    description:
+      "Lets Customers → Bulk add and Inventory → Add new items pull straight from this store on demand. Needs a custom app's Client ID + Client Secret from Shopify's Dev Dashboard (Settings → Apps and sales channels → Develop apps → Create an app), not a plain access token — Shopify stopped issuing those for new apps.",
     externalIdLabel: "Shop domain",
     externalIdPlaceholder: "my-store.myshopify.com",
-    tokenLabel: "Access token",
+    tokenLabel: "Client secret",
+    extraFieldLabel: "Client ID",
+    extraFieldPlaceholder: "e.g. a1b2c3d4e5f6...",
     icon: Storefront,
     iconBg: "#95bf47",
   },

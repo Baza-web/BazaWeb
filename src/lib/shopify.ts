@@ -9,12 +9,18 @@ import "server-only";
  * continuous sync + conflict resolution is a much bigger, riskier feature
  * than most shops actually need. This only ever reads from Shopify.
  *
- * Auth model: a merchant creates a custom app in their own Shopify Admin
- * (Settings → Apps and sales channels → Develop apps), grants it
- * read_customers + read_products, and pastes the generated Admin API access
- * token into Creative Hub → Channels (platform "Shopify", already built —
- * see BrandSocialAccount). No OAuth flow, no Partner app review, nothing to
- * register with Shopify ourselves.
+ * Auth model: Shopify discontinued creating new admin-created custom apps
+ * with a static Admin API token (the "Develop apps" flow) — new custom apps
+ * are created in Shopify's Dev Dashboard and only hand out a Client ID +
+ * Client Secret, good for the client-credentials grant against stores in the
+ * same Shopify organization (i.e. a merchant's own store, exactly our case).
+ * So instead of a long-lived pasted token, the merchant pastes Client ID +
+ * Client Secret (Creative Hub → Channels, platform "Shopify" — packed
+ * together via packShopifyCredential since BrandSocialAccount only has one
+ * encrypted field, same trick WordPress's username+app-password uses), and
+ * this module exchanges them for a ~24h access token at the top of every
+ * pull. That's actually a good fit for an on-demand, re-run-when-you-want
+ * feature — nothing long-lived to store or refresh on a schedule.
  *
  * API version is pinned (not "latest") so a Shopify version bump can't
  * silently change response shape under us — bump deliberately and re-check
@@ -24,6 +30,51 @@ const API_VERSION = "2024-01";
 const PAGE_LIMIT = 250;
 
 export class ShopifyApiError extends Error {}
+
+export type ShopifyCredential = { clientId: string; clientSecret: string };
+
+export function packShopifyCredential(cred: ShopifyCredential): string {
+  return JSON.stringify(cred);
+}
+
+function unpackShopifyCredential(packed: string): ShopifyCredential {
+  try {
+    const parsed = JSON.parse(packed);
+    if (!parsed.clientId || !parsed.clientSecret) throw new Error();
+    return parsed;
+  } catch {
+    throw new ShopifyApiError("That Shopify connection looks corrupted — reconnect it from Creative Hub → Channels.");
+  }
+}
+
+/** Client-credentials grant — only works when the app and the store are in the same Shopify organization, which a merchant's own custom app always is. Tokens are short-lived (~24h), so this is called fresh at the start of every pull rather than cached. */
+async function exchangeForAccessToken(shopDomain: string, packedCredential: string): Promise<string> {
+  const { clientId, clientSecret } = unpackShopifyCredential(packedCredential);
+  const domain = normalizeShopDomain(shopDomain);
+  const res = await fetch(`https://${domain}/admin/oauth/access_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }),
+  });
+
+  if (res.status === 401 || res.status === 403) {
+    throw new ShopifyApiError("Shopify rejected that Client ID/Secret — reconnect it from Creative Hub → Channels.");
+  }
+  if (res.status === 404) {
+    throw new ShopifyApiError(`Couldn't reach "${domain}" — check the shop domain under Creative Hub → Channels.`);
+  }
+  if (!res.ok) {
+    throw new ShopifyApiError(
+      res.status === 400
+        ? "Shopify rejected that app — make sure it's installed on this store, in the same Shopify organization as this store."
+        : `Shopify returned an error (${res.status}) while authenticating.`,
+    );
+  }
+
+  const body = (await res.json()) as { access_token?: string };
+  if (!body.access_token) throw new ShopifyApiError("Shopify didn't return an access token — try reconnecting.");
+  return body.access_token;
+}
 
 type ShopifyCustomer = {
   id: number;
@@ -116,7 +167,8 @@ function formatAddress(addr: ShopifyCustomer["default_address"]): string | null 
 export type ShopifyCustomerRow = { name: string; phone: string | null; email: string | null; address: string | null };
 
 /** Fetches every customer in the store. Cost/discount history, order history etc. are deliberately left out — this feeds the Customers bulk-add preview, which only has Name/Phone/Email/Address/Birthday/Anniversary fields anyway. */
-export async function fetchShopifyCustomers(shopDomain: string, accessToken: string): Promise<ShopifyCustomerRow[]> {
+export async function fetchShopifyCustomers(shopDomain: string, packedCredential: string): Promise<ShopifyCustomerRow[]> {
+  const accessToken = await exchangeForAccessToken(shopDomain, packedCredential);
   const raw = await fetchAllPages<ShopifyCustomer>(shopDomain, accessToken, "customers.json", "customers");
   return raw.map((c) => {
     const name = [c.first_name, c.last_name].filter(Boolean).join(" ").trim();
@@ -166,7 +218,8 @@ export type ShopifyInventoryRow = { sku: string | null; name: string; category: 
  * here to keep this to one request per page. The Owner can fill costPrice
  * in afterward via Bulk import (update).
  */
-export async function fetchShopifyInventory(shopDomain: string, accessToken: string): Promise<ShopifyInventoryRow[]> {
+export async function fetchShopifyInventory(shopDomain: string, packedCredential: string): Promise<ShopifyInventoryRow[]> {
+  const accessToken = await exchangeForAccessToken(shopDomain, packedCredential);
   const products = await fetchAllPages<ShopifyProduct>(shopDomain, accessToken, "products.json", "products");
   const rows: ShopifyInventoryRow[] = [];
   for (const product of products) {
