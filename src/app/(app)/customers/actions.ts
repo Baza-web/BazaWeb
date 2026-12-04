@@ -296,15 +296,28 @@ function parseCustomerCreateRow(
   };
 }
 
-/** Parses an uploaded "add new customers" sheet and validates each row, without creating anything yet. Same audience as the single Add-customer form — any logged-in staff member. */
-export async function previewBulkCreateCustomers(formData: FormData): Promise<{ batchId: string | null; rows: BulkCreateCustomerRow[] }> {
+/**
+ * Parses an uploaded "add new customers" sheet and validates each row,
+ * without creating anything yet. Same audience as the single Add-customer
+ * form — any logged-in staff member.
+ *
+ * Returns `{ error }` instead of throwing for anything the user can fix
+ * themselves — Next.js redacts a thrown Server Action error's message in
+ * production builds, so a `throw new Error("friendly message")` here would
+ * only ever show as a generic "An error occurred..." to a real user (same
+ * bug class already fixed for QR actions — see rbac Forbidden checks below,
+ * which stay as throws since that path isn't reachable through normal UI).
+ */
+export async function previewBulkCreateCustomers(
+  formData: FormData,
+): Promise<{ batchId: string | null; rows: BulkCreateCustomerRow[] } | { error: string }> {
   const session = await requireSessionOrRedirect();
 
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) throw new Error("Choose a .xlsx file first.");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a .xlsx file first." };
   const buffer = Buffer.from(await file.arrayBuffer());
   const parsedRows = await parsePlainSheet(buffer, customerBulkCreateHeaders());
-  if (parsedRows.length === 0) throw new Error("No rows found in that file.");
+  if (parsedRows.length === 0) return { error: "No rows found in that file." };
 
   const branches = await db.branch.findMany({ select: { id: true, name: true } });
   const ctx = {
@@ -335,23 +348,23 @@ export async function previewBulkCreateCustomers(formData: FormData): Promise<{ 
 export async function previewShopifyCustomerImport(
   brandId: string,
   targetBranchId?: string,
-): Promise<{ batchId: string | null; rows: BulkCreateCustomerRow[] }> {
+): Promise<{ batchId: string | null; rows: BulkCreateCustomerRow[] } | { error: string }> {
   const session = await requireSessionOrRedirect();
 
   const account = await getBrandAccount(brandId, "SHOPIFY");
-  if (!account) throw new Error("Connect Shopify for this brand first, from Creative Hub → Channels.");
+  if (!account) return { error: "Connect Shopify for this brand first, from Creative Hub → Channels." };
 
   let shopifyRows;
   try {
     shopifyRows = await fetchShopifyCustomers(account.externalAccountId, account.accessToken);
   } catch (err) {
-    throw new Error(err instanceof ShopifyApiError ? err.message : "Couldn't reach Shopify — try again in a moment.");
+    return { error: err instanceof ShopifyApiError ? err.message : "Couldn't reach Shopify — try again in a moment." };
   }
-  if (shopifyRows.length === 0) throw new Error("That Shopify store has no customers to import.");
+  if (shopifyRows.length === 0) return { error: "That Shopify store has no customers to import." };
 
   const companyWide = isCompanyWide(session.roles);
   const defaultBranchId = companyWide ? targetBranchId ?? null : session.branchId;
-  if (companyWide && !defaultBranchId) throw new Error("Choose a branch to assign these customers to first.");
+  if (companyWide && !defaultBranchId) return { error: "Choose a branch to assign these customers to first." };
 
   const branches = await db.branch.findMany({ select: { id: true, name: true } });
   const ctx = {

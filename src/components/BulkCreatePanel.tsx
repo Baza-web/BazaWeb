@@ -13,7 +13,7 @@ export type ShopifySource<R> = {
   brands: { id: string; name: string; shopDomain: string }[];
   /** Only passed for a company-wide session (Owner/Admin) — Shopify has no concept of this shop's branches, so one must be chosen to assign pulled rows to. */
   branches?: { id: string; name: string }[];
-  action: (brandId: string, targetBranchId?: string) => Promise<{ batchId: string | null; rows: R[] }>;
+  action: (brandId: string, targetBranchId?: string) => Promise<{ batchId: string | null; rows: R[] } | { error: string }>;
 };
 
 export function BulkCreatePanel<R extends Row>({
@@ -28,7 +28,7 @@ export function BulkCreatePanel<R extends Row>({
   shopify,
 }: {
   templateHref: string;
-  previewAction: (formData: FormData) => Promise<{ batchId: string | null; rows: R[] }>;
+  previewAction: (formData: FormData) => Promise<{ batchId: string | null; rows: R[] } | { error: string }>;
   applyAction: (batchId: string, rowNumbers: number[]) => Promise<{ created: number }>;
   discardAction: (batchId: string) => Promise<void>;
   entitySingular: string;
@@ -71,6 +71,10 @@ export function BulkCreatePanel<R extends Row>({
     startTransition(async () => {
       try {
         const result = await previewAction(fd);
+        if ("error" in result) {
+          setUploadError(result.error);
+          return;
+        }
         if (result.rows.length === 0) {
           setUploadError("No rows found in that file.");
           return;
@@ -110,6 +114,10 @@ export function BulkCreatePanel<R extends Row>({
     startTransition(async () => {
       try {
         const result = await shopify.action(shopifyBrandId, shopifyBranchId || undefined);
+        if ("error" in result) {
+          setUploadError(result.error);
+          return;
+        }
         if (result.rows.length === 0) {
           setUploadError("No rows came back from Shopify.");
           return;
