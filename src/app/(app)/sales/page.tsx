@@ -21,7 +21,12 @@ export default async function SalesPage() {
 
   const sales = await db.sale.findMany({
     where: branchScope(session),
-    include: { customer: true, branch: true },
+    include: {
+      customer: true,
+      branch: true,
+      staff: true,
+      orders: { select: { id: true, orderNumber: true, currentDeadline: true }, orderBy: { createdAt: "desc" }, take: 1 },
+    },
     orderBy: { createdAt: "desc" },
     take: 200,
   });
@@ -55,42 +60,59 @@ export default async function SalesPage() {
                 <span className="sr-only">Include in print</span>
               </th>
               <th>Invoice</th>
+              <th>Order No</th>
               <th>Date</th>
               <th>Customer</th>
               <th>Branch</th>
+              <th>Sold by</th>
+              <th>Deadline</th>
               <th>Total</th>
               <th>Payment</th>
             </tr>
           </thead>
           <tbody>
-            {sales.map((s) => (
-              <tr key={s.id} data-print-row>
-                <td className="print:hidden">
-                  <input
-                    type="checkbox"
-                    data-print-checkbox
-                    defaultChecked
-                    className="h-4 w-4 rounded border-stone-300"
-                    aria-label={`Include invoice ${s.invoiceNumber} in print`}
-                  />
-                </td>
-                <td>
-                  <Link href={`/sales/${s.id}`} className="text-brand-700 hover:underline print:text-ink-900 print:no-underline">
-                    {s.invoiceNumber}
-                  </Link>
-                </td>
-                <td>{formatDate(s.createdAt)}</td>
-                <td>{s.customer?.name ?? "Walk-in"}</td>
-                <td>{s.branch.name}</td>
-                <td>{formatMoney(s.total)}</td>
-                <td>
-                  <span className={`badge ${PAYMENT_COLORS[s.paymentStatus]}`}>{s.paymentStatus}</span>
-                </td>
-              </tr>
-            ))}
+            {sales.map((s) => {
+              const order = s.orders[0];
+              return (
+                <tr key={s.id} data-print-row>
+                  <td className="print:hidden">
+                    <input
+                      type="checkbox"
+                      data-print-checkbox
+                      defaultChecked
+                      className="h-4 w-4 rounded border-stone-300"
+                      aria-label={`Include invoice ${s.invoiceNumber} in print`}
+                    />
+                  </td>
+                  <td>
+                    <Link href={`/sales/${s.id}`} className="text-brand-700 hover:underline print:text-ink-900 print:no-underline">
+                      {s.invoiceNumber}
+                    </Link>
+                  </td>
+                  <td>
+                    {order ? (
+                      <Link href={`/orders/${order.id}`} className="text-brand-700 hover:underline print:text-ink-900 print:no-underline">
+                        {order.orderNumber}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>{formatDate(s.createdAt)}</td>
+                  <td>{s.customer?.name ?? "Walk-in"}</td>
+                  <td>{s.branch.name}</td>
+                  <td>{s.staff.name}</td>
+                  <td>{order ? formatDate(order.currentDeadline) : "—"}</td>
+                  <td>{formatMoney(s.total)}</td>
+                  <td>
+                    <span className={`badge ${PAYMENT_COLORS[s.paymentStatus]}`}>{s.paymentStatus}</span>
+                  </td>
+                </tr>
+              );
+            })}
             {sales.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-6 text-center text-stone-400">
+                <td colSpan={10} className="py-6 text-center text-stone-400">
                   No sales recorded yet.
                 </td>
               </tr>

@@ -9,10 +9,23 @@ import { requireCurrentBusinessId } from "./tenantContext";
 
 export type EditableEntityType = "STAFF" | "INVENTORY" | "CUSTOMER" | "SALE" | "BRAND" | "EXPENSE" | "BROKER";
 
-/** Admin edits/reviews these entity types directly, same as Owner; every other type stays Owner-only. */
-export const ADMIN_DIRECT_ENTITY_TYPES = new Set<EditableEntityType>(["CUSTOMER", "STAFF", "BRAND", "EXPENSE", "SALE"]);
+/**
+ * Admin edits/reviews every entity type directly, same as Owner — Admin has full visibility
+ * into whatever any staff member updates, not just a narrow subset. Kept as its own named set
+ * (rather than just "always true") so a future entity type can still be made Owner-only
+ * deliberately, and to mirror ADMIN_DIRECT_ENTITY_TYPES in deletion.ts.
+ */
+export const ADMIN_DIRECT_ENTITY_TYPES = new Set<EditableEntityType>([
+  "CUSTOMER",
+  "STAFF",
+  "BRAND",
+  "EXPENSE",
+  "SALE",
+  "INVENTORY",
+  "BROKER",
+]);
 
-/** Requests for an ADMIN_DIRECT_ENTITY_TYPES type also notify Admins, since Admin can review those too (every other entity type stays Owner-only). */
+/** Requests for an ADMIN_DIRECT_ENTITY_TYPES type also notify Admins, since Admin can review those too. */
 async function notifyReviewers(entityType: EditableEntityType, title: string, body: string, link: string) {
   const roles = ADMIN_DIRECT_ENTITY_TYPES.has(entityType) ? (["OWNER", "ADMIN"] as const) : (["OWNER"] as const);
   const reviewers = await db.staff.findMany({ where: { role: { in: [...roles] }, active: true } });
@@ -181,8 +194,8 @@ export async function reviewEditRequest(session: SessionPayload, requestId: stri
   if (request.requestedById === session.staffId) {
     throw new Error("You can't approve or reject your own request — ask another Owner to review it.");
   }
-  // Admin may review ADMIN_DIRECT_ENTITY_TYPES requests; every other entity type stays
-  // Owner-only, checked here (not just in the page that lists these) so this can't be
+  // Admin may review any entity type's edit requests (ADMIN_DIRECT_ENTITY_TYPES now covers
+  // all of them), checked here (not just in the page that lists these) so this can't be
   // reached by guessing a URL.
   const canReview =
     session.roles.includes("OWNER") ||

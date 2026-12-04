@@ -235,9 +235,18 @@ or the customer cancels first and it never charges. Canceling later (or a
 failed renewal) flips `subscriptionStatus` to `CANCELED` automatically,
 same as toggling Status by hand in `/platform-admin` — but this deployment
 doesn't yet gate access based on that status (an overdue/canceled business
-can still log in and use everything). Enforcing that lockout, and the
-per-plan branch/staff limits shown on `/pricing`, are both separate
-follow-ups not yet built.
+can still log in and use everything). Per-plan branch/staff seat limits
+(task #201) are enforced as of this build — see `src/lib/planLimits.ts`.
+Per-plan **feature** restrictions `/pricing` advertises are also enforced as
+of this build (Reports/Purchasing/Repairs require Growth or Pro; Creative Hub
+— Voice Studio included, since it's a nested route under `/creative` — QR
+Management, Travel & Experiences, Orders Handling and WhatsApp Orders require
+Pro) via a `layout.tsx` in each top-level gated route calling
+`hasPlanFeature()`, so every nested page under it is covered automatically.
+A business with `grantedFree = true` bypasses all of this, same as the seat
+limits. One gap remains, a separate follow-up not yet built: the
+subscriptionStatus lockout described above (an overdue/canceled business can
+still log in and use every feature its plan allows).
 
 ### GEMFLOW's own front end (`gemflow.baza-boutique.com`)
 
@@ -715,9 +724,58 @@ Most platforms here don't need Developer-app review to connect per-brand
 board ID + access token still comes from a Pinterest Developer app (see
 the table below), same friction as before — only Instagram/Facebook/
 Pinterest/Google Business Profile need a developer app at all. Telegram
-(bot token), Bluesky (app password), and WordPress (Application Password)
-are plain credentials any store owner can generate themselves from that
-platform's own settings page, no app review.
+(bot token), Bluesky (app password), WordPress (Application Password), and
+Shopify (custom-app access token, see below) are plain credentials any
+store owner can generate themselves from that platform's own settings
+page, no app review.
+
+### Shopify: one-way customer/inventory pull (no new env vars, no redeploy)
+
+A brand connects Shopify from **Creative Hub > Channels** the same way as
+Telegram/Bluesky/WordPress above (shop domain + credential, pasted once,
+encrypted at rest with the same key as `AUTH_SECRET`). Once connected, two
+existing pages pick it up automatically — no setup beyond the Channels
+connection itself:
+
+- **Customers > Bulk add customers** — "Or pull from Shopify" fetches every
+  customer in that store and proposes the new ones, same preview-before-save
+  flow as uploading a template file.
+- **Inventory > Add new items in bulk** — same thing for products
+  (`read_products`), with a best-effort category guess (falls back to
+  "Other") and cost price left blank — Shopify doesn't return per-variant
+  cost in the same call, so the Owner backfills it afterward via the
+  existing **Bulk import** (`/import`) update flow, same as a blank cost
+  cell on an uploaded `.xlsx` would be.
+
+This is deliberately **on-demand, one-way (Shopify → BazaWeb), not a live
+sync** — re-run the pull anytime for fresh data; nothing watches Shopify in
+the background, and nothing BazaWeb does ever writes back to Shopify.
+
+**Getting the merchant's credential:** Shopify discontinued issuing a plain
+Admin API access token for newly-created custom apps — merchants now land
+in Shopify's **Dev Dashboard**, which only hands out a **Client ID** and
+**Client Secret** (good for stores in the same Shopify organization as the
+app, i.e. exactly the merchant's own store). This code exchanges those for
+a short-lived (~24h) access token fresh at the start of every pull — see
+`src/lib/shopify.ts` — rather than storing a long-lived token, which suits
+an on-demand feature well.
+
+In their own Shopify Admin: **Settings > Apps and sales channels > Develop
+apps**. If it redirects to **"Build apps in Dev Dashboard,"** that's
+expected now — follow it, then:
+1. **Create an app** → name it anything (e.g. "BazaWeb").
+2. Under API access / Admin API scopes, grant `read_customers` and
+   `read_products`.
+3. Install the app on their store.
+4. Copy the **Client ID** and **Client Secret** from the app's credentials
+   page — those two, plus the `*.myshopify.com` shop domain, go into the
+   Channels connect form (Client ID is the small "extra field" alongside
+   Shop domain; Client Secret is the main token field).
+
+If a store still shows the old "Create an app" flow with a single Admin API
+access token (some older stores/organizations may), that token alone won't
+fit this form — it expects Client ID + Client Secret specifically. Treat
+that as not yet supported rather than forcing it in.
 
 ### Optional: "Connect with Google" login for Google Business Profile
 

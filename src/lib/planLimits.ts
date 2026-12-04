@@ -1,4 +1,5 @@
 import "server-only";
+import type { Plan } from "@prisma/client";
 import { db } from "./db";
 import { requireCurrentBusinessId } from "./tenantContext";
 import { PLAN_DETAILS } from "./stripe";
@@ -27,16 +28,16 @@ async function currentPlanLimits() {
   return { ...PLAN_DETAILS[business.plan], grantedFree: business.grantedFree };
 }
 
-export async function assertBranchLimitNotReached() {
+/** Returns the error message instead of throwing — see staffLimitError's own note on why a thrown Error here would lose its message in production. */
+export async function branchLimitError(): Promise<string | null> {
   const { grantedFree, maxBranches, label } = await currentPlanLimits();
-  if (grantedFree || maxBranches === null) return;
+  if (grantedFree || maxBranches === null) return null;
 
   const count = await db.branch.count();
   if (count >= maxBranches) {
-    throw new Error(
-      `Your ${label} plan allows up to ${maxBranches} branch${maxBranches === 1 ? "" : "es"} — upgrade to add more.`,
-    );
+    return `Your ${label} plan allows up to ${maxBranches} branch${maxBranches === 1 ? "" : "es"} — upgrade to add more.`;
   }
+  return null;
 }
 
 /** Returns the error message instead of throwing, for call sites (like createStaff) that redirect with a ?error= param rather than letting an Error surface as a generic error boundary. */
@@ -49,4 +50,49 @@ export async function staffLimitError(): Promise<string | null> {
     return `Your ${label} plan allows up to ${maxStaff} active staff member${maxStaff === 1 ? "" : "s"} — upgrade to add more.`;
   }
   return null;
+}
+
+/**
+ * Per-plan FEATURE gating (as opposed to the seat/branch COUNT limits
+ * above) — matches exactly what /pricing's FEATURE_ROWS advertises, so a
+ * Starter subscriber can't reach Basic/Pro-only modules and a Basic
+ * subscriber can't reach Pro-only ones. Checked in a layout.tsx for every
+ * gated top-level route (reports/purchasing/repairs/creative/qr/travel/
+ * orders/whatsapp-orders) so it covers every nested page underneath
+ * automatically, not just the top-level nav entry — nav visibility was
+ * never access control (see this repo's own CLAUDE.md on that exact bug
+ * class). grantedFree bypasses this the same as the seat/branch limits.
+ */
+export type PlanFeature = "reports" | "purchasing" | "repairs" | "creative" | "qr" | "travel" | "orders" | "whatsapp";
+
+const FEATURE_MIN_PLAN: Record<PlanFeature, Plan[]> = {
+  reports: ["BASIC", "PRO"],
+  purchasing: ["BASIC", "PRO"],
+  repairs: ["BASIC", "PRO"],
+  creative: ["PRO"],
+  qr: ["PRO"],
+  travel: ["PRO"],
+  orders: ["PRO"],
+  whatsapp: ["PRO"],
+};
+
+export const FEATURE_MIN_PLAN_LABEL: Record<PlanFeature, string> = {
+  reports: "Growth",
+  purchasing: "Growth",
+  repairs: "Growth",
+  creative: "Pro",
+  qr: "Pro",
+  travel: "Pro",
+  orders: "Pro",
+  whatsapp: "Pro",
+};
+
+export async function hasPlanFeature(feature: PlanFeature): Promise<boolean> {
+  const businessId = await requireCurrentBusinessId();
+  const business = await db.business.findUniqueOrThrow({
+    where: { id: businessId },
+    select: { plan: true, grantedFree: true },
+  });
+  if (business.grantedFree) return true;
+  return FEATURE_MIN_PLAN[feature].includes(business.plan);
 }

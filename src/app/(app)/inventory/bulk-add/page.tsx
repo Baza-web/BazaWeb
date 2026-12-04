@@ -1,6 +1,7 @@
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageInventory } from "@/lib/rbac";
-import { previewBulkCreateInventory, applyBulkCreateInventory } from "../actions";
+import { canManageInventory, isCompanyWide } from "@/lib/rbac";
+import { db } from "@/lib/db";
+import { previewBulkCreateInventory, applyBulkCreateInventory, previewShopifyInventoryImport } from "../actions";
 import { discardImportBatch } from "../../import/actions";
 import { BulkCreatePanel } from "@/components/BulkCreatePanel";
 
@@ -9,6 +10,11 @@ export default async function InventoryBulkAddPage() {
   if (!canManageInventory(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
+
+  const [shopifyAccounts, branches] = await Promise.all([
+    db.brandSocialAccount.findMany({ where: { platform: "SHOPIFY" }, include: { brand: true } }),
+    isCompanyWide(session.roles) ? db.branch.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+  ]);
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -33,6 +39,11 @@ export default async function InventoryBulkAddPage() {
           entityPlural="items"
           googleClientId={process.env.GOOGLE_CLIENT_ID}
           googlePickerApiKey={process.env.GOOGLE_PICKER_API_KEY}
+          shopify={{
+            brands: shopifyAccounts.map((a) => ({ id: a.brandId, name: a.brand.name, shopDomain: a.externalAccountId })),
+            branches: branches.length > 0 ? branches : undefined,
+            action: previewShopifyInventoryImport,
+          }}
         />
       </div>
     </div>

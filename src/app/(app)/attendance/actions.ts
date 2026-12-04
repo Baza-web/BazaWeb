@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canEditAttendance } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
+import { logActivity } from "@/lib/activityLog";
 import { formatDateTime, distanceMeters } from "@/lib/utils";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
@@ -73,6 +74,13 @@ export async function clockIn(coords: Coords): Promise<{ error?: string }> {
   });
 
   await notifySupervisors(session, `${session.name} clocked in at ${formatDateTime(log.clockInAt)}.`);
+  await logActivity(session, {
+    action: "Clocked in",
+    entityType: "ATTENDANCE",
+    entityId: log.id,
+    entityLabel: session.name,
+    summary: `${session.name} clocked in at ${formatDateTime(log.clockInAt)}`,
+  });
   revalidatePath("/attendance");
   return {};
 }
@@ -97,6 +105,13 @@ export async function clockOut(coords: Coords): Promise<{ error?: string }> {
   });
 
   await notifySupervisors(session, `${session.name} clocked out at ${formatDateTime(now)}.`);
+  await logActivity(session, {
+    action: "Clocked out",
+    entityType: "ATTENDANCE",
+    entityId: open.id,
+    entityLabel: session.name,
+    summary: `${session.name} clocked out at ${formatDateTime(now)}`,
+  });
   revalidatePath("/attendance");
   return {};
 }
@@ -132,6 +147,13 @@ export async function updateAttendanceLog(logId: string, formData: FormData) {
     `${session.name} corrected your clock in/out record from ${formatDateTime(log.clockInAt)}.`,
     "/attendance",
   );
+  await logActivity(session, {
+    action: "Corrected attendance record",
+    entityType: "ATTENDANCE",
+    entityId: logId,
+    entityLabel: log.staff.name,
+    summary: `Corrected ${log.staff.name}'s clock in/out record from ${formatDateTime(log.clockInAt)}`,
+  });
   revalidatePath("/attendance");
 }
 
@@ -140,6 +162,14 @@ export async function deleteAttendanceLog(logId: string) {
   const session = await requireSessionOrRedirect();
   if (!canEditAttendance(session.roles)) throw new Error("Forbidden");
 
+  const log = await db.attendanceLog.findUniqueOrThrow({ where: { id: logId }, include: { staff: true } });
   await db.attendanceLog.delete({ where: { id: logId } });
+  await logActivity(session, {
+    action: "Deleted attendance record",
+    entityType: "ATTENDANCE",
+    entityId: logId,
+    entityLabel: log.staff.name,
+    summary: `Deleted ${log.staff.name}'s clock in/out record from ${formatDateTime(log.clockInAt)}`,
+  });
   revalidatePath("/attendance");
 }

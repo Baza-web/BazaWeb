@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
 import { canAssignTasks, isCompanyWide } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
+import { logActivity } from "@/lib/activityLog";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 const createSchema = z.object({
@@ -164,6 +165,14 @@ export async function updateTaskStatus(taskId: string, formData: FormData) {
     );
   }
 
+  await logActivity(session, {
+    action: "Changed task status",
+    entityType: "TASK",
+    entityId: taskId,
+    entityLabel: task.title,
+    summary: `Changed "${task.title}" from ${task.status} to ${status}`,
+  });
+
   revalidatePath(`/tasks/${taskId}`);
   revalidatePath("/tasks");
 }
@@ -194,6 +203,14 @@ export async function addTaskComment(taskId: string, formData: FormData) {
       notifyStaff(staffId, "TASK_COMMENT", "New comment on a task", `${session.name} commented on "${task.title}"`, `/tasks/${taskId}`),
     ),
   );
+
+  await logActivity(session, {
+    action: "Commented on task",
+    entityType: "TASK",
+    entityId: taskId,
+    entityLabel: task.title,
+    summary: `Commented on "${task.title}": ${parsed.body.slice(0, 120)}`,
+  });
 
   revalidatePath(`/tasks/${taskId}`);
 }

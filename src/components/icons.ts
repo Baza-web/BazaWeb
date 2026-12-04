@@ -88,6 +88,7 @@ import {
   PlugsConnected,
   TelegramLogo,
   Butterfly,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -122,6 +123,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   qr: QrCode,
   whatsapp: WhatsappLogo,
   platformAdmin: ShieldCheck,
+  activity: ClockCounterClockwise,
 };
 
 export {
@@ -214,4 +216,5 @@ export {
   PlugsConnected,
   TelegramLogo,
   Butterfly,
+  ClockCounterClockwise,
 };

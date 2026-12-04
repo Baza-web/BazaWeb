@@ -21,7 +21,9 @@ export default async function EditRequestsPage() {
   if (!canReviewCustomerRequests(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
-  // Admin reviews ADMIN_DIRECT_ENTITY_TYPES requests only — every other entity type stays Owner-only.
+  // Admin reviews ADMIN_DIRECT_ENTITY_TYPES requests — which is every entity type, so Admin
+  // and Owner both have full visibility here; kept as a filter (not removed) so a future
+  // entity type can still be made Owner-only deliberately.
   const adminFilteredTypes = !session.roles.includes("OWNER");
 
   const requests = await db.editRequest.findMany({

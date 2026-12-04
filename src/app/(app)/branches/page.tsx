@@ -8,7 +8,8 @@ import { createBranch, setMainBranch } from "./actions";
 import { PrintButton } from "@/components/PrintButton";
 import { formatDate } from "@/lib/utils";
 
-export default async function BranchesPage() {
+export default async function BranchesPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   const session = await requireSessionOrRedirect();
   if (!canManageStaff(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
@@ -117,6 +118,7 @@ export default async function BranchesPage() {
       {canAddOrDelete && (
         <div className="card max-w-md print:hidden">
           <h2 className="mb-3 font-medium">Add a branch</h2>
+          {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <form action={createBranch} className="space-y-3">
             <div>
               <label className="label">Name</label>

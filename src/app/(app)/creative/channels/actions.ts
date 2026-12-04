@@ -8,6 +8,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { upsertBrandAccount, removeBrandAccount } from "@/lib/brandSocialAccounts";
 import { packWordPressCredential } from "@/lib/wordpress";
+import { packShopifyCredential } from "@/lib/shopify";
 
 const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "WORDPRESS", "SHOPIFY"]);
 
@@ -38,7 +39,7 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
   const externalAccountId = String(formData.get("externalAccountId") ?? "").trim();
   const extraField = String(formData.get("extraField") ?? "").trim();
 
-  if (!accessToken || !externalAccountId || (platform === "WORDPRESS" && !extraField)) {
+  if (!accessToken || !externalAccountId || ((platform === "WORDPRESS" || platform === "SHOPIFY") && !extraField)) {
     redirect(
       "/creative/channels?brand=" +
         encodeURIComponent(brandId) +
@@ -47,11 +48,16 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
     );
   }
 
-  // WordPress needs a username alongside the application password — the
-  // generic BrandSocialAccount model only has one opaque token string, so
-  // they're packed together (see wordpress.ts's own doc comment).
+  // WordPress needs a username alongside the application password, and
+  // Shopify's Dev Dashboard hands out a Client ID + Client Secret instead of
+  // a single token — the generic BrandSocialAccount model only has one
+  // opaque token string, so each pair is packed together (see wordpress.ts
+  // and shopify.ts's own doc comments).
   if (platform === "WORDPRESS") {
     accessToken = packWordPressCredential({ username: extraField, applicationPassword: accessToken });
+  }
+  if (platform === "SHOPIFY") {
+    accessToken = packShopifyCredential({ clientId: extraField, clientSecret: accessToken });
   }
 
   await upsertBrandAccount({ brandId, platform, accessToken, externalAccountId, connectedByEmail: session.email });

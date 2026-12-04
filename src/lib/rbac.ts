@@ -167,11 +167,18 @@ export function canDeleteOrRequestCustomer(roles: Role | Role[]) {
 }
 
 /**
- * Admin also reviews Customer edit/deletion requests (Owner still reviews everything).
- * Scoped narrowly to Customers — every other entity type stays Owner-only, enforced in
- * reviewEditRequest/reviewDeletionRequest themselves, not just by hiding this in the UI.
+ * Gates the edit-requests/deletion-requests pages. Named for its original, narrower
+ * scope (Admin reviewing only Customer requests); ADMIN_DIRECT_ENTITY_TYPES in
+ * editRequests.ts/deletion.ts now covers every entity type, so in practice Admin
+ * reviews everything Owner does — enforced in reviewEditRequest/reviewDeletionRequest
+ * themselves, not just by hiding this in the UI.
  */
 export function canReviewCustomerRequests(roles: Role | Role[]) {
+  return hasAny(roles, ["OWNER", "ADMIN"]);
+}
+
+/** Owner/Admin full-visibility activity feed — "whatever any staff member updates", for routine actions that bypass the approval queue entirely (order/task updates, attendance, leave). */
+export function canViewActivityLog(roles: Role | Role[]) {
   return hasAny(roles, ["OWNER", "ADMIN"]);
 }
 

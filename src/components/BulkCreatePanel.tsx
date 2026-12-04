@@ -8,6 +8,14 @@ type Row = { rowNumber: number; label: string; errors: string[] };
 
 const MAX_ROWS_SHOWN = 200;
 
+export type ShopifySource<R> = {
+  /** Brands under this business with a Shopify store already connected (Creative Hub → Channels). Empty = show a hint instead of the picker. */
+  brands: { id: string; name: string; shopDomain: string }[];
+  /** Only passed for a company-wide session (Owner/Admin) — Shopify has no concept of this shop's branches, so one must be chosen to assign pulled rows to. */
+  branches?: { id: string; name: string }[];
+  action: (brandId: string, targetBranchId?: string) => Promise<{ batchId: string | null; rows: R[] }>;
+};
+
 export function BulkCreatePanel<R extends Row>({
   templateHref,
   previewAction,
@@ -17,6 +25,7 @@ export function BulkCreatePanel<R extends Row>({
   entityPlural,
   googleClientId,
   googlePickerApiKey,
+  shopify,
 }: {
   templateHref: string;
   previewAction: (formData: FormData) => Promise<{ batchId: string | null; rows: R[] }>;
@@ -26,6 +35,7 @@ export function BulkCreatePanel<R extends Row>({
   entityPlural: string;
   googleClientId?: string;
   googlePickerApiKey?: string;
+  shopify?: ShopifySource<R>;
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -36,6 +46,8 @@ export function BulkCreatePanel<R extends Row>({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [applyResult, setApplyResult] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  const [shopifyBrandId, setShopifyBrandId] = useState(shopify?.brands[0]?.id ?? "");
+  const [shopifyBranchId, setShopifyBranchId] = useState(shopify?.branches?.[0]?.id ?? "");
 
   function reset() {
     setBatchId(null);
@@ -85,6 +97,30 @@ export function BulkCreatePanel<R extends Row>({
   function handleDiscard() {
     if (batchId) startTransition(() => discardAction(batchId));
     reset();
+  }
+
+  function handlePullFromShopify() {
+    if (!shopify || !shopifyBrandId) return;
+    setUploadError(null);
+    setApplyResult(null);
+    if (shopify.branches && shopify.branches.length > 0 && !shopifyBranchId) {
+      setUploadError("Choose a branch to assign these to first.");
+      return;
+    }
+    startTransition(async () => {
+      try {
+        const result = await shopify.action(shopifyBrandId, shopifyBranchId || undefined);
+        if (result.rows.length === 0) {
+          setUploadError("No rows came back from Shopify.");
+          return;
+        }
+        setBatchId(result.batchId);
+        setRows(result.rows);
+        setSelected(new Set(result.rows.filter((r) => r.errors.length === 0).map((r) => r.rowNumber)));
+      } catch (err) {
+        setUploadError(err instanceof Error ? err.message : "Couldn't pull from Shopify.");
+      }
+    });
   }
 
   function toggleRow(rowNumber: number) {
@@ -178,6 +214,54 @@ export function BulkCreatePanel<R extends Row>({
       <button type="button" onClick={handlePreview} disabled={isPending} className="btn-primary">
         {isPending ? "Reading…" : "Preview"}
       </button>
+
+      {shopify && (
+        <div className="space-y-3 border-t border-stone-200 pt-3">
+          <label className="label">Or pull from Shopify</label>
+          {shopify.brands.length === 0 ? (
+            <p className="text-xs text-stone-400">
+              No brand has a Shopify store connected yet — connect one from{" "}
+              <a href="/creative/channels" className="text-brand-700 hover:underline">
+                Creative Hub → Channels
+              </a>
+              , then come back here.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {shopify.brands.length > 1 && (
+                <select className="input" value={shopifyBrandId} onChange={(e) => setShopifyBrandId(e.target.value)}>
+                  {shopify.brands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.shopDomain})
+                    </option>
+                  ))}
+                </select>
+              )}
+              {shopify.brands.length === 1 && (
+                <p className="text-xs text-stone-500">Store: {shopify.brands[0].shopDomain}</p>
+              )}
+              {shopify.branches && shopify.branches.length > 0 && (
+                <select className="input" value={shopifyBranchId} onChange={(e) => setShopifyBranchId(e.target.value)}>
+                  <option value="">Assign to branch…</option>
+                  {shopify.branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button type="button" onClick={handlePullFromShopify} disabled={isPending} className="btn-secondary">
+                {isPending ? "Pulling…" : "Pull from Shopify"}
+              </button>
+              <p className="text-xs text-stone-400">
+                Fetches every {entityPlural === "items" ? "product" : entitySingular} currently in that store and
+                proposes the new ones — existing matches are skipped, same as uploading a file. Doesn&apos;t keep
+                syncing afterward; run it again whenever you want the latest from Shopify.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

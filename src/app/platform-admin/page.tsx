@@ -7,41 +7,6 @@ import { PLAN_DETAILS } from "@/lib/stripe";
 import { ShieldCheck, ArrowLeft } from "@/components/icons";
 import { updateBusinessSubscription, createTenant, deleteBusiness } from "./actions";
 
-/**
- * Builds the exact copy-paste VPS commands for every business currently
- * flagged subdomainEnabled (see that field's doc comment in schema.prisma).
- * Always includes the whole host list, not just the newest business — the
- * certbot --expand flag replaces the certificate's domain list rather than
- * appending to it (see DEPLOY.md's "Giving each new tenant its own
- * subdomain" section), so re-running this after toggling one more business
- * on is always the complete, correct command to run next.
- */
-function subdomainSetupCommands(businesses: { slug: string; subdomainEnabled: boolean }[]) {
-  const appHost = (() => {
-    try {
-      return new URL(process.env.NEXT_PUBLIC_APP_URL ?? "").hostname;
-    } catch {
-      return null;
-    }
-  })();
-  const homeHost = process.env.GEMFLOW_HOME_HOST || null;
-  const suffixConfigured = Boolean(process.env.TENANT_SUBDOMAIN_SUFFIX);
-  const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
-
-  const tenantHosts = businesses.filter((b) => b.subdomainEnabled).map((b) => `${b.slug}${suffix}`);
-  const hosts = Array.from(new Set([appHost, homeHost, ...tenantHosts].filter((h): h is string => Boolean(h))));
-
-  const certbotCommand = [
-    "docker compose run --rm --entrypoint certbot certbot certonly --webroot \\",
-    "  -w /var/www/certbot \\",
-    ...hosts.map((h) => `  -d ${h} \\`),
-    "  --expand",
-  ].join("\n");
-  const nginxLine = `server_name ${hosts.join(" ")};`;
-
-  return { appHost, suffix, suffixConfigured, tenantHosts, certbotCommand, nginxLine };
-}
-
 export default async function PlatformAdminPage({
   searchParams,
 }: {
@@ -62,7 +27,7 @@ export default async function PlatformAdminPage({
   // business on the deployment, not just the one this session is logged
   // into, which is the entire point of this page.
   const businesses = await db.business.findMany({ orderBy: { createdAt: "asc" } });
-  const subdomainSetup = subdomainSetupCommands(businesses);
+  const subdomainSuffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -137,40 +102,6 @@ export default async function PlatformAdminPage({
           </form>
         </div>
 
-        {subdomainSetup.tenantHosts.length > 0 && (
-          <div className="card space-y-3">
-            <h2 className="section-title">Subdomain setup</h2>
-            <p className="text-sm text-stone-500">
-              Run these on your VPS to make the subdomain-enabled businesses below reachable at their
-              own address. This is always the complete, up-to-date command — re-run it (not just the
-              newest host) every time you toggle another business on, since <span className="font-mono">--expand</span>{" "}
-              replaces the certificate&apos;s whole domain list.
-            </p>
-            {!subdomainSetup.suffixConfigured && (
-              <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <span className="font-mono">TENANT_SUBDOMAIN_SUFFIX</span> isn&apos;t set on this deployment yet —
-                showing the documented default ({subdomainSetup.suffix}). Set it once in your VPS{" "}
-                <span className="font-mono">.env</span> and redeploy, or these subdomains will resolve over
-                HTTPS but the login page won&apos;t recognize them. See DEPLOY.md &quot;Making the subdomain
-                actually sign a tenant in&quot;.
-              </p>
-            )}
-            <div>
-              <label className="label">1. Issue/expand the certificate</label>
-              <pre className="overflow-x-auto rounded-lg bg-ink-950 p-3 text-xs text-ink-100">{subdomainSetup.certbotCommand}</pre>
-            </div>
-            <div>
-              <label className="label">2. Update nginx, then reload</label>
-              <pre className="overflow-x-auto rounded-lg bg-ink-950 p-3 text-xs text-ink-100">{subdomainSetup.nginxLine}</pre>
-              <p className="mt-1 text-xs text-stone-400">
-                Paste into both the port 80 and port 443 <span className="font-mono">server_name</span>{" "}
-                lines in your deployed nginx config, then{" "}
-                <span className="font-mono">docker compose exec nginx nginx -s reload</span>.
-              </p>
-            </div>
-          </div>
-        )}
-
         <div className="space-y-4">
           {businesses.map((b) => (
             <div key={b.id} className="card space-y-4">
@@ -229,7 +160,7 @@ export default async function PlatformAdminPage({
                       className="h-4 w-4 rounded border-stone-300"
                     />
                     Subdomain ({b.slug}
-                    {subdomainSetup.suffix})
+                    {subdomainSuffix})
                   </label>
                   <button type="submit" className="btn-primary text-sm">
                     Save
