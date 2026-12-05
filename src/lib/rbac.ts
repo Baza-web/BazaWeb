@@ -80,6 +80,11 @@ export function canViewAttendance(roles: Role | Role[]) {
   return hasAny(roles, TASK_ASSIGNER_ROLES);
 }
 
+/** Owner/Admin build the roster company-wide; Manager builds it for their own branch. Everyone else only ever sees their own assigned shifts (enforced in the page/actions, not here). */
+export function canManageRoster(roles: Role | Role[]) {
+  return hasAny(roles, TASK_ASSIGNER_ROLES);
+}
+
 const REPAIR_MANAGER_ROLES: Role[] = ["OWNER", "ADMIN", "MANAGER", "SALES"];
 
 /** Owner/Admin/Manager/Sales can intake and manage repair & custom orders; Craftsman can update status on ones assigned to them. */

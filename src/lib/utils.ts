@@ -42,6 +42,12 @@ export function mapsLink(lat: number, lng: number) {
   return `https://www.google.com/maps?q=${lat},${lng}`;
 }
 
+/** Sat/Sun check using UTC day-of-week, matching how date-only fields (roster shift date, leave start/end) are stored at UTC midnight. */
+export function isWeekendDate(date: Date) {
+  const day = date.getUTCDay();
+  return day === 0 || day === 6;
+}
+
 /** Round to the nearest cent to avoid floating-point comparison drift (e.g. 0.1 + 0.2). */
 export function round2(n: number) {
   return Math.round(n * 100) / 100;

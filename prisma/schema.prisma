@@ -112,6 +112,7 @@ enum NotificationType {
   LEAVE_REQUESTED
   LEAVE_DECIDED
   ATTENDANCE
+  ROSTER_SHIFT_ASSIGNED
   CALL_INVITE
   CUSTOMER_OCCASION
   CUSTOMER_FOLLOWUP
@@ -310,6 +311,7 @@ model Business {
   leaveEntitlements         LeaveEntitlement[]
   onboardingTasks           OnboardingTask[]
   attendanceLogs            AttendanceLog[]
+  rosterShifts              RosterShift[]
   repairOrders              RepairOrder[]
   suppliers                 Supplier[]
   purchaseOrders            PurchaseOrder[]
@@ -392,6 +394,7 @@ model Branch {
   ledgerEntries      LedgerEntry[]
   tasks              Task[]
   attendanceLogs     AttendanceLog[]
+  rosterShifts       RosterShift[]
   repairOrders       RepairOrder[]
   purchaseOrders     PurchaseOrder[]
   staffGroups        StaffGroup[]
@@ -571,6 +574,8 @@ model Staff {
   leaveRequests               LeaveRequest[]          @relation("LeaveRequester")
   leaveReviews                LeaveRequest[]          @relation("LeaveReviewer")
   attendanceLogs              AttendanceLog[]
+  rosterShiftsAssigned        RosterShift[]           @relation("RosterShiftStaff")
+  rosterShiftsCreated         RosterShift[]           @relation("RosterShiftCreatedBy")
   repairOrdersAssigned        RepairOrder[]           @relation("RepairAssignedTo")
   repairOrdersAssignedSales   RepairOrder[]           @relation("RepairAssignedSales")
   repairOrdersCreated         RepairOrder[]           @relation("RepairCreatedBy")
@@ -1249,6 +1254,40 @@ model AttendanceLog {
   @@index([staffId])
   @@index([branchId, clockInAt])
   @@index([businessId])
+}
+
+// The planned work schedule — deliberately separate from AttendanceLog
+// (the actual clock-in/out record). A roster is what a shift is SUPPOSED to
+// be; attendance is what actually happened. Keeping them apart means a
+// manager can build next week's roster without touching today's attendance
+// history, and a "scheduled vs. actually worked" comparison stays possible
+// later without conflating the two. startTime/endTime are plain "HH:mm"
+// strings (not DateTime) since a shift is a time-of-day repeated across
+// many dates/staff, not a single timestamp — simpler to build/display on a
+// weekly grid and avoids day-boundary arithmetic for ordinary shifts.
+model RosterShift {
+  id          String   @id @default(cuid())
+  businessId  String
+  staffId     String
+  branchId    String
+  date        DateTime
+  startTime   String
+  endTime     String
+  /// Derived from `date` at creation time (Sat/Sun) — stored rather than computed so the weekend-coverage summary can filter/index on it directly.
+  isWeekend   Boolean  @default(false)
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  staff      Staff    @relation("RosterShiftStaff", fields: [staffId], references: [id])
+  branch     Branch   @relation(fields: [branchId], references: [id])
+  business   Business @relation(fields: [businessId], references: [id])
+  createdBy  Staff    @relation("RosterShiftCreatedBy", fields: [createdById], references: [id])
+
+  @@index([staffId, date])
+  @@index([businessId, date])
+  @@index([branchId, date])
 }
 
 model RepairOrder {

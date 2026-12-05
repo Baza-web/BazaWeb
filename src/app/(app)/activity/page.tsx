@@ -14,6 +14,7 @@ const ENTITY_TYPE_LABELS: Record<string, string> = {
   TASK: "Task",
   ATTENDANCE: "Attendance",
   LEAVE: "Leave",
+  ROSTER: "Roster",
 };
 
 const ENTITY_TYPE_STYLES: Record<string, string> = {
@@ -21,6 +22,7 @@ const ENTITY_TYPE_STYLES: Record<string, string> = {
   TASK: "bg-sky-100 text-sky-700",
   ATTENDANCE: "bg-emerald-100 text-emerald-700",
   LEAVE: "bg-violet-100 text-violet-700",
+  ROSTER: "bg-blue-100 text-blue-700",
 };
 
 export default async function ActivityLogPage({
