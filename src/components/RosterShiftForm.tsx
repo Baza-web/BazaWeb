@@ -4,7 +4,14 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createShift } from "@/app/(app)/roster/actions";
 
-export function RosterShiftForm({ staffOptions }: { staffOptions: { id: string; name: string }[] }) {
+export function RosterShiftForm({
+  staffOptions,
+  fixedStaff,
+}: {
+  staffOptions?: { id: string; name: string }[];
+  /** When set, this form rosters only this one staff member (e.g. embedded on their own HR profile) — the picker is replaced with a locked, hidden field instead of a dropdown. */
+  fixedStaff?: { id: string; name: string };
+}) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
@@ -25,19 +32,23 @@ export function RosterShiftForm({ staffOptions }: { staffOptions: { id: string; 
 
   return (
     <form ref={formRef} action={handleSubmit} className="space-y-4">
-      <div>
-        <label className="label">Staff member</label>
-        <select className="input" name="staffId" required defaultValue="">
-          <option value="" disabled>
-            Choose who&apos;s working
-          </option>
-          {staffOptions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
+      {fixedStaff ? (
+        <input type="hidden" name="staffId" value={fixedStaff.id} />
+      ) : (
+        <div>
+          <label className="label">Staff member</label>
+          <select className="input" name="staffId" required defaultValue="">
+            <option value="" disabled>
+              Choose who&apos;s working
             </option>
-          ))}
-        </select>
-      </div>
+            {(staffOptions ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div>
         <label className="label">Date</label>
         <input className="input" name="date" type="date" required />

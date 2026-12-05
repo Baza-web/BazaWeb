@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageStaff, canManageStaffScoped, canViewSalary, isCompanyWide, ROLE_LABELS, ADMIN_GRANTABLE_ROLES } from "@/lib/rbac";
+import { canManageStaff, canManageStaffScoped, canManageRoster, canViewSalary, isCompanyWide, ROLE_LABELS, ADMIN_GRANTABLE_ROLES } from "@/lib/rbac";
 import { formatDate, formatDateTime, formatMoney, round2 } from "@/lib/utils";
 import { StaffProfileForm } from "@/components/StaffProfileForm";
 import { StaffPayForm } from "@/components/StaffPayForm";
@@ -13,7 +14,9 @@ import { StaffDocumentsForm } from "@/components/StaffDocumentsForm";
 import { setLeaveEntitlement } from "../../leave/actions";
 import { toggleOnboardingTask, setStaffBrands, addPerformanceReview, addDisciplinaryRecord } from "../actions";
 import { PrintButton } from "@/components/PrintButton";
-import { Star, WarningCircle } from "@/components/icons";
+import { RosterShiftForm } from "@/components/RosterShiftForm";
+import { RosterRowActions } from "@/components/RosterRowActions";
+import { Star, WarningCircle, CalendarBlank } from "@/components/icons";
 
 const EMPLOYMENT_LABELS: Record<string, string> = {
   FULL_TIME: "Full-time",
@@ -67,22 +70,37 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
   if (!staff) notFound();
 
   const showSalary = canViewSalary(session.roles);
+  const canRoster = canManageRoster(session.roles);
   const currentYear = new Date().getFullYear();
   const yearStart = new Date(currentYear, 0, 1);
   const yearEnd = new Date(currentYear, 11, 31, 23, 59, 59, 999);
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
-  const [entitlements, approvedLeaveThisYear, onboardingTasks, allBrands, pendingEdit, performanceReviews, disciplinaryRecords] =
-    await Promise.all([
-      db.leaveEntitlement.findMany({ where: { staffId: staff.id, year: currentYear } }),
-      db.leaveRequest.findMany({
-        where: { staffId: staff.id, status: "APPROVED", startDate: { gte: yearStart, lte: yearEnd } },
-      }),
-      db.onboardingTask.findMany({ where: { staffId: staff.id }, orderBy: { createdAt: "asc" } }),
-      db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-      db.editRequest.findFirst({ where: { entityType: "STAFF", entityId: staff.id, status: "PENDING" } }),
-      db.performanceReview.findMany({ where: { staffId: staff.id }, include: { reviewer: true }, orderBy: { createdAt: "desc" } }),
-      db.disciplinaryRecord.findMany({ where: { staffId: staff.id }, include: { issuedBy: true }, orderBy: { occurredAt: "desc" } }),
-    ]);
+  const [
+    entitlements,
+    approvedLeaveThisYear,
+    onboardingTasks,
+    allBrands,
+    pendingEdit,
+    performanceReviews,
+    disciplinaryRecords,
+    monthShifts,
+  ] = await Promise.all([
+    db.leaveEntitlement.findMany({ where: { staffId: staff.id, year: currentYear } }),
+    db.leaveRequest.findMany({
+      where: { staffId: staff.id, status: "APPROVED", startDate: { gte: yearStart, lte: yearEnd } },
+    }),
+    db.onboardingTask.findMany({ where: { staffId: staff.id }, orderBy: { createdAt: "asc" } }),
+    db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    db.editRequest.findFirst({ where: { entityType: "STAFF", entityId: staff.id, status: "PENDING" } }),
+    db.performanceReview.findMany({ where: { staffId: staff.id }, include: { reviewer: true }, orderBy: { createdAt: "desc" } }),
+    db.disciplinaryRecord.findMany({ where: { staffId: staff.id }, include: { issuedBy: true }, orderBy: { occurredAt: "desc" } }),
+    canRoster
+      ? db.rosterShift.findMany({ where: { staffId: staff.id, date: { gte: monthStart, lt: monthEnd } }, orderBy: { date: "asc" } })
+      : Promise.resolve([]),
+  ]);
   const staffBrandIds = new Set(staff.brands.map((b) => b.id));
 
   const usedByType = new Map<string, number>();
@@ -293,6 +311,60 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
         )}
         <StaffDocumentsForm staffId={staff.id} />
       </div>
+
+      {canRoster && (
+        <div id="staff-roster-card" className="card print:hidden">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-medium">
+              <CalendarBlank size={18} className="text-brand-500" aria-hidden="true" />
+              Roster — this month
+            </h2>
+            <Link href="/roster" className="text-xs font-medium text-brand-700 hover:underline">
+              Full team roster →
+            </Link>
+          </div>
+          {monthShifts.length > 0 ? (
+            <div className="mb-4 overflow-x-auto">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Note</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {monthShifts.map((shift) => (
+                    <tr key={shift.id}>
+                      <td>
+                        {formatDate(shift.date)}
+                        {shift.isWeekend && <span className="badge ml-2 bg-amber-100 text-amber-700">Weekend</span>}
+                      </td>
+                      <td>
+                        {shift.startTime}–{shift.endTime}
+                      </td>
+                      <td className="text-stone-500">{shift.note ?? "—"}</td>
+                      <td>
+                        <RosterRowActions
+                          shiftId={shift.id}
+                          date={shift.date}
+                          startTime={shift.startTime}
+                          endTime={shift.endTime}
+                          note={shift.note}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="mb-4 text-sm text-stone-400">No shifts scheduled for {staff.name} this month yet.</p>
+          )}
+          <RosterShiftForm fixedStaff={{ id: staff.id, name: staff.name }} />
+        </div>
+      )}
 
       <div id="leave-balances-table" className="card overflow-x-auto">
         <h2 className="mb-3 font-medium">Leave balances — {currentYear}</h2>

@@ -29,6 +29,7 @@ import {
   Wallet,
   Wrench,
   CalendarCheck,
+  CalendarBlank,
   ClockCountdown,
   Truck,
   Handshake,
@@ -223,20 +224,24 @@ async function ProjectsTasksWidget({ session }: { session: SessionPayload }) {
 async function SalesStaffDashboard({ session }: { session: SessionPayload }) {
   const today = startOfDay();
   const monthStart = startOfMonth();
+  const monthEnd = startOfMonth(new Date(today.getFullYear(), today.getMonth() + 1, 1));
   const thirtyDaysAgo = startOfDay(new Date(today.getTime() - 29 * 86_400_000));
   const mine = { staffId: session.staffId };
 
   const lastMonthStart = startOfMonth(new Date(today.getFullYear(), today.getMonth() - 1, 1));
 
-  const [todaySales, monthSales, lastMonthSales, recentSales, trendSales, myOpenTasks, branchTargets] = await Promise.all([
-    db.sale.aggregate({ where: { ...mine, createdAt: { gte: today } }, _sum: { total: true }, _count: true }),
-    db.sale.aggregate({ where: { ...mine, createdAt: { gte: monthStart } }, _sum: { total: true }, _count: true }),
-    db.sale.aggregate({ where: { ...mine, createdAt: { gte: lastMonthStart, lt: monthStart } }, _sum: { total: true } }),
-    db.sale.findMany({ where: mine, include: { customer: true }, orderBy: { createdAt: "desc" }, take: 8 }),
-    db.sale.findMany({ where: { ...mine, createdAt: { gte: thirtyDaysAgo } }, select: { createdAt: true, total: true } }),
-    db.task.count({ where: { assignedToId: session.staffId, status: { not: "DONE" } } }),
-    db.salesTarget.findMany({ where: { periodEnd: { gte: today }, branchId: session.branchId ?? "__none__" } }),
-  ]);
+  const [todaySales, monthSales, lastMonthSales, recentSales, trendSales, myOpenTasks, branchTargets, myShiftsThisMonth, myNextShift] =
+    await Promise.all([
+      db.sale.aggregate({ where: { ...mine, createdAt: { gte: today } }, _sum: { total: true }, _count: true }),
+      db.sale.aggregate({ where: { ...mine, createdAt: { gte: monthStart } }, _sum: { total: true }, _count: true }),
+      db.sale.aggregate({ where: { ...mine, createdAt: { gte: lastMonthStart, lt: monthStart } }, _sum: { total: true } }),
+      db.sale.findMany({ where: mine, include: { customer: true }, orderBy: { createdAt: "desc" }, take: 8 }),
+      db.sale.findMany({ where: { ...mine, createdAt: { gte: thirtyDaysAgo } }, select: { createdAt: true, total: true } }),
+      db.task.count({ where: { assignedToId: session.staffId, status: { not: "DONE" } } }),
+      db.salesTarget.findMany({ where: { periodEnd: { gte: today }, branchId: session.branchId ?? "__none__" } }),
+      db.rosterShift.count({ where: { staffId: session.staffId, date: { gte: monthStart, lt: monthEnd } } }),
+      db.rosterShift.findFirst({ where: { staffId: session.staffId, date: { gte: today } }, orderBy: { date: "asc" } }),
+    ]);
 
   const avgSaleThisMonth = monthSales._count > 0 ? round2((monthSales._sum.total ?? 0) / monthSales._count) : 0;
 
@@ -320,6 +325,20 @@ async function SalesStaffDashboard({ session }: { session: SessionPayload }) {
             <p className="text-xl font-semibold text-ink-900">{myOpenTasks}</p>
           </div>
         </Link>
+        <Link href="/roster" className="stat-tile flex items-center gap-4 transition-shadow hover:shadow-card-hover">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
+            <CalendarBlank size={22} className="text-blue-600" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs text-stone-500">Roster this month</p>
+            <p className="text-xl font-semibold text-ink-900">{myShiftsThisMonth}</p>
+            <p className="truncate text-xs text-stone-400">
+              {myNextShift
+                ? `Next: ${formatDate(myNextShift.date)}, ${myNextShift.startTime}–${myNextShift.endTime}`
+                : "No shifts scheduled"}
+            </p>
+          </div>
+        </Link>
       </div>
 
       <ProjectsTasksWidget session={session} />
@@ -376,6 +395,7 @@ export default async function DashboardPage() {
   const scope = branchScope(session);
   const today = startOfDay();
   const monthStart = startOfMonth();
+  const monthEnd = startOfMonth(new Date(today.getFullYear(), today.getMonth() + 1, 1));
   const lastMonthStart = startOfMonth(new Date(today.getFullYear(), today.getMonth() - 1, 1));
   const thirtyDaysAgo = startOfDay(new Date(today.getTime() - 29 * 86_400_000));
 
@@ -403,6 +423,8 @@ export default async function DashboardPage() {
     openPOs,
     activeTargets,
     brokerMemoItems,
+    myShiftsThisMonth,
+    myNextShift,
   ] = await Promise.all([
     db.sale.aggregate({ where: { ...scope, createdAt: { gte: today } }, _sum: { total: true }, _count: true }),
     db.sale.aggregate({ where: { ...scope, createdAt: { gte: monthStart } }, _sum: { total: true }, _count: true }),
@@ -483,6 +505,8 @@ export default async function DashboardPage() {
           select: { quantity: true, returnedQuantity: true, valueEach: true },
         })
       : Promise.resolve(null),
+    db.rosterShift.count({ where: { staffId: session.staffId, date: { gte: monthStart, lt: monthEnd } } }),
+    db.rosterShift.findFirst({ where: { staffId: session.staffId, date: { gte: today } }, orderBy: { date: "asc" } }),
   ]);
 
   const lowStockItems = lowStockCandidates.filter((i) => i.quantity <= i.lowStockAt).length;
@@ -819,6 +843,20 @@ export default async function DashboardPage() {
           <div className="min-w-0">
             <p className="text-xs text-stone-500">Your open tasks</p>
             <p className="text-xl font-semibold text-ink-900">{myOpenTasks}</p>
+          </div>
+        </Link>
+        <Link href="/roster" className="card-interactive flex items-center gap-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
+            <CalendarBlank size={22} className="text-blue-600" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs text-stone-500">Roster this month</p>
+            <p className="text-xl font-semibold text-ink-900">{myShiftsThisMonth}</p>
+            <p className="truncate text-xs text-stone-400">
+              {myNextShift
+                ? `Next: ${formatDate(myNextShift.date)}, ${myNextShift.startTime}–${myNextShift.endTime}`
+                : "No shifts scheduled"}
+            </p>
           </div>
         </Link>
         {pendingRepairs !== null && (
