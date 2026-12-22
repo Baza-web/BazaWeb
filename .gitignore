@@ -9,6 +9,11 @@ dist
 __pycache__/
 *.pyc
 
+# Playwright run output (traces, HTML report) — generated, not checked in.
+/test-results/
+/playwright-report/
+/blob-report/
+
 baza-backups/
 backups/
 

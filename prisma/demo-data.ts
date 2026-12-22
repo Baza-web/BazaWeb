@@ -64,6 +64,18 @@ async function main() {
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
   const businessId = owner.businessId;
 
+  // Demo data exists so every role can be clicked through and every plan-gated
+  // module (Reports/Purchasing/Repairs/Creative/QR/Travel/Orders/WhatsApp —
+  // see src/lib/planLimits.ts) can actually be reached, including by the RBAC
+  // matrix test suite (tests/rbac-matrix.spec.ts) — a real plan limit would
+  // otherwise mask the role check underneath it for every role, not just the
+  // ones that should be blocked. grantedFree keeps this a no-cost grant, same
+  // as the Owner free-grant flow in production.
+  await db.business.update({
+    where: { id: businessId },
+    data: { plan: "PRO", grantedFree: true },
+  });
+
   console.log(`Adding demo data to "${branch.name}"...`);
 
   // --- Staff ------------------------------------------------------------

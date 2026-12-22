@@ -1,0 +1,74 @@
+name: RBAC matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rbac-matrix:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bazaweb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bazaweb
+      AUTH_SECRET: ci-only-secret-not-for-production-1234567890
+      CURRENCY: LKR
+      SEED_OWNER_EMAIL: owner.demo@example.com
+      SEED_OWNER_PASSWORD: Demo@12345-Owner
+      SEED_OWNER_NAME: Business Owner
+      SEED_BRANCH_NAME: Main Branch
+      CRON_TOKEN: ci-cron-token
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Seed Owner account
+        run: npm run prisma:seed
+
+      - name: Seed demo roles + sample data
+        run: npm run seed:demo
+
+      - name: Build
+        run: npm run build
+
+      - name: Run RBAC matrix suite
+        run: npx playwright test tests/rbac-matrix.spec.ts
+        env:
+          CI: true
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
