@@ -1387,7 +1387,13 @@ starter sizes (30 × 15 mm gem sticker, 22 × 12 mm small gem sticker, 60 ×
 12 mm two-panel jewellery tag); they are ordinary editable templates, so
 replace their measurements with the ones on your label roll's box. In the
 print window set the paper size to the label's size, margins to *None*
-and scale to *100%* — any other scale changes the printed size. The
+and scale to *100%* — any other scale changes the printed size. For a
+thermal label printer also pick its **Printer resolution** in the designer
+(203 dpi for most; it is on the printer's spec sheet): each square of the
+QR then prints as a whole number of printer dots, which is what keeps a
+small code readable. On a 203 dpi printer that means a QR for the
+`verify.` address prints at either 7.3 mm (too small — the designer says
+so) or 10.9 mm, so give small stickers a QR size of 11 mm or more. The
 designer warns in words when a QR's squares fall under about 0.3 mm (or
 the code under 9 mm) and says the smallest size that will scan.
 

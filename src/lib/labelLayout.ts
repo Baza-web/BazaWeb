@@ -240,6 +240,29 @@ export function labelGeometry(spec: LabelSpec): LabelGeometry {
   };
 }
 
+/** Print-head resolutions a label printer is likely to have. */
+export const PRINTER_DPI_OPTIONS = [203, 300, 600] as const;
+export type PrinterDpi = (typeof PRINTER_DPI_OPTIONS)[number];
+
+/**
+ * A printer can only lay down whole dots. A QR whose squares are, say, 2.76
+ * dots wide comes out with some squares 2 dots and some 3, which is what
+ * makes a small code hard to scan on a 203 dpi thermal printer. Given the
+ * printer's resolution this shrinks the QR — never enlarges it — to the
+ * nearest size where every square is a whole number of dots, and puts its
+ * corner on the dot grid (measured from the label's top-left). The text box
+ * is untouched, so this never moves anything else on the label.
+ */
+export function snapQrToPrinterDots(box: Box, modules: number, dpi: PrinterDpi | null): Box {
+  if (!dpi || modules <= 0 || box.w <= 0) return box;
+  const dotMm = 25.4 / dpi;
+  const dotsPerModule = Math.floor((box.w + 1e-6) / (modules * dotMm));
+  if (dotsPerModule < 1) return box;
+  const size = dotsPerModule * modules * dotMm;
+  const onGrid = (mm: number) => Math.round(mm / dotMm) * dotMm;
+  return { x: onGrid(box.x + (box.w - size) / 2), y: onGrid(box.y + (box.h - size) / 2), w: size, h: size };
+}
+
 /**
  * The font size every line of this label is set in: the requested size,
  * reduced just enough that `lineCount` lines fit the text box's height.

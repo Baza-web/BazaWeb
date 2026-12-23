@@ -6,6 +6,8 @@ import {
   MM_PER_PT,
   fittedFontPt,
   labelGeometry,
+  snapQrToPrinterDots,
+  type PrinterDpi,
   labelLines,
   type LabelItem,
   type LabelSpec,
@@ -72,14 +74,18 @@ export function LabelView({
   businessName,
   guides = false,
   outline = false,
+  printerDpi = null,
 }: {
   spec: LabelSpec;
   item: LabelItem;
   businessName: string;
   guides?: boolean;
   outline?: boolean;
+  /** Set for a known label printer: draws each QR square as whole printer dots. */
+  printerDpi?: PrinterDpi | null;
 }) {
   const geo = labelGeometry(spec);
+  const qrBox = snapQrToPrinterDots(geo.qr, item.qr.modules, printerDpi);
   const lines = labelLines(spec, item, businessName);
   const fontPt = fittedFontPt(spec, geo.text.h, lines.length);
   const hasTextRoom = geo.text.w > 0 && geo.text.h > 0;
@@ -118,10 +124,10 @@ export function LabelView({
           aria-label={`QR code for ${item.sku}`}
           style={{
             position: "absolute",
-            left: `${geo.qr.x}mm`,
-            top: `${geo.qr.y}mm`,
-            width: `${geo.qr.w}mm`,
-            height: `${geo.qr.h}mm`,
+            left: `${qrBox.x}mm`,
+            top: `${qrBox.y}mm`,
+            width: `${qrBox.w}mm`,
+            height: `${qrBox.h}mm`,
             display: "block",
           }}
         >

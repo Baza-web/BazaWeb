@@ -16,6 +16,9 @@ import {
   STARTER_TEMPLATES,
   fittedFontPt,
   labelGeometry,
+  snapQrToPrinterDots,
+  PRINTER_DPI_OPTIONS,
+  type PrinterDpi,
   labelLines,
   paginateSheet,
   round1,
@@ -216,6 +219,7 @@ export function LabelDesigner({
   const [newName, setNewName] = useState("");
   const [items, setItems] = useState(initialItems);
   const [mode, setMode] = useState<Mode>("roll");
+  const [printerDpi, setPrinterDpi] = useState<PrinterDpi | null>(null);
   const [sheet, setSheet] = useState<SheetSpec>(DEFAULT_SHEET);
   const [copies, setCopies] = useState(1);
   const [outline, setOutline] = useState(false);
@@ -235,8 +239,10 @@ export function LabelDesigner({
   useEffect(() => {
     setMounted(true);
     try {
-      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as { mode?: Mode; sheet?: SheetSpec } | null;
+      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as { mode?: Mode; sheet?: SheetSpec; printerDpi?: number } | null;
       if (saved?.mode === "roll" || saved?.mode === "sheet") setMode(saved.mode);
+      const savedDpi = PRINTER_DPI_OPTIONS.find((d) => d === saved?.printerDpi);
+      if (savedDpi) setPrinterDpi(savedDpi);
       if (saved?.sheet && typeof saved.sheet.columns === "number") setSheet({ ...DEFAULT_SHEET, ...saved.sheet, startAt: 1 });
     } catch {
       // Unreadable/blocked storage just means defaults.
@@ -245,11 +251,11 @@ export function LabelDesigner({
   useEffect(() => {
     if (!mounted) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode, sheet }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode, sheet, printerDpi }));
     } catch {
       // Ignore — remembering is a convenience only.
     }
-  }, [mounted, mode, sheet]);
+  }, [mounted, mode, sheet, printerDpi]);
 
   // While this page is open, printing prints ONLY the [data-print-job]
   // element below — see the "Label print jobs" rules in globals.css.
@@ -299,8 +305,13 @@ export function LabelDesigner({
   // --- What the label will actually do, said in words ---
   const geo = labelGeometry(effectiveSpec);
   const worstModules = Math.max(...previewItems.map((i) => i.qr.modules));
-  const scan = scannability(geo.qr.w, worstModules);
+  // Whole-dot squares only make sense for a label printer; an office printer
+  // doing an A4 sheet is fine enough (600 dpi and up) not to need it.
+  const dpi = mode === "roll" ? printerDpi : null;
+  const printedQrMm = snapQrToPrinterDots(geo.qr, worstModules, dpi).w;
+  const scan = scannability(printedQrMm, worstModules);
   const qrShrunk = geo.qr.w < effectiveSpec.qrSizeMm - 0.01;
+  const qrSnapped = printedQrMm < geo.qr.w - 0.01;
   const maxLines = Math.max(...previewItems.map((i) => labelLines(effectiveSpec, i, businessName).length));
   const fontPt = fittedFontPt(effectiveSpec, geo.text.h, maxLines);
   const noTextRoom = maxLines > 0 && (geo.text.w < 3 || geo.text.h <= 0);
@@ -406,7 +417,7 @@ export function LabelDesigner({
                   {previewItems.slice(0, PREVIEW_LABELS).map((item) => (
                     <div key={item.sku} className="shadow-card ring-1 ring-stone-300">
                       <Scaled widthMm={effectiveSpec.widthMm} heightMm={effectiveSpec.heightMm} zoom={zoomValue}>
-                        <LabelView spec={effectiveSpec} item={item} businessName={businessName} guides />
+                        <LabelView spec={effectiveSpec} item={item} businessName={businessName} printerDpi={dpi} guides />
                       </Scaled>
                     </div>
                   ))}
@@ -455,7 +466,7 @@ export function LabelDesigner({
         <div className="mt-4 space-y-2" role="status" aria-live="polite" data-testid="label-warnings">
           {!scan.ok && geo.qr.w > 0 && (
             <Notice tone="warning">
-              This QR may not scan. It prints {round1(geo.qr.w)} mm wide, so each of its {worstModules} squares is only{" "}
+              This QR may not scan. It prints {round1(printedQrMm)} mm wide, so each of its {worstModules} squares is only{" "}
               {round2(scan.moduleMm)} mm (phones need about {MIN_MODULE_MM} mm, and at least {MIN_QR_MM} mm overall). Make the QR at
               least <span className="font-semibold">{scan.minQrMm} mm</span>. You can still print.
             </Notice>
@@ -716,6 +727,35 @@ export function LabelDesigner({
             </label>
           </fieldset>
 
+          {mode === "roll" && (
+            <div className="border-t border-stone-100 pt-3">
+              <label htmlFor="label-printer-dpi" className="label">
+                Printer resolution
+              </label>
+              <select
+                id="label-printer-dpi"
+                className="input"
+                value={printerDpi ?? ""}
+                onChange={(e) => setPrinterDpi(PRINTER_DPI_OPTIONS.find((d) => String(d) === e.target.value) ?? null)}
+              >
+                <option value="">Not sure — don&apos;t adjust</option>
+                <option value="203">203 dpi (8 dots/mm) — most thermal label printers</option>
+                <option value="300">300 dpi (12 dots/mm)</option>
+                <option value="600">600 dpi (24 dots/mm)</option>
+              </select>
+              <p className="mt-1 text-xs text-stone-500" data-testid="dpi-note">
+                It is on the printer&apos;s box or spec sheet. When set, every square of the QR prints as a whole number of printer dots, which
+                is what makes a small code scan reliably.
+                {qrSnapped && (
+                  <>
+                    {" "}
+                    For this printer the QR prints at <strong>{round2(printedQrMm)} mm</strong> instead of {round1(geo.qr.w)} mm.
+                  </>
+                )}
+              </p>
+            </div>
+          )}
+
           {mode === "sheet" && (
             <div className="space-y-3 border-t border-stone-100 pt-3">
               <div className="grid grid-cols-2 gap-3">
@@ -751,7 +791,7 @@ export function LabelDesigner({
             {mode === "roll"
               ? jobLabels.map((item, index) => (
                   <div key={index} className="label-print-page" style={{ width: `${effectiveSpec.widthMm}mm`, height: `${effectiveSpec.heightMm}mm` }}>
-                    <LabelView spec={effectiveSpec} item={item} businessName={businessName} />
+                    <LabelView spec={effectiveSpec} item={item} businessName={businessName} printerDpi={dpi} />
                   </div>
                 ))
               : sheetPages.map((cells, index) => (
