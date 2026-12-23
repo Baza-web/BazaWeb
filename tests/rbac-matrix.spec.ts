@@ -25,6 +25,9 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/edit-requests", allowed: ["OWNER", "ADMIN"] },
   { path: "/groups", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/import", allowed: ["OWNER"] },
+  // Label templates + the "show price on QR page" switch — business-wide settings
+  // (canManageLabelTemplates). Printing itself is /inventory/labels, in OPEN_ROUTES below.
+  { path: "/inventory/labels/templates", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/purchasing", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/qr", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/repairs", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },
@@ -54,6 +57,9 @@ const OPEN_ROUTES = [
   "/attendance",
   "/customers",
   "/inventory",
+  // Any role that can see an inventory item can print its QR label (prices are
+  // withheld per role inside the page, not by blocking it).
+  "/inventory/labels",
   "/leave",
   "/orders",
   "/roster",
