@@ -1326,6 +1326,32 @@ legal gray area under YouTube's own Terms of Service even for internal
 use; it's provided for that narrow case, not as a general "clone any
 voice from the internet" tool.
 
+## GemLab certification (optional — gemstone testing lab integration, Phase 0)
+
+GemLab ("GEM LABS") is a separate, independently-owned product — its own
+repo, database, auth, and deployment — for gemstone/jewellery testing
+laboratories. On **Settings**, an Owner can paste a Partner API key
+issued by Gem Research Lab Ceylon (GRL, Baza Group's own lab) to connect
+this business to GRL's Partner API. This Phase 0 step only proves the
+key round-trips (a "Test connection" button that resolves GRL's own
+laboratory id) — it does **not** yet submit gemstones for certification
+or display certificates on Inventory items; that's a later update.
+
+The key is encrypted at rest (reusing the same `AUTH_SECRET`-derived
+encryption as Drive/Gmail tokens — see `src/lib/tokenCrypto.ts`), so no
+extra secret to provision for that part. What you do need to add is
+where GemLab's API actually lives:
+
+```
+GEMLAB_API_BASE_URL=https://api.gemlab.baza-boutique.com
+```
+
+Add it to your `.env`, then redeploy: `docker compose up -d --build app`.
+Leave it unset and the Settings panel explains GemLab isn't set up yet —
+nothing else on Settings is affected. A GRL staff member issues the key
+from GemLab's own tenant console (Partner API credentials, shown once at
+creation) and shares it with the business's Owner to paste in here.
+
 ## Demo data (optional, for testing navigation)
 
 To click through the whole app with realistic sample data instead of

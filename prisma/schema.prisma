@@ -372,6 +372,7 @@ model Business {
   assetDepreciationEntries  AssetDepreciationEntry[]
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
+  gemLabIntegrations        GemLabIntegration[]
 }
 
 model Branch {
@@ -646,6 +647,7 @@ model Staff {
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   activityLogs                StaffActivityLog[]
+  gemLabIntegrationsConnected GemLabIntegration[]
   business                    Business                @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, email])
@@ -1863,6 +1865,33 @@ model GoogleDriveConnection {
   connectedByStaffId    String
   connectedAt           DateTime @default(now())
   updatedAt             DateTime @updatedAt
+
+  connectedBy Staff    @relation(fields: [connectedByStaffId], references: [id])
+  business    Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+}
+
+// GemLab integration (Phase 0 — auth plumbing only, see docs/gemlab-integration.md).
+// GemLab ("GEM LABS") is a separate, independently-owned multi-tenant SaaS
+// for gemstone/jewellery testing laboratories — its own repo, database, and
+// auth. This model stores nothing but this business's own encrypted API key
+// for calling GemLab's Partner API as an external client, scoped to one lab
+// (Gem Research Lab Ceylon, "grl", for now — see docs/gemlab-integration.md
+// for why it's hardcoded rather than a picker). Same singleton-by-convention
+// pattern as GoogleDriveConnection (id == businessId, enforced in
+// src/lib/gemlab.ts, not by a DB constraint). No certificate/submission data
+// lives here yet — Phase 0 only proves the credential round-trips.
+model GemLabIntegration {
+  id                 String   @id @default("singleton")
+  businessId         String
+  encryptedApiKey    String
+  apiKeyPrefix       String
+  laboratorySlug     String   @default("grl")
+  enabled            Boolean  @default(true)
+  connectedByStaffId String
+  connectedAt        DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   connectedBy Staff    @relation(fields: [connectedByStaffId], references: [id])
   business    Business @relation(fields: [businessId], references: [id])

@@ -6,6 +6,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { disconnectDrive } from "@/lib/googleDrive";
 import { disconnectMail } from "@/lib/googleMail";
+import { connectGemLab, disconnectGemLab, testGemLabConnection } from "@/lib/gemlab";
 import { db } from "@/lib/db";
 import { saveUploadedFile } from "@/lib/uploads";
 import { Prisma } from "@prisma/client";
@@ -122,4 +123,36 @@ export async function updateWhatsAppInboundSettings(formData: FormData) {
 
   revalidatePath("/settings");
   redirect("/settings?success=" + encodeURIComponent("WhatsApp inbound settings saved."));
+}
+
+export async function saveGemLabApiKey(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+
+  const apiKey = String(formData.get("apiKey") ?? "").trim();
+  if (!apiKey) {
+    redirect("/settings?error=" + encodeURIComponent("Paste the API key GemLab gave you when you issued it."));
+  }
+
+  await connectGemLab(apiKey, session.staffId);
+  revalidatePath("/settings");
+  redirect("/settings?success=" + encodeURIComponent("GemLab API key saved."));
+}
+
+export async function disconnectGemLabIntegration() {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+  await disconnectGemLab();
+  revalidatePath("/settings");
+}
+
+export async function checkGemLabConnection() {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+  const result = await testGemLabConnection();
+  redirect(
+    result.ok
+      ? "/settings?success=" + encodeURIComponent(`Connected — GemLab resolved laboratory ${result.laboratoryId}.`)
+      : "/settings?error=" + encodeURIComponent(result.error),
+  );
 }

@@ -65,6 +65,7 @@ services:
       WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      GEMLAB_API_BASE_URL: ${GEMLAB_API_BASE_URL:-}
     volumes:
       - uploads_data:/app/public/uploads
 

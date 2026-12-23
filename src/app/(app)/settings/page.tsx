@@ -2,6 +2,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "@/lib/googleDrive";
 import { getMailConnection, mailConnectConfigured } from "@/lib/googleMail";
+import { getGemLabIntegration, gemLabConnectConfigured } from "@/lib/gemlab";
 import { formatDateTime } from "@/lib/utils";
 import { db } from "@/lib/db";
 import {
@@ -11,8 +12,11 @@ import {
   removeBusinessLogo,
   updateStorefrontSettings,
   updateWhatsAppInboundSettings,
+  saveGemLabApiKey,
+  disconnectGemLabIntegration,
+  checkGemLabConnection,
 } from "./actions";
-import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown } from "@/components/icons";
+import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown, Certificate } from "@/components/icons";
 import { PLAN_DETAILS } from "@/lib/stripe";
 import { Image as ImageIcon } from "@phosphor-icons/react/dist/ssr";
 import { GemflowMark } from "@/components/GemflowLogo";
@@ -28,11 +32,14 @@ export default async function SettingsPage({
   }
 
   const { error, success } = await searchParams;
-  const [connection, configured, mailConnection, mailConfigured, business, branchCount, staffCount] = await Promise.all([
+  const [connection, configured, mailConnection, mailConfigured, gemLabIntegration, gemLabConfigured, business, branchCount, staffCount] =
+    await Promise.all([
     getDriveConnection(),
     Promise.resolve(driveConnectConfigured()),
     getMailConnection(),
     Promise.resolve(mailConnectConfigured()),
+    getGemLabIntegration(),
+    Promise.resolve(gemLabConnectConfigured()),
     db.business.findUnique({
       where: { id: session.businessId },
       select: {
@@ -324,6 +331,67 @@ export default async function SettingsPage({
             Save
           </button>
         </form>
+      </div>
+
+      <div className="card">
+        <h2 className="section-title mb-1 flex items-center gap-2">
+          <Certificate size={20} className="text-brand-500" aria-hidden="true" />
+          GemLab certification
+        </h2>
+        <p className="mb-4 text-sm text-stone-500">
+          Connects this business to <span className="font-medium text-ink-800">Gem Research Lab Ceylon (GRL)</span>
+          &apos;s own Partner API so staff can submit gemstones for certification without leaving GEMFLOW. This is an
+          early, auth-only step — the actual submit-for-certification flow on Inventory items comes in a later
+          update.
+        </p>
+
+        {!gemLabConfigured ? (
+          <p className="rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-500">
+            This server isn&apos;t set up for GemLab yet — see <code>DEPLOY.md</code> for the <code>GEMLAB_API_BASE_URL</code>{" "}
+            environment variable.
+          </p>
+        ) : gemLabIntegration ? (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3">
+              <p className="text-sm font-medium text-green-800">Connected</p>
+              <p className="text-sm text-green-700">
+                Key <span className="font-mono">{gemLabIntegration.apiKeyPrefix}…</span> — connected{" "}
+                {formatDateTime(gemLabIntegration.connectedAt)} by {gemLabIntegration.connectedBy.name}.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <form action={checkGemLabConnection}>
+                <button type="submit" className="btn-secondary text-sm">
+                  Test connection
+                </button>
+              </form>
+              <form action={disconnectGemLabIntegration}>
+                <button type="submit" className="btn-danger text-sm">
+                  Disconnect
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          <form action={saveGemLabApiKey} className="space-y-3">
+            <div>
+              <label className="label">GemLab API key</label>
+              <input
+                className="input font-mono"
+                name="apiKey"
+                placeholder="Paste the key GemLab gave you when you issued it"
+                required
+              />
+              <p className="mt-1 text-xs text-stone-400">
+                Issued from GemLab&apos;s own staff console (Partner API credentials) — GRL staff generate this for
+                your business and share it with you once. GemLab only shows it once, so paste it here right away.
+              </p>
+            </div>
+            <button type="submit" className="btn-primary text-sm">
+              Save
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
