@@ -143,6 +143,14 @@ export async function saveGemLabApiKey(formData: FormData) {
   revalidatePath("/settings");
   revalidatePath("/certification");
   if (!result.ok) redirect("/settings?error=" + encodeURIComponent(result.error));
+  // Who connected the lab, and when — never the key itself.
+  await logActivity(session, {
+    action: "Connected GemLab certification",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "GemLab certification",
+    summary: result.verified ? `Connected to ${result.laboratoryName}` : "Lab key saved (the lab couldn't be reached to check it)",
+  });
   redirect(
     "/settings?success=" +
       encodeURIComponent(
@@ -157,6 +165,13 @@ export async function disconnectGemLabIntegration() {
   const session = await requireSessionOrRedirect();
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
   await disconnectGemLab();
+  await logActivity(session, {
+    action: "Disconnected GemLab certification",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "GemLab certification",
+    summary: "The lab key was removed; linked certificates are kept but no longer re-checked",
+  });
   revalidatePath("/settings");
   revalidatePath("/certification");
 }

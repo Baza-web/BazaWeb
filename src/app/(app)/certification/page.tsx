@@ -222,7 +222,7 @@ export default async function CertificationPage({
             maxLength={80}
           />
         </div>
-        <div className="min-w-0 basis-56">
+        <div className="min-w-0 basis-72">
           <label className="label" htmlFor="certification-show">
             Show
           </label>
@@ -273,7 +273,7 @@ export default async function CertificationPage({
                   {requests.map((row) => {
                     const request = toRequestView(row);
                     return (
-                      <li key={row.id} className="grid grid-cols-1 gap-x-4 gap-y-1.5 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_auto] md:items-center">
+                      <li key={row.id} className="grid grid-cols-1 gap-x-4 gap-y-1.5 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_7.5rem] md:items-center">
                         <ItemCell item={row.inventoryItem} />
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-ink-900 [overflow-wrap:anywhere]">{requestStatusText(request)}</p>
@@ -309,7 +309,7 @@ export default async function CertificationPage({
                     return (
                       <li
                         key={row.id}
-                        className="grid grid-cols-1 gap-x-4 gap-y-1.5 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_auto_auto] md:items-center"
+                        className="grid grid-cols-1 gap-x-4 gap-y-1.5 py-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_9.5rem_9rem] md:items-center"
                       >
                         <ItemCell item={row.inventoryItem} />
                         <div className="min-w-0">

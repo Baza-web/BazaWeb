@@ -41,6 +41,7 @@ export const FAKE_KEYS = {
   full: "fake-grl-key-full-access",
   certificatesOnly: "fake-grl-key-certificates-only",
   pingOnly: "fake-grl-key-ping-only",
+  secondBusiness: "fake-grl-key-second-business",
   otherLab: "fake-otherlab-key-full-access",
 } as const;
 

@@ -1458,31 +1458,164 @@ legal gray area under YouTube's own Terms of Service even for internal
 use; it's provided for that narrow case, not as a general "clone any
 voice from the internet" tool.
 
-## GemLab certification (optional — gemstone testing lab integration, Phase 0)
+## GemLab certification (optional — GRL certificates on inventory items)
 
-GemLab ("GEM LABS") is a separate, independently-owned product — its own
-repo, database, auth, and deployment — for gemstone/jewellery testing
-laboratories. On **Settings**, an Owner can paste a Partner API key
-issued by Gem Research Lab Ceylon (GRL, Baza Group's own lab) to connect
-this business to GRL's Partner API. This Phase 0 step only proves the
-key round-trips (a "Test connection" button that resolves GRL's own
-laboratory id) — it does **not** yet submit gemstones for certification
-or display certificates on Inventory items; that's a later update.
+GemLab is a separate product — its own repo, database, logins and
+deployment — run by Gem Research Lab Ceylon (GRL), Baza Group's own
+gemstone testing lab. Connecting a business to it gives that business:
 
-The key is encrypted at rest (reusing the same `AUTH_SECRET`-derived
-encryption as Drive/Gmail tokens — see `src/lib/tokenCrypto.ts`), so no
-extra secret to provision for that part. What you do need to add is
-where GemLab's API actually lives:
+- a **GRL certificate** card on every inventory item: type a certificate
+  number, see what the lab recorded next to what the item says, and link
+  it (several certificates per item are fine);
+- **Send to GRL for certification** on an item, with the request's
+  progress shown in plain words and the certificate linked by itself once
+  the lab issues it;
+- a **Certification** page in the menu, a "GRL certified" mark and filter
+  on the inventory list, and the certificate number with a "verify
+  online" link on sale invoices, the public storefront and the
+  marketplace;
+- a check with the lab every 15 minutes, so a certificate the lab revokes
+  or replaces is marked on the item, comes off the public pages and is
+  reported to the Owner and Admins.
+
+Nothing here is switched on until the steps below are done, and nothing
+else in the app depends on it. How it works inside, what each role can
+do and what happens when the lab can't be reached is written up in
+[`docs/gemlab-integration.md`](docs/gemlab-integration.md).
+
+### 1. Environment variables
+
+Add to your `.env`:
 
 ```
 GEMLAB_API_BASE_URL=https://api.gemlab.baza-boutique.com
 ```
 
-Add it to your `.env`, then redeploy: `docker compose up -d --build app`.
-Leave it unset and the Settings panel explains GemLab isn't set up yet —
-nothing else on Settings is affected. A GRL staff member issues the key
-from GemLab's own tenant console (Partner API credentials, shown once at
-creation) and shares it with the business's Owner to paste in here.
+| Variable | Needed? | What it is |
+| --- | --- | --- |
+| `GEMLAB_API_BASE_URL` | Yes, to turn the feature on | Where GemLab's API lives — the address only, no path (the app adds `/api/v1/partner` itself). It is read from the server's configuration and nowhere else: nobody can type a lab address into the app. Leave it blank and Settings explains that GemLab isn't set up on this server; nothing else changes. |
+| `GEMLAB_VERIFY_HOSTS` | Usually not | The app only stores and shows a "verify online" link when it is `https` and on the lab's own site: the API's host, or its parent (`api.gemlab.baza-boutique.com` → `gemlab.baza-boutique.com`). If the lab's public verification pages are on a different domain, list those host names here, comma-separated (`verify.example.com,certs.example.org`). A link anywhere else is dropped — the certificate still shows, just without a link. |
+| `CRON_TOKEN` | Yes, for the 15-minute check | The same token the other cron lines already use (see "Daily customer birthday/anniversary reminders"). Nothing new to generate if you have one. |
+| `AUTH_SECRET` | Already set | Each business's lab key is stored encrypted with a key derived from this (same as the Drive/Gmail tokens — `src/lib/tokenCrypto.ts`). If you ever change `AUTH_SECRET`, every business has to paste its lab key in again. |
+
+### 2. Redeploy (applies the database changes)
+
+```bash
+cd bazaweb
+git pull
+docker compose up -d --build app
+```
+
+Migrations run automatically when the container starts. This update adds
+two:
+
+- `20261223080000_gemlab_certificates_and_requests` — the linked
+  certificates and certification requests;
+- `20261223083000_business_gemlab_staff_link` — the per-business switch
+  for the "Gem Research Lab" menu link (next section).
+
+Both only add tables and columns; no existing data is changed. To confirm
+they are in: `docker compose exec app node_modules/.bin/prisma migrate status` should
+end with "Database schema is up to date!".
+
+### 3. Add the cron line
+
+Reuses the same `CRON_TOKEN`. Every 15 minutes:
+
+```bash
+(crontab -l 2>/dev/null; echo "*/15 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/gemlab-refresh?token=YOUR_CRON_TOKEN'") | crontab -
+```
+
+Each run goes through every connected business in turn — on its own, with
+its own key — re-checks its linked certificates and picks up changes to
+its requests. Run the `curl` once by hand to see it work; it answers with
+a short JSON summary per business (counts only — no keys, no certificate
+numbers). Without this line everything still works, but only when someone
+presses **Refresh**, and revocations won't be noticed on their own.
+
+### 4. Get a key from the lab and connect
+
+1. A GRL staff member opens the lab's own system → **Partner access** →
+   issues a key for the business with all four kinds of access left
+   ticked. The key is shown **once** — copy it then.
+2. Hand it to the business's Owner over a private channel (not a group
+   chat, not email to a shared inbox).
+3. The Owner opens **Settings → GemLab certification**, pastes the key and
+   presses **Connect**. The panel then names the lab and lists what the
+   key can do. A key the lab doesn't accept is not saved.
+
+One key per business. To change it later use **Replace the key** on the
+same panel; **Disconnect** removes the key but keeps the certificates
+already linked (they stop being re-checked until a key is connected
+again, and after 7 days without a check they come off the public pages).
+
+If the lab issued the key with less access, the app adapts instead of
+failing: without "look up certificates" the link box explains that the
+key can't do that; without "send requests" the **Send to GRL** button is
+replaced by a note. Ask the lab for a new key with the missing access.
+
+### 5. Check it end to end
+
+- On an inventory item, type a real certificate number into **GRL
+  certificate → Look up**. The lab's facts appear beside the item's; press
+  **Link this certificate**.
+- The item now shows in **Inventory** with a "GRL certified" mark, and on
+  **Certification**.
+- If the item is featured on the storefront, its public page shows the
+  certificate number with **Verify this certificate with the lab**.
+- Run the cron `curl` from step 3 by hand: `"ok": true`.
+
+### When something looks wrong
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| Settings: "This server isn't set up for GemLab yet" | `GEMLAB_API_BASE_URL` is blank or not an address | Set it (step 1) and redeploy |
+| "The lab didn't recognise that key" when connecting | Wrong or cancelled key, or a key for a different GemLab server | Ask the lab for a new key; check `GEMLAB_API_BASE_URL` points at the server that issued it |
+| "Needs attention — the lab no longer accepts this key" (Settings, Certification page, and a notification to the Owner) | The lab cancelled the key | Owner pastes a new key under **Replace the key**. Other businesses are not affected, and linked certificates keep showing their last known status meanwhile |
+| "Couldn't reach the lab — showing the last known status" | The lab's server is down, slow or busy | Nothing — the stored copy is shown and the next 15-minute run tries again |
+| A certificate has no "Verify online" link | The link the lab sent wasn't `https` on the lab's own site | If the lab's verification pages really are on another domain, add it to `GEMLAB_VERIFY_HOSTS` and redeploy; the link appears at the next refresh |
+| The cron `curl` answers `Invalid or missing token.` | The token in the cron line isn't the `CRON_TOKEN` in `.env` | Fix the cron line (`crontab -e`) |
+| A certificate disappeared from the storefront | It was revoked or replaced, or it hasn't been re-checked with the lab for 7 days (cron not running, or the key needs attention) | Look at the item's **GRL certificate** card — it says which |
+
+### Trying it without the real lab, and pointing a dev server at a real one
+
+The repo carries a stand-in for the lab's API with made-up data and
+made-up keys (`scripts/fake-gemlab-partner-api.mjs` — the keys are listed
+at the top of the file and mean nothing outside it):
+
+```bash
+node scripts/fake-gemlab-partner-api.mjs            # listens on http://localhost:4610
+GEMLAB_API_BASE_URL=http://localhost:4610 GEMLAB_VERIFY_HOSTS=gemlab.baza-boutique.com \
+  CRON_TOKEN=any-local-value npm run dev
+```
+
+To develop against a **real** GemLab server instead (a local one, or a
+test deployment), change only the address and paste a key that server
+issued into Settings — the key never goes in a file or on a command line:
+
+```bash
+GEMLAB_API_BASE_URL=http://localhost:4000 CRON_TOKEN=any-local-value npm run dev
+# then: Settings → GemLab certification → paste the key → Connect
+# and to run the scheduled check by hand:
+curl -s 'http://localhost:3000/api/cron/gemlab-refresh?token=any-local-value'
+```
+
+A local lab hands out `http://localhost…` verification links; those are
+accepted only when the app is not running in production mode and the
+configured API address is itself on `localhost`.
+
+The automated checks (they skip themselves unless the stand-in lab is
+running and the app was started against it as above):
+
+```bash
+npx playwright test tests/gemlab-contract.spec.ts        # no server needed: reads responses recorded from the real API
+GEMLAB_FAKE_URL=http://localhost:4610 CRON_TOKEN=any-local-value \
+  npx playwright test tests/gemlab-e2e.spec.ts tests/gemlab-authorization.spec.ts \
+  tests/gemlab-tenant-leak.spec.ts --workers=1
+```
+
+They create a second test business and a few `GRL-TEST-…` items, so they
+refuse to run against anything but a local database.
 
 ### "Gem Research Lab" menu link (optional — for the business that runs the lab)
 

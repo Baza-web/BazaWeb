@@ -20,6 +20,7 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/branches", allowed: ["OWNER", "ADMIN"] },
   { path: "/brands", allowed: ["OWNER", "ADMIN"] },
   { path: "/brokers", allowed: ["OWNER", "ADMIN"] },
+  { path: "/certification", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/creative", allowed: ["OWNER", "ADMIN", "CREATIVE"] },
   { path: "/deletion-requests", allowed: ["OWNER", "ADMIN"] },
   { path: "/edit-requests", allowed: ["OWNER", "ADMIN"] },
@@ -72,11 +73,14 @@ const OPEN_ROUTES = [
 
 for (const role of ALL_ROLES) {
   test(`RBAC matrix — ${role}`, async ({ page }) => {
+    // One login and 30-odd full page loads per role: more than the 30 s default allows on a slow machine.
+    test.setTimeout(180_000);
     await loginAs(page, role);
 
     for (const { path, allowed } of GATED_ROUTES) {
       await test.step(`${role} ${allowed.includes(role) ? "CAN" : "cannot"} access ${path}`, async () => {
-        await page.goto(path, { waitUntil: "networkidle" });
+        const response = await page.goto(path, { waitUntil: "networkidle" });
+        expect(response?.status() ?? 0, `${path} crashed for ${role}`).toBeLessThan(500);
         const denied = page.getByText(DENIED_TEXT);
 
         if (allowed.includes(role)) {
@@ -89,7 +93,8 @@ for (const role of ALL_ROLES) {
 
     for (const path of OPEN_ROUTES) {
       await test.step(`${role} can access open route ${path}`, async () => {
-        await page.goto(path, { waitUntil: "networkidle" });
+        const response = await page.goto(path, { waitUntil: "networkidle" });
+        expect(response?.status() ?? 0, `${path} crashed for ${role}`).toBeLessThan(500);
         await expect(page.getByText(DENIED_TEXT), `${path} is meant to be open to every role, but blocked ${role}`).toHaveCount(0);
       });
     }
