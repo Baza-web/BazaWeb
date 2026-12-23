@@ -1,4 +1,5 @@
 import "server-only";
+import { saleCostSplit } from "./saleCost";
 import { db } from "./db";
 import type { SessionPayload } from "./auth";
 import type { Prisma } from "@prisma/client";
@@ -49,7 +50,7 @@ async function applySaleEdit(id: string, data: Prisma.JsonObject, session: Sessi
   const amountPaid = typeof rawAmountPaid === "number" ? rawAmountPaid : sale.amountPaid;
   const total = Math.max(round2(sale.subtotal - discount + sale.tax), 0);
   const paymentStatus = amountPaid >= total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
-  const costOfGoodsSold = round2(sale.items.reduce((s, it) => s + it.inventoryItem.costPrice * it.quantity, 0));
+  const costOfGoodsSold = saleCostSplit(sale.items);
   const taxAccountId = sale.taxRateId
     ? (await db.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null
     : null;

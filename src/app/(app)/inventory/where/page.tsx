@@ -45,6 +45,10 @@ export default async function WhereIsMyStockPage({
   const [rows, totals] = await Promise.all([getCustodyRows(tab, { q: scan || undefined }), getCustodyTotals()]);
   const canAdd = canManageInventory(session.roles);
   const showHolderColumns = tab !== "shop";
+  const held = tab === "held";
+  const words = held
+    ? { holder: "Owner (supplier)", with: "Belongs to ", date: "Date received", days: "Held for", sent: "Received", after: "" }
+    : { holder: "Holder", with: "With ", date: "Date sent", days: "Days out", sent: "Sent", after: " out" };
 
   return (
     <div className="space-y-5">
@@ -123,6 +127,16 @@ export default async function WhereIsMyStockPage({
         })}
       </nav>
 
+      {held && (
+        <p className="flex items-start gap-2 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-700">
+          <Info size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>
+            These stones belong to a supplier and are in your care on consignment. They can be sold, but they are not counted in your own
+            stock value. Each one is also listed under wherever it physically is.
+          </span>
+        </p>
+      )}
+
       {rows.length === 0 ? (
         <EmptyState tab={tab} filtered={!!scan} canAdd={canAdd} canMemo={canManageBrokers(session.roles)} />
       ) : (
@@ -146,13 +160,14 @@ export default async function WhereIsMyStockPage({
                   </div>
                   <div className="mt-2 border-t border-stone-100 pt-2 text-sm">
                     <p className="text-ink-900">
-                      <span className="text-stone-500">{showHolderColumns ? "With " : "At "}</span>
+                      <span className="text-stone-500">{showHolderColumns ? words.with : "At "}</span>
                       {r.holderName}
                       {r.reference && <span className="text-stone-500"> · {r.reference}</span>}
                     </p>
                     {r.sentAt && (
                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-stone-600">
-                        Sent {formatDate(r.sentAt)} · {daysOutText(r.daysOut ?? 0)} out
+                        {words.sent} {formatDate(r.sentAt)} · {daysOutText(r.daysOut ?? 0)}
+                        {words.after}
                         <OutFlagBadge flag={r.flag} />
                       </p>
                     )}
@@ -171,11 +186,11 @@ export default async function WhereIsMyStockPage({
                   <th scope="col">Stone</th>
                   <th scope="col">Carats</th>
                   <th scope="col">Pieces</th>
-                  <th scope="col">{showHolderColumns ? "Holder" : "Branch"}</th>
+                  <th scope="col">{showHolderColumns ? words.holder : "Branch"}</th>
                   {showHolderColumns ? (
                     <>
-                      <th scope="col">Date sent</th>
-                      <th scope="col">Days out</th>
+                      <th scope="col">{words.date}</th>
+                      <th scope="col">{words.days}</th>
                     </>
                   ) : (
                     <th scope="col">Status</th>
@@ -253,6 +268,11 @@ function EmptyState({ tab, filtered, canAdd, canMemo }: { tab: CustodyTab; filte
       title: "Nothing is out on consignment",
       body: "Stones issued on a memo are listed here until they are returned or sold.",
       action: canMemo ? { href: "/brokers", label: "Issue a memo" } : undefined,
+    },
+    held: {
+      title: "You aren't holding anyone else's stones",
+      body: "A stone a supplier leaves with you on consignment is listed here once you mark it on its item page: open the item, then choose \"Held on consignment from a supplier\".",
+      action: canAdd ? { href: "/inventory", label: "Choose an item from inventory" } : undefined,
     },
     transit: {
       title: "Nothing is in transit",

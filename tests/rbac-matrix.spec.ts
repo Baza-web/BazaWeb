@@ -20,6 +20,7 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/branches", allowed: ["OWNER", "ADMIN"] },
   { path: "/brands", allowed: ["OWNER", "ADMIN"] },
   { path: "/brokers", allowed: ["OWNER", "ADMIN"] },
+  { path: "/brokers/buyers", allowed: ["OWNER", "ADMIN"] },
   { path: "/creative", allowed: ["OWNER", "ADMIN", "CREATIVE"] },
   { path: "/deletion-requests", allowed: ["OWNER", "ADMIN"] },
   { path: "/edit-requests", allowed: ["OWNER", "ADMIN"] },

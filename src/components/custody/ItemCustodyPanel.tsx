@@ -9,6 +9,7 @@ import { HOLDER_LABELS, MOVEMENT_LABELS, daysOutText, formatCarats } from "@/lib
 import { formatDate, formatDateTime, formatMoney } from "@/lib/utils";
 import { ItemStatusBadge, MovementIcon, OutFlagBadge } from "./MovementIcon";
 import { ItemCustodyActions } from "./ItemCustodyActions";
+import { ItemConsignmentIn } from "./ItemConsignmentIn";
 
 /**
  * The custody block of an item's page: one clear "where is it now" answer and
@@ -83,6 +84,7 @@ export async function ItemCustodyPanel({
           </ul>
         )}
         <ItemCustodyActions item={item} session={session} />
+        <ItemConsignmentIn item={item} session={session} />
         <p className="mt-3 text-xs print:hidden">
           <Link href="/inventory/where" className="font-medium text-brand-700 hover:underline">
             See where all stock is →

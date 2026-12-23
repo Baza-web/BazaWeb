@@ -47,6 +47,10 @@ export async function sendToCutter(itemId: string, formData: FormData): Promise<
     if (item.quantity !== 1) {
       throw new CustodyError(`Sending to a cutter works one piece at a time — this stock number holds ${item.quantity} pieces.`);
     }
+    if (await db.consignmentIn.findUnique({ where: { itemId: item.id }, select: { id: true } })) {
+      // A cutter's fee is added to OUR cost of a stone; this one belongs to a supplier.
+      throw new CustodyError("This stone is held on consignment for a supplier, so recutting isn't recorded for it here.");
+    }
     await assertNoPendingEdit(item.id);
 
     const cutterId = text(formData.get("cutterId"));

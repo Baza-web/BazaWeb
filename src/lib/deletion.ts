@@ -5,6 +5,7 @@ import { notifyStaff } from "./notifications";
 import { reverseSaleJournalEntry, reverseExpenseJournalEntry } from "./ledger";
 import { reverseRewardsForSale } from "./rewards";
 import { requireCurrentBusinessId } from "./tenantContext";
+import { memoHolder, syncItemStatusAfterMemo, syncMemoStatus } from "./memoSales";
 import { recordMovement } from "./stockMovements";
 
 export type DeletableEntityType = "STAFF" | "INVENTORY" | "SALE" | "CUSTOMER" | "EXPENSE" | "BROKER" | "BRAND";
@@ -97,13 +98,33 @@ async function performSaleDeletion(entityId: string, session: SessionPayload) {
   const sale = await db.sale.findUniqueOrThrow({ where: { id: entityId }, include: { items: true } });
   await db.$transaction(async (tx) => {
     for (const item of sale.items) {
+      if (item.brokerMemoItemId) {
+        // Sold off a memo: the pieces never came back to the shop, so voiding
+        // the sale puts them back OUT on that memo, not into stock.
+        const line = await tx.brokerMemoItem.update({
+          where: { id: item.brokerMemoItemId },
+          data: { soldQuantity: { decrement: item.quantity } },
+          include: { memo: { include: { broker: { select: { name: true } }, customer: { select: { name: true } } } } },
+        });
+        await syncMemoStatus(tx, line.memoId);
+        await syncItemStatusAfterMemo(tx, item.inventoryItemId);
+        await recordMovement(tx, {
+          itemId: item.inventoryItemId,
+          type: "SALE_VOIDED",
+          holder: memoHolder(line.memo),
+          quantity: item.quantity,
+          source: { type: "SALE", id: sale.id, ref: sale.invoiceNumber },
+          note: `Back out on memo ${line.memo.memoNumber}`,
+          staffId: session.staffId,
+        });
+        continue;
+      }
       const updated = await tx.inventoryItem.update({
         where: { id: item.inventoryItemId },
         data: { quantity: { increment: item.quantity } },
       });
-      if (updated.status === "SOLD" && updated.quantity > 0) {
-        await tx.inventoryItem.update({ where: { id: item.inventoryItemId }, data: { status: "IN_STOCK" } });
-      }
+      // Back in the shop: IN_STOCK again (also for a consigned stone already marked returned to its owner).
+      await syncItemStatusAfterMemo(tx, item.inventoryItemId);
       await recordMovement(tx, {
         itemId: item.inventoryItemId,
         type: "SALE_VOIDED",
@@ -122,12 +143,16 @@ async function performSaleDeletion(entityId: string, session: SessionPayload) {
 
 /** Refuses to delete a customer with real purchase or repair history — that's business data, never silently cascaded away. */
 async function performCustomerDeletion(entityId: string) {
-  const [saleCount, repairCount] = await Promise.all([
+  const [saleCount, repairCount, memoCount] = await Promise.all([
     db.sale.count({ where: { customerId: entityId } }),
     db.repairOrder.count({ where: { customerId: entityId } }),
+    db.brokerMemo.count({ where: { customerId: entityId } }),
   ]);
   if (saleCount + repairCount > 0) {
     throw new Error("This customer has sales or repair history and can't be deleted.");
+  }
+  if (memoCount > 0) {
+    throw new Error("This customer has memo history (stones taken on approval) and can't be deleted.");
   }
   await db.$transaction([
     db.customerNote.deleteMany({ where: { customerId: entityId } }),

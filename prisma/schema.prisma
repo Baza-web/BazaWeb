@@ -383,6 +383,7 @@ model Business {
   serviceParties            ServiceParty[]
   recutJobs                 RecutJob[]
   labTrips                  LabTrip[]
+  consignmentsIn            ConsignmentIn[]
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
   gemLabIntegrations        GemLabIntegration[]
@@ -663,6 +664,7 @@ model Staff {
   recutJobsReceived           RecutJob[]                  @relation("RecutJobReceivedBy")
   labTripsSent                LabTrip[]                   @relation("LabTripSentBy")
   labTripsReceived            LabTrip[]                   @relation("LabTripReceivedBy")
+  consignmentsInRecorded      ConsignmentIn[]
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   activityLogs                StaffActivityLog[]
@@ -771,6 +773,7 @@ model InventoryItem {
   stockMovements  StockMovement[]
   recutJobs       RecutJob[]
   labTrips        LabTrip[]
+  consignmentIn   ConsignmentIn?
   business        Business         @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -882,6 +885,7 @@ model Customer {
   rewardTransactions RewardTransaction[]
   orders             Order[]
   stockMovements     StockMovement[]
+  memos              BrokerMemo[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -1021,10 +1025,18 @@ model SaleItem {
   inventoryItemId String
   quantity        Int    @default(1)
   priceEach       Float
+  // Set when this line sold a stone held on consignment from a supplier: its
+  // cost of sale is this agreed price, owed to the supplier (Accounts
+  // Payable) — it was never part of our own inventory value.
+  consignedCostEach Float?
+  // Set when this line records pieces sold off a memo (no stock was taken
+  // again — it left when the memo was issued).
+  brokerMemoItemId  String?
 
-  sale          Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
-  business      Business      @relation(fields: [businessId], references: [id])
+  sale           Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  inventoryItem  InventoryItem   @relation(fields: [inventoryItemId], references: [id])
+  brokerMemoItem BrokerMemoItem? @relation(fields: [brokerMemoItemId], references: [id], onDelete: SetNull)
+  business       Business        @relation(fields: [businessId], references: [id])
 
   @@index([saleId])
   @@index([businessId])
@@ -1369,6 +1381,7 @@ model Supplier {
   purchaseOrders PurchaseOrder[]
   gemstoneSpecs  OrderGemstoneSpec[]
   stockMovements StockMovement[]
+  consignmentsIn ConsignmentIn[]
   business       Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -1643,8 +1656,9 @@ model SalesTarget {
 
 enum MemoStatus {
   OPEN
-  PARTIALLY_RETURNED
-  RETURNED
+  PARTIALLY_RETURNED // some pieces returned or sold, some still out
+  RETURNED // nothing out, nothing sold
+  CLOSED // nothing out, at least one piece sold
 }
 
 enum MemoEditRequestStatus {
@@ -1681,7 +1695,10 @@ model BrokerMemo {
   id               String     @id @default(cuid())
   businessId       String
   memoNumber       String     @unique
-  brokerId         String
+  // Exactly one of brokerId / customerId is set: a memo goes either to a
+  // broker or straight to a buyer (an existing customer).
+  brokerId         String?
+  customerId       String?
   branchId         String
   status           MemoStatus @default(OPEN)
   issuedAt         DateTime   @default(now())
@@ -1691,13 +1708,16 @@ model BrokerMemo {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  broker       Broker                  @relation(fields: [brokerId], references: [id])
+  // Restrict: a broker / customer with memo history is never deleted out from under it.
+  broker       Broker?                 @relation(fields: [brokerId], references: [id], onDelete: Restrict)
+  customer     Customer?               @relation(fields: [customerId], references: [id], onDelete: Restrict)
   branch       Branch                  @relation(fields: [branchId], references: [id])
   createdBy    Staff                   @relation("MemoCreatedBy", fields: [createdById], references: [id])
   items        BrokerMemoItem[]
   editRequests BrokerMemoEditRequest[]
   business     Business                @relation(fields: [businessId], references: [id])
 
+  @@index([customerId])
   @@index([brokerId])
   @@index([branchId])
   @@index([businessId])
@@ -1710,10 +1730,14 @@ model BrokerMemoItem {
   inventoryItemId  String
   quantity         Int    @default(1)
   returnedQuantity Int    @default(0)
+  // Pieces the broker / buyer kept and paid for (each batch becomes a Sale).
+  // Outstanding = quantity - returnedQuantity - soldQuantity.
+  soldQuantity     Int    @default(0)
   valueEach        Float
 
   memo          BrokerMemo    @relation(fields: [memoId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  saleItems     SaleItem[]
   business      Business      @relation(fields: [businessId], references: [id])
 
   @@index([memoId])
@@ -1730,7 +1754,11 @@ model BrokerMemoEditRequest {
   businessId    String
   memoId        String
   status        MemoEditRequestStatus @default(PENDING)
+  // [{ memoItemId, returnQuantity, soldQuantity?, soldPriceEach? }]
   itemReturns   Json
+  // Payment taken for the sold pieces, applied when the request is approved.
+  saleAmountPaid    Float?
+  salePaymentMethod PaymentMethod?
   notesChange   String?
   reason        String?
   requestedById String
@@ -3244,4 +3272,48 @@ model LabTrip {
   @@index([businessId, status, sentAt])
   @@index([itemId, status])
   @@index([labId])
+}
+
+// A stone held in OUR shop on consignment from a supplier (consignment in).
+// It can be sold like any other stone, but it is not ours: it is left out of
+// our own stock value everywhere, and when a piece sells its cost of sale is
+// the agreed price, owed to the supplier. One row per item, kept for good.
+//
+// Not stored here on purpose (single source of truth elsewhere):
+//  - whether it is still held / sold / returned → InventoryItem.status
+//  - what we owe the supplier → the SaleItem rows carrying consignedCostEach
+//    (a voided sale deletes its rows, so the amount owed follows by itself).
+model ConsignmentIn {
+  id         String @id @default(cuid())
+  businessId String
+  itemId     String @unique
+  supplierId String
+
+  receivedAt DateTime
+  // What we pay the supplier per piece if it sells. Null = not entered yet
+  // (only cost roles may enter it); the stone cannot be sold until it is.
+  agreedPrice Float?
+  returnBy    DateTime?
+  note        String?
+
+  // Running total paid to the supplier for sold pieces.
+  paidAmount Float     @default(0)
+  lastPaidAt DateTime?
+
+  // Set when the unsold pieces went back to the supplier.
+  returnedAt       DateTime?
+  returnedQuantity Int?
+  returnNote       String?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  item      InventoryItem @relation(fields: [itemId], references: [id])
+  supplier  Supplier      @relation(fields: [supplierId], references: [id])
+  createdBy Staff         @relation(fields: [createdById], references: [id])
+  business  Business      @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, returnedAt])
+  @@index([supplierId])
 }

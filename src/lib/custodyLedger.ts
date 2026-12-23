@@ -96,3 +96,34 @@ export async function postRecutFeePayment(session: SessionPayload, ctx: FeeConte
   await logCashOut(tx, ctx, `${ctx.jobNumber}: recutting fee paid to ${ctx.partyName}`);
   return entry.id;
 }
+
+/**
+ * Pays a supplier for a stone we sold while holding it on consignment. The
+ * sale already booked the agreed price as owed (Cr Accounts Payable, see
+ * postSaleJournalEntry), so paying is: Dr Accounts Payable, Cr Cash.
+ */
+export async function postConsignmentSupplierPayment(
+  session: SessionPayload,
+  ctx: { sku: string; supplierName: string; amount: number; date: Date; branchId: string },
+  tx: TxClient,
+): Promise<string> {
+  const amount = round2(ctx.amount);
+  const [payableId, cashId] = await Promise.all([getAccountIdByCode("2000", tx), getAccountIdByCode("1000", tx)]);
+  const description = `Consignment settled — ${ctx.sku} paid to ${ctx.supplierName}`;
+  const entry = await postJournalEntry(
+    session,
+    {
+      date: ctx.date,
+      description,
+      reference: ctx.sku,
+      branchId: ctx.branchId,
+      lines: [
+        { accountId: payableId, debit: amount, credit: 0 },
+        { accountId: cashId, debit: 0, credit: amount },
+      ],
+    },
+    tx,
+  );
+  await logCashOut(tx, { jobNumber: ctx.sku, sku: ctx.sku, partyName: ctx.supplierName, amount, date: ctx.date, branchId: ctx.branchId }, description);
+  return entry.id;
+}

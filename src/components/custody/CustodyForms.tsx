@@ -7,10 +7,10 @@ import { checkRecutWeights, recutOutcome } from "@/lib/recutMath";
 import { formatMoney } from "@/lib/utils";
 
 export type CustodyActionResult = { ok: true; message?: string } | { error: string };
-type FormAction = (formData: FormData) => Promise<CustodyActionResult>;
+export type FormAction = (formData: FormData) => Promise<CustodyActionResult>;
 
 /** Runs a custody server action, shows its error next to the form (announced to screen readers), refreshes on success. */
-function useCustodyAction(action: FormAction) {
+export function useCustodyAction(action: FormAction) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ function useCustodyAction(action: FormAction) {
   return { pending, error, done, run };
 }
 
-function Feedback({ error, done }: { error: string | null; done: string | null }) {
+export function Feedback({ error, done }: { error: string | null; done: string | null }) {
   return (
     <div aria-live="polite">
       {error && (
@@ -74,7 +74,7 @@ export function ActionDisclosure({ label, icon, children, tone = "default" }: { 
   );
 }
 
-const FIELD = "input min-h-[44px] text-base sm:text-sm";
+export const FIELD = "input min-h-[44px] text-base sm:text-sm";
 
 export function SendToCutterForm({
   action,

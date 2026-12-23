@@ -1,4 +1,5 @@
 import "server-only";
+import { saleCostSplit } from "./saleCost";
 import { db } from "./db";
 import type { SessionPayload } from "./auth";
 import { round2 } from "./utils";
@@ -54,7 +55,7 @@ export async function backfillMissingJournalEntries(session: SessionPayload) {
   let expensesPosted = 0;
 
   for (const sale of sales) {
-    const costOfGoodsSold = round2(sale.items.reduce((s, it) => s + it.inventoryItem.costPrice * it.quantity, 0));
+    const costOfGoodsSold = saleCostSplit(sale.items);
     await postSaleJournalEntry(
       session,
       { id: sale.id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total: sale.total, amountPaid: sale.amountPaid, date: sale.createdAt },

@@ -5,23 +5,28 @@ import { createMemo } from "@/app/(app)/brokers/actions";
 
 type InventoryOption = { id: string; sku: string; name: string; sellingPrice: number; quantity: number };
 type BrokerOption = { id: string; name: string };
+type CustomerOption = { id: string; name: string };
 type BranchOption = { id: string; name: string };
 type Line = { inventoryItemId: string; quantity: number; valueEach: number };
 
 export function MemoForm({
   inventory,
   brokers,
+  customers,
   branches,
   showBranchSelect,
   defaultBranchId,
 }: {
   inventory: InventoryOption[];
   brokers: BrokerOption[];
+  /** Existing customers — a memo can go straight to a buyer instead of a broker. */
+  customers: CustomerOption[];
   branches: BranchOption[];
   showBranchSelect: boolean;
   defaultBranchId: string;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
+  const [recipient, setRecipient] = useState<"BROKER" | "CUSTOMER">(brokers.length === 0 && customers.length > 0 ? "CUSTOMER" : "BROKER");
 
   const totalValue = useMemo(() => lines.reduce((sum, l) => sum + l.valueEach * l.quantity, 0), [lines]);
 
@@ -44,8 +49,8 @@ export function MemoForm({
     updateLine(index, { inventoryItemId, valueEach: item?.sellingPrice ?? 0 });
   }
 
-  if (brokers.length === 0) {
-    return <p className="text-sm text-stone-400">Add a broker first, then issue a memo.</p>;
+  if (brokers.length === 0 && customers.length === 0) {
+    return <p className="text-sm text-stone-500">Add a broker (or a customer, for a memo to a buyer) first, then issue a memo.</p>;
   }
   if (inventory.length === 0) {
     return <p className="text-sm text-stone-400">No in-stock items available to issue right now.</p>;
@@ -56,19 +61,60 @@ export function MemoForm({
       <input type="hidden" name="itemsJson" value={JSON.stringify(lines)} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="label">Broker</label>
-          <select className="input" name="brokerId" required defaultValue="">
-            <option value="" disabled>
-              Select broker…
-            </option>
-            {brokers.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
+        <fieldset className="sm:col-span-2">
+          <legend className="label">Who is taking the stones?</legend>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["BROKER", "A broker"],
+                ["CUSTOMER", "A buyer (customer)"],
+              ] as const
+            ).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${
+                  recipient === value ? "border-brand-600 bg-brand-50 font-medium text-brand-900" : "border-stone-200 text-stone-700"
+                }`}
+              >
+                <input type="radio" name="recipient" value={value} checked={recipient === value} onChange={() => setRecipient(value)} className="h-4 w-4" />
+                {label}
+              </label>
             ))}
-          </select>
-        </div>
+          </div>
+        </fieldset>
+        {recipient === "BROKER" ? (
+          <div>
+            <label className="label" htmlFor="memo-broker">
+              Broker
+            </label>
+            <select id="memo-broker" className="input" name="brokerId" required defaultValue="" key="broker">
+              <option value="" disabled>
+                {brokers.length === 0 ? "No brokers yet — add one first" : "Select broker…"}
+              </option>
+              {brokers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div>
+            <label className="label" htmlFor="memo-customer">
+              Buyer
+            </label>
+            <select id="memo-customer" className="input" name="customerId" required defaultValue="" key="customer">
+              <option value="" disabled>
+                {customers.length === 0 ? "No customers yet — add one under Customers" : "Select customer…"}
+              </option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {showBranchSelect ? (
           <div>
             <label className="label">Branch</label>

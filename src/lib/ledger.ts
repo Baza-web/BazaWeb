@@ -1,4 +1,5 @@
 import "server-only";
+import { normaliseSaleCost, totalCost, type SaleCost } from "./saleCost";
 import { db, type DbClient } from "./db";
 import { requireCurrentBusinessId } from "./tenantContext";
 import type { SessionPayload } from "./auth";
@@ -262,9 +263,10 @@ export async function postSaleJournalEntry(
     tax?: number;
     taxAccountId?: string | null;
   },
-  costOfGoodsSold: number,
+  costOfGoodsSold: number | SaleCost,
   client: DbClient = db,
 ) {
+  const cost = normaliseSaleCost(costOfGoodsSold);
   const [cashId, arId, revenueId] = await Promise.all([
     getAccountIdByCode("1000", client),
     getAccountIdByCode("1100", client),
@@ -283,13 +285,13 @@ export async function postSaleJournalEntry(
   lines.push({ accountId: revenueId, debit: 0, credit: revenueAmount });
   if (splitTax) lines.push({ accountId: sale.taxAccountId!, debit: 0, credit: tax });
 
-  if (costOfGoodsSold > 0) {
-    const [cogsId, inventoryId] = await Promise.all([
-      getAccountIdByCode("5005", client),
-      getAccountIdByCode("1200", client),
-    ]);
-    lines.push({ accountId: cogsId, debit: costOfGoodsSold, credit: 0 });
-    lines.push({ accountId: inventoryId, debit: 0, credit: costOfGoodsSold });
+  if (totalCost(cost) > 0) {
+    const cogsId = await getAccountIdByCode("5005", client);
+    lines.push({ accountId: cogsId, debit: totalCost(cost), credit: 0 });
+    // Our own stock leaves Inventory…
+    if (cost.own > 0) lines.push({ accountId: await getAccountIdByCode("1200", client), debit: 0, credit: cost.own });
+    // …a stone held on consignment from a supplier was never in it: its agreed price becomes owed to the supplier.
+    if (cost.consigned > 0) lines.push({ accountId: await getAccountIdByCode("2000", client), debit: 0, credit: cost.consigned });
   }
 
   return postJournalEntry(
@@ -321,7 +323,7 @@ export async function repostSaleJournalEntry(
     tax?: number;
     taxAccountId?: string | null;
   },
-  costOfGoodsSold: number,
+  costOfGoodsSold: number | SaleCost,
   client: DbClient = db,
 ) {
   const existing = await client.journalEntry.findFirst({ where: { saleId: sale.id } });

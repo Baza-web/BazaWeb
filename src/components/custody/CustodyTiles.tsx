@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Storefront, Scissors, Flask, Handshake } from "@phosphor-icons/react/ssr";
+import { Storefront, Scissors, Flask, Handshake, HandHeart } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import type { SessionPayload } from "@/lib/auth";
 import { branchScope, canViewCost } from "@/lib/rbac";
@@ -11,12 +11,15 @@ const TILES: { tab: CustodyTab; label: string; icon: Icon }[] = [
   { tab: "cutters", label: "With cutters", icon: Scissors },
   { tab: "labs", label: "At labs", icon: Flask },
   { tab: "consignment", label: "On consignment", icon: Handshake },
+  { tab: "held", label: "Held for others", icon: HandHeart },
 ];
 
 /**
  * Dashboard answer to "where is my stock": pieces and carats per location,
  * plus value at cost for roles allowed to see cost (canViewCost) — the figure
- * is simply not rendered for anyone else. Scoped like the rest of the
+ * is simply not rendered for anyone else. Value at cost is our OWN stock
+ * only; stones held on consignment from a supplier are totalled separately
+ * under "Held for others" (agreed price, not our money). Scoped like the rest of the
  * dashboard (company-wide roles see everything, others their own branch).
  */
 export async function CustodyTiles({ session }: { session: SessionPayload }) {
@@ -33,7 +36,7 @@ export async function CustodyTiles({ session }: { session: SessionPayload }) {
           See every stone →
         </Link>
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {TILES.map(({ tab, label, icon: Glyph }) => {
           const t = totals[tab];
           return (
@@ -50,7 +53,12 @@ export async function CustodyTiles({ session }: { session: SessionPayload }) {
                 {t.pieces} <span className="text-sm font-normal text-stone-500">{t.pieces === 1 ? "piece" : "pieces"}</span>
               </p>
               <p className="text-sm text-stone-600">{t.carats} ct</p>
-              {showCost && <p className="mt-0.5 break-words text-xs text-stone-500">{formatMoney(t.costValue)} at cost</p>}
+              {showCost && (
+                <p className="mt-0.5 break-words text-xs text-stone-500">
+                  {tab === "held" ? `${formatMoney(t.costValue)} agreed — not your stock` : `${formatMoney(t.costValue)} at cost`}
+                </p>
+              )}
+              {!showCost && tab === "held" && <p className="mt-0.5 text-xs text-stone-500">Belongs to suppliers</p>}
             </Link>
           );
         })}

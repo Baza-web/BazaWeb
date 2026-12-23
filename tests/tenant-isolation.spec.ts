@@ -31,6 +31,14 @@ const OTHER = {
   labSku: "ISO-OTHER-0003",
   labItemName: "Other Tenant Garnet 3.00ct",
   certificate: "OTHER-CERT-778899",
+  // Consignment in (Supplier + ConsignmentIn) and a memo to a buyer (Customer + BrokerMemo)
+  supplierName: "Other Tenant Stone Supplier",
+  heldSku: "ISO-OTHER-0004",
+  heldItemName: "Other Tenant Moonstone 5.50ct",
+  buyerName: "Other Tenant Buyer Perera",
+  memoSku: "ISO-OTHER-0005",
+  memoItemName: "Other Tenant Topaz 6.60ct",
+  memoNumber: "MEMO-OTHER-TENANT-01",
 };
 
 const db = new PrismaClient();
@@ -159,6 +167,54 @@ test.describe("tenant isolation — stone custody", () => {
       });
     }
 
+    // A stone the other business holds on consignment from ITS supplier, and one out on a memo with ITS buyer.
+    if (!(await db.inventoryItem.findUnique({ where: { sku: OTHER.heldSku } }))) {
+      const owner = await db.staff.findFirstOrThrow({ where: { businessId: business.id, email: OTHER.email } });
+      const supplier = await db.supplier.create({ data: { businessId: business.id, name: OTHER.supplierName } });
+      const heldItem = await db.inventoryItem.create({
+        data: {
+          businessId: business.id,
+          sku: OTHER.heldSku,
+          name: OTHER.heldItemName,
+          category: "LOOSE_STONE",
+          gemstoneType: "Moonstone",
+          caratWeight: 5.5,
+          costPrice: 77000,
+          sellingPrice: 120000,
+          branchId: branch.id,
+        },
+      });
+      await db.consignmentIn.create({
+        data: { businessId: business.id, itemId: heldItem.id, supplierId: supplier.id, receivedAt: new Date(), agreedPrice: 77000, createdById: owner.id },
+      });
+      const buyer = await db.customer.create({ data: { businessId: business.id, name: OTHER.buyerName, branchId: branch.id } });
+      const memoItem = await db.inventoryItem.create({
+        data: {
+          businessId: business.id,
+          sku: OTHER.memoSku,
+          name: OTHER.memoItemName,
+          category: "LOOSE_STONE",
+          gemstoneType: "Topaz",
+          caratWeight: 6.6,
+          costPrice: 50000,
+          sellingPrice: 90000,
+          quantity: 0,
+          status: "CONSIGNMENT",
+          branchId: branch.id,
+        },
+      });
+      await db.brokerMemo.create({
+        data: {
+          businessId: business.id,
+          memoNumber: OTHER.memoNumber,
+          customerId: buyer.id,
+          branchId: branch.id,
+          createdById: owner.id,
+          items: { create: { businessId: business.id, inventoryItemId: memoItem.id, quantity: 1, valueEach: 90000 } },
+        },
+      });
+    }
+
     // Any item of the demo business (seeded by `npm run seed:demo`).
     const demo = await db.inventoryItem.findFirstOrThrow({
       where: { businessId: { not: business.id }, sku: { startsWith: "DEMO-" } },
@@ -205,6 +261,14 @@ test.describe("tenant isolation — stone custody", () => {
       await expect(page.getByText(OTHER.certificate)).toHaveCount(0);
     }
 
+    // Consignment in and memos to buyers.
+    for (const path of ["/inventory/where?tab=held", "/inventory/where?tab=consignment", "/brokers/buyers", "/brokers/buyers?show=all", "/brokers", "/dashboard"]) {
+      await page.goto(path, { waitUntil: "networkidle" });
+      for (const text of [OTHER.heldSku, OTHER.heldItemName, OTHER.supplierName, OTHER.buyerName, OTHER.memoSku, OTHER.memoItemName, OTHER.memoNumber]) {
+        await expect(page.getByText(text)).toHaveCount(0);
+      }
+    }
+
     // Scan box: the other tenant's exact stock number must not resolve.
     await page.goto(`/inventory/where?scan=${OTHER.sku}`, { waitUntil: "networkidle" });
     expect(page.url()).not.toContain(otherItemId);
@@ -248,10 +312,24 @@ test.describe("tenant isolation — stone custody", () => {
     await page.goto("/inventory/lab-trips?tab=returned", { waitUntil: "networkidle" });
     await expect(page.locator("table").getByText(OTHER.certificate)).toBeVisible();
 
-    // Dashboard tiles count only this business's own stones (one in the shop, one with its cutter, one at its lab).
+    // Its own consigned-in stone and its own memo to a buyer are there; nothing of the demo business is.
+    await page.goto("/inventory/where?tab=held", { waitUntil: "networkidle" });
+    await expect(page.locator("table").getByText(OTHER.heldSku)).toBeVisible();
+    await expect(page.locator("table").getByText(OTHER.supplierName)).toBeVisible();
+    await expect(page.getByText(/DEMO-|CN-2/)).toHaveCount(0);
+    await page.goto("/brokers/buyers", { waitUntil: "networkidle" });
+    await expect(page.getByText(OTHER.memoNumber).first()).toBeVisible();
+    // The stock number is in the page twice (phone list and desktop table); one of them is shown.
+    await expect(page.getByText(OTHER.memoSku).locator("visible=true").first()).toBeVisible();
+    await expect(page.getByText(/DEMO-|MM-3/)).toHaveCount(0);
+
+    // Dashboard tiles count only this business's stones: two physically in the shop (4.2 + 5.5 ct, one of them
+    // held for its supplier), one with its cutter, one at its lab, one out with its buyer.
     await page.goto("/dashboard", { waitUntil: "networkidle" });
     const tiles = page.locator("section", { hasText: "Where is my stock" }).first();
-    await expect(tiles.getByText("4.2 ct", { exact: true })).toBeVisible();
+    await expect(tiles.getByText("9.7 ct", { exact: true })).toBeVisible();
+    await expect(tiles.getByText("5.5 ct", { exact: true })).toBeVisible();
+    await expect(tiles.getByText("6.6 ct", { exact: true })).toBeVisible();
     await expect(tiles.getByText("2 ct", { exact: true })).toBeVisible();
     await expect(tiles.getByText("3 ct", { exact: true })).toBeVisible();
   });

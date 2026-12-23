@@ -2,7 +2,8 @@ import "server-only";
 import type { ItemStatus, Prisma } from "@prisma/client";
 import { db } from "./db";
 import { round2 } from "./utils";
-import { daysBetween, outFlag, parseScanInput, type OutFlag } from "./custodyLabels";
+import { daysBetween, outFlag, parseScanInput, ITEM_STATUS_LABELS, type OutFlag } from "./custodyLabels";
+import { memoOutstanding, OPEN_MEMO_STATUSES } from "./memoMath";
 
 /**
  * "Where is it now?" — read side of stone custody.
@@ -13,7 +14,7 @@ import { daysBetween, outFlag, parseScanInput, type OutFlag } from "./custodyLab
  * Nothing here reads StockMovement to decide state — that table is history.
  */
 
-export const CUSTODY_TABS = ["shop", "cutters", "labs", "consignment", "transit"] as const;
+export const CUSTODY_TABS = ["shop", "cutters", "labs", "consignment", "transit", "held"] as const;
 export type CustodyTab = (typeof CUSTODY_TABS)[number];
 
 export const CUSTODY_TAB_LABELS: Record<CustodyTab, string> = {
@@ -22,7 +23,17 @@ export const CUSTODY_TAB_LABELS: Record<CustodyTab, string> = {
   labs: "At labs",
   consignment: "On consignment",
   transit: "In transit",
+  held: "Held for others",
 };
+
+/**
+ * Ownership is a second question next to location. The first five tabs say
+ * WHERE every stone physically is, whoever owns it. "Held for others" lists
+ * the stones in our care that belong to a supplier (consignment in) — they
+ * also appear under wherever they physically are, but their cost is never
+ * part of our own stock value (see getCustodyTotals).
+ */
+export const HELD_STATUSES: ItemStatus[] = ["IN_STOCK", "RESERVED", "IN_REPAIR", "AT_LAB", "IN_TRANSIT", "WITH_CUTTER", "CONSIGNMENT"];
 
 /** Statuses that count as physically in the shop (a reserved or in-repair piece is still on the premises). */
 export const IN_SHOP_STATUSES: ItemStatus[] = ["IN_STOCK", "RESERVED", "IN_REPAIR"];
@@ -120,6 +131,35 @@ export async function getCustodyRows(tab: CustodyTab, opts: { q?: string; branch
     return items.map((item) => row(item, { name: item.branch.name }));
   }
 
+  if (tab === "held") {
+    const held = await db.consignmentIn.findMany({
+      where: { returnedAt: null, item: { ...branch, ...search, status: { in: HELD_STATUSES } } },
+      include: { item: { select: ITEM_LITE }, supplier: { select: { name: true } } },
+      orderBy: { receivedAt: "asc" },
+      take: CUSTODY_PAGE_SIZE,
+    });
+    // Pieces of a held stone that are out on a memo are still held for its owner.
+    const onMemo = await db.brokerMemoItem.findMany({
+      where: { inventoryItemId: { in: held.map((c) => c.itemId) }, memo: { status: { in: OPEN_MEMO_STATUSES } } },
+      select: { inventoryItemId: true, quantity: true, returnedQuantity: true, soldQuantity: true },
+    });
+    return held.map((c) => {
+      const out = onMemo.filter((l) => l.inventoryItemId === c.itemId).reduce((n, l) => n + memoOutstanding(l), 0);
+      return {
+        ...row(c.item, {
+          key: c.id,
+          name: c.supplier.name,
+          reference: out > 0 ? `${out} out on a memo` : c.item.status === "IN_STOCK" ? null : `Now: ${ITEM_STATUS_LABELS[c.item.status]}`,
+          sentAt: c.receivedAt,
+          expectedBackAt: c.returnBy,
+          pieces: c.item.quantity + out,
+        }),
+        // Not "out": it is with us. The only flag worth raising is a return-by date that has passed.
+        flag: c.returnBy && c.returnBy.getTime() < Date.now() ? { level: "overdue" as const, text: `Return was due ${daysBetween(c.returnBy)} day(s) ago` } : { level: "ok" as const, text: "" },
+      };
+    });
+  }
+
   if (tab === "transit") {
     const transfers = await db.stockTransfer.findMany({
       where: { status: "IN_TRANSIT", inventoryItem: { ...search }, ...(opts.branchId ? { OR: [{ fromBranchId: opts.branchId }, { toBranchId: opts.branchId }] } : {}) },
@@ -134,21 +174,21 @@ export async function getCustodyRows(tab: CustodyTab, opts: { q?: string; branch
 
   if (tab === "consignment") {
     const lines = await db.brokerMemoItem.findMany({
-      where: { memo: { status: { not: "RETURNED" }, ...branch }, inventoryItem: { ...search } },
-      include: { inventoryItem: { select: ITEM_LITE }, memo: { include: { broker: { select: { name: true } } } } },
+      where: { memo: { status: { in: OPEN_MEMO_STATUSES }, ...branch }, inventoryItem: { ...search } },
+      include: { inventoryItem: { select: ITEM_LITE }, memo: { include: { broker: { select: { name: true } }, customer: { select: { name: true } } } } },
       orderBy: { memo: { issuedAt: "asc" } },
       take: CUSTODY_PAGE_SIZE,
     });
     return lines
-      .filter((l) => l.quantity - l.returnedQuantity > 0)
+      .filter((l) => memoOutstanding(l) > 0)
       .map((l) =>
         row(l.inventoryItem, {
           key: l.id,
-          name: l.memo.broker.name,
+          name: l.memo.customer ? `${l.memo.customer.name} (buyer)` : l.memo.broker?.name ?? "—",
           reference: l.memo.memoNumber,
           sentAt: l.memo.issuedAt,
           expectedBackAt: l.memo.expectedReturnAt,
-          pieces: l.quantity - l.returnedQuantity,
+          pieces: memoOutstanding(l),
         }),
       );
   }
@@ -195,16 +235,27 @@ export async function getCustodyRows(tab: CustodyTab, opts: { q?: string; branch
     .sort((a, b) => (a.sentAt?.getTime() ?? 0) - (b.sentAt?.getTime() ?? 0));
 }
 
+/** costValue: our OWN stock at cost for the location tabs; the agreed price owed if sold for "held". */
 export type CustodyTotal = { pieces: number; carats: number; costValue: number };
 export type CustodyTotals = Record<CustodyTab, CustodyTotal>;
 
-type Valued = { quantity: number; caratWeight: number | null; costPrice: number };
+type Valued = { quantity: number; caratWeight: number | null; costPrice: number; consignmentIn: { agreedPrice: number | null; returnedAt: Date | null } | null };
 
+/** Pieces and carats count every stone physically there; value at cost counts only stones we own. */
 function total(rows: Valued[]): CustodyTotal {
   return {
     pieces: rows.reduce((s, r) => s + r.quantity, 0),
     carats: round2(rows.reduce((s, r) => s + (r.caratWeight ?? 0) * r.quantity, 0)),
-    costValue: round2(rows.reduce((s, r) => s + r.costPrice * r.quantity, 0)),
+    costValue: round2(rows.filter((r) => !r.consignmentIn).reduce((s, r) => s + r.costPrice * r.quantity, 0)),
+  };
+}
+
+function heldTotal(rows: Valued[]): CustodyTotal {
+  const held = rows.filter((r) => r.consignmentIn && !r.consignmentIn.returnedAt);
+  return {
+    pieces: held.reduce((s, r) => s + r.quantity, 0),
+    carats: round2(held.reduce((s, r) => s + (r.caratWeight ?? 0) * r.quantity, 0)),
+    costValue: round2(held.reduce((s, r) => s + (r.consignmentIn?.agreedPrice ?? 0) * r.quantity, 0)),
   };
 }
 
@@ -214,29 +265,28 @@ function total(rows: Valued[]): CustodyTotal {
  * computed here; whether it is SHOWN is the caller's canViewCost decision.
  */
 export async function getCustodyTotals(scope: { branchId?: string } = {}): Promise<CustodyTotals> {
-  const valued = { quantity: true, caratWeight: true, costPrice: true, status: true } as const;
+  const consignmentIn = { select: { agreedPrice: true, returnedAt: true } } as const;
+  const valued = { quantity: true, caratWeight: true, costPrice: true, status: true, consignmentIn } as const;
   const [items, memoLines] = await Promise.all([
     db.inventoryItem.findMany({
       where: { ...scope, status: { in: [...IN_SHOP_STATUSES, "WITH_CUTTER", "AT_LAB", "IN_TRANSIT"] }, quantity: { gt: 0 } },
       select: valued,
     }),
     db.brokerMemoItem.findMany({
-      where: { memo: { status: { not: "RETURNED" }, ...scope } },
-      select: { quantity: true, returnedQuantity: true, inventoryItem: { select: { caratWeight: true, costPrice: true } } },
+      where: { memo: { status: { in: OPEN_MEMO_STATUSES }, ...scope } },
+      select: { quantity: true, returnedQuantity: true, soldQuantity: true, inventoryItem: { select: { caratWeight: true, costPrice: true, consignmentIn } } },
     }),
   ]);
 
   const by = (statuses: ItemStatus[]) => items.filter((i) => statuses.includes(i.status));
+  const onMemo = memoLines.map((l) => ({ ...l.inventoryItem, quantity: memoOutstanding(l) })).filter((l) => l.quantity > 0);
   return {
     shop: total(by(IN_SHOP_STATUSES)),
     cutters: total(by(["WITH_CUTTER"])),
     labs: total(by(["AT_LAB"])),
     transit: total(by(["IN_TRANSIT"])),
-    consignment: total(
-      memoLines
-        .map((l) => ({ quantity: l.quantity - l.returnedQuantity, caratWeight: l.inventoryItem.caratWeight, costPrice: l.inventoryItem.costPrice }))
-        .filter((l) => l.quantity > 0),
-    ),
+    consignment: total(onMemo),
+    held: heldTotal([...items, ...onMemo]),
   };
 }
 
@@ -275,12 +325,12 @@ export async function getItemCustody(item: { id: string; status: ItemStatus; qua
   });
 
   const memoLines = await db.brokerMemoItem.findMany({
-    where: { inventoryItemId: item.id, memo: { status: { not: "RETURNED" } } },
-    include: { memo: { include: { broker: { select: { name: true } } } } },
+    where: { inventoryItemId: item.id, memo: { status: { in: OPEN_MEMO_STATUSES } } },
+    include: { memo: { include: { broker: { select: { name: true } }, customer: { select: { name: true } } } } },
     orderBy: { memo: { issuedAt: "asc" } },
   });
   const outstanding = memoLines
-    .map((l) => ({ holderName: l.memo.broker.name, pieces: l.quantity - l.returnedQuantity, reference: l.memo.memoNumber, sentAt: l.memo.issuedAt, expectedBackAt: l.memo.expectedReturnAt }))
+    .map((l) => ({ holderName: l.memo.customer ? `${l.memo.customer.name} (buyer)` : l.memo.broker?.name ?? "—", pieces: memoOutstanding(l), reference: l.memo.memoNumber, sentAt: l.memo.issuedAt, expectedBackAt: l.memo.expectedReturnAt }))
     .filter((l) => l.pieces > 0);
 
   switch (item.status) {

@@ -1105,6 +1105,46 @@ certificate number. **No env vars, no cron.** Migration
 `20261223120200_lab_trips` is applied automatically on the next
 `docker compose up -d --build`.
 
+## Consignment both ways (memos to buyers, and stones held for suppliers)
+
+**Out — a memo can now go straight to a buyer.** On **Brokers & Memos →
+Issue a memo**, choose "A broker" or "A buyer (customer)". A buyer is an
+existing customer of that branch. Memos to buyers are listed under
+**Brokers & Memos → Memos to buyers**; broker memos stay on each broker's
+page. Same people as before: Owner and Admin only.
+
+On any memo (broker or buyer) **Record returned or sold** now takes two
+numbers per item: how many came back, and how many were kept and paid for.
+Sold pieces become one normal Sale (it appears under Sales, with the price
+and payment you enter). The approval rule is unchanged: the Owner's entry
+applies at once; an Admin's entry waits for another Owner/Admin to approve
+it, and nothing moves until then. Voiding such a sale puts the pieces back
+out on the memo, not into the shop. Memo sales are recorded without tax —
+if you charge tax on them, tell us before relying on this.
+
+**In — a stone a supplier leaves with you to sell.** Add the stone to
+Inventory as usual, open it, and choose **Held on consignment from a
+supplier**: supplier (from Purchasing), date received, optional return-by
+date. Anyone who can manage inventory can do this; the **agreed price** (what
+you pay the supplier if it sells) can be entered only by Owner, Admin or
+Accountant, and the stone cannot be sold until it is entered.
+
+- The stone can be sold like any other, but it is **not counted in your own
+  stock value** anywhere (dashboard, statements, reports). It is listed
+  under **Where is my stock → Held for others** and on the dashboard tile of
+  the same name.
+- When it sells, the cost of the sale is the agreed price and it becomes
+  **owed to the supplier** (Accounts Payable in the journal and on the
+  statements). Your own Inventory account is not touched.
+- **Pay {supplier}** on the item page (Owner, Admin, Accountant) records the
+  payment, in full or in part.
+- **Return to owner** hands the unsold stone back: it leaves stock with a
+  movement on its history. The item is never deleted.
+
+**No env vars, no cron.** Migration `20261223120300_consignment` is applied
+automatically on the next `docker compose up -d --build`. Existing memos are
+untouched (they simply have nothing sold yet).
+
 ## AI scanning (Accounting + Sales)
 
 On the **Accounting** page, "Record an expense" has a **Scan a receipt**
