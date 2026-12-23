@@ -379,6 +379,13 @@ model Business {
   cashDrawerSessions        CashDrawerSession[]
   assets                    Asset[]
   assetDepreciationEntries  AssetDepreciationEntry[]
+  // Price code (see src/lib/priceCode.ts and /inventory/price-code): a
+  // ten-letter word with no repeated letter, stored upper-case; its letters
+  // stand for the digits 1,2,…,9,0 so a stone's cost can be written on its
+  // tag in a form customers cannot read. Owner/Admin set it. Null = the
+  // business does not use a price code, and no coded cost is shown anywhere.
+  priceCodeWord             String?
+
   stockMovements            StockMovement[]
   serviceParties            ServiceParty[]
   recutJobs                 RecutJob[]

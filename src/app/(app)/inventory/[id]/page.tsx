@@ -14,6 +14,8 @@ import { withdrawEditRequest } from "../../edit-requests/actions";
 import { PrintButton } from "@/components/PrintButton";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
 import { ItemCustodyPanel } from "@/components/custody/ItemCustodyPanel";
+import { ItemPricing } from "@/components/custody/ItemPricing";
+import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 
 /** Includes the item's current value even if it predates the locked list, so editing never silently drops it. */
 function withCurrentValue(options: string[], current: string | null | undefined) {
@@ -162,6 +164,8 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
           </p>
         </div>
       </div>
+
+      <ItemPricing item={item} session={session} />
 
       <ItemCustodyPanel item={item} session={session} />
 
@@ -320,10 +324,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               </div>
             )}
             {canViewSellingPrice(session.roles) ? (
-              <div>
-                <label className="label">Selling price</label>
-                <input className="input" type="number" step="0.01" name="sellingPrice" defaultValue={item.sellingPrice} disabled={!!pendingEdit} required />
-              </div>
+              <SellingPriceFields defaultValue={item.sellingPrice} defaultCarat={item.caratWeight} disabled={!!pendingEdit} hideWithoutCarat />
             ) : (
               <input type="hidden" name="sellingPrice" value={item.sellingPrice} />
             )}

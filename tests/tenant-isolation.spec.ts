@@ -39,6 +39,9 @@ const OTHER = {
   memoSku: "ISO-OTHER-0005",
   memoItemName: "Other Tenant Topaz 6.60ct",
   memoNumber: "MEMO-OTHER-TENANT-01",
+  // Price code word of the other business: B=1 R=2 I=3 G=4 H=5 T=6 C=7 O=8 A=9 L=0, so its 900,000 cost reads ALLLLL.
+  codeWord: "BRIGHTCOAL",
+  codedCost: "ALLLLL",
 };
 
 const db = new PrismaClient();
@@ -215,6 +218,8 @@ test.describe("tenant isolation — stone custody", () => {
       });
     }
 
+    await db.business.update({ where: { id: business.id }, data: { priceCodeWord: OTHER.codeWord } });
+
     // Any item of the demo business (seeded by `npm run seed:demo`).
     const demo = await db.inventoryItem.findFirstOrThrow({
       where: { businessId: { not: business.id }, sku: { startsWith: "DEMO-" } },
@@ -269,6 +274,11 @@ test.describe("tenant isolation — stone custody", () => {
       }
     }
 
+    // The price code setting shows this business's own word (or none), never the other business's.
+    await page.goto("/inventory/price-code", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Price code", exact: true })).toBeVisible();
+    expect(await page.content()).not.toContain(OTHER.codeWord);
+
     // Scan box: the other tenant's exact stock number must not resolve.
     await page.goto(`/inventory/where?scan=${OTHER.sku}`, { waitUntil: "networkidle" });
     expect(page.url()).not.toContain(otherItemId);
@@ -296,6 +306,8 @@ test.describe("tenant isolation — stone custody", () => {
 
     await page.goto(`/inventory/${otherItemId}`, { waitUntil: "networkidle" });
     await expect(page.getByText(OTHER.movementNote)).toBeVisible();
+    // Its cost is coded with its own word.
+    await expect(page.getByText(OTHER.codedCost, { exact: true })).toBeVisible();
 
     // Its own recut job and cutter are there; nothing of the demo business is.
     await page.goto("/inventory/recutting", { waitUntil: "networkidle" });

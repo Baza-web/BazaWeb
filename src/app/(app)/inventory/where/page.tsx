@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Barcode, MagnifyingGlass, Info } from "@phosphor-icons/react/ssr";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageBrokers, canManageInventory } from "@/lib/rbac";
+import { canManageBrokers, canManageInventory, canManagePriceCode } from "@/lib/rbac";
 import {
   CUSTODY_PAGE_SIZE,
   CUSTODY_TABS,
@@ -57,9 +57,16 @@ export default async function WhereIsMyStockPage({
           <h1 className="page-title">Where is my stock</h1>
           <p className="text-sm text-stone-500">Who has every stone right now, and since when.</p>
         </div>
-        <Link href="/inventory" className="btn-secondary">
-          All inventory
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {canManagePriceCode(session.roles) && (
+            <Link href="/inventory/price-code" className="btn-secondary">
+              Price code
+            </Link>
+          )}
+          <Link href="/inventory" className="btn-secondary">
+            All inventory
+          </Link>
+        </div>
       </div>
 
       <form action="/inventory/where" className="card" role="search">

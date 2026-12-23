@@ -1145,6 +1145,37 @@ Accountant, and the stone cannot be sold until it is entered.
 automatically on the next `docker compose up -d --build`. Existing memos are
 untouched (they simply have nothing sold yet).
 
+## Per-carat prices and the price code
+
+**Per carat.** Any item with a carat weight now shows, on its page, the cost
+per carat and margin (Owner, Admin and Accountant only) and the selling
+price per carat (everyone who can see selling prices). When adding a
+gemstone or editing an item you can type the selling price either as a total
+or per carat — the other box is worked out from the carat weight. Only the
+total is stored, so nothing changes for existing items.
+
+**Price code.** A price code lets staff read a stone's cost from its tag
+without customers being able to. It is off until you set it:
+
+1. Sign in as Owner or Admin and open **Where is my stock → Price code**
+   (or the "Set a price code" link on any item).
+2. Enter a word of **exactly ten different letters**. The first letter
+   stands for 1, the second for 2 … the ninth for 9, and the tenth for 0.
+   The page shows the key and an example before you save.
+3. From then on every item shows **Cost in price code** to everyone who can
+   open the item. Cents are left out (the cost is rounded to the nearest
+   whole amount). For a stone held on consignment the code is the price
+   agreed with its owner.
+
+Only Owner and Admin can see or change the word; it is never sent to other
+roles' browsers and never written to the activity log. Changing the word
+changes every code at once — tags already written with the old word no
+longer match. **Remove price code** turns the feature off again.
+
+**No env vars, no cron.** Migration `20261223120400_price_code` (one new
+optional column on the business) is applied automatically on the next
+`docker compose up -d --build`.
+
 ## AI scanning (Accounting + Sales)
 
 On the **Accounting** page, "Record an expense" has a **Scan a receipt**
