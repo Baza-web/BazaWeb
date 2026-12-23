@@ -41,6 +41,20 @@ async function parseTarget(formData: FormData): Promise<{ error: string } | { ta
   return { targetType, targetId, externalUrl: null };
 }
 
+/**
+ * An inventory item's own label code (QRCode.inventoryItemId set — see
+ * src/lib/itemQr.ts) is printed on a physical sticker and bound to that
+ * item for good, so none of the edit/deactivate/delete actions below may
+ * touch it, however the request was built. The list page already leaves
+ * these out; this is the enforcement.
+ */
+const ITEM_LABEL_CODE_ERROR = "This is an inventory item's own label code — it can't be changed or removed here.";
+
+async function isItemLabelCode(qrCodeId: string) {
+  const qr = await db.qRCode.findUniqueOrThrow({ where: { id: qrCodeId }, select: { inventoryItemId: true } });
+  return qr.inventoryItemId !== null;
+}
+
 export async function createQRCode(formData: FormData): Promise<{ error: string } | { id: string }> {
   const session = await requireSessionOrRedirect();
   if (!canManageQRCodes(session.roles)) throw new Error("Forbidden");
@@ -81,6 +95,7 @@ export async function toggleQRCodeActive(qrCodeId: string) {
   if (!canManageQRCodes(session.roles)) throw new Error("Forbidden");
 
   const qr = await db.qRCode.findUniqueOrThrow({ where: { id: qrCodeId } });
+  if (qr.inventoryItemId !== null) throw new Error(ITEM_LABEL_CODE_ERROR);
   await db.qRCode.update({ where: { id: qrCodeId }, data: { active: !qr.active } });
   revalidatePath("/qr");
   revalidatePath(`/qr/${qrCodeId}`);
@@ -95,6 +110,7 @@ export async function updateQRCodeTarget(qrCodeId: string, formData: FormData): 
 
   const target = await parseTarget(formData);
   if ("error" in target) return target;
+  if (await isItemLabelCode(qrCodeId)) return { error: ITEM_LABEL_CODE_ERROR };
 
   await db.qRCode.update({
     where: { id: qrCodeId },
@@ -113,6 +129,7 @@ export async function updateQRCodeTarget(qrCodeId: string, formData: FormData): 
 export async function deleteQRCode(qrCodeId: string): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
   if (!canManageQRCodes(session.roles)) throw new Error("Forbidden");
+  if (await isItemLabelCode(qrCodeId)) return { error: ITEM_LABEL_CODE_ERROR };
   await db.qRCode.delete({ where: { id: qrCodeId } });
   revalidatePath("/qr");
   return { ok: true };

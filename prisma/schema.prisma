@@ -283,6 +283,18 @@ model Business {
   accountingLockedByEmail String?
   accountingLockedAt      DateTime?
 
+  // Inventory QR labels (see src/lib/itemQr.ts and /inventory/labels).
+  // qrShowPrice: whether this business's public QR page (/q/<code>) shows an
+  // item's selling price. Off by default — a sticker on a stone can be
+  // scanned by anyone who picks it up. Set from Inventory > Labels >
+  // Templates & settings by Owner/Admin/Manager (canManageLabelTemplates).
+  // labelTemplatesSeeded: the starter LabelTemplate rows are created once,
+  // the first time anyone opens the label designer — this flag (not "has
+  // zero templates") is what stops them reappearing after an Owner
+  // deliberately deletes them.
+  qrShowPrice          Boolean @default(false)
+  labelTemplatesSeeded Boolean @default(false)
+
   branches                  Branch[]
   brands                    Brand[]
   brandSocialAccounts       BrandSocialAccount[]
@@ -363,6 +375,7 @@ model Business {
   navSettingses             NavSettings[]
   qRCodes                   QRCode[]
   qRScans                   QRScan[]
+  labelTemplates            LabelTemplate[]
   whatsAppInboundOrders     WhatsAppInboundOrder[]
   taxRates                  TaxRate[]
   salePayments              SalePayment[]
@@ -2883,6 +2896,19 @@ model QRCode {
   targetType  QRTargetType
   targetId    String?
   externalUrl String?
+  // Set ONLY on an inventory item's own, system-issued label code (see
+  // src/lib/itemQr.ts) — null on every manually created code. @unique is
+  // what guarantees "exactly one label QR per item" at the database, not
+  // just in application code (Postgres allows any number of NULLs under a
+  // unique index, so manual codes are unaffected). Like targetId above this
+  // is a loose reference rather than a Prisma relation, deliberately: when
+  // an item is deleted its label code must stay behind as a tombstone —
+  // the printed sticker still exists, so the code can never be reissued to
+  // a different item, and its scan history is kept. The public page shows
+  // the usual "not active" message for it (resolveQRTarget -> not_found).
+  // A row with this set is never editable/deletable from QR Management
+  // (see assertManualQRCode in src/app/(app)/qr/actions.ts).
+  inventoryItemId String?  @unique
   active      Boolean      @default(true)
   createdById String
   createdAt   DateTime     @default(now())
@@ -2894,6 +2920,54 @@ model QRCode {
 
   @@index([createdById])
   @@index([targetType, targetId])
+  @@index([businessId])
+}
+
+// --- Inventory label printing (/inventory/labels) ---
+//
+// One saved sticker/tag layout per row, per business. Every measurement is
+// in millimetres because that is what the Owner reads off the label roll's
+// box; the designer renders with CSS mm units so the preview and the print
+// are the same geometry. `twoPanel` is for jewellery "dumbbell"/"rat-tail"
+// tags: QR on the first panel, text on the second, with a non-printing gap
+// (the neck/fold) between them — panelWidthMm/panelGapMm are only read when
+// it is true, and anything left of widthMm after the two panels is the
+// tail, also left blank.
+enum LabelLayout {
+  QR_LEFT
+  QR_TOP
+}
+
+model LabelTemplate {
+  id         String      @id @default(cuid())
+  businessId String
+  name       String
+  widthMm    Float
+  heightMm   Float
+  layout     LabelLayout @default(QR_LEFT)
+  qrSizeMm   Float
+  paddingMm  Float       @default(1)
+  fontSizePt Float       @default(6)
+
+  showBusinessName Boolean @default(false)
+  showItemName     Boolean @default(true)
+  showSku          Boolean @default(true)
+  showGemstoneType Boolean @default(true)
+  showCaratWeight  Boolean @default(true)
+  showMetal        Boolean @default(false)
+  showPrice        Boolean @default(false)
+
+  twoPanel     Boolean @default(false)
+  panelWidthMm Float?
+  panelGapMm   Float?
+
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, name])
   @@index([businessId])
 }
 

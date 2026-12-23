@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageQRCodes } from "@/lib/rbac";
 import { db } from "@/lib/db";
@@ -36,10 +36,13 @@ export default async function QRCodeDetailPage({ params }: { params: Promise<{ i
     },
   });
   if (!qr) notFound();
+  // An item's own label code has no editable target/active state (see
+  // src/lib/itemQr.ts) — its home is the item's page, not this editor.
+  if (qr.inventoryItemId) redirect(`/inventory/${qr.inventoryItemId}`);
 
   const [imageDataUrl, target, products, branches, tours, gemstones, certificates] = await Promise.all([
     generateQRImageDataUrl(qr.code),
-    resolveQRTarget(qr.targetType, qr.targetId, qr.externalUrl),
+    resolveQRTarget(qr.targetType, qr.targetId, qr.externalUrl, qr.businessId),
     db.inventoryItem.findMany({ select: { id: true, name: true, sku: true }, orderBy: { name: "asc" }, take: 300 }),
     db.branch.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.tour.findMany({ select: { id: true, title: true }, orderBy: { title: "asc" }, take: 300 }),

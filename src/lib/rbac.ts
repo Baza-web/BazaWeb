@@ -258,6 +258,18 @@ export function canManageSupplyCatalog(roles: Role | Role[]) {
   return hasAny(roles, STAFF_SCOPED_MANAGER_ROLES);
 }
 
+/**
+ * Owner/Admin/Manager — saved label templates (sizes, which fields print) and
+ * the "show price on the public QR page" switch are business-wide settings:
+ * a wrong size wastes a roll of stickers for every branch, and the price
+ * switch decides what any member of the public sees. Same tier as managing
+ * QR codes. PRINTING a label is deliberately not gated by this — anyone who
+ * can open an inventory item can print its sticker (see /inventory/labels).
+ */
+export function canManageLabelTemplates(roles: Role | Role[]) {
+  return hasAny(roles, STAFF_SCOPED_MANAGER_ROLES);
+}
+
 /** Checking a tool out/in or issuing a supply is a routine workshop action — same audience as who can actually do the work, not just who manages the catalog. */
 export function canCheckOutSuppliesOrTools(roles: Role | Role[]) {
   return hasAny(roles, QC_INSPECTOR_ROLES);

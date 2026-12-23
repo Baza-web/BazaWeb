@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/utils";
 import { parsePlainSheet, type PlainRow } from "@/lib/xlsxImport";
 import { inventoryBulkCreateHeaders } from "@/lib/bulkCreateColumns";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { ensureItemLabelCodes } from "@/lib/itemQr";
 import { getBrandAccount } from "@/lib/brandSocialAccounts";
 import { fetchShopifyInventory, ShopifyApiError } from "@/lib/shopify";
 
@@ -162,6 +163,9 @@ export async function createInventoryItem(formData: FormData) {
     { kind: "CUT", name: parsed.cut },
     { kind: "CERTIFICATION", name: parsed.certification },
   ]);
+
+  // Every item gets its own QR label code the moment it exists (see src/lib/itemQr.ts).
+  await ensureItemLabelCodes([item.id], session.staffId);
 
   redirect(`/inventory/${item.id}`);
 }
@@ -616,6 +620,15 @@ export async function applyBulkCreateInventory(batchId: string, selectedRowNumbe
 
   if (toCreate.length > 0) {
     await db.inventoryItem.createMany({ data: toCreate.map((r) => r.data) as Prisma.InventoryItemCreateManyInput[] });
+    // createMany returns no ids, so find the new rows by their (globally unique) SKUs to issue their QR label codes.
+    const createdItems = await db.inventoryItem.findMany({
+      where: { sku: { in: toCreate.map((r) => String((r.data as Record<string, unknown>).sku)) } },
+      select: { id: true },
+    });
+    await ensureItemLabelCodes(
+      createdItems.map((i) => i.id),
+      session.staffId,
+    );
     await upsertAttributeOptions(
       toCreate.flatMap((r) => {
         const d = r.data as Record<string, unknown>;
