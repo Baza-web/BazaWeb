@@ -15,6 +15,8 @@ export type MovementHolder = {
   customerId?: string | null;
   supplierId?: string | null;
   branchId?: string | null;
+  /** Cutter or lab from the directory (ServiceParty). */
+  servicePartyId?: string | null;
 };
 
 export type MovementInput = {
@@ -90,6 +92,7 @@ function toRow(input: MovementInput, businessId: string) {
     holderCustomerId: input.holder.customerId ?? null,
     holderSupplierId: input.holder.supplierId ?? null,
     holderBranchId: input.holder.branchId ?? null,
+    holderServicePartyId: input.holder.servicePartyId ?? null,
     quantity: input.quantity ?? null,
     caratBefore: input.caratBefore ?? null,
     caratAfter: input.caratAfter ?? null,

@@ -14,9 +14,11 @@ import {
   Clock,
   WarningCircle,
   Package,
+  XCircle,
+  HourglassMedium,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
-import type { ItemStatus, StockMovementType } from "@prisma/client";
+import type { CustodyJobStatus, ItemStatus, StockMovementType } from "@prisma/client";
 import { ITEM_STATUS_BADGE, ITEM_STATUS_LABELS, MOVEMENT_ICON, type OutFlag } from "@/lib/custodyLabels";
 
 const ICONS: Record<string, Icon> = {
@@ -69,6 +71,47 @@ export function OutFlagBadge({ flag }: { flag: OutFlag }) {
     <span className={`badge whitespace-nowrap ${flag.level === "overdue" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
       <WarningCircle size={13} weight="bold" aria-hidden="true" />
       {flag.text}
+    </span>
+  );
+}
+
+const JOB_STATUS: Record<CustodyJobStatus, { icon: Icon; className: string }> = {
+  OUT: { icon: HourglassMedium, className: "bg-amber-100 text-amber-800" },
+  RECEIVED: { icon: CheckCircle, className: "bg-emerald-100 text-emerald-800" },
+  CANCELLED: { icon: XCircle, className: "bg-stone-100 text-stone-700" },
+};
+
+/** A recut job / lab trip status as icon + words. `outLabel` names where the stone is while it is out. */
+export function JobStatusBadge({ status, outLabel }: { status: CustodyJobStatus; outLabel: string }) {
+  const { icon: Glyph, className } = JOB_STATUS[status];
+  return (
+    <span className={`badge whitespace-nowrap ${className}`}>
+      <Glyph size={13} weight="bold" aria-hidden="true" />
+      {status === "OUT" ? outLabel : status === "RECEIVED" ? "Received back" : "Cancelled"}
+    </span>
+  );
+}
+
+/** Fee state in words: not entered yet / no fee / paid / unpaid. Only ever rendered for people who may see costs. */
+export function FeeStateBadge({ fee, paid }: { fee: number | null; paid: boolean }) {
+  if (fee === null) {
+    return (
+      <span className="badge whitespace-nowrap bg-amber-100 text-amber-800">
+        <WarningCircle size={13} weight="bold" aria-hidden="true" />
+        Fee to be entered
+      </span>
+    );
+  }
+  if (fee === 0) return <span className="badge whitespace-nowrap bg-stone-100 text-stone-700">No fee</span>;
+  return paid ? (
+    <span className="badge whitespace-nowrap bg-emerald-100 text-emerald-800">
+      <CheckCircle size={13} weight="bold" aria-hidden="true" />
+      Fee paid
+    </span>
+  ) : (
+    <span className="badge whitespace-nowrap bg-red-100 text-red-800">
+      <WarningCircle size={13} weight="bold" aria-hidden="true" />
+      Fee unpaid
     </span>
   );
 }

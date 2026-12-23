@@ -22,6 +22,10 @@ const OTHER = {
   sku: "ISO-OTHER-0001",
   itemName: "Other Tenant Emerald 4.20ct",
   movementNote: "OTHER-TENANT-MOVEMENT-NOTE",
+  // Recutting (ServiceParty + RecutJob)
+  cutterName: "Other Tenant Cutter Works",
+  cutSku: "ISO-OTHER-0002",
+  cutItemName: "Other Tenant Spinel 2.00ct",
 };
 
 const db = new PrismaClient();
@@ -91,6 +95,29 @@ test.describe("tenant isolation — stone custody", () => {
     }
     otherItemId = item.id;
 
+    // A stone of the other business that is out with ITS cutter on job RC-001.
+    if (!(await db.inventoryItem.findUnique({ where: { sku: OTHER.cutSku } }))) {
+      const owner = await db.staff.findFirstOrThrow({ where: { businessId: business.id, email: OTHER.email } });
+      const cutter = await db.serviceParty.create({ data: { businessId: business.id, kind: "CUTTER", name: OTHER.cutterName } });
+      const cutItem = await db.inventoryItem.create({
+        data: {
+          businessId: business.id,
+          sku: OTHER.cutSku,
+          name: OTHER.cutItemName,
+          category: "LOOSE_STONE",
+          gemstoneType: "Spinel",
+          caratWeight: 2,
+          costPrice: 300000,
+          sellingPrice: 500000,
+          status: "WITH_CUTTER",
+          branchId: branch.id,
+        },
+      });
+      await db.recutJob.create({
+        data: { businessId: business.id, jobNumber: "RC-001", itemId: cutItem.id, cutterId: cutter.id, sentAt: new Date(), weightSent: 2, sentById: owner.id },
+      });
+    }
+
     // Any item of the demo business (seeded by `npm run seed:demo`).
     const demo = await db.inventoryItem.findFirstOrThrow({
       where: { businessId: { not: business.id }, sku: { startsWith: "DEMO-" } },
@@ -112,6 +139,14 @@ test.describe("tenant isolation — stone custody", () => {
       await page.goto(`/inventory/where?tab=${tab}`, { waitUntil: "networkidle" });
       await expect(page.getByText(OTHER.sku)).toHaveCount(0);
       await expect(page.getByText(OTHER.itemName)).toHaveCount(0);
+    }
+
+    // Recutting: neither the other tenant's job, stone nor cutter shows up anywhere.
+    for (const path of ["/inventory/recutting", "/inventory/recutting?tab=out&q=ISO-OTHER", "/inventory/directory", "/inventory/where?tab=cutters"]) {
+      await page.goto(path, { waitUntil: "networkidle" });
+      await expect(page.getByText(OTHER.cutSku)).toHaveCount(0);
+      await expect(page.getByText(OTHER.cutItemName)).toHaveCount(0);
+      await expect(page.getByText(OTHER.cutterName)).toHaveCount(0);
     }
 
     // Scan box: the other tenant's exact stock number must not resolve.
@@ -142,9 +177,18 @@ test.describe("tenant isolation — stone custody", () => {
     await page.goto(`/inventory/${otherItemId}`, { waitUntil: "networkidle" });
     await expect(page.getByText(OTHER.movementNote)).toBeVisible();
 
-    // Dashboard tiles count only this business's single stone.
+    // Its own recut job and cutter are there; nothing of the demo business is.
+    await page.goto("/inventory/recutting", { waitUntil: "networkidle" });
+    await expect(page.locator("table").getByText(OTHER.cutSku)).toBeVisible();
+    await expect(page.locator("table").getByText(OTHER.cutterName)).toBeVisible();
+    await expect(page.getByText(/DEMO-/)).toHaveCount(0);
+    await page.goto("/inventory/directory", { waitUntil: "networkidle" });
+    await expect(page.getByText(OTHER.cutterName).first()).toBeVisible();
+
+    // Dashboard tiles count only this business's own stones (one in the shop, one with its cutter).
     await page.goto("/dashboard", { waitUntil: "networkidle" });
     const tiles = page.locator("section", { hasText: "Where is my stock" }).first();
-    await expect(tiles.getByText("4.2 ct")).toBeVisible();
+    await expect(tiles.getByText("4.2 ct", { exact: true })).toBeVisible();
+    await expect(tiles.getByText("2 ct", { exact: true })).toBeVisible();
   });
 });

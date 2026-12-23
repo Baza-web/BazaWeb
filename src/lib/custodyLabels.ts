@@ -145,3 +145,10 @@ export function formatCarats(ct: number | null | undefined): string {
   if (ct === null || ct === undefined) return "—";
   return `${Math.round(ct * 100) / 100} ct`;
 }
+
+const TIME_ZONE = process.env.NEXT_PUBLIC_TIMEZONE || "Asia/Colombo";
+
+/** A date as the YYYY-MM-DD a <input type="date"> expects, in the business's time zone (today by default). */
+export function dayInputValue(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}

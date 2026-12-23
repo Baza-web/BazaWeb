@@ -153,16 +153,27 @@ export async function getCustodyRows(tab: CustodyTab, opts: { q?: string; branch
       );
   }
 
-  // Cutters / labs: the status alone says the stone is out; the open job (added with
-  // the recutting and lab-trip modules) supplies who has it and since when.
-  const status: ItemStatus = tab === "cutters" ? "WITH_CUTTER" : "AT_LAB";
+  if (tab === "cutters") {
+    // The open recut job says which cutter has the stone and since when.
+    const jobs = await db.recutJob.findMany({
+      where: { status: "OUT", item: { ...branch, ...search } },
+      include: { item: { select: ITEM_LITE }, cutter: { select: { name: true } } },
+      orderBy: { sentAt: "asc" },
+      take: CUSTODY_PAGE_SIZE,
+    });
+    return jobs.map((j) =>
+      row(j.item, { key: j.id, name: j.cutter.name, reference: j.jobNumber, sentAt: j.sentAt, expectedBackAt: j.expectedReturnAt }),
+    );
+  }
+
+  // Labs: the status alone says the stone is out; the open lab trip supplies who has it.
   const items = await db.inventoryItem.findMany({
-    where: { ...branch, ...search, status },
+    where: { ...branch, ...search, status: "AT_LAB" },
     select: ITEM_LITE,
     orderBy: { updatedAt: "asc" },
     take: CUSTODY_PAGE_SIZE,
   });
-  return items.map((item) => row(item, { name: tab === "cutters" ? "Cutter" : "Lab" }));
+  return items.map((item) => row(item, { name: "Lab" }));
 }
 
 export type CustodyTotal = { pieces: number; carats: number; costValue: number };
@@ -270,8 +281,15 @@ export async function getItemCustody(item: { id: string; status: ItemStatus; qua
       }
       return { summary: "Out on consignment", holderName: null, ...none };
     }
-    case "WITH_CUTTER":
+    case "WITH_CUTTER": {
+      const job = await db.recutJob.findFirst({
+        where: { itemId: item.id, status: "OUT" },
+        include: { cutter: { select: { name: true } } },
+        orderBy: { sentAt: "desc" },
+      });
+      if (job) return out(job.cutter.name, `With cutter ${job.cutter.name}`, job.sentAt, job.expectedReturnAt, job.jobNumber);
       return { summary: "With a cutter", holderName: null, ...none };
+    }
     case "AT_LAB":
       return { summary: "At a lab", holderName: null, ...none };
     case "SOLD": {

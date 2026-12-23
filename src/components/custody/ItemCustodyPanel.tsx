@@ -8,6 +8,7 @@ import { getItemCustody } from "@/lib/custody";
 import { HOLDER_LABELS, MOVEMENT_LABELS, daysOutText, formatCarats } from "@/lib/custodyLabels";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/utils";
 import { ItemStatusBadge, MovementIcon, OutFlagBadge } from "./MovementIcon";
+import { ItemCustodyActions } from "./ItemCustodyActions";
 
 /**
  * The custody block of an item's page: one clear "where is it now" answer and
@@ -20,7 +21,16 @@ export async function ItemCustodyPanel({
   item,
   session,
 }: {
-  item: { id: string; status: ItemStatus; quantity: number; branch: { name: string } };
+  item: {
+    id: string;
+    sku: string;
+    status: ItemStatus;
+    quantity: number;
+    branchId: string;
+    caratWeight: number | null;
+    costPrice: number;
+    branch: { name: string };
+  };
   session: SessionPayload;
 }) {
   const [custody, movements] = await Promise.all([
@@ -72,6 +82,7 @@ export async function ItemCustodyPanel({
             ))}
           </ul>
         )}
+        <ItemCustodyActions item={item} session={session} />
         <p className="mt-3 text-xs print:hidden">
           <Link href="/inventory/where" className="font-medium text-brand-700 hover:underline">
             See where all stock is →

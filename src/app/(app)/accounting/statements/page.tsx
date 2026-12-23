@@ -45,6 +45,7 @@ export default async function StatementsPage({
     budgets,
     thisMonthExpensesByCategory,
     lastMonthExpensesByCategory,
+    unpaidRecutFees,
   ] = await Promise.all([
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
@@ -55,7 +56,8 @@ export default async function StatementsPage({
     db.expense.findMany({ where: { ...scope, ...directBrandFilter, date: { gte: fromDate, lte: toDate } } }),
     db.ledgerEntry.findMany({ where: scope, select: { type: true, amount: true } }),
     db.inventoryItem.findMany({
-      where: { ...scope, status: { in: ["IN_STOCK", "RESERVED"] } },
+      // A stone out with a cutter or at a lab is still ours — it stays in stock value.
+      where: { ...scope, status: { in: ["IN_STOCK", "RESERVED", "WITH_CUTTER", "AT_LAB"] } },
       select: { costPrice: true, quantity: true },
     }),
     db.purchaseOrder.findMany({ where: { ...scope, status: { in: ["ORDERED", "RECEIVED"] } } }),
@@ -63,6 +65,8 @@ export default async function StatementsPage({
     db.budget.findMany({ where: scope }),
     db.expense.findMany({ where: { ...scope, ...directBrandFilter, date: { gte: thisMonthStart, lte: now } }, select: { category: true, amount: true } }),
     db.expense.findMany({ where: { ...scope, ...directBrandFilter, date: { gte: lastMonthStart, lte: lastMonthEnd } }, select: { category: true, amount: true } }),
+    // Cutters' fees already added to stone cost but not paid yet — owed, same as an unpaid purchase order.
+    db.recutJob.aggregate({ where: { item: scope, status: "RECEIVED", feePaid: false, fee: { gt: 0 } }, _sum: { fee: true } }),
   ]);
 
   // --- Profit & Loss ---
@@ -97,7 +101,7 @@ export default async function StatementsPage({
   const inventoryValue = round2(stockItems.reduce((s, i) => s + i.costPrice * i.quantity, 0));
   const accountsReceivable = round2(unpaidSales.reduce((s, sale) => s + (sale.total - sale.amountPaid), 0));
   const accountsPayable = round2(
-    openPurchaseOrders.reduce((s, po) => s + Math.max(po.totalAmount - po.amountPaid, 0), 0),
+    openPurchaseOrders.reduce((s, po) => s + Math.max(po.totalAmount - po.amountPaid, 0), 0) + (unpaidRecutFees._sum.fee ?? 0),
   );
   const totalAssets = round2(cash + inventoryValue + accountsReceivable);
   const totalLiabilities = accountsPayable;

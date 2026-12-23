@@ -380,6 +380,8 @@ model Business {
   assets                    Asset[]
   assetDepreciationEntries  AssetDepreciationEntry[]
   stockMovements            StockMovement[]
+  serviceParties            ServiceParty[]
+  recutJobs                 RecutJob[]
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
   gemLabIntegrations        GemLabIntegration[]
@@ -656,6 +658,8 @@ model Staff {
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
   assetsCreated               Asset[]
   stockMovementsRecorded      StockMovement[]
+  recutJobsSent               RecutJob[]                  @relation("RecutJobSentBy")
+  recutJobsReceived           RecutJob[]                  @relation("RecutJobReceivedBy")
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   activityLogs                StaffActivityLog[]
@@ -762,6 +766,7 @@ model InventoryItem {
   brokerMemoItems BrokerMemoItem[]
   stockTransfers  StockTransfer[]
   stockMovements  StockMovement[]
+  recutJobs       RecutJob[]
   business        Business         @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -3064,6 +3069,7 @@ model StockMovement {
   holderCustomerId String?
   holderSupplierId String?
   holderBranchId   String?
+  holderServicePartyId String?
 
   quantity     Int?
   caratBefore  Float?
@@ -3094,9 +3100,99 @@ model StockMovement {
   holderCustomer Customer?     @relation(fields: [holderCustomerId], references: [id], onDelete: SetNull)
   holderSupplier Supplier?     @relation(fields: [holderSupplierId], references: [id], onDelete: SetNull)
   holderBranch   Branch?       @relation(fields: [holderBranchId], references: [id], onDelete: SetNull)
+  holderServiceParty ServiceParty? @relation(fields: [holderServicePartyId], references: [id], onDelete: SetNull)
   business       Business      @relation(fields: [businessId], references: [id])
 
   @@index([itemId, occurredAt])
   @@index([businessId, occurredAt])
   @@index([businessId, type])
+}
+
+// Outside people a stone is handed to for work: cutters (recutting) and labs
+// (certification trips). One directory with a kind rather than two near-identical
+// tables — same fields, same screens, and a movement's holder can point at
+// either. Never hard-deleted once used: set active = false instead.
+enum ServicePartyKind {
+  CUTTER
+  LAB
+}
+
+model ServiceParty {
+  id         String           @id @default(cuid())
+  businessId String
+  kind       ServicePartyKind
+  name       String
+  phone      String?
+  notes      String?
+  active     Boolean          @default(true)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  recutJobs RecutJob[]
+  movements StockMovement[]
+  business  Business        @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, kind, active])
+}
+
+enum CustodyJobStatus {
+  OUT // the stone is with the cutter / lab
+  RECEIVED // back in the shop
+  CANCELLED // came back untouched; nothing about the stone changed
+}
+
+// One trip of one stone to a cutter. While status = OUT the item's status is
+// WITH_CUTTER (unsellable) and this row says who has it and since when.
+model RecutJob {
+  id         String           @id @default(cuid())
+  businessId String
+  jobNumber  String // RC-001, per business
+  itemId     String
+  cutterId   String
+  status     CustodyJobStatus @default(OUT)
+
+  sentAt           DateTime
+  weightSent       Float
+  expectedReturnAt DateTime?
+  sendNote         String?
+
+  receivedAt     DateTime?
+  weightReceived Float?
+  weightLost     Float?
+  // Set only when a weight above the weight sent was knowingly accepted.
+  weightOverrideReason String?
+  receiveNote    String?
+
+  // The cutter's fee is capitalised into the stone's cost. Null = not entered
+  // yet (the person who received the stone back may not be allowed to see
+  // costs; someone who is records it afterwards).
+  fee          Float?
+  feePaid      Boolean   @default(false)
+  feeRecordedAt DateTime?
+  feePaidAt    DateTime?
+  costBefore   Float?
+  costAfter    Float?
+  // Journal entries posted for the fee / its later payment (plain ids — the
+  // JournalEntry model only carries typed links for sales and expenses).
+  feeJournalEntryId        String?
+  feePaymentJournalEntryId String?
+
+  cancelledAt DateTime?
+  cancelNote  String?
+
+  sentById     String
+  receivedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  item       InventoryItem @relation(fields: [itemId], references: [id])
+  cutter     ServiceParty  @relation(fields: [cutterId], references: [id])
+  sentBy     Staff         @relation("RecutJobSentBy", fields: [sentById], references: [id])
+  receivedBy Staff?        @relation("RecutJobReceivedBy", fields: [receivedById], references: [id])
+  business   Business      @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, jobNumber])
+  @@index([businessId, status, sentAt])
+  @@index([itemId, status])
+  @@index([cutterId])
 }

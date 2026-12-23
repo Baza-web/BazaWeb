@@ -25,6 +25,8 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/edit-requests", allowed: ["OWNER", "ADMIN"] },
   { path: "/groups", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/import", allowed: ["OWNER"] },
+  // Cutter / lab directory: part of managing inventory (canManageInventory).
+  { path: "/inventory/directory", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES"] },
   { path: "/purchasing", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/qr", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/repairs", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },
@@ -56,6 +58,7 @@ const OPEN_ROUTES = [
   "/inventory",
   // Stone custody — open like the Inventory list it sits under; it shows no prices or costs.
   "/inventory/where",
+  "/inventory/recutting",
   "/leave",
   "/orders",
   "/roster",

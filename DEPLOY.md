@@ -1047,6 +1047,42 @@ docker compose exec app node_modules/.bin/tsx prisma/backfill-stock-movements.ts
 docker compose exec app node_modules/.bin/tsx prisma/backfill-stock-movements.ts --apply
 ```
 
+## Recutting (stones sent to cutters)
+
+**Recutting** (sidebar) tracks every stone handed to a cutter and what came
+back.
+
+1. Add your cutters once: **Recutting → Cutters & labs** (name, phone,
+   notes). Owner, Admin, Branch Manager and Sales can manage this list. A
+   cutter is never deleted — untick **Active** to retire one.
+2. Open a stone in Inventory → **Send to cutter**: cutter, date, weight sent
+   (pre-filled with the current carat weight), optional expected-back date
+   and note. This opens a job numbered per business (RC-001, RC-002 …) and
+   the stone cannot be sold until it is back. Only single pieces in stock can
+   be sent, and not while the stone has an edit waiting for approval.
+3. **Receive back**: date, new weight, note — the weight lost is recorded
+   and the stone's carat weight is updated. A new weight above the weight
+   sent is refused unless the person confirms it and gives a reason (kept on
+   the job). **Cancel job** is for a stone that comes back uncut: it returns
+   to stock exactly as it was.
+4. **The cutter's fee** can only be entered by roles that may see cost
+   (Owner, Admin, Accountant) — at receive time, or afterwards from the
+   stone's page if a Manager or Sales person received it. The fee is added to
+   the stone's cost (cost per carat is recalculated) and posted to the
+   journal: Dr 1200 Inventory, Cr 1000 Cash if already paid, or Cr 2000
+   Accounts Payable if not — then **Mark fee as paid** posts Dr 2000 / Cr
+   1000. A fee dated inside a closed accounting period is refused (reopen the
+   period in Accounting Setup first). Unpaid fees count as accounts payable
+   on Financial Statements, and stones out with a cutter stay in stock value.
+
+Sending, receiving and cancelling apply immediately (they record where the
+stone physically is, like a branch transfer) and each writes to the stone's
+Movements timeline and the Activity log; they do not go through Edit
+requests.
+
+**No env vars, no cron.** Migration `20261223120100_recutting` is applied
+automatically on the next `docker compose up -d --build`.
+
 ## AI scanning (Accounting + Sales)
 
 On the **Accounting** page, "Record an expense" has a **Scan a receipt**
