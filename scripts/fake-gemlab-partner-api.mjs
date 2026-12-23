@@ -21,6 +21,7 @@
  *   fake-grl-key-full-access        every access the contract defines
  *   fake-grl-key-certificates-only  can look certificates up, can't send requests
  *   fake-grl-key-ping-only          can only say hello (GET /me)
+ *   fake-grl-key-second-business    every access, for a second business at the same lab
  *   fake-otherlab-key-full-access   a key for a DIFFERENT laboratory
  *
  * Besides the contract's own routes (/api/v1/partner/…) there is a control
@@ -108,6 +109,9 @@ function reset() {
         revoked: false,
       },
       "fake-grl-key-ping-only": { labId: "lab_grl", scopes: ["partner:ping"], name: "Fake ERP key (ping only)", revoked: false },
+      // A second customer of the same lab. This fake keeps requests per LAB, not per key, so this key is also
+      // handed the first business's requests — the ERP has to ignore them on its own (tests/gemlab-tenant-leak.spec.ts).
+      "fake-grl-key-second-business": { labId: "lab_grl", scopes: [...ALL_SCOPES], name: "Fake ERP key (second business)", revoked: false },
       "fake-otherlab-key-full-access": { labId: "lab_other", scopes: [...ALL_SCOPES], name: "Fake key for another lab", revoked: false },
     },
     certificates: [

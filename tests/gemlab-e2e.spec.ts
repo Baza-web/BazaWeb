@@ -48,10 +48,14 @@ let saleId = "";
 
 async function shot(name: string, target: Page = page) {
   fs.mkdirSync(SHOTS, { recursive: true });
+  // The dev-mode toolbar button would sit on top of the page in every picture.
+  await target.addStyleTag({ content: "nextjs-portal { display: none !important; }" }).catch(() => {});
   await target.setViewportSize(DESKTOP);
-  await target.screenshot({ path: path.join(SHOTS, `${name}-desktop.png`), fullPage: true });
+  await target.screenshot({ path: path.join(SHOTS, `${name}-desktop.png`), fullPage: true, animations: "disabled" });
   await target.setViewportSize(MOBILE);
-  await target.screenshot({ path: path.join(SHOTS, `${name}-mobile.png`), fullPage: true });
+  // The menu becomes a slide-away drawer at this width; let it finish sliding before the picture.
+  await target.waitForTimeout(400);
+  await target.screenshot({ path: path.join(SHOTS, `${name}-mobile.png`), fullPage: true, animations: "disabled" });
   // Nothing may force sideways scrolling on a phone.
   const overflow = await target.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, `${name}: horizontal overflow at 375 px`).toBeLessThanOrEqual(1);

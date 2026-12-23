@@ -129,7 +129,9 @@ test.describe("the lab is not trusted with what becomes a link", () => {
   test("a certificate number is a certificate number, not a path", () => {
     // Trimmed, nothing else: the lab matches case-insensitively and answers with its own spelling, which is what gets stored.
     expect(normalizeCertificateNumberInput("  grl-2026-000003 ")).toBe("grl-2026-000003");
-    for (const bad of ["", " ", "../../me", "GRL 2026", "GRL-2026-000003?x=1", "a".repeat(80), "<b>"]) {
+    // Spaces picked up while copying are dropped rather than refused.
+    expect(normalizeCertificateNumberInput("GRL-2026- 000003")).toBe("GRL-2026-000003");
+    for (const bad of ["", " ", "../../me", "a//b", "-GRL", "GRL-2026-000003?x=1", "GRL-2026#1", "a".repeat(80), "<b>", "x"]) {
       expect(normalizeCertificateNumberInput(bad), JSON.stringify(bad)).toBeNull();
     }
   });
