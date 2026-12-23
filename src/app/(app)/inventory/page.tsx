@@ -8,6 +8,8 @@ import { DeleteRecordButton } from "@/components/DeleteRecordButton";
 import { Plus } from "@phosphor-icons/react/ssr";
 import { PrintButton } from "@/components/PrintButton";
 import { ExportButton } from "@/components/ExportButton";
+import { hasItemLabelFeature } from "@/lib/itemQr";
+import { PrintLabelsButton, SelectAllRowsCheckbox } from "@/components/labels/InventoryLabelSelection";
 
 const STATUS_COLORS: Record<string, string> = {
   IN_STOCK: "bg-green-100 text-green-700",
@@ -34,7 +36,7 @@ export default async function InventoryPage({
   // what's in stock at any branch (price visibility is still tiered, see canViewCost/
   // canViewSellingPrice above). This is intentionally broader than branchScope(), which
   // still gates who can EDIT a given item (see canEditThisItem in [id]/page.tsx).
-  const [items, brands, branches] = await Promise.all([
+  const [items, brands, branches, canPrintLabels] = await Promise.all([
     db.inventoryItem.findMany({
       where: {
         ...(branchId ? { branchId } : {}),
@@ -56,6 +58,8 @@ export default async function InventoryPage({
     }),
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     db.branch.findMany({ orderBy: { name: "asc" } }),
+    // QR labels follow the QR module's plan gate (see src/lib/itemQr.ts); any role may print them.
+    hasItemLabelFeature(),
   ]);
 
   const lowStock = items.filter((i) => i.status === "IN_STOCK" && i.quantity <= i.lowStockAt);
@@ -74,6 +78,7 @@ export default async function InventoryPage({
             }).toString()}`}
           />
           <PrintButton selector="#inventory-table" />
+          {canPrintLabels && <PrintLabelsButton tableSelector="#inventory-table" />}
           {canAdd && (
             <Link href="/inventory/transfers" className="btn-secondary print:hidden">
               Transfers
@@ -144,12 +149,18 @@ export default async function InventoryPage({
         </button>
       </form>
 
+      {canPrintLabels && items.length > 0 && (
+        <p className="text-xs text-stone-500 print:hidden">
+          Ticked items are included in Print and in Print labels. Use the tick box in the table header to tick or clear them all.
+        </p>
+      )}
+
       <div id="inventory-table" className="card overflow-x-auto">
         <table className="table-base">
           <thead>
             <tr>
               <th className="w-8 print:hidden">
-                <span className="sr-only">Include in print</span>
+                <SelectAllRowsCheckbox tableSelector="#inventory-table" />
               </th>
               <th>SKU</th>
               <th>Name</th>
@@ -167,7 +178,7 @@ export default async function InventoryPage({
             {items.map((item) => (
               <tr key={item.id} data-print-row>
                 <td className="print:hidden">
-                  <input type="checkbox" data-print-checkbox defaultChecked className="h-4 w-4 rounded border-stone-300" aria-label={`Include ${item.sku} in print`} />
+                  <input type="checkbox" data-print-checkbox data-item-id={item.id} defaultChecked className="h-4 w-4 rounded border-stone-300" aria-label={`Select ${item.sku} for printing`} />
                 </td>
                 <td>
                   <Link href={`/inventory/${item.id}`} className="text-brand-700 hover:underline">

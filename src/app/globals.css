@@ -142,3 +142,43 @@ body {
     text-decoration: none !important;
   }
 }
+
+/* Label print jobs (src/components/labels/LabelDesigner.tsx).
+   The label designer renders the job — and nothing else — into a
+   [data-print-job] element directly under <body>, and marks <html> with
+   .label-print-mode while it is open. On screen that element is hidden (the
+   designer shows its own scaled preview of the same components); in print
+   it is the ONLY thing shown: no sidebar, no header, no form, so page 1
+   starts at the paper's exact top-left corner. The page size itself comes
+   from an @page rule the designer writes for the chosen label, and every
+   .label-print-page is exactly one sheet of that size. */
+[data-print-job] {
+  display: none;
+}
+@media print {
+  html.label-print-mode,
+  html.label-print-mode body {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+  html.label-print-mode body > :not([data-print-job]) {
+    display: none !important;
+  }
+  html.label-print-mode [data-print-job] {
+    display: block;
+  }
+  html.label-print-mode .label-print-page {
+    overflow: hidden;
+    break-inside: avoid;
+    break-after: page;
+  }
+  html.label-print-mode .label-print-page:last-child {
+    break-after: auto;
+  }
+  html.label-print-mode [data-print-job] * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

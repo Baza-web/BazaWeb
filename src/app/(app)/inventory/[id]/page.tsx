@@ -12,6 +12,9 @@ import { CancelRequestButton } from "@/components/CancelRequestButton";
 import { withdrawEditRequest } from "../../edit-requests/actions";
 import { PrintButton } from "@/components/PrintButton";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
+import { ensureItemLabelCodes, hasItemLabelFeature } from "@/lib/itemQr";
+import { buildQRSymbol, qrScanUrl } from "@/lib/qr";
+import { QrCode } from "@/components/icons";
 
 /** Includes the item's current value even if it predates the locked list, so editing never silently drops it. */
 function withCurrentValue(options: string[], current: string | null | undefined) {
@@ -68,6 +71,20 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
       : Promise.resolve([]),
   ]);
 
+  // The item's own QR label (see src/lib/itemQr.ts) — created here on first
+  // view for items that predate the feature. Shown to every role that can
+  // open the item; behind the same plan gate as the rest of the QR module.
+  const labelCode = (await hasItemLabelFeature())
+    ? ((await ensureItemLabelCodes([item.id], session.staffId)).get(item.id) ?? null)
+    : null;
+  const labelQr = labelCode
+    ? await (async () => {
+        const url = await qrScanUrl(labelCode);
+        const scans = await db.qRScan.count({ where: { qrCode: { inventoryItemId: item.id } } });
+        return { code: labelCode, url, symbol: buildQRSymbol(url), scans };
+      })()
+    : null;
+
   const detail: { label: string; value: string | null }[] = [
     { label: "Metal", value: [item.metalType, item.metalPurity].filter(Boolean).join(" · ") || null },
     {
@@ -94,7 +111,15 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
             {item.brand && <> · {item.brand.name}</>}
           </p>
         </div>
-        <PrintButton label="Print" />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {labelQr && (
+            <Link href={`/inventory/labels?ids=${item.id}`} className="btn-secondary">
+              <QrCode size={16} aria-hidden="true" />
+              Print label
+            </Link>
+          )}
+          <PrintButton label="Print" />
+        </div>
       </div>
 
       <div className="print-report-header">
@@ -160,6 +185,42 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
           </p>
         </div>
       </div>
+
+      {labelQr && (
+        <div className="card flex flex-col gap-4 print:hidden sm:flex-row sm:items-center" data-testid="item-qr-card">
+          <div className="shrink-0 self-start rounded-xl border border-stone-200 bg-white p-3">
+            <svg
+              viewBox={`0 0 ${labelQr.symbol.modules} ${labelQr.symbol.modules}`}
+              shapeRendering="crispEdges"
+              role="img"
+              aria-label={`QR code for ${item.sku}`}
+              className="h-28 w-28"
+            >
+              <path d={labelQr.symbol.path} fill="#000" />
+            </svg>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <p className="text-sm font-medium">QR label</p>
+            <p className="text-sm text-stone-600">
+              Code <span className="font-mono font-semibold tracking-wider text-ink-900">{labelQr.code}</span> ·{" "}
+              {labelQr.scans} scan{labelQr.scans === 1 ? "" : "s"}
+            </p>
+            <p className="break-all text-sm">
+              <span className="text-stone-600">Public page: </span>
+              <a href={labelQr.url} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">
+                {labelQr.url}
+              </a>
+            </p>
+            <p className="text-xs text-stone-500">
+              This code belongs to this item for good — scanning the sticker always opens this item&apos;s public page.
+            </p>
+            <Link href={`/inventory/labels?ids=${item.id}`} className="btn-primary">
+              <QrCode size={16} aria-hidden="true" />
+              Print label
+            </Link>
+          </div>
+        </div>
+      )}
 
       {item.notes && (
         <div className="card">
