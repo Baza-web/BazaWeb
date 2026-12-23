@@ -127,6 +127,10 @@ enum NotificationType {
   ORDER_APPROVAL_DECIDED
   ORDER_DEADLINE_ALERT
   WHATSAPP_ORDER_RECEIVED
+  // GRL certificate/certification-request changes found by the scheduled
+  // refresh (see src/lib/gemlabSync.ts) — revoked/superseded certificates,
+  // a request the lab certified or rejected, a rejected API key.
+  CERTIFICATION_UPDATE
 }
 
 enum LeaveType {
@@ -215,8 +219,8 @@ model Business {
   // whatsappContactNumber is E.164-ish digits only (e.g. "94771234567"), used
   // to build a wa.me enquiry link — storefrontEnabled alone doesn't show
   // "Enquire on WhatsApp" if this is blank.
-  storefrontEnabled      Boolean @default(false)
-  whatsappContactNumber  String?
+  storefrontEnabled     Boolean @default(false)
+  whatsappContactNumber String?
 
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
@@ -373,6 +377,8 @@ model Business {
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
   gemLabIntegrations        GemLabIntegration[]
+  gemLabCertificateLinks    GemLabCertificateLink[]
+  gemLabSubmissions         GemLabSubmission[]
 }
 
 model Branch {
@@ -638,8 +644,8 @@ model Staff {
   toolMaintenanceLogged       ToolMaintenanceLog[]
   suppliesIssued              SupplyIssue[]
   qrCodesCreated              QRCode[]
-  whatsappOrdersReviewed      WhatsAppInboundOrder[] @relation("WhatsAppReviewedBy")
-  whatsappMessagesSent        WhatsAppInboundOrder[] @relation("WhatsAppSenderStaff")
+  whatsappOrdersReviewed      WhatsAppInboundOrder[]  @relation("WhatsAppReviewedBy")
+  whatsappMessagesSent        WhatsAppInboundOrder[]  @relation("WhatsAppSenderStaff")
   salePaymentsRecorded        SalePayment[]
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
@@ -648,6 +654,8 @@ model Staff {
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   activityLogs                StaffActivityLog[]
   gemLabIntegrationsConnected GemLabIntegration[]
+  gemLabCertificatesLinked    GemLabCertificateLink[]
+  gemLabSubmissionsRequested  GemLabSubmission[]
   business                    Business                @relation(fields: [businessId], references: [id])
 
   @@unique([businessId, email])
@@ -709,47 +717,54 @@ model DisciplinaryRecord {
 }
 
 model InventoryItem {
-  id            String       @id @default(cuid())
-  businessId    String
-  sku           String       @unique
-  name          String
-  category      ItemCategory
-  metalType     String?
-  metalPurity   String?
-  grossWeightG  Float?
-  netWeightG    Float?
-  gemstoneType  String?
-  caratWeight   Float?
-  clarity       String?
-  cut           String?
-  certification String?
-  costPrice     Float
-  sellingPrice  Float
-  images        String[]     @default([])
-  documents     String[]     @default([])
-  driveLink     String?
-  status        ItemStatus   @default(IN_STOCK)
-  quantity      Int          @default(1)
-  lowStockAt    Int          @default(1)
-  notes         String?
+  id                String       @id @default(cuid())
+  businessId        String
+  sku               String       @unique
+  name              String
+  category          ItemCategory
+  metalType         String?
+  metalPurity       String?
+  grossWeightG      Float?
+  netWeightG        Float?
+  gemstoneType      String?
+  caratWeight       Float?
+  clarity           String?
+  cut               String?
+  certification     String?
+  costPrice         Float
+  sellingPrice      Float
+  images            String[]     @default([])
+  documents         String[]     @default([])
+  driveLink         String?
+  status            ItemStatus   @default(IN_STOCK)
+  quantity          Int          @default(1)
+  lowStockAt        Int          @default(1)
+  notes             String?
   // Public storefront (Phase 1 — see src/app/shop/). Shown only when the
   // owning Business also has storefrontEnabled=true; onlineDescription is
   // separate from the internal `notes` field deliberately — notes is
   // internal-only shorthand, this is customer-facing prose.
-  featuredOnline    Boolean @default(false)
+  featuredOnline    Boolean      @default(false)
   onlineDescription String?
-  branchId      String
-  brandId       String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  branchId          String
+  brandId           String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
-  branch          Branch           @relation(fields: [branchId], references: [id])
-  brand           Brand?           @relation(fields: [brandId], references: [id])
-  saleItems       SaleItem[]
-  repairOrders    RepairOrder[]
-  brokerMemoItems BrokerMemoItem[]
-  stockTransfers  StockTransfer[]
-  business        Business         @relation(fields: [businessId], references: [id])
+  branch                 Branch                  @relation(fields: [branchId], references: [id])
+  brand                  Brand?                  @relation(fields: [brandId], references: [id])
+  saleItems              SaleItem[]
+  repairOrders           RepairOrder[]
+  brokerMemoItems        BrokerMemoItem[]
+  stockTransfers         StockTransfer[]
+  // GRL certificates linked to this item and certification requests sent to
+  // the lab for it (see the GemLab models near GemLabIntegration). Links are
+  // only the ERP's stored copy of an external record, so they go away with
+  // the item (onDelete: Cascade); a request is never cascaded — see
+  // performInventoryDeletion in src/lib/deletion.ts for the rule.
+  gemLabCertificateLinks GemLabCertificateLink[]
+  gemLabSubmissions      GemLabSubmission[]
+  business               Business                @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([status])
@@ -1282,10 +1297,10 @@ model RosterShift {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  staff      Staff    @relation("RosterShiftStaff", fields: [staffId], references: [id])
-  branch     Branch   @relation(fields: [branchId], references: [id])
-  business   Business @relation(fields: [businessId], references: [id])
-  createdBy  Staff    @relation("RosterShiftCreatedBy", fields: [createdById], references: [id])
+  staff     Staff    @relation("RosterShiftStaff", fields: [staffId], references: [id])
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  business  Business @relation(fields: [businessId], references: [id])
+  createdBy Staff    @relation("RosterShiftCreatedBy", fields: [createdById], references: [id])
 
   @@index([staffId, date])
   @@index([businessId, date])
@@ -1444,7 +1459,7 @@ enum SocialContentType {
 // platform. Publishing itself stays manual (posted from the real
 // Instagram/TikTok app) — this is the planning board, not a bot.
 model SocialPost {
-  id          String         @id @default(cuid())
+  id          String            @id @default(cuid())
   businessId  String
   groupId     String
   brandId     String
@@ -1453,13 +1468,13 @@ model SocialPost {
   title       String
   caption     String?
   notes       String?
-  images      String[]       @default([])
+  images      String[]          @default([])
   scheduledAt DateTime?
-  status      ContentStatus  @default(IDEA)
+  status      ContentStatus     @default(IDEA)
   createdById String
   postedAt    DateTime?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   // Auto-publish (Instagram and Facebook): a Creative can request it, but an
   // Owner/Admin must approve before the scheduled publish job actually posts
@@ -1549,19 +1564,19 @@ enum BlogStatus {
 /// which we can't assume is installed), and there's no public blog route of
 /// our own yet to render them on — worth adding once one of those exists.
 model BlogPost {
-  id          String     @id @default(cuid())
-  businessId  String
-  brandId     String
-  title       String
-  bodyHtml    String
-  excerpt     String?
+  id            String     @id @default(cuid())
+  businessId    String
+  brandId       String
+  title         String
+  bodyHtml      String
+  excerpt       String?
   featuredImage String?
-  status      BlogStatus @default(DRAFT)
-  scheduledAt DateTime?
-  publishedAt DateTime?
-  createdById String
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  status        BlogStatus @default(DRAFT)
+  scheduledAt   DateTime?
+  publishedAt   DateTime?
+  createdById   String
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   // Auto-publish approval (same reasoning as SocialPost's own fields).
   approvedById String?
@@ -1872,16 +1887,17 @@ model GoogleDriveConnection {
   @@index([businessId])
 }
 
-// GemLab integration (Phase 0 — auth plumbing only, see docs/gemlab-integration.md).
+// GemLab integration (see docs/gemlab-integration.md).
 // GemLab ("GEM LABS") is a separate, independently-owned multi-tenant SaaS
 // for gemstone/jewellery testing laboratories — its own repo, database, and
-// auth. This model stores nothing but this business's own encrypted API key
-// for calling GemLab's Partner API as an external client, scoped to one lab
-// (Gem Research Lab Ceylon, "grl", for now — see docs/gemlab-integration.md
-// for why it's hardcoded rather than a picker). Same singleton-by-convention
-// pattern as GoogleDriveConnection (id == businessId, enforced in
-// src/lib/gemlab.ts, not by a DB constraint). No certificate/submission data
-// lives here yet — Phase 0 only proves the credential round-trips.
+// auth. This model stores this business's own encrypted API key for calling
+// GemLab's Partner API as an external client, scoped to one lab (Gem
+// Research Lab Ceylon, "grl", for now — see docs/gemlab-integration.md for
+// why it's hardcoded rather than a picker), plus what the lab last told us
+// about that key (which access it carries) and how the last scheduled
+// refresh went. Same singleton-by-convention pattern as
+// GoogleDriveConnection (id == businessId, enforced in src/lib/gemlab.ts,
+// not by a DB constraint).
 model GemLabIntegration {
   id                 String   @id @default("singleton")
   businessId         String
@@ -1893,10 +1909,163 @@ model GemLabIntegration {
   connectedAt        DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
+  // What GET /me last reported for this key. `scopes` empty together with
+  // accessCheckedAt null means "never checked" (e.g. the lab was unreachable
+  // when the key was pasted) — callers then just try the call and handle a
+  // 403, rather than treating "unknown" as "no access".
+  scopes          String[]  @default([])
+  laboratoryId    String?
+  laboratoryName  String?
+  credentialName  String?
+  accessCheckedAt DateTime?
+
+  // Set when the lab rejects this key outright (401 — revoked or replaced).
+  // The scheduled refresh then skips this business (re-checking the key
+  // about hourly) instead of failing the whole run, Settings shows it, and
+  // Owner/Admin are notified once. Cleared by reconnecting or a successful
+  // "Test connection".
+  needsAttention  Boolean   @default(false)
+  attentionReason String?
+  attentionSince  DateTime?
+
+  // Outcome of the most recent refresh (scheduled or "Refresh all").
+  // lastRefreshError is a short code (UNREACHABLE / RATE_LIMITED / NO_ACCESS /
+  // KEY_REJECTED), never a raw upstream message. requestsSyncedThrough is the
+  // updatedSince watermark for GET /submissions.
+  lastRefreshAt         DateTime?
+  lastRefreshError      String?
+  lastRefreshErrorAt    DateTime?
+  requestsSyncedThrough DateTime?
+
   connectedBy Staff    @relation(fields: [connectedByStaffId], references: [id])
   business    Business @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
+}
+
+enum GemLabCertificateStatus {
+  ISSUED
+  AMENDED
+  SUPERSEDED
+  REVOKED
+}
+
+// A GRL certificate linked to one inventory item — the ERP's own stored copy
+// of the facts the lab publishes for it (never appraised value, customer or
+// staff details; the Partner API doesn't send those). Everything rendered
+// anywhere in the ERP — including the public storefront/marketplace — comes
+// from this row, never from a live call at request time; the scheduled
+// refresh (src/app/api/cron/gemlab-refresh) keeps it current.
+//
+// Rules the constraints below encode:
+//  - one certificate number is linked to at most one item per business
+//    (@@unique([businessId, certificateNumber]));
+//  - an item may hold several certificates (identification + origin, or a
+//    superseded one and its replacement) — no unique on inventoryItemId;
+//  - the link has no branch of its own: branch scoping always goes through
+//    the item, so a stock transfer moves its certificates with it;
+//  - deleting the item deletes its links (the certificate itself lives on at
+//    the lab and becomes linkable again).
+model GemLabCertificateLink {
+  id                            String                  @id @default(cuid())
+  businessId                    String
+  inventoryItemId               String
+  // Exactly as the lab prints it (it matches case-insensitively; we store
+  // its canonical form so the unique constraint can't be dodged by casing).
+  certificateNumber             String
+  type                          String
+  status                        GemLabCertificateStatus
+  issuedAt                      DateTime?
+  statusChangedAt               DateTime?
+  supersededByCertificateNumber String?
+  // Only ever an https URL on the configured GemLab host family (validated
+  // in src/lib/gemlabContract.ts before it gets here) — null if the lab sent
+  // something that didn't pass, in which case no link is rendered at all.
+  verificationUrl               String?
+  laboratoryName                String
+  // Validated snapshot of the certificate's `subject` (known string fields
+  // only — unknown extras from the lab are dropped, not stored).
+  subject                       Json
+  // Set when this link was created automatically because the lab certified
+  // one of this business's own requests.
+  submissionId                  String?
+  // Null for links created automatically by the scheduled refresh.
+  linkedByStaffId               String?
+  linkedAt                      DateTime                @default(now())
+  lastSyncedAt                  DateTime
+  // Set when the lab's status call stops listing this number at all
+  // (withdrawn at the lab, or the key now belongs to another laboratory).
+  // Treated like a revocation everywhere it matters: hidden from public
+  // pages, flagged on the item.
+  missingAtLabSince             DateTime?
+  updatedAt                     DateTime                @updatedAt
+
+  inventoryItem InventoryItem     @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  submission    GemLabSubmission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  linkedBy      Staff?            @relation(fields: [linkedByStaffId], references: [id])
+  business      Business          @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, certificateNumber])
+  @@index([inventoryItemId])
+  @@index([businessId, status])
+  @@index([businessId, lastSyncedAt])
+}
+
+enum GemLabSubmissionStatus {
+  REQUESTED
+  RECEIVED
+  CERTIFIED
+  REJECTED
+  CANCELLED
+}
+
+// A certification request this business sent to the lab for one inventory
+// item (the Partner API calls it a "submission"; the UI always says
+// "request"). The stone still has to be delivered physically — REQUESTED
+// means "sent, not yet at the lab". Stored copy of the lab's own record,
+// refreshed by the same scheduled job as certificate links.
+//
+// gemlabSubmissionId is unique per business, and the lab itself returns the
+// existing request instead of creating a second one while one is still open
+// for the same externalReference (we send the item's id) — together those
+// make "one open request per item" hold even under a double click.
+//
+// Never cascaded when the item is deleted: performInventoryDeletion refuses
+// to delete an item with an open request (the stone may be at the lab) and
+// removes closed ones explicitly.
+model GemLabSubmission {
+  id                       String                 @id @default(cuid())
+  businessId               String
+  inventoryItemId          String
+  gemlabSubmissionId       String
+  externalReference        String
+  status                   GemLabSubmissionStatus
+  itemKind                 String
+  requestedCertificateType String
+  description              String
+  notes                    String?
+  sampleNumber             String?
+  certificateNumbers       String[]               @default([])
+  rejectionReason          String?
+  // Set once this request's certificate(s) have been linked to the item
+  // automatically. Until then every refresh retries (so a run that was cut
+  // off heals itself); after it, a certificate someone deliberately unlinks
+  // is not quietly linked back.
+  certificatesLinkedAt     DateTime?
+  requestedByStaffId       String
+  remoteUpdatedAt          DateTime?
+  lastSyncedAt             DateTime
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+
+  inventoryItem InventoryItem           @relation(fields: [inventoryItemId], references: [id])
+  requestedBy   Staff                   @relation(fields: [requestedByStaffId], references: [id])
+  certificates  GemLabCertificateLink[]
+  business      Business                @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, gemlabSubmissionId])
+  @@index([inventoryItemId])
+  @@index([businessId, status])
 }
 
 // Holds a parsed, already-diffed Excel upload between the "preview" and
@@ -2398,22 +2567,22 @@ model Order {
   relatedSale     Sale?     @relation(fields: [relatedSaleId], references: [id])
   supportingStaff Staff[]   @relation("OrderSupportingStaff")
 
-  statusHistory    OrderStatusHistory[]
-  deadlineHistory  OrderDeadlineChange[]
-  delays           OrderDelay[]
-  approvals        OrderApproval[]
-  comments         OrderComment[]
-  tasks            Task[]
-  metalSpecs       OrderMetalSpec[]
-  gemstoneSpecs    OrderGemstoneSpec[]
-  components       OrderComponent[]
-  qcInspections    QCInspection[]
-  goldCertificates GoldCertificate[]
-  handovers        OrderHandover[]
-  supplyIssues     SupplyIssue[]
-  whatsappOrder              WhatsAppInboundOrder?   @relation("WhatsAppCreatedOrder")
-  whatsappUpdateSuggestions  WhatsAppInboundOrder[]  @relation("WhatsAppTargetOrder")
-  business                   Business                @relation(fields: [businessId], references: [id])
+  statusHistory             OrderStatusHistory[]
+  deadlineHistory           OrderDeadlineChange[]
+  delays                    OrderDelay[]
+  approvals                 OrderApproval[]
+  comments                  OrderComment[]
+  tasks                     Task[]
+  metalSpecs                OrderMetalSpec[]
+  gemstoneSpecs             OrderGemstoneSpec[]
+  components                OrderComponent[]
+  qcInspections             QCInspection[]
+  goldCertificates          GoldCertificate[]
+  handovers                 OrderHandover[]
+  supplyIssues              SupplyIssue[]
+  whatsappOrder             WhatsAppInboundOrder?  @relation("WhatsAppCreatedOrder")
+  whatsappUpdateSuggestions WhatsAppInboundOrder[] @relation("WhatsAppTargetOrder")
+  business                  Business               @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([brandId])

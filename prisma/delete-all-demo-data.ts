@@ -170,6 +170,11 @@ async function main() {
       await tx.tour.deleteMany({ where: { id: { in: tourIds } } }); // tourIds now refers to internalNotes-tagged tours
 
       // --- Inventory tagged DEMO- (after sales above already restocked/freed references) ---
+      // GRL certification requests don't cascade with their item (see performInventoryDeletion in
+      // src/lib/deletion.ts) — remove the demo ones first; linked certificates cascade on their own.
+      await tx.gemLabSubmission.deleteMany({
+        where: { OR: [{ inventoryItemId: { in: inventoryIds } }, { requestedByStaffId: { in: staffIds } }] },
+      });
       await tx.inventoryItem.deleteMany({ where: { id: { in: inventoryIds } } });
 
       // --- QR codes created by demo staff ---

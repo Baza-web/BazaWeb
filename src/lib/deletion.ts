@@ -65,7 +65,7 @@ async function performStaffDeletion(entityId: string) {
   });
 }
 
-/** Refuses to delete an item that still has sale, memo, or repair history — that's real business data, never silently cascaded away. */
+/** Refuses to delete an item that still has sale, memo, or repair history — that's real business data, never silently cascaded away — or an open GRL certification request. */
 async function performInventoryDeletion(entityId: string) {
   const [saleItemCount, memoItemCount, repairCount] = await Promise.all([
     db.saleItem.count({ where: { inventoryItemId: entityId } }),
@@ -77,7 +77,28 @@ async function performInventoryDeletion(entityId: string) {
       "This item has sale, memo, or repair history and can't be deleted — change its status instead if it's no longer available.",
     );
   }
-  await db.inventoryItem.delete({ where: { id: entityId } });
+  // GRL certification (see the GemLab models in prisma/schema.prisma):
+  //  - an OPEN certification request means the stone is on its way to, or
+  //    sitting at, the lab — the item record is the only thing tying that
+  //    request to this business, so it can't be deleted from under it;
+  //  - closed requests (certified / rejected / cancelled) and linked
+  //    certificates are only this ERP's copy of the lab's own records, so
+  //    they go with the item (links cascade at the database; requests are
+  //    removed here, explicitly, because their foreign key deliberately
+  //    doesn't cascade). The certificate itself lives on at the lab and can
+  //    be linked to another item afterwards.
+  const openCertificationRequests = await db.gemLabSubmission.count({
+    where: { inventoryItemId: entityId, status: { in: ["REQUESTED", "RECEIVED"] } },
+  });
+  if (openCertificationRequests > 0) {
+    throw new Error(
+      "This item has an open GRL certification request and can't be deleted — cancel the request (or wait for the lab to finish) first.",
+    );
+  }
+  await db.$transaction([
+    db.gemLabSubmission.deleteMany({ where: { inventoryItemId: entityId } }),
+    db.inventoryItem.delete({ where: { id: entityId } }),
+  ]);
 }
 
 /** Voiding a sale restores the stock it sold and removes its ledger entry, then deletes the sale itself (its line items cascade). */
