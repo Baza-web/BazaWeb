@@ -268,6 +268,42 @@ export function canManageQRCodes(roles: Role | Role[]) {
   return hasAny(roles, STAFF_SCOPED_MANAGER_ROLES);
 }
 
+const CERTIFICATION_VIEWER_ROLES: Role[] = ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"];
+
+/**
+ * Who may open the Certification overview page (every linked GRL certificate
+ * and open request in the business). Same audience as Sales: the people who
+ * sell certified stones or audit them. Everyone else still sees a
+ * certificate's status where they already see the item itself — on the
+ * inventory list and the item page, which are open to every role.
+ */
+export function canViewCertification(roles: Role | Role[]) {
+  return hasAny(roles, CERTIFICATION_VIEWER_ROLES);
+}
+
+/**
+ * Who may change an item's GRL certification — link/unlink a certificate,
+ * send or cancel a certification request, refresh one item from the lab.
+ * Deliberately the same people who may edit the item (canManageInventory),
+ * and — exactly like editing the item — only for items in their own branch
+ * unless they hold a company-wide role; see canChangeItemCertification.
+ * Note Accountant is company-wide but not an inventory manager, so they
+ * view and never change.
+ */
+export function canManageCertification(roles: Role | Role[]) {
+  return canManageInventory(roles);
+}
+
+/** The per-item check every certification action runs: right role AND the item is in the caller's reach. */
+export function canChangeItemCertification(session: SessionPayload, item: { branchId: string }) {
+  return canManageCertification(session.roles) && (isCompanyWide(session.roles) || item.branchId === session.branchId);
+}
+
+/** Owner/Admin only — "Refresh all" re-checks every certificate in the business against the lab, a company-wide action. */
+export function canRefreshAllCertification(roles: Role | Role[]) {
+  return hasAny(roles, STAFF_MANAGER_ROLES);
+}
+
 /**
  * Returns a Prisma `where` fragment that scopes a query to the caller's
  * branch unless they hold a company-wide role, in which case `branchFilter`
