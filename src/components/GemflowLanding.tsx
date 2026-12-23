@@ -90,7 +90,7 @@ export function GemflowLanding() {
       </section>
 
       <footer className="border-t border-white/10 py-8 text-center text-xs text-ink-400">
-        GEMFLOW — a product of Baza Boutique.
+        GemLog OS, a product of Baza Boutique.
       </footer>
     </div>
   );

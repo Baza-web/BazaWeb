@@ -93,6 +93,7 @@ import {
   ClockCounterClockwise,
   ArrowSquareOut,
   Flask,
+  Globe,
   SealCheck,
   XCircle,
   LinkSimple,
@@ -137,6 +138,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   activity: ClockCounterClockwise,
   certification: SealCheck,
   labSystem: Flask,
+  gemLog: Globe,
   trade: Diamond,
 };
 

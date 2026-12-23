@@ -237,6 +237,10 @@ model Business {
   // nothing to do with whether a Partner API key is connected.
   showGemLabStaffLink Boolean @default(false)
 
+  // "Show GemLog OS in the menu" (Settings): a link out to the platform's own
+  // front page (src/lib/externalApp.ts). Off by default, per business.
+  showGemLogLink Boolean @default(false)
+
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
   // Business phone number — NOT the human-readable number above, and not

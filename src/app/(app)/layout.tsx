@@ -3,6 +3,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
+import { gemLogUrl } from "@/lib/externalApp";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
@@ -97,6 +98,7 @@ type NavEntry = { href: string; label: string; iconKey: string; key?: string; ex
 
 /** What the sidebar order remembers this entry by — fixed, so changing GEMLAB_STAFF_APP_URL never loses its place. */
 const LAB_SYSTEM_NAV_KEY = "external:gem-research-lab";
+const GEMLOG_NAV_KEY = "external:gemlog-os";
 
 function insertAfter(items: NavEntry[], href: string, entry: NavEntry): NavEntry[] {
   const at = items.findIndex((item) => item.href === href);
@@ -112,7 +114,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, tradeApprovedAt: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, tradeApprovedAt: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
 
@@ -139,11 +141,26 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           external: true,
         })
       : nav;
+  // "GemLog OS": a link out to the platform's front page, shown on the same
+  // terms as the lab's above — an address, this business's own switch, and the
+  // same people. It sits above the lab, which is a tenant of the platform.
+  // The platform has its own sign-in.
+  const gemLog = gemLogUrl();
+  const navWithGemLog: NavEntry[] =
+    gemLog && business?.showGemLogLink && canViewCertification(session.roles)
+      ? insertAfter(navWithLab, "/certification", {
+          href: gemLog,
+          key: GEMLOG_NAV_KEY,
+          label: "GemLog OS",
+          iconKey: "gemLog",
+          external: true,
+        })
+      : navWithLab;
   // Only approved dealers have a trade room; the page itself checks again (src/lib/trade.ts).
   const navWithTrade =
     business?.tradeApprovedAt && canViewTradeRoom(session.roles)
-      ? insertAfter(navWithLab, "/inventory", { href: "/trade", label: "Trade room", iconKey: "trade" })
-      : navWithLab;
+      ? insertAfter(navWithGemLog, "/inventory", { href: "/trade", label: "Trade room", iconKey: "trade" })
+      : navWithGemLog;
   const visibleNav = applyNavOrder(navWithTrade, navOrder);
 
   return (

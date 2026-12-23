@@ -44,9 +44,9 @@ export function GemflowLogo({ size = 40, wordmarkClassName = "" }: { size?: numb
     <div className="inline-flex items-center gap-2.5">
       <GemflowMark size={size} />
       <span
-        className={`font-sans font-semibold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#fdf7ed] via-[#eab868] to-[#a66316] ${wordmarkClassName}`}
+        className={`whitespace-nowrap font-sans font-semibold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#fdf7ed] via-[#eab868] to-[#a66316] ${wordmarkClassName}`}
       >
-        GEMFLOW
+        GemLog OS
       </span>
     </div>
   );

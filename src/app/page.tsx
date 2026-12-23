@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { GemflowMarketplace } from "@/components/GemflowMarketplace";
 import { listMarketplaceListings } from "@/lib/storefront";
+
+export async function generateMetadata(): Promise<Metadata> {
+  if ((await headers()).get("x-gemflow-home") !== "1") return {};
+  return { title: "GemLog OS marketplace", description: "Gems and jewellery from traders and shops, with sign-in for gem labs." };
+}
 
 export default async function Home() {
   const session = await getSession();

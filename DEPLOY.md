@@ -1522,6 +1522,31 @@ itself. No migration step beyond the usual one on redeploy
 (`20261223083000_business_gemlab_staff_link` adds the per-business
 switch).
 
+### "GemLog OS" menu link (optional)
+
+Works like the lab link above, but opens the platform's own front page (the
+marketplace, with sign-in for traders and shops). When `GEMLAB_STAFF_APP_URL`
+is set that page also has "Gem labs: sign in", because labs such as GRL are
+tenants of the platform with their own system and accounts:
+
+1. Add the address to `.env` and redeploy (`docker compose up -d --build app`):
+
+   ```
+   GEMLOG_OS_URL=https://<the GemLog OS address>
+   ```
+
+   If it is left blank, `https://` + `GEMFLOW_HOME_HOST` is used. The address
+   needs its own DNS record, HTTPS certificate and nginx entry first (see
+   "Making the subdomain actually sign a tenant in" for the home host).
+
+2. In that business: **Settings → GemLog OS → "Show GemLog OS in the menu"**
+   (Owner). Off by default for every business.
+
+Owner, Admin, Manager, Sales and Accountant then see "GemLog OS" under
+Certification. It opens in a new tab and has its own sign-in; nothing about
+the user is added to the address. The migration
+`20261223200000_business_gemlog_link` adds the switch.
+
 ## Demo data (optional, for testing navigation)
 
 To click through the whole app with realistic sample data instead of

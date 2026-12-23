@@ -68,6 +68,7 @@ services:
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
       GEMLAB_API_BASE_URL: ${GEMLAB_API_BASE_URL:-}
       GEMLAB_STAFF_APP_URL: ${GEMLAB_STAFF_APP_URL:-}
+      GEMLOG_OS_URL: ${GEMLOG_OS_URL:-}
     volumes:
       - uploads_data:/app/public/uploads
 

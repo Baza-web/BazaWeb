@@ -12,6 +12,7 @@ import {
 import { REFRESH_FAILURE_MESSAGES, type RefreshFailure } from "@/lib/gemlabSync";
 import { DisconnectGemLabButton } from "@/components/certification/DisconnectGemLabButton";
 import { formatDateTime } from "@/lib/utils";
+import { gemLogUrl } from "@/lib/externalApp";
 import { db } from "@/lib/db";
 import {
   disconnectGoogleDrive,
@@ -23,6 +24,7 @@ import {
   saveGemLabApiKey,
   disconnectGemLabIntegration,
   checkGemLabConnection,
+  updateGemLogLink,
   updateLabSystemLink,
 } from "./actions";
 import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown, Certificate, XCircle } from "@/components/icons";
@@ -59,6 +61,7 @@ export default async function SettingsPage({
         whatsappContactNumber: true,
         whatsappPhoneNumberId: true,
         showGemLabStaffLink: true,
+        showGemLogLink: true,
         plan: true,
         grantedFree: true,
       },
@@ -69,6 +72,7 @@ export default async function SettingsPage({
 
   const gemLabAccess = describeGemLabAccess(gemLabIntegration);
   const labSystemUrl = gemLabStaffAppUrl();
+  const gemLog = gemLogUrl();
   const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
   const storefrontUrl = business ? `https://${business.slug}${suffix}/shop` : null;
 
@@ -139,7 +143,7 @@ export default async function SettingsPage({
         </h2>
         <p className="mb-4 text-sm text-stone-500">
           Shown in your sidebar here and on your business&apos;s own sign-in page. Until you upload one, both show
-          the platform&apos;s own GEMFLOW mark instead.
+          the platform&apos;s own GemLog OS mark instead.
         </p>
 
         <div className="flex items-center gap-4">
@@ -519,6 +523,37 @@ export default async function SettingsPage({
               <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
               This server doesn&apos;t have the lab system&apos;s address yet (<code>GEMLAB_STAFF_APP_URL</code>, see{" "}
               <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
+            </p>
+          )}
+          <button type="submit" className="btn-primary mt-3 min-h-[44px] text-sm">
+            Save
+          </button>
+        </form>
+      </div>
+
+      <div className="card">
+        <h2 className="mb-1 text-lg font-medium text-ink-900">GemLog OS</h2>
+        <form action={updateGemLogLink}>
+          <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2 text-sm text-ink-800">
+            <input
+              type="checkbox"
+              name="showGemLogLink"
+              defaultChecked={business?.showGemLogLink ?? false}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded border-stone-300"
+              aria-describedby="gemlog-link-help"
+            />
+            <span>Show GemLog OS in the menu</span>
+          </label>
+          <p id="gemlog-link-help" className="text-xs text-stone-500">
+            Adds a &ldquo;GemLog OS&rdquo; link to the menu for people who can see Certification. It opens the
+            platform in a new tab: the marketplace, sign-in for traders and shops, and sign-in for gem labs such as Gem
+            Research Lab. It has its own sign-in.
+          </p>
+          {!gemLog && (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
+              <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
+              This server doesn&apos;t have the GemLog OS address yet (<code>GEMLOG_OS_URL</code>, see <code>DEPLOY.md</code>
+              ), so the link won&apos;t appear until it is set.
             </p>
           )}
           <button type="submit" className="btn-primary mt-3 min-h-[44px] text-sm">

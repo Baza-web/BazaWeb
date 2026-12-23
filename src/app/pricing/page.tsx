@@ -4,6 +4,8 @@ import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
 import { GemflowLogo } from "@/components/GemflowLogo";
 import type { Plan } from "@prisma/client";
 
+export const metadata = { title: "GemLog OS pricing" };
+
 const FEATURE_ROWS: { label: string; plans: Partial<Record<Plan, true>> }[] = [
   { label: "Inventory, Sales, Customers", plans: { STARTER: true, BASIC: true, PRO: true } },
   { label: "Accounting & Staff/HR", plans: { STARTER: true, BASIC: true, PRO: true } },

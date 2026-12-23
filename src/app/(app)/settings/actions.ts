@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageIntegrations, canManageLabSystemLink } from "@/lib/rbac";
+import { canManageGemLogLink, canManageIntegrations, canManageLabSystemLink } from "@/lib/rbac";
 import { logActivity } from "@/lib/activityLog";
 import { disconnectDrive } from "@/lib/googleDrive";
 import { disconnectMail } from "@/lib/googleMail";
@@ -207,4 +207,22 @@ export async function updateLabSystemLink(formData: FormData) {
     "/settings?success=" +
       encodeURIComponent(show ? "Gem Research Lab is now in the menu." : "Gem Research Lab has been removed from the menu."),
   );
+}
+
+/** "Show GemLog OS in the menu" — same rules as updateLabSystemLink above. */
+export async function updateGemLogLink(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageGemLogLink(session.roles)) throw new Error("Forbidden");
+
+  const show = formData.get("showGemLogLink") === "on";
+  await db.business.update({ where: { id: session.businessId }, data: { showGemLogLink: show } });
+  await logActivity(session, {
+    action: show ? "Turned on the GemLog OS menu link" : "Turned off the GemLog OS menu link",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "GemLog OS",
+    summary: show ? "GemLog OS link is now shown in the menu" : "GemLog OS link is no longer shown in the menu",
+  });
+  revalidatePath("/", "layout");
+  redirect("/settings?success=" + encodeURIComponent(show ? "GemLog OS is now in the menu." : "GemLog OS has been removed from the menu."));
 }

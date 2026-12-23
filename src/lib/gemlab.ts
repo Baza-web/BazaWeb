@@ -1,4 +1,5 @@
 import "server-only";
+import { externalAppUrl } from "@/lib/externalApp";
 import type { GemLabIntegration } from "@prisma/client";
 import { db } from "./db";
 import { decryptToken, encryptToken } from "./tokenCrypto";
@@ -36,17 +37,7 @@ export const DEFAULT_LABORATORY_NAME = "Gem Research Lab Ceylon";
  * — no token, id or email is ever added to it.
  */
 export function gemLabStaffAppUrl(): string | null {
-  const raw = process.env.GEMLAB_STAFF_APP_URL?.trim();
-  if (!raw) return null;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  if (!url.hostname || url.username || url.password) return null;
-  return url.toString();
+  return externalAppUrl(process.env.GEMLAB_STAFF_APP_URL);
 }
 
 export function gemLabConnectConfigured() {

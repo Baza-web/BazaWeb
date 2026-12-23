@@ -24,6 +24,13 @@ export function SidebarNav({
   const [items, setItems] = useState(nav);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
+  // Follow the server's menu when it changes (an entry switched on in
+  // Settings, say), but never while someone is rearranging it.
+  const [shownNav, setShownNav] = useState(nav);
+  if (nav !== shownNav && !editMode) {
+    setShownNav(nav);
+    setItems(nav);
+  }
 
   function startEditing() {
     setItems(nav);

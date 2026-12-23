@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatMoney } from "@/lib/utils";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { buildTenantShopUrl, type MarketplaceListing } from "@/lib/storefront";
+import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { GemflowLogo, GemflowMark } from "@/components/GemflowLogo";
 import { PublicCertificateLine } from "@/components/certification/PublicCertificate";
 
@@ -17,6 +18,7 @@ function titleCase(value: string) {
  * business's own /shop/[sku] as an absolute, external URL.
  */
 export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[] }) {
+  const labSignInUrl = gemLabStaffAppUrl();
   return (
     <div className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)]">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 sm:px-8">
@@ -30,7 +32,7 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
           </Link>
           <Link
             href="/login"
-            className="rounded-lg border border-white/20 px-4 py-2 font-medium text-white transition-colors hover:bg-white/5"
+            className="hidden whitespace-nowrap rounded-lg border border-white/20 px-4 py-2 font-medium text-white transition-colors hover:bg-white/5 sm:inline-block"
           >
             Sign in
           </Link>
@@ -38,11 +40,28 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
       </header>
 
       <section className="mx-auto max-w-4xl px-4 pb-10 pt-6 text-center sm:px-8">
-        <h1 className="font-display text-3xl font-semibold text-white sm:text-4xl">The GEMFLOW Marketplace</h1>
+        <h1 className="font-display text-3xl font-semibold text-white sm:text-4xl">The GemLog OS marketplace</h1>
         <p className="mx-auto mt-4 max-w-2xl text-sm text-ink-300 sm:text-base">
-          Browse new arrivals from jewelry boutiques running on GEMFLOW. Each piece belongs to its own
-          business — tap through to enquire directly with them.
+          Gems and jewellery from the traders and shops on GemLog OS. Each piece belongs to its own
+          business. Open one to ask them about it.
         </p>
+        <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+          <Link
+            href="/login"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-brand-300 px-5 py-2.5 text-sm font-semibold text-ink-950 transition-colors hover:bg-brand-200"
+          >
+            Traders and shops: sign in
+          </Link>
+          {/* Labs are tenants of the platform too, with their own system and accounts. */}
+          {labSignInUrl && (
+            <a
+              href={labSignInUrl}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-white/25 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/5"
+            >
+              Gem labs: sign in
+            </a>
+          )}
+        </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
@@ -92,7 +111,7 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
       </section>
 
       <footer className="border-t border-white/10 py-8 text-center text-xs text-ink-400">
-        GEMFLOW — a product of Baza Boutique.
+        GemLog OS, a product of Baza Boutique.
       </footer>
     </div>
   );

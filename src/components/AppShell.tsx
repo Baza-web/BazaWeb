@@ -216,7 +216,7 @@ export function AppShell({
             <span>
               <Bell size={15} className="mr-1 inline" aria-hidden="true" />
               Turn on push notifications to get alerted the moment staff record a sale, expense, or other update —
-              even when GEMFLOW isn&apos;t open.
+              even when GemLog OS isn&apos;t open.
             </span>
             <span className="flex items-center gap-3">
               <Link href="/notifications" className="font-medium text-amber-900 underline hover:no-underline">

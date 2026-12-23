@@ -2,6 +2,8 @@ import { signup } from "./actions";
 import { PLAN_DETAILS, TRIAL_DAYS, isPaidPlan, type PaidPlan } from "@/lib/stripe";
 import { GemflowLogo } from "@/components/GemflowLogo";
 
+export const metadata = { title: "Sign up to GemLog OS" };
+
 export default async function SignupPage({
   searchParams,
 }: {
