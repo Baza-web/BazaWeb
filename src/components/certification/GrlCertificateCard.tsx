@@ -17,7 +17,7 @@ import {
   X,
 } from "@/components/icons";
 import type { ItemCertificationView, CertificateView, RequestView } from "@/lib/gemlabViews";
-import { ITEM_KINDS, ITEM_KIND_LABELS, type ComparisonRow } from "@/lib/gemlabContract";
+import { ITEM_KINDS, ITEM_KIND_LABELS, labShortName, type ComparisonRow } from "@/lib/gemlabContract";
 import { CertificateStandingBadge, RequestStatusBadge } from "./badges";
 import {
   cancelGrlCertificationRequest,
@@ -32,7 +32,7 @@ import {
 } from "@/app/(app)/certification/actions";
 
 /**
- * The "GRL certificate" card on an inventory item.
+ * The "Lab certificates" card on an inventory item.
  *
  * Everything it shows on load comes from the ERP's own stored copy (the
  * `view` prop, built on the server) — the lab is only contacted when
@@ -205,7 +205,7 @@ function RequestBlock({
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink-900 [overflow-wrap:anywhere]">{requestHeadline(request)}</p>
           <p className="mt-0.5 text-sm text-stone-600">
-            {request.typeLabel} · requested {request.requestedOn} by {request.requestedBy}
+            {request.typeLabel} · {labShortName(request.laboratoryName)} · requested {request.requestedOn} by {request.requestedBy}
           </p>
         </div>
         <RequestStatusBadge status={request.status} />
@@ -305,7 +305,7 @@ function PreviewPanel({
             <tr>
               <th scope="col" className="px-3 py-2 font-semibold">Detail</th>
               <th scope="col" className="px-3 py-2 font-semibold">This item</th>
-              <th scope="col" className="px-3 py-2 font-semibold">GRL certificate</th>
+              <th scope="col" className="px-3 py-2 font-semibold">Certificate</th>
               <th scope="col" className="px-3 py-2 font-semibold">Check</th>
             </tr>
           </thead>
@@ -322,7 +322,7 @@ function PreviewPanel({
                     {row.itemValue ?? <span className="text-stone-400">Not recorded</span>}
                   </td>
                   <td className="block [overflow-wrap:anywhere] sm:table-cell sm:px-3 sm:py-2">
-                    <span className="text-xs text-stone-500 sm:hidden">GRL certificate: </span>
+                    <span className="text-xs text-stone-500 sm:hidden">Certificate: </span>
                     {row.labValue ?? <span className="text-stone-400">Not stated</span>}
                   </td>
                   <td className={`block sm:table-cell sm:px-3 sm:py-2 ${verdict.className}`}>
@@ -479,6 +479,8 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
   }
 
   const showActions = view.canChange && connected;
+  const onlyLab = view.severalLabs || view.sendTo.length !== 1 ? null : view.sendTo[0];
+  const sendLabel = `Send to ${onlyLab ? onlyLab.shortName : "a lab"} for certification`;
   const openRequests = requests.filter((r) => r.status === "REQUESTED" || r.status === "RECEIVED");
   const pastRequests = requests.filter((r) => r.status !== "REQUESTED" && r.status !== "RECEIVED");
 
@@ -487,7 +489,7 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id={`${formId}-title`} className="flex items-center gap-2 text-sm font-medium text-ink-900">
           <Certificate size={18} className="text-brand-600" aria-hidden="true" />
-          GRL certificate
+          Lab certificates
         </h2>
         {showActions && hasStored && access.canLookupCertificates && (
           <button
@@ -506,7 +508,7 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
         {/* Connection state — only ever one of these. */}
         {access.state === "not_configured" && view.viewerIsOwner && (
           <p className="rounded-lg bg-stone-50 px-3 py-2.5 text-sm text-stone-600">
-            GRL certification isn&apos;t switched on for this server yet.{" "}
+            Lab certification isn&apos;t switched on for this server yet.{" "}
             <Link href="/settings" className="font-medium text-brand-700 underline hover:no-underline">
               See Settings
             </Link>
@@ -516,13 +518,13 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
         {access.state === "not_connected" && view.viewerIsOwner && (
           <p className="rounded-lg bg-stone-50 px-3 py-2.5 text-sm text-stone-600">
             <Link href="/settings" className="font-medium text-brand-700 underline hover:no-underline">
-              Connect GemLab in Settings
+              Connect a lab in Settings
             </Link>{" "}
-            to link GRL certificates to your items and send stones to the lab from here.
+            to link lab certificates to your items and send stones to the lab from here.
           </p>
         )}
         {access.state === "not_connected" && !view.viewerIsOwner && hasStored && (
-          <NoticeBar notice={{ tone: "info", text: "GRL certification is no longer connected, so this is the last known status and can't be refreshed." }} />
+          <NoticeBar notice={{ tone: "info", text: "No lab is connected any more, so this is the last known status and can't be refreshed." }} />
         )}
         {access.state === "needs_attention" && (
           <NoticeBar
@@ -530,11 +532,23 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
               tone: "error",
               text: view.viewerIsOwner
                 ? "The lab no longer accepts this business's key, so certificates can't be checked. Paste a new key in Settings."
-                : "GRL certification is paused — the lab no longer accepts this business's key. Ask the Owner to reconnect it in Settings.",
+                : "Lab certification is paused — the lab no longer accepts this business's key. Ask the Owner to reconnect it in Settings.",
             }}
           />
         )}
-        {connected && view.staleNotice && hasStored && <NoticeBar notice={{ tone: "info", text: view.staleNotice }} />}
+        {connected &&
+          view.pausedLabs.map((name) => (
+            <NoticeBar
+              key={name}
+              notice={{
+                tone: "error",
+                text: `${name} no longer accepts this business's key, so its certificates can't be checked. ${
+                  view.viewerIsOwner ? "Paste a new key in Settings." : "Ask the Owner to reconnect it in Settings."
+                }`,
+              }}
+            />
+          ))}
+        {connected && hasStored && view.staleNotices.map((text) => <NoticeBar key={text} notice={{ tone: "info", text }} />)}
         {notice && <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />}
 
         {certificates.length > 0 && (
@@ -561,7 +575,7 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
 
         {certificates.length === 0 && openRequests.length === 0 && (connected || hasStored) && (
           <p className="text-sm text-stone-500">
-            No GRL certificate is linked to this item yet
+            No lab certificate is linked to this item yet
             {showActions ? " — link one you already have, or send the stone to the lab below." : "."}
           </p>
         )}
@@ -597,7 +611,7 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
                         className={`input font-mono ${tall}`}
                         value={number}
                         onChange={(e) => setNumber(e.target.value)}
-                        placeholder="GRL-2026-000005"
+                        placeholder="e.g. GRL-2026-000005"
                         autoComplete="off"
                         autoCapitalize="characters"
                         spellCheck={false}
@@ -612,7 +626,7 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
                     </button>
                   </form>
                   <p id={`${numberInputId}-help`} className="mt-1 text-xs text-stone-500">
-                    Exactly as printed on the certificate. You&apos;ll see the lab&apos;s details before anything is linked.
+                    Exactly as printed on the certificate{view.severalLabs && ", from any of your labs"}. You&apos;ll see the lab&apos;s details before anything is linked.
                   </p>
                   {preview && <PreviewPanel preview={preview} busy={busy} onLink={handleLink} onClose={() => setPreview(null)} />}
                 </>
@@ -625,7 +639,7 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
 
             {/* Send to the lab */}
             <div>
-              <h3 className="text-sm font-medium text-ink-900">Send to GRL for certification</h3>
+              <h3 className="text-sm font-medium text-ink-900">{sendLabel}</h3>
               {!access.canSendRequests ? (
                 <p className="mt-2 rounded-lg bg-stone-50 px-3 py-2.5 text-sm text-stone-600">
                   This key can&apos;t send certification requests — ask the lab for a new key with request access.
@@ -641,11 +655,30 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
                   </p>
                   <button type="button" className={`btn-primary mt-2 ${tall}`} onClick={() => setRequestOpen(true)} disabled={busy}>
                     <PaperPlaneTilt size={16} aria-hidden="true" />
-                    Send to GRL for certification
+                    {sendLabel}
                   </button>
                 </>
               ) : (
                 <form onSubmit={handleRequest} className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {view.sendTo.length > 1 ? (
+                    <div className="sm:col-span-2">
+                      <label className="label" htmlFor={`${formId}-lab`}>
+                        Which lab? <span aria-hidden="true">*</span>
+                      </label>
+                      <select id={`${formId}-lab`} name="connectionId" className={`input ${tall}`} defaultValue="" required disabled={busy}>
+                        <option value="" disabled>
+                          Choose a lab
+                        </option>
+                        {view.sendTo.map((lab) => (
+                          <option key={lab.connectionId} value={lab.connectionId}>
+                            {lab.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <input type="hidden" name="connectionId" value={view.sendTo[0]?.connectionId ?? ""} />
+                  )}
                   <div>
                     <label className="label" htmlFor={`${formId}-type`}>
                       Certificate type

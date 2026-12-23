@@ -67,7 +67,7 @@ test.describe("with the lab system's address configured", () => {
     await box.check();
     fs.mkdirSync(SHOTS, { recursive: true });
     await page
-      .locator("div.card", { has: page.getByRole("heading", { name: "GemLab certification" }) })
+      .locator("div.card", { has: page.getByRole("heading", { name: "Gem labs" }) })
       .screenshot({ path: path.join(SHOTS, "settings-lab-link-switch.png") });
     await page.locator("form", { has: box }).getByRole("button", { name: "Save" }).click();
     await page.waitForURL(/\/settings\?success=/, { timeout: 60_000 });

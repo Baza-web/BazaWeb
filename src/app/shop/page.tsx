@@ -83,7 +83,7 @@ export default async function StorefrontPage() {
               {certificates.has(item.id) && (
                 <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-stone-700">
                   <SealCheck size={14} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
-                  GRL certified
+                  Certified by {[...new Set(certificates.get(item.id)!.map((c) => c.laboratoryName))].join(", ")}
                 </p>
               )}
             </Link>

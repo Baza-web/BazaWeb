@@ -1938,20 +1938,18 @@ model GoogleDriveConnection {
 // GemLab integration (see docs/gemlab-integration.md).
 // GemLab ("GEM LABS") is a separate, independently-owned multi-tenant SaaS
 // for gemstone/jewellery testing laboratories — its own repo, database, and
-// auth. This model stores this business's own encrypted API key for calling
-// GemLab's Partner API as an external client, scoped to one lab (Gem
-// Research Lab Ceylon, "grl", for now — see docs/gemlab-integration.md for
-// why it's hardcoded rather than a picker), plus what the lab last told us
-// about that key (which access it carries) and how the last scheduled
-// refresh went. Same singleton-by-convention pattern as
-// GoogleDriveConnection (id == businessId, enforced in src/lib/gemlab.ts,
-// not by a DB constraint).
+// auth. This model stores a business's own encrypted API key for calling
+// GemLab's Partner API as an external client — one row per laboratory the
+// business has connected, since it can send stones to several labs (a key
+// belongs to exactly one lab, and the lab tells us which). Alongside the key:
+// what the lab last told us about it (which access it carries) and how the
+// last scheduled refresh went. Rows made when only one lab was possible have
+// id == businessId; nothing relies on that any more.
 model GemLabIntegration {
-  id                 String   @id @default("singleton")
+  id                 String   @id @default(cuid())
   businessId         String
   encryptedApiKey    String
   apiKeyPrefix       String
-  laboratorySlug     String   @default("grl")
   enabled            Boolean  @default(true)
   connectedByStaffId String
   connectedAt        DateTime @default(now())
@@ -1988,7 +1986,9 @@ model GemLabIntegration {
   connectedBy Staff    @relation(fields: [connectedByStaffId], references: [id])
   business    Business @relation(fields: [businessId], references: [id])
 
-  @@index([businessId])
+  // The same lab can't be connected twice by one business. laboratoryId is
+  // null only until the lab has been reached once with this key.
+  @@unique([businessId, laboratoryId])
 }
 
 enum GemLabCertificateStatus {
@@ -2031,6 +2031,10 @@ model GemLabCertificateLink {
   // something that didn't pass, in which case no link is rendered at all.
   verificationUrl               String?
   laboratoryName                String
+  // The lab's own id for itself — which connection may refresh this row.
+  // Not a foreign key: a certificate outlives a disconnected lab, and picks
+  // up again if the same lab is reconnected. Null = lab not identified yet.
+  laboratoryId                  String?
   // Validated snapshot of the certificate's `subject` (known string fields
   // only — unknown extras from the lab are dropped, not stored).
   subject                       Json
@@ -2086,6 +2090,9 @@ model GemLabSubmission {
   businessId               String
   inventoryItemId          String
   gemlabSubmissionId       String
+  // Which lab the stone was sent to (see GemLabCertificateLink.laboratoryId).
+  laboratoryId             String?
+  laboratoryName           String
   externalReference        String
   status                   GemLabSubmissionStatus
   itemKind                 String

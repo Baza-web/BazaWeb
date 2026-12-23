@@ -1458,19 +1458,21 @@ legal gray area under YouTube's own Terms of Service even for internal
 use; it's provided for that narrow case, not as a general "clone any
 voice from the internet" tool.
 
-## GemLab certification (optional — GRL certificates on inventory items)
+## GemLab certification (optional — gem lab certificates on inventory items)
 
 GemLab is a separate product — its own repo, database, logins and
-deployment — run by Gem Research Lab Ceylon (GRL), Baza Group's own
-gemstone testing lab. Connecting a business to it gives that business:
+deployment. Gem labs run their laboratory on it; Gem Research Lab Ceylon
+(GRL), Baza Group's own gemstone testing lab, is the first. A business can
+connect **one lab or several**. Doing so gives that business:
 
-- a **GRL certificate** card on every inventory item: type a certificate
+- a **Lab certificates** card on every inventory item: type a certificate
   number, see what the lab recorded next to what the item says, and link
   it (several certificates per item are fine);
-- **Send to GRL for certification** on an item, with the request's
+- **Send to GRL for certification** on an item (with several labs, the
+  person sending chooses which), with the request's
   progress shown in plain words and the certificate linked by itself once
   the lab issues it;
-- a **Certification** page in the menu, a "GRL certified" mark and filter
+- a **Certification** page in the menu, a "Lab certified" mark and filter
   on the inventory list, and the certificate number with a "verify
   online" link on sale invoices, the public storefront and the
   marketplace;
@@ -1506,15 +1508,21 @@ git pull
 docker compose up -d --build app
 ```
 
-Migrations run automatically when the container starts. This update adds
-two:
+Migrations run automatically when the container starts. The ones behind
+this feature are:
 
 - `20261223080000_gemlab_certificates_and_requests` — the linked
   certificates and certification requests;
 - `20261223083000_business_gemlab_staff_link` — the per-business switch
-  for the "Gem Research Lab" menu link (next section).
+  for the "Gem Research Lab" menu link (next section);
+- `20261223230000_several_labs_per_business` — lets a business connect more
+  than one lab, and notes on each stored certificate and request which lab
+  it belongs to.
 
-Both only add tables and columns; no existing data is changed. To confirm
+The first two only add tables and columns. The third also fills in the lab
+on certificates and requests already stored (they all belong to the one lab
+connected until then); keys stay connected and nobody has to paste them
+again. To confirm
 they are in: `docker compose exec app node_modules/.bin/prisma migrate status` should
 end with "Database schema is up to date!".
 
@@ -1540,14 +1548,21 @@ presses **Refresh**, and revocations won't be noticed on their own.
    ticked. The key is shown **once** — copy it then.
 2. Hand it to the business's Owner over a private channel (not a group
    chat, not email to a shared inbox).
-3. The Owner opens **Settings → GemLab certification**, pastes the key and
+3. The Owner opens **Settings → Gem labs**, pastes the key and
    presses **Connect**. The panel then names the lab and lists what the
    key can do. A key the lab doesn't accept is not saved.
 
-One key per business. To change it later use **Replace the key** on the
-same panel; **Disconnect** removes the key but keeps the certificates
-already linked (they stop being re-checked until a key is connected
-again, and after 7 days without a check they come off the public pages).
+To change a key later use **Replace the key** under that lab.
+**Disconnect** removes the key but keeps the certificates already linked
+(they stop being re-checked until that lab is connected again, and after 7
+days without a check they come off the public pages).
+
+**Another lab?** It must run on the same GemLab server. That lab issues its
+own key for the business, and the Owner pastes it under **Settings → Gem
+labs → Connect another lab**. Each lab is only ever asked about its own
+certificates, and one lab's cancelled key or a disconnect doesn't affect
+the others. Pasting a key for a lab that is already connected just updates
+its key; a key from a *different* lab is refused under "Replace the key".
 
 If the lab issued the key with less access, the app adapts instead of
 failing: without "look up certificates" the link box explains that the
@@ -1556,10 +1571,10 @@ replaced by a note. Ask the lab for a new key with the missing access.
 
 ### 5. Check it end to end
 
-- On an inventory item, type a real certificate number into **GRL
-  certificate → Look up**. The lab's facts appear beside the item's; press
+- On an inventory item, type a real certificate number into **Lab
+  certificates → Look up**. The lab's facts appear beside the item's; press
   **Link this certificate**.
-- The item now shows in **Inventory** with a "GRL certified" mark, and on
+- The item now shows in **Inventory** with a "Lab certified" mark, and on
   **Certification**.
 - If the item is featured on the storefront, its public page shows the
   certificate number with **Verify this certificate with the lab**.
@@ -1571,11 +1586,12 @@ replaced by a note. Ask the lab for a new key with the missing access.
 | --- | --- | --- |
 | Settings: "This server isn't set up for GemLab yet" | `GEMLAB_API_BASE_URL` is blank or not an address | Set it (step 1) and redeploy |
 | "The lab didn't recognise that key" when connecting | Wrong or cancelled key, or a key for a different GemLab server | Ask the lab for a new key; check `GEMLAB_API_BASE_URL` points at the server that issued it |
-| "Needs attention — the lab no longer accepts this key" (Settings, Certification page, and a notification to the Owner) | The lab cancelled the key | Owner pastes a new key under **Replace the key**. Other businesses are not affected, and linked certificates keep showing their last known status meanwhile |
+| "*(lab)* needs attention — it no longer accepts this key" (Settings, Certification page, and a notification to the Owner) | That lab cancelled the key | Owner pastes a new key under that lab's **Replace the key**. Other labs and other businesses are not affected, and linked certificates keep showing their last known status meanwhile |
 | "Couldn't reach the lab — showing the last known status" | The lab's server is down, slow or busy | Nothing — the stored copy is shown and the next 15-minute run tries again |
+| "That key belongs to … , not …" | A different lab's key was pasted under **Replace the key** | Use **Connect another lab** for it |
 | A certificate has no "Verify online" link | The link the lab sent wasn't `https` on the lab's own site | If the lab's verification pages really are on another domain, add it to `GEMLAB_VERIFY_HOSTS` and redeploy; the link appears at the next refresh |
 | The cron `curl` answers `Invalid or missing token.` | The token in the cron line isn't the `CRON_TOKEN` in `.env` | Fix the cron line (`crontab -e`) |
-| A certificate disappeared from the storefront | It was revoked or replaced, or it hasn't been re-checked with the lab for 7 days (cron not running, or the key needs attention) | Look at the item's **GRL certificate** card — it says which |
+| A certificate disappeared from the storefront | It was revoked or replaced, or it hasn't been re-checked with the lab for 7 days (cron not running, or the key needs attention) | Look at the item's **Lab certificates** card — it says which |
 
 ### Trying it without the real lab, and pointing a dev server at a real one
 
@@ -1595,7 +1611,7 @@ issued into Settings — the key never goes in a file or on a command line:
 
 ```bash
 GEMLAB_API_BASE_URL=http://localhost:4000 CRON_TOKEN=any-local-value npm run dev
-# then: Settings → GemLab certification → paste the key → Connect
+# then: Settings → Gem labs → paste the key → Connect
 # and to run the scheduled check by hand:
 curl -s 'http://localhost:3000/api/cron/gemlab-refresh?token=any-local-value'
 ```
@@ -1611,7 +1627,7 @@ running and the app was started against it as above):
 npx playwright test tests/gemlab-contract.spec.ts        # no server needed: reads responses recorded from the real API
 GEMLAB_FAKE_URL=http://localhost:4610 CRON_TOKEN=any-local-value \
   npx playwright test tests/gemlab-e2e.spec.ts tests/gemlab-authorization.spec.ts \
-  tests/gemlab-tenant-leak.spec.ts --workers=1
+  tests/gemlab-tenant-leak.spec.ts tests/gemlab-several-labs.spec.ts --workers=1
 ```
 
 They create a second test business and a few `GRL-TEST-…` items, so they
@@ -1635,7 +1651,7 @@ anyone sees it:
    It is independent of `GEMLAB_API_BASE_URL` — no API key needs to be
    connected.
 
-2. The business has switched it on: **Settings → GemLab certification →
+2. The business has switched it on: **Settings → Gem labs →
    "Show Gem Research Lab system in the menu"** (Owner). It is **off by
    default for every business**. This is a multi-tenant system: other
    businesses only *send stones to* the lab and must not be shown a link

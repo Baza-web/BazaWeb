@@ -8,7 +8,17 @@ import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
 import { canChangeItemCertification, canRefreshAllCertification } from "@/lib/rbac";
 import { logActivity } from "@/lib/activityLog";
 import { formatDate } from "@/lib/utils";
-import { apiKeyOf, describeGemLabAccess, markGemLabKeyRejected, refreshGemLabAccess } from "@/lib/gemlab";
+import {
+  DEFAULT_LABORATORY_NAME,
+  apiKeyOf,
+  combineGemLabAccess,
+  connectedLabs,
+  describeGemLabAccess,
+  identifyLab,
+  markGemLabKeyRejected,
+  refreshGemLabAccess,
+  toConnectedLabs,
+} from "@/lib/gemlab";
 import { GemLabApiError, INTERACTIVE, cancelSubmission, createSubmission, getCertificate, getSubmission } from "@/lib/gemlabApi";
 import {
   CERTIFICATE_STATUS_LABELS,
@@ -16,14 +26,16 @@ import {
   ITEM_KINDS,
   certificateTypeLabel,
   compareItemToCertificate,
+  labShortName,
   normalizeCertificateNumberInput,
   safeVerificationUrl,
   type CertificateStatus,
   type ComparisonRow,
 } from "@/lib/gemlabContract";
 import {
-  REFRESH_FAILURE_MESSAGES,
   createLinkIfAbsent,
+  labOf,
+  refreshFailureMessage,
   refreshBusiness,
   refreshItem,
   submissionSnapshot,
@@ -31,7 +43,7 @@ import {
 import { whyItemCannotBeRequested } from "@/lib/gemlabViews";
 
 /**
- * Server actions behind the "GRL certificate" card and the Certification
+ * Server actions behind the "Lab certificates" card and the Certification
  * page. Authorization for every one of them, decided here and not in the
  * UI that calls them:
  *
@@ -57,8 +69,9 @@ export type ActionFailure = { ok: false; error: string };
 export type ActionDone = { ok: true; message: string };
 
 const FAILURE_COPY = {
-  notReady: "GRL certification isn't connected for this business yet.",
+  notReady: "No lab is connected for this business yet.",
   keyRejected: "The lab no longer accepts this business's key — an Owner needs to reconnect it in Settings.",
+  labGone: "The lab this went to is no longer connected — an Owner can connect it again in Settings.",
   noLookup: "This key can't look up certificates — ask the lab for a new key with certificate access.",
   noRequests: "This key can't send certification requests — ask the lab for a new key with request access.",
   busy: "The lab is busy right now — try again in a minute.",
@@ -73,10 +86,6 @@ async function requireItemForChange(itemId: string): Promise<{ session: SessionP
   // or is simply out of this person's reach — nothing to learn from probing.
   if (!item || !canChangeItemCertification(session, item)) throw new Error("Forbidden");
   return { session, item };
-}
-
-async function loadIntegration(session: SessionPayload): Promise<GemLabIntegration | null> {
-  return db.gemLabIntegration.findFirst({ where: { id: session.businessId, businessId: session.businessId, enabled: true } });
 }
 
 /** Turns a failed lab call into a sentence for staff, and reacts to the two failures that say something about the key itself. */
@@ -127,27 +136,52 @@ type Lookup =
   | { ok: true; integration: GemLabIntegration; certificate: Awaited<ReturnType<typeof getCertificate>>; blocked: string | null }
   | ActionFailure;
 
+type LabAnswer =
+  | { found: true; integration: GemLabIntegration; certificate: Awaited<ReturnType<typeof getCertificate>> }
+  | { found: false; laboratoryName: string; error: string | null };
+
+async function askLabFor(lab: GemLabIntegration, number: string): Promise<LabAnswer> {
+  const laboratoryName = lab.laboratoryName || "The lab";
+  try {
+    const identified = await identifyLab(lab, INTERACTIVE);
+    if (!identified.ok) throw new GemLabApiError(identified.kind, null);
+    const { integration } = identified;
+    return { found: true, integration, certificate: await getCertificate(apiKeyOf(integration), number, INTERACTIVE) };
+  } catch (err) {
+    if (err instanceof GemLabApiError && err.kind === "not_found") return { found: false, laboratoryName, error: null };
+    return { found: false, laboratoryName, error: (await explainFailure(lab, err, FAILURE_COPY.noLookup)).error };
+  }
+}
+
 async function lookup(session: SessionPayload, item: InventoryItem, rawNumber: unknown): Promise<Lookup> {
   const number = typeof rawNumber === "string" ? normalizeCertificateNumberInput(rawNumber) : null;
   if (!number) {
     return { ok: false, error: "That doesn't look like a certificate number — type it exactly as printed on the certificate, e.g. GRL-2026-000005." };
   }
 
-  const integration = await loadIntegration(session);
-  const access = describeGemLabAccess(integration);
-  if (!integration || access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
+  // Certificate numbers are unique across every lab on the platform, so
+  // nobody has to say which lab a certificate is from: ask all of them.
+  const labs = await connectedLabs(session.businessId);
+  const access = combineGemLabAccess(toConnectedLabs(labs));
+  if (access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
   if (access.state === "needs_attention") return { ok: false, error: FAILURE_COPY.keyRejected };
-  if (!access.canLookupCertificates) return { ok: false, error: FAILURE_COPY.noLookup };
+  const able = labs.filter((lab) => describeGemLabAccess(lab).canLookupCertificates);
+  if (able.length === 0) return { ok: false, error: FAILURE_COPY.noLookup };
 
-  let certificate;
-  try {
-    certificate = await getCertificate(apiKeyOf(integration), number, INTERACTIVE);
-  } catch (err) {
-    if (err instanceof GemLabApiError && err.kind === "not_found") {
-      return { ok: false, error: `The lab has no certificate numbered ${number}. Check the number printed on the certificate and try again.` };
+  const answers = await Promise.all(able.map((lab) => askLabFor(lab, number)));
+  const found = answers.find((answer) => answer.found);
+  if (!found?.found) {
+    // "No lab has it" is only true if every lab actually answered.
+    const failure = answers.find((answer) => !answer.found && answer.error);
+    if (failure && !failure.found && failure.error) {
+      return labs.length > 1 ? { ok: false, error: `${failure.laboratoryName}: ${failure.error}` } : { ok: false, error: failure.error };
     }
-    return explainFailure(integration, err, FAILURE_COPY.noLookup);
+    return {
+      ok: false,
+      error: `${labs.length > 1 ? "None of your labs has a" : "The lab has no"} certificate numbered ${number}. Check the number printed on the certificate and try again.`,
+    };
   }
+  const { integration, certificate } = found;
 
   // One certificate, one item (per business). Checked against the lab's own
   // spelling of the number, case-insensitively.
@@ -189,7 +223,7 @@ export async function lookUpGrlCertificate(
       status: certificate.status,
       statusLabel: CERTIFICATE_STATUS_LABELS[certificate.status],
       issuedOn: certificate.issuedAt ? formatDate(certificate.issuedAt) : null,
-      laboratoryName: certificate.laboratoryName || found.integration.laboratoryName || "Gem Research Lab Ceylon",
+      laboratoryName: certificate.laboratoryName || found.integration.laboratoryName || DEFAULT_LABORATORY_NAME,
       hasVerifyLink: Boolean(
         safeVerificationUrl(certificate.verificationUrlRaw, {
           apiBaseUrl: process.env.GEMLAB_API_BASE_URL,
@@ -215,18 +249,18 @@ export async function linkGrlCertificate(itemId: string, certificateNumber: stri
   if (!found.ok) return found;
   if (found.blocked) return { ok: false, error: found.blocked };
 
-  const created = await createLinkIfAbsent(session.businessId, item.id, found.certificate, found.integration.laboratoryName, new Date(), {
+  const created = await createLinkIfAbsent(session.businessId, item.id, found.certificate, labOf(found.integration), new Date(), {
     linkedByStaffId: session.staffId,
     submissionId: null,
   });
   if (!created) return { ok: false, error: "This certificate has just been linked by someone else — refresh the page to see where." };
 
   await logActivity(session, {
-    action: "Linked GRL certificate",
+    action: "Linked lab certificate",
     entityType: "INVENTORY",
     entityId: item.id,
     entityLabel: itemLabel(item),
-    summary: `Linked GRL certificate ${created.certificateNumber} to ${itemLabel(item)}`,
+    summary: `Linked ${labShortName(created.laboratoryName)} certificate ${created.certificateNumber} to ${itemLabel(item)}`,
     metadata: { certificateNumber: created.certificateNumber, certificateStatus: created.status },
   });
   revalidateCertification(item.id);
@@ -246,11 +280,11 @@ export async function unlinkGrlCertificate(linkId: string): Promise<ActionDone |
 
   await db.gemLabCertificateLink.deleteMany({ where: { id: link.id, businessId: session.businessId } });
   await logActivity(session, {
-    action: "Unlinked GRL certificate",
+    action: "Unlinked lab certificate",
     entityType: "INVENTORY",
     entityId: link.inventoryItemId,
     entityLabel: itemLabel(link.inventoryItem),
-    summary: `Unlinked GRL certificate ${link.certificateNumber} from ${itemLabel(link.inventoryItem)}`,
+    summary: `Unlinked ${labShortName(link.laboratoryName)} certificate ${link.certificateNumber} from ${itemLabel(link.inventoryItem)}`,
     metadata: { certificateNumber: link.certificateNumber, certificateStatus: link.status },
   });
   revalidateCertification(link.inventoryItemId);
@@ -262,6 +296,8 @@ export async function unlinkGrlCertificate(linkId: string): Promise<ActionDone |
 /* ------------------------------------------------------------------ */
 
 const requestSchema = z.object({
+  /** Which connected lab — only sent when there is more than one to choose from. */
+  connectionId: z.string().max(100).optional(),
   certificateType: z.enum(CERTIFICATE_TYPES),
   itemKind: z.enum(ITEM_KINDS),
   description: z.string().trim().min(3, "Describe the item in a few words.").max(500, "Keep the description under 500 characters."),
@@ -288,15 +324,20 @@ export async function requestGrlCertification(itemId: string, formData: FormData
     itemKind: formData.get("itemKind"),
     description: formData.get("description") ?? "",
     notes: formData.get("notes") ?? undefined,
+    connectionId: formData.get("connectionId") || undefined,
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
 
   const cannot = whyItemCannotBeRequested(item.status);
   if (cannot) return { ok: false, error: cannot };
 
-  const integration = await loadIntegration(session);
-  const access = describeGemLabAccess(integration);
-  if (!integration || access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
+  // Chosen from this business's own connections, so another business's id is simply not in the list.
+  const labs = await connectedLabs(session.businessId);
+  if (labs.length === 0) return { ok: false, error: FAILURE_COPY.notReady };
+  const chosen = parsed.data.connectionId ? labs.find((lab) => lab.id === parsed.data.connectionId) : labs.length === 1 ? labs[0] : undefined;
+  if (!chosen) return { ok: false, error: "Choose which lab the stone is going to." };
+  const access = describeGemLabAccess(chosen);
+  if (access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
   if (access.state === "needs_attention") return { ok: false, error: FAILURE_COPY.keyRejected };
   if (!access.canSendRequests) return { ok: false, error: FAILURE_COPY.noRequests };
 
@@ -306,8 +347,12 @@ export async function requestGrlCertification(itemId: string, formData: FormData
   if (open) return { ok: false, error: "There's already an open request for this item — cancel it first if you need to send a different one." };
 
   const notes = parsed.data.notes || null;
+  let integration = chosen;
   let remote;
   try {
+    const identified = await identifyLab(chosen, INTERACTIVE);
+    if (!identified.ok) throw new GemLabApiError(identified.kind, null);
+    integration = identified.integration;
     remote = await createSubmission(
       apiKeyOf(integration),
       {
@@ -334,6 +379,8 @@ export async function requestGrlCertification(itemId: string, formData: FormData
   }
 
   const now = new Date();
+  const lab = labOf(integration);
+  const laboratoryName = lab.laboratoryName || DEFAULT_LABORATORY_NAME;
   const details = {
     externalReference: remote.externalReference,
     itemKind: remote.itemKind,
@@ -349,6 +396,8 @@ export async function requestGrlCertification(itemId: string, formData: FormData
         businessId: session.businessId,
         inventoryItemId: item.id,
         gemlabSubmissionId: remote.id,
+        laboratoryId: lab.laboratoryId,
+        laboratoryName,
         requestedByStaffId: session.staffId,
         ...details,
       },
@@ -362,12 +411,12 @@ export async function requestGrlCertification(itemId: string, formData: FormData
   }
 
   await logActivity(session, {
-    action: "Requested GRL certification",
+    action: "Requested certification",
     entityType: "INVENTORY",
     entityId: item.id,
     entityLabel: itemLabel(item),
-    summary: `Sent ${itemLabel(item)} to GRL for ${certificateTypeLabel(remote.requestedCertificateType).toLowerCase()}`,
-    metadata: { certificateType: remote.requestedCertificateType },
+    summary: `Sent ${itemLabel(item)} to ${labShortName(laboratoryName)} for ${certificateTypeLabel(remote.requestedCertificateType).toLowerCase()}`,
+    metadata: { certificateType: remote.requestedCertificateType, laboratoryName },
   });
   revalidateCertification(item.id);
   return { ok: true, message: "Request sent. Deliver the stone to the lab — its status will update here once the lab receives it." };
@@ -384,9 +433,13 @@ export async function cancelGrlCertificationRequest(requestId: string): Promise<
     return { ok: false, error: "This request can no longer be cancelled here — the lab has already picked it up. Contact the lab instead." };
   }
 
-  const integration = await loadIntegration(session);
+  // The lab it was sent to — never just "a" connected lab.
+  const labs = await connectedLabs(session.businessId);
+  if (labs.length === 0) return { ok: false, error: FAILURE_COPY.notReady };
+  const integration = labs.find((lab) => lab.laboratoryId !== null && lab.laboratoryId === row.laboratoryId);
+  if (!integration) return { ok: false, error: FAILURE_COPY.labGone };
   const access = describeGemLabAccess(integration);
-  if (!integration || access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
+  if (access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
   if (access.state === "needs_attention") return { ok: false, error: FAILURE_COPY.keyRejected };
 
   const apiKey = apiKeyOf(integration);
@@ -417,11 +470,11 @@ export async function cancelGrlCertificationRequest(requestId: string): Promise<
     data: submissionSnapshot(remote, new Date()),
   });
   await logActivity(session, {
-    action: "Cancelled GRL certification request",
+    action: "Cancelled certification request",
     entityType: "INVENTORY",
     entityId: row.inventoryItemId,
     entityLabel: itemLabel(row.inventoryItem),
-    summary: `Cancelled the GRL certification request for ${itemLabel(row.inventoryItem)}`,
+    summary: `Cancelled the ${labShortName(row.laboratoryName)} certification request for ${itemLabel(row.inventoryItem)}`,
   });
   revalidateCertification(row.inventoryItemId);
   return { ok: true, message: "Request cancelled." };
@@ -436,7 +489,7 @@ export async function refreshGrlForItem(itemId: string): Promise<ActionDone | Ac
   const { session, item } = await requireItemForChange(itemId);
   const result = await refreshItem(session.businessId, item.id, INTERACTIVE);
   revalidateCertification(item.id);
-  if (!result.ok) return { ok: false, error: REFRESH_FAILURE_MESSAGES[result.reason] };
+  if (!result.ok) return { ok: false, error: refreshFailureMessage(result) };
 
   const linked = result.requests.certificatesLinked + result.certificates.replacementsLinked;
   const changed = result.certificates.changed + result.certificates.missing + result.requests.changed;
@@ -458,9 +511,9 @@ export async function refreshAllGrlCertification(): Promise<ActionDone | ActionF
   const session = await requireSessionOrRedirect();
   if (!canRefreshAllCertification(session.roles)) throw new Error("Forbidden");
 
-  const integration = await loadIntegration(session);
-  if (!integration) return { ok: false, error: FAILURE_COPY.notReady };
-  if (integration.lastRefreshAt && Date.now() - integration.lastRefreshAt.getTime() < REFRESH_ALL_COOLDOWN_MS) {
+  const labs = await connectedLabs(session.businessId);
+  if (labs.length === 0) return { ok: false, error: FAILURE_COPY.notReady };
+  if (labs.every((lab) => lab.lastRefreshAt && Date.now() - lab.lastRefreshAt.getTime() < REFRESH_ALL_COOLDOWN_MS)) {
     return { ok: true, message: "Everything was checked with the lab a moment ago." };
   }
 
@@ -469,7 +522,7 @@ export async function refreshAllGrlCertification(): Promise<ActionDone | ActionF
   const result = await refreshBusiness(session.businessId, { timeoutMs: 10_000, retries: 2, maxBackoffMs: 3_000 });
   revalidatePath("/certification");
   revalidatePath("/inventory");
-  if (!result.ok) return { ok: false, error: REFRESH_FAILURE_MESSAGES[result.reason] };
+  if (!result.ok) return { ok: false, error: refreshFailureMessage(result) };
 
   const { certificates, requests } = result;
   const linked = requests.certificatesLinked + certificates.replacementsLinked;

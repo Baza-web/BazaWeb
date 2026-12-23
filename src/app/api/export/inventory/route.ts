@@ -59,7 +59,7 @@ function buildColumns(showCost: boolean, showSelling: boolean): ExportColumn<Row
     { header: "Status", value: (r) => r.status, width: 14 },
     {
       // Valid GRL certificates only — the same rule as the "GRL certified" indicator on the list.
-      header: "GRL certificates",
+      header: "Lab certificates",
       value: (r) =>
         r.gemLabCertificateLinks
           .filter((l) => (l.status === "ISSUED" || l.status === "AMENDED") && !l.missingAtLabSince)

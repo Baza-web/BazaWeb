@@ -115,7 +115,7 @@ test.beforeAll(async ({ browser }) => {
 
   // --- Learn each action's id from one real use by the Owner. ---
   const calls = recordServerActions(owner);
-  const card = owner.locator("section", { has: owner.getByRole("heading", { name: "GRL certificate", exact: true }) });
+  const card = owner.locator("section", { has: owner.getByRole("heading", { name: "Lab certificates", exact: true }) });
   const lastCall = () => calls.at(-1)!;
 
   await owner.goto(`/inventory/${fx.items.authz.id}`, { waitUntil: "networkidle" });
@@ -187,6 +187,7 @@ test.beforeAll(async ({ browser }) => {
         businessId: fx.businessA.id,
         inventoryItemId: fx.items.branchB.id,
         gemlabSubmissionId: "sub_seeded_branch_b",
+        laboratoryName: "Gem Research Lab Ceylon",
         externalReference: fx.items.branchB.id,
         status: "REQUESTED",
         itemKind: "GEMSTONE",
@@ -248,11 +249,11 @@ test("the Owner of ANOTHER business can't touch this business's items, links or 
   await expectAllRefused("Other business's Owner (branch B rows)", page, itemCalls(fx.items.branchB.id, branchBLinkId, branchBRequestId, fx.items.branchB.id));
 
   // Their "Refresh all" is about THEIR business only: business A's last-refresh time doesn't move.
-  const before = (await testDb().gemLabIntegration.findUniqueOrThrow({ where: { id: fx.businessA.id } })).lastRefreshAt?.getTime();
+  const before = (await testDb().gemLabIntegration.findFirstOrThrow({ where: { businessId: fx.businessA.id } })).lastRefreshAt?.getTime();
   const result = await callAction(page, actions.refreshAll, json());
   expect(result.status).toBe(200);
-  expect(result.text).toContain("isn't connected for this business");
-  const after = (await testDb().gemLabIntegration.findUniqueOrThrow({ where: { id: fx.businessA.id } })).lastRefreshAt?.getTime();
+  expect(result.text).toContain("No lab is connected for this business yet.");
+  const after = (await testDb().gemLabIntegration.findFirstOrThrow({ where: { businessId: fx.businessA.id } })).lastRefreshAt?.getTime();
   expect(after).toBe(before);
 });
 
@@ -304,14 +305,14 @@ test("who sees what on the page: the card's controls and the Certification page"
   for (const role of ["ACCOUNTANT", "CRAFTSMAN", "CREATIVE"] as DemoRole[]) {
     const page = await as(DEMO_ACCOUNTS[role]);
     await page.goto(`/inventory/${fx.items.authz.id}`, { waitUntil: "networkidle" });
-    const card = page.locator("section", { has: page.getByRole("heading", { name: "GRL certificate", exact: true }) });
+    const card = page.locator("section", { has: page.getByRole("heading", { name: "Lab certificates", exact: true }) });
     await expect(card.getByText(CERTS.ruby), `${role} sees the linked certificate`).toBeVisible();
     await expect(card.getByRole("button"), `${role} gets no buttons on the card`).toHaveCount(0);
     await expect(card.getByLabel("Certificate number")).toHaveCount(0);
   }
   const branchB = await as(TEST_ACCOUNTS.branchBManager);
   await branchB.goto(`/inventory/${fx.items.authz.id}`, { waitUntil: "networkidle" });
-  const card = branchB.locator("section", { has: branchB.getByRole("heading", { name: "GRL certificate", exact: true }) });
+  const card = branchB.locator("section", { has: branchB.getByRole("heading", { name: "Lab certificates", exact: true }) });
   await expect(card.getByText(CERTS.ruby)).toBeVisible();
   await expect(card.getByRole("button")).toHaveCount(0);
 

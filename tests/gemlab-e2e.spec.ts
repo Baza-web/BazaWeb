@@ -63,7 +63,7 @@ async function shot(name: string, target: Page = page) {
   await target.setViewportSize(DESKTOP);
 }
 
-const card = () => page.locator("section", { has: page.getByRole("heading", { name: "GRL certificate", exact: true }) });
+const card = () => page.locator("section", { has: page.getByRole("heading", { name: "Lab certificates", exact: true }) });
 
 async function openItem(key: keyof GemLabFixtures["items"]) {
   await page.goto(`/inventory/${fx.items[key].id}`, { waitUntil: "networkidle" });
@@ -104,7 +104,7 @@ test("Owner connects the lab's key in Settings — a key the lab rejects is not 
   await expect(page.getByText("Look up and link certificates")).toBeVisible();
 
   // Stored encrypted, never in the clear, and never echoed back into the page.
-  const row = await testDb().gemLabIntegration.findUniqueOrThrow({ where: { id: fx.businessA.id } });
+  const row = await testDb().gemLabIntegration.findFirstOrThrow({ where: { businessId: fx.businessA.id } });
   expect(row.encryptedApiKey).not.toContain(FAKE_KEYS.full);
   expect(await page.content()).not.toContain(FAKE_KEYS.full);
   await shot("01-settings-connected");
@@ -112,7 +112,7 @@ test("Owner connects the lab's key in Settings — a key the lab rejects is not 
 
 test("link an existing certificate: the lab's facts are shown next to the item's before anything is stored", async () => {
   await openItem("link");
-  await expect(card().getByText("No GRL certificate is linked to this item yet")).toBeVisible();
+  await expect(card().getByText("No lab certificate is linked to this item yet")).toBeVisible();
   await shot("02-item-card-empty");
 
   // Typed in lower case with stray spaces — staff shouldn't have to be exact about that.
@@ -136,7 +136,7 @@ test("link an existing certificate: the lab's facts are shown next to the item's
   await shot("04-item-card-linked");
 
   const activity = await testDb().staffActivityLog.findFirst({
-    where: { businessId: fx.businessA.id, entityId: fx.items.link.id, action: "Linked GRL certificate" },
+    where: { businessId: fx.businessA.id, entityId: fx.items.link.id, action: "Linked lab certificate" },
   });
   expect(activity, "linking is recorded in the activity log").not.toBeNull();
 });
@@ -266,12 +266,12 @@ test("the scheduled refresh follows the request: received, then certified — an
   expect(told, "someone is told the item was certified").not.toBeNull();
 });
 
-test("the inventory list shows who is GRL certified, and can filter by it", async () => {
+test("the inventory list shows which items are lab certified, and can filter by it", async () => {
   await page.goto("/inventory?q=GRL-TEST", { waitUntil: "networkidle" });
   const rowFor = (sku: string) => page.locator("tr", { has: page.getByRole("link", { name: sku, exact: true }) });
-  await expect(rowFor("GRL-TEST-REQUEST").getByText("GRL certified")).toBeVisible();
-  await expect(rowFor("GRL-TEST-LINK").getByText("GRL certified")).toBeVisible();
-  await expect(rowFor("GRL-TEST-AUTHZ").getByText("GRL certified")).toHaveCount(0);
+  await expect(rowFor("GRL-TEST-REQUEST").getByText("Lab certified")).toBeVisible();
+  await expect(rowFor("GRL-TEST-LINK").getByText("Lab certified")).toBeVisible();
+  await expect(rowFor("GRL-TEST-AUTHZ").getByText("Lab certified")).toHaveCount(0);
   await shot("11-inventory-list");
 
   await page.goto("/inventory?q=GRL-TEST&cert=certified", { waitUntil: "networkidle" });
@@ -358,7 +358,7 @@ test("the lab revokes the certificate: marked on the item, gone from public page
   await page.goto("/inventory?q=GRL-TEST-REQUEST", { waitUntil: "networkidle" });
   const table = page.locator("#inventory-table");
   await expect(table.getByText("Certificate needs attention")).toBeVisible();
-  await expect(table.getByText("GRL certified")).toHaveCount(0);
+  await expect(table.getByText("Lab certified")).toHaveCount(0);
 
   await page.goto("/certification?show=attention", { waitUntil: "networkidle" });
   await expect(page.getByText(issuedNumber, { exact: true })).toBeVisible();
@@ -472,7 +472,7 @@ test("a key the lab stops accepting flags the connection instead of failing the 
   expect(JSON.stringify(cron.body)).not.toContain(FAKE_KEYS.full);
 
   await page.goto("/settings", { waitUntil: "networkidle" });
-  await expect(page.getByText("Needs attention — the lab no longer accepts this key")).toBeVisible();
+  await expect(page.getByText("Gem Research Lab Ceylon needs attention — it no longer accepts this key")).toBeVisible();
   await shot("22-settings-needs-attention");
 
   await openItem("link");

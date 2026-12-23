@@ -162,7 +162,7 @@ export default async function InventoryPage({
             ))}
           </select>
         )}
-        <select className="input max-w-[220px]" name="cert" defaultValue={cert ?? ""} aria-label="GRL certificate">
+        <select className="input max-w-[220px]" name="cert" defaultValue={cert ?? ""} aria-label="Lab certificate">
           <option value="">Any certification</option>
           {ITEM_CERTIFICATION_FILTERS.map((f) => (
             <option key={f.value} value={f.value}>

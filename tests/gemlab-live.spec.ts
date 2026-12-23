@@ -54,7 +54,7 @@ async function lab<T = Record<string, unknown>>(path: string, body?: object): Pr
 /** Partners see a request as `sub_<id>`; the lab's own staff screens use the bare id. */
 const staffId = (partnerId: string) => partnerId.replace(/^sub_/, "");
 
-const card = () => page.locator("section", { has: page.getByRole("heading", { name: "GRL certificate", exact: true }) });
+const card = () => page.locator("section", { has: page.getByRole("heading", { name: "Lab certificates", exact: true }) });
 const openItem = async () => {
   await page.goto(`/inventory/${fx.items.request.id}`, { waitUntil: "networkidle" });
   await expect(card()).toBeVisible();

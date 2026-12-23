@@ -4,14 +4,15 @@ import { db } from "./db";
 import type { SessionPayload } from "./auth";
 import { canChangeItemCertification, canManageIntegrations } from "./rbac";
 import { formatDate, formatDateTime } from "./utils";
-import { describeGemLabAccess, type GemLabAccess } from "./gemlab";
-import { REFRESH_FAILURE_MESSAGES, type RefreshFailure } from "./gemlabSync";
+import { combineGemLabAccess, connectedLabs, toConnectedLabs, type GemLabAccess } from "./gemlab";
+import { refreshFailureMessage, type RefreshFailure } from "./gemlabSync";
 import {
   CERTIFICATE_TYPES,
   OPEN_SUBMISSION_STATUSES,
   VALID_CERTIFICATE_STATUSES,
   certificateTypeLabel,
   isRenderableVerificationUrl,
+  labShortName,
   readStoredSubject,
   type CertificateStatus,
   type CertificateType,
@@ -60,12 +61,12 @@ export const ATTENTION_LINK_WHERE = {
 };
 export const OPEN_REQUEST_WHERE = { status: { in: [...OPEN_SUBMISSION_STATUSES] as SubmissionStatus[] } };
 
-/** The "GRL certificate" filter on the inventory list (and its Excel export). */
+/** The lab certificate filter on the inventory list (and its Excel export). */
 export const ITEM_CERTIFICATION_FILTERS = [
-  { value: "certified", label: "GRL certified" },
-  { value: "requested", label: "Sent to GRL" },
+  { value: "certified", label: "Lab certified" },
+  { value: "requested", label: "Sent to a lab" },
   { value: "attention", label: "Certificate needs attention" },
-  { value: "none", label: "No GRL certificate" },
+  { value: "none", label: "No lab certificate" },
 ] as const;
 
 export function itemCertificationWhere(filter: string | undefined): Prisma.InventoryItemWhereInput {
@@ -129,6 +130,7 @@ export type RequestView = {
   certificateNumbers: string[];
   requestedOn: string;
   requestedBy: string;
+  laboratoryName: string;
   lastChecked: string;
 };
 
@@ -175,6 +177,7 @@ export function toRequestView(row: GemLabSubmission & { requestedBy: { name: str
     certificateNumbers: row.certificateNumbers,
     requestedOn: formatDate(row.createdAt),
     requestedBy: row.requestedBy.name,
+    laboratoryName: row.laboratoryName,
     lastChecked: formatDateTime(row.lastSyncedAt),
   };
 }
@@ -217,7 +220,7 @@ type RequestableItem = {
   cut: string | null;
 };
 
-/** What the "Send to GRL" form starts out with — staff can change all of it before sending. */
+/** What the "Send to the lab" form starts out with — staff can change all of it before sending. */
 export function requestDefaults(item: RequestableItem): { itemKind: ItemKind; certificateType: CertificateType; description: string } {
   const gem = (item.gemstoneType ?? "").toLowerCase();
   const certificateType: CertificateType = gem.includes("diamond")
@@ -232,7 +235,14 @@ export function requestDefaults(item: RequestableItem): { itemKind: ItemKind; ce
 
 export type ItemCertificationView = {
   itemId: string;
+  /** All the business's labs taken together. */
   access: GemLabAccess;
+  /** The labs a stone can be sent to, for the picker (which only appears when there is a choice). */
+  sendTo: { connectionId: string; name: string; shortName: string }[];
+  /** Labs whose key stopped working while others still do. */
+  pausedLabs: string[];
+  /** More than one lab connected — then it is worth saying which lab a request went to. */
+  severalLabs: boolean;
   /** Only an Owner can connect/reconnect — decides which hint a disconnected card shows. */
   viewerIsOwner: boolean;
   canChange: boolean;
@@ -240,21 +250,28 @@ export type ItemCertificationView = {
   requests: RequestView[];
   hasOpenRequest: boolean;
   cannotRequestReason: string | null;
-  /** Set when the most recent scheduled refresh couldn't get an answer from the lab. */
-  staleNotice: string | null;
+  /** One line per lab the most recent scheduled refresh couldn't get an answer from. */
+  staleNotices: string[];
   defaults: { itemKind: ItemKind; certificateType: CertificateType; description: string };
   certificateTypes: { value: CertificateType; label: string }[];
 };
 
-function staleNoticeFor(integration: Pick<GemLabIntegration, "lastRefreshError" | "lastRefreshErrorAt"> | null): string | null {
-  if (!integration?.lastRefreshError || !integration.lastRefreshErrorAt) return null;
-  const known = integration.lastRefreshError as RefreshFailure;
-  const message = REFRESH_FAILURE_MESSAGES[known] ?? REFRESH_FAILURE_MESSAGES.UNREACHABLE;
-  return `${message} (last tried ${formatDateTime(integration.lastRefreshErrorAt)})`;
+/** The lab is only named when there are several to tell apart. */
+export function staleNoticesFor(
+  integrations: Pick<GemLabIntegration, "lastRefreshError" | "lastRefreshErrorAt" | "laboratoryName" | "needsAttention">[],
+): string[] {
+  return integrations.flatMap((i) => {
+    if (i.needsAttention || !i.lastRefreshError || !i.lastRefreshErrorAt) return [];
+    const message = refreshFailureMessage({
+      reason: i.lastRefreshError as RefreshFailure,
+      laboratoryName: integrations.length > 1 ? (i.laboratoryName ?? undefined) : undefined,
+    });
+    return [`${message} (last tried ${formatDateTime(i.lastRefreshErrorAt)})`];
+  });
 }
 
 /**
- * Everything the "GRL certificate" card on an inventory item needs. The
+ * Everything the "Lab certificates" card on an inventory item needs. The
  * caller has already loaded the item through the tenant-scoped client, and
  * every query here repeats the business explicitly anyway.
  */
@@ -263,8 +280,8 @@ export async function getItemCertificationView(
   item: RequestableItem & { id: string; branchId: string; status: ItemStatus },
 ): Promise<ItemCertificationView> {
   const businessId = session.businessId;
-  const [integration, links, requests] = await Promise.all([
-    db.gemLabIntegration.findFirst({ where: { id: businessId, businessId } }),
+  const [integrations, links, requests] = await Promise.all([
+    connectedLabs(businessId),
     db.gemLabCertificateLink.findMany({
       where: { businessId, inventoryItemId: item.id },
       include: { linkedBy: { select: { name: true } } },
@@ -284,16 +301,23 @@ export async function getItemCertificationView(
     .sort((a, b) => Number(isStandingValid(b.standing)) - Number(isStandingValid(a.standing)));
   const hasOpenRequest = requests.some((r) => OPEN_SUBMISSION_STATUSES.includes(r.status));
 
+  const labs = toConnectedLabs(integrations);
+  const access = combineGemLabAccess(labs);
   return {
     itemId: item.id,
-    access: describeGemLabAccess(integration),
+    access,
+    sendTo: labs
+      .filter((lab) => lab.access.state === "ready" && lab.access.canSendRequests)
+      .map((lab) => ({ connectionId: lab.connectionId, name: lab.name, shortName: labShortName(lab.name) })),
+    pausedLabs: access.state === "ready" ? labs.filter((lab) => lab.access.state === "needs_attention").map((lab) => lab.name) : [],
+    severalLabs: labs.length > 1,
     viewerIsOwner: canManageIntegrations(session.roles),
     canChange: canChangeItemCertification(session, item),
     certificates,
     requests: requests.map(toRequestView),
     hasOpenRequest,
     cannotRequestReason: whyItemCannotBeRequested(item.status),
-    staleNotice: staleNoticeFor(integration),
+    staleNotices: staleNoticesFor(integrations),
     defaults: requestDefaults(item),
     certificateTypes: CERTIFICATE_TYPES.map((value) => ({ value, label: certificateTypeLabel(value) })),
   };

@@ -12,6 +12,7 @@ import { DEMO_ACCOUNTS } from "./accounts";
  *   tests/gemlab-authorization.spec.ts  every action/route as a blocked role,
  *                                       another branch and another business
  *   tests/gemlab-tenant-leak.spec.ts    nothing crosses between businesses
+ *   tests/gemlab-several-labs.spec.ts   one business, two labs, kept apart
  *
  * They need two things the plain RBAC matrix doesn't, so they skip
  * themselves unless GEMLAB_FAKE_URL is set:
@@ -25,7 +26,7 @@ import { DEMO_ACCOUNTS } from "./accounts";
  *   GEMLAB_FAKE_URL=http://localhost:4610 CRON_TOKEN=<same value> \
  *     npx playwright test tests/gemlab-*.spec.ts --workers=1
  *
- * --workers=1 because all three share one fake lab and one business's
+ * --workers=1 because they all share one fake lab and one business's
  * connection. Nothing here is a real credential: the keys only mean
  * something to the fake, and the accounts are local test accounts.
  */
@@ -202,6 +203,8 @@ export async function setupGemLabFixtures(): Promise<GemLabFixtures> {
   }
 
   await clearGemLabRows(items);
+  // The other suites expect one lab; only the fake's second one is ever removed here.
+  await db.gemLabIntegration.deleteMany({ where: { businessId: businessA.id, OR: [{ laboratoryId: "lab_other" }, { laboratoryId: null }] } });
   // The storefront check needs business A's /shop switched on.
   await db.business.update({ where: { id: businessA.id }, data: { storefrontEnabled: true } });
 
@@ -301,18 +304,32 @@ export async function signedInPage(
   return page;
 }
 
-/** Pastes a key into Settings → GemLab certification, whether or not one is already connected. */
+/** Pastes a key into Settings → Gem labs: as the first lab, or as the new key of the first one connected. */
 export async function connectKey(page: Page, key: string) {
   await page.goto("/settings", { waitUntil: "networkidle" });
-  const replace = page.locator("summary", { hasText: "Replace the key" });
+  const replace = page.locator("summary", { hasText: "Replace the key" }).first();
   if (await replace.count()) {
-    if (!(await page.locator("#gemlab-replace-key").isVisible())) await replace.click();
-    await page.fill("#gemlab-replace-key", key);
-    await page.getByRole("button", { name: "Save new key" }).click();
+    const field = page.getByLabel("New key from the lab").first();
+    if (!(await field.isVisible())) await replace.click();
+    await field.fill(key);
+    await page.getByRole("button", { name: "Save new key" }).first().click();
   } else {
     await page.fill("#gemlab-key", key);
     await page.getByRole("button", { name: "Connect", exact: true }).click();
   }
+  await settled(page);
+}
+
+/** Settings → Gem labs → Connect another lab. */
+export async function connectAnotherLab(page: Page, key: string) {
+  await page.goto("/settings", { waitUntil: "networkidle" });
+  await page.locator("summary", { hasText: "Connect another lab" }).click();
+  await page.fill("#gemlab-key", key);
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await settled(page);
+}
+
+async function settled(page: Page) {
   await page.waitForURL(/\/settings\?(success|error)=/, { timeout: 60_000 });
   await page.waitForLoadState("networkidle");
 }

@@ -15,6 +15,7 @@ import {
 import {
   OPEN_SUBMISSION_STATUSES,
   VALID_CERTIFICATE_STATUSES,
+  labShortName,
   safeVerificationUrl,
   type GemLabCertificate,
   type GemLabSubmissionRecord,
@@ -22,15 +23,17 @@ import {
 import {
   DEFAULT_LABORATORY_NAME,
   apiKeyOf,
+  connectedLabs,
   describeGemLabAccess,
+  identifyLab,
   markGemLabKeyRejected,
   notifyCertificationManagers,
   refreshGemLabAccess,
 } from "./gemlab";
 
 /**
- * Keeps the ERP's stored copies of GRL certificates and certification
- * requests true to what the lab says — used by the scheduled refresh
+ * Keeps the ERP's stored copies of lab certificates and certification
+ * requests true to what each lab says — used by the scheduled refresh
  * (src/app/api/cron/gemlab-refresh), by "Refresh" on an item and by
  * "Refresh all" on the Certification page.
  *
@@ -41,6 +44,11 @@ import {
  * business's rows at once (the exact bug two earlier cron routes in this
  * repo had). When called from a logged-in request the extension adds the
  * same businessId again, which is harmless.
+ *
+ * LABS: a business can have several, and a key only sees its own lab's
+ * certificates — so every read below is also limited to the rows of the lab
+ * being asked. Without that, one lab saying "I don't know that number"
+ * would withdraw another lab's perfectly good certificate.
  *
  * TRUST: the lab's answers decide what gets stored, but only for rows this
  * business already owns. A certification request the lab lists that we have
@@ -56,8 +64,11 @@ function verificationConfig() {
   };
 }
 
+/** The laboratory a call was made to — what a stored row is stamped with. */
+export type Lab = { laboratoryId: string; laboratoryName: string | null };
+
 /** The columns a certificate from the lab maps onto — the single place a lab payload becomes stored data. */
-export function certificateSnapshot(certificate: GemLabCertificate, fallbackLaboratoryName: string | null, now: Date) {
+export function certificateSnapshot(certificate: GemLabCertificate, lab: Lab, now: Date) {
   return {
     certificateNumber: certificate.certificateNumber,
     type: certificate.type,
@@ -66,7 +77,8 @@ export function certificateSnapshot(certificate: GemLabCertificate, fallbackLabo
     statusChangedAt: certificate.statusChangedAt,
     supersededByCertificateNumber: certificate.supersededByCertificateNumber,
     verificationUrl: safeVerificationUrl(certificate.verificationUrlRaw, verificationConfig()),
-    laboratoryName: certificate.laboratoryName || fallbackLaboratoryName || DEFAULT_LABORATORY_NAME,
+    laboratoryId: lab.laboratoryId,
+    laboratoryName: certificate.laboratoryName || lab.laboratoryName || DEFAULT_LABORATORY_NAME,
     subject: certificate.subject as unknown as Prisma.InputJsonObject,
     lastSyncedAt: now,
     missingAtLabSince: null,
@@ -126,11 +138,11 @@ async function applyCertificate(
   businessId: string,
   link: GemLabCertificateLink,
   certificate: GemLabCertificate,
-  laboratoryName: string | null,
+  lab: Lab,
   now: Date,
   summary: CertificateRefreshSummary,
 ) {
-  const snapshot = certificateSnapshot(certificate, laboratoryName, now);
+  const snapshot = certificateSnapshot(certificate, lab, now);
   const wasValid = VALID_CERTIFICATE_STATUSES.includes(link.status) && link.missingAtLabSince === null;
   const isValid = VALID_CERTIFICATE_STATUSES.includes(snapshot.status);
 
@@ -149,7 +161,7 @@ async function applyCertificate(
     const revoked = snapshot.status === "REVOKED";
     await notifyCertificationManagers(
       businessId,
-      revoked ? "GRL certificate revoked" : "GRL certificate replaced",
+      `${labShortName(snapshot.laboratoryName)} certificate ${revoked ? "revoked" : "replaced"}`,
       revoked
         ? `${link.certificateNumber} on ${describe(item)} has been revoked by the lab. It no longer shows on your public pages or new invoices.`
         : `${link.certificateNumber} on ${describe(item)} has been replaced by the lab${
@@ -171,7 +183,7 @@ async function markMissing(businessId: string, link: GemLabCertificateLink, now:
   const item = await itemLabel(businessId, link.inventoryItemId);
   await notifyCertificationManagers(
     businessId,
-    "GRL certificate no longer listed",
+    `${labShortName(link.laboratoryName)} certificate no longer listed`,
     `The lab no longer lists ${link.certificateNumber} (on ${describe(item)}). It has been hidden from your public pages — check with the lab.`,
     `/inventory/${link.inventoryItemId}`,
   );
@@ -185,7 +197,7 @@ async function markMissing(businessId: string, link: GemLabCertificateLink, now:
 async function linkReplacements(
   businessId: string,
   apiKey: string,
-  laboratoryName: string | null,
+  lab: Lab,
   itemId: string | undefined,
   options: CallOptions,
   now: Date,
@@ -194,6 +206,7 @@ async function linkReplacements(
   const superseded = await db.gemLabCertificateLink.findMany({
     where: {
       businessId,
+      laboratoryId: lab.laboratoryId,
       status: "SUPERSEDED",
       supersededByCertificateNumber: { not: null },
       ...(itemId ? { inventoryItemId: itemId } : {}),
@@ -222,7 +235,7 @@ async function linkReplacements(
       (s) => s.supersededByCertificateNumber!.toLowerCase() === certificate.certificateNumber.toLowerCase(),
     );
     if (!origin) continue;
-    const created = await createLinkIfAbsent(businessId, origin.inventoryItemId, certificate, laboratoryName, now, {
+    const created = await createLinkIfAbsent(businessId, origin.inventoryItemId, certificate, lab, now, {
       linkedByStaffId: null,
       submissionId: null,
     });
@@ -235,7 +248,7 @@ export async function createLinkIfAbsent(
   businessId: string,
   inventoryItemId: string,
   certificate: GemLabCertificate,
-  laboratoryName: string | null,
+  lab: Lab,
   now: Date,
   origin: { linkedByStaffId: string | null; submissionId: string | null },
 ): Promise<GemLabCertificateLink | null> {
@@ -249,7 +262,7 @@ export async function createLinkIfAbsent(
       data: {
         businessId,
         inventoryItemId,
-        ...certificateSnapshot(certificate, laboratoryName, now),
+        ...certificateSnapshot(certificate, lab, now),
         linkedByStaffId: origin.linkedByStaffId,
         submissionId: origin.submissionId,
       },
@@ -263,13 +276,13 @@ export async function createLinkIfAbsent(
 }
 
 /**
- * Refreshes this business's linked certificates (all of them, or one
+ * Refreshes this business's certificates from one lab (all of them, or one
  * item's) in batches of 100 via POST /certificates/status.
  */
 export async function refreshCertificateLinks(
   businessId: string,
   apiKey: string,
-  laboratoryName: string | null,
+  lab: Lab,
   scope: { itemId?: string },
   options: CallOptions,
 ): Promise<CertificateRefreshSummary> {
@@ -277,7 +290,7 @@ export async function refreshCertificateLinks(
   const now = new Date();
 
   const links = await db.gemLabCertificateLink.findMany({
-    where: { businessId, ...(scope.itemId ? { inventoryItemId: scope.itemId } : {}) },
+    where: { businessId, laboratoryId: lab.laboratoryId, ...(scope.itemId ? { inventoryItemId: scope.itemId } : {}) },
     orderBy: { lastSyncedAt: "asc" },
   });
 
@@ -294,14 +307,14 @@ export async function refreshCertificateLinks(
     for (const link of batch) {
       const key = link.certificateNumber.toLowerCase();
       const certificate = byNumber.get(key);
-      if (certificate) await applyCertificate(businessId, link, certificate, laboratoryName, now, summary);
+      if (certificate) await applyCertificate(businessId, link, certificate, lab, now, summary);
       else if (missing.has(key)) await markMissing(businessId, link, now, summary);
       // Neither returned nor reported missing (e.g. its entry was malformed):
       // leave the stored copy and its last-checked time exactly as they were.
     }
   }
 
-  await linkReplacements(businessId, apiKey, laboratoryName, scope.itemId, options, now, summary);
+  await linkReplacements(businessId, apiKey, lab, scope.itemId, options, now, summary);
   return summary;
 }
 
@@ -313,19 +326,19 @@ export type RequestRefreshSummary = { checked: number; changed: number; certifie
 
 const emptyRequestSummary = (): RequestRefreshSummary => ({ checked: 0, changed: 0, certified: 0, certificatesLinked: 0 });
 
-const REQUEST_NEWS: Partial<Record<GemLabSubmission["status"], (item: string, s: GemLabSubmissionRecord) => { title: string; body: string }>> = {
-  RECEIVED: (item, s) => ({
-    title: "GRL received your item",
+const REQUEST_NEWS: Partial<Record<GemLabSubmission["status"], (item: string, s: GemLabSubmissionRecord, lab: string) => { title: string; body: string }>> = {
+  RECEIVED: (item, s, lab) => ({
+    title: `${lab} received your item`,
     body: `${item} has arrived at the lab${s.sampleNumber ? ` (sample ${s.sampleNumber})` : ""}.`,
   }),
-  CERTIFIED: (item, s) => ({
-    title: "GRL certified your item",
+  CERTIFIED: (item, s, lab) => ({
+    title: `${lab} certified your item`,
     body: `${item} has been certified${
       s.certificateNumbers.length ? ` — ${s.certificateNumbers.join(", ")}` : ""
     }. The certificate is linked to the item automatically.`,
   }),
-  REJECTED: (item, s) => ({
-    title: "GRL couldn't certify your item",
+  REJECTED: (item, s, lab) => ({
+    title: `${lab} couldn't certify your item`,
     body: `${item}: ${s.rejectionReason || "the lab rejected this request"}.`,
   }),
 };
@@ -337,7 +350,7 @@ const REQUEST_NEWS: Partial<Record<GemLabSubmission["status"], (item: string, s:
 async function applySubmission(
   businessId: string,
   apiKey: string,
-  laboratoryName: string | null,
+  lab: Lab,
   row: GemLabSubmission,
   remote: GemLabSubmissionRecord,
   options: CallOptions,
@@ -357,7 +370,7 @@ async function applySubmission(
     const news = REQUEST_NEWS[remote.status];
     if (news) {
       const item = await itemLabel(businessId, row.inventoryItemId);
-      const { title, body } = news(describe(item), remote);
+      const { title, body } = news(describe(item), remote, labShortName(row.laboratoryName));
       const link = `/inventory/${row.inventoryItemId}`;
       // The person who sent it, plus Owner/Admin for the outcomes that matter to the business.
       const requester = await db.staff.findFirst({
@@ -378,7 +391,7 @@ async function applySubmission(
     await linkCertifiedCertificates(
       businessId,
       apiKey,
-      laboratoryName,
+      lab,
       { id: row.id, inventoryItemId: row.inventoryItemId, certificateNumbers: remote.certificateNumbers },
       options,
       now,
@@ -397,7 +410,7 @@ async function applySubmission(
 async function linkCertifiedCertificates(
   businessId: string,
   apiKey: string,
-  laboratoryName: string | null,
+  lab: Lab,
   row: { id: string; inventoryItemId: string; certificateNumbers: string[] },
   options: CallOptions,
   now: Date,
@@ -419,7 +432,7 @@ async function linkCertifiedCertificates(
   if (toLink.length > 0) {
     const { certificates } = await getCertificateStatuses(apiKey, toLink, options);
     for (const certificate of certificates) {
-      const created = await createLinkIfAbsent(businessId, row.inventoryItemId, certificate, laboratoryName, now, {
+      const created = await createLinkIfAbsent(businessId, row.inventoryItemId, certificate, lab, now, {
         linkedByStaffId: null,
         submissionId: row.id,
       });
@@ -449,13 +462,15 @@ const MAX_REQUEST_PAGES = 20;
 async function refreshRequestsSince(
   integration: GemLabIntegration,
   apiKey: string,
+  lab: Lab,
   options: CallOptions,
 ): Promise<RequestRefreshSummary> {
   const businessId = integration.businessId;
+  const ours = { businessId, laboratoryId: lab.laboratoryId };
   const summary = emptyRequestSummary();
   const now = new Date();
 
-  const anyRows = await db.gemLabSubmission.count({ where: { businessId } });
+  const anyRows = await db.gemLabSubmission.count({ where: ours });
   if (anyRows === 0) return summary;
 
   const updatedSince = integration.requestsSyncedThrough
@@ -468,7 +483,7 @@ async function refreshRequestsSince(
     const result = await listSubmissions(apiKey, { updatedSince, cursor, limit: 100 }, options);
     if (result.submissions.length > 0) {
       const rows = await db.gemLabSubmission.findMany({
-        where: { businessId, gemlabSubmissionId: { in: result.submissions.map((s) => s.id) } },
+        where: { ...ours, gemlabSubmissionId: { in: result.submissions.map((s) => s.id) } },
       });
       const byRemoteId = new Map(rows.map((r) => [r.gemlabSubmissionId, r]));
       for (const remote of result.submissions) {
@@ -476,7 +491,7 @@ async function refreshRequestsSince(
         const row = byRemoteId.get(remote.id);
         // Not one of ours (another business using the same lab) — ignore, never import.
         if (!row) continue;
-        await applySubmission(businessId, apiKey, integration.laboratoryName, row, remote, options, now, summary);
+        await applySubmission(businessId, apiKey, lab, row, remote, options, now, summary);
       }
     }
     cursor = result.nextCursor;
@@ -486,17 +501,17 @@ async function refreshRequestsSince(
   // Certified earlier but its certificate never got linked (a run cut short,
   // or the certificate wasn't readable yet) — finish the job from the stored numbers.
   const unlinked = await db.gemLabSubmission.findMany({
-    where: { businessId, status: "CERTIFIED", certificatesLinkedAt: null },
+    where: { ...ours, status: "CERTIFIED", certificatesLinkedAt: null },
     select: { id: true, inventoryItemId: true, certificateNumbers: true },
     take: 20,
   });
   for (const row of unlinked) {
-    await linkCertifiedCertificates(businessId, apiKey, integration.laboratoryName, row, options, now, summary);
+    await linkCertifiedCertificates(businessId, apiKey, lab, row, options, now, summary);
   }
 
   // The list said nothing else changed, so every still-open request is confirmed as of now.
   await db.gemLabSubmission.updateMany({
-    where: { businessId, status: { in: [...OPEN_SUBMISSION_STATUSES] } },
+    where: { ...ours, status: { in: [...OPEN_SUBMISSION_STATUSES] } },
     data: { lastSyncedAt: now },
   });
   if (newest && newest.getTime() !== integration.requestsSyncedThrough?.getTime()) {
@@ -512,7 +527,7 @@ async function refreshRequestsSince(
 async function refreshItemRequests(
   businessId: string,
   apiKey: string,
-  laboratoryName: string | null,
+  lab: Lab,
   itemId: string,
   options: CallOptions,
 ): Promise<RequestRefreshSummary> {
@@ -521,6 +536,7 @@ async function refreshItemRequests(
   const rows = await db.gemLabSubmission.findMany({
     where: {
       businessId,
+      laboratoryId: lab.laboratoryId,
       inventoryItemId: itemId,
       OR: [{ status: { in: [...OPEN_SUBMISSION_STATUSES] } }, { status: "CERTIFIED", certificatesLinkedAt: null }],
     },
@@ -529,7 +545,7 @@ async function refreshItemRequests(
   });
   for (const row of rows) {
     const remote = await getSubmission(apiKey, row.gemlabSubmissionId, options);
-    await applySubmission(businessId, apiKey, laboratoryName, row, remote, options, now, summary);
+    await applySubmission(businessId, apiKey, lab, row, remote, options, now, summary);
   }
   return summary;
 }
@@ -542,7 +558,7 @@ export type RefreshFailure = "NOT_CONNECTED" | "KEY_REJECTED" | "NO_ACCESS" | "R
 
 export type RefreshResult =
   | { ok: true; certificates: CertificateRefreshSummary; requests: RequestRefreshSummary }
-  | { ok: false; reason: RefreshFailure };
+  | { ok: false; reason: RefreshFailure; /** Set when the business has other labs too, so the message can say which one. */ laboratoryName?: string };
 
 function failureFor(kind: GemLabErrorKind): RefreshFailure {
   switch (kind) {
@@ -564,13 +580,18 @@ function failureFor(kind: GemLabErrorKind): RefreshFailure {
 
 /** Plain-words version of a refresh failure, for staff. */
 export const REFRESH_FAILURE_MESSAGES: Record<RefreshFailure, string> = {
-  NOT_CONNECTED: "GRL certification isn't connected for this business.",
+  NOT_CONNECTED: "No lab is connected for this business.",
   KEY_REJECTED: "The lab no longer accepts this business's key — an Owner needs to reconnect it in Settings.",
   NO_ACCESS: "This key doesn't have the access needed for that — ask the lab for a new key.",
   RATE_LIMITED: "The lab is busy right now — showing the last known status. Try again in a minute.",
   UNREACHABLE: "Couldn't reach the lab — showing the last known status.",
   UNEXPECTED_ANSWER: "The lab's answer couldn't be read — showing the last known status.",
 };
+
+export function refreshFailureMessage(failure: { reason: RefreshFailure; laboratoryName?: string }): string {
+  const message = REFRESH_FAILURE_MESSAGES[failure.reason] ?? REFRESH_FAILURE_MESSAGES.UNREACHABLE;
+  return failure.laboratoryName ? `${failure.laboratoryName}: ${message}` : message;
+}
 
 /** Records how a refresh ended for one business, and reacts to the two failures that need more than a note. */
 async function handleFailure(integration: GemLabIntegration, err: unknown, record: boolean): Promise<RefreshFailure> {
@@ -601,15 +622,45 @@ async function recordOutcome(integration: GemLabIntegration, failure: RefreshFai
 const ACCESS_RECHECK_MS = 24 * 60 * 60 * 1000;
 const REJECTED_KEY_RECHECK_MS = 60 * 60 * 1000;
 
+/** The result of asking several labs: everything they did, and the first thing that went wrong, if anything. */
+function combine(labs: GemLabIntegration[], results: RefreshResult[]): RefreshResult {
+  const failed = results.findIndex((result) => !result.ok);
+  if (failed >= 0) {
+    const result = results[failed] as Extract<RefreshResult, { ok: false }>;
+    const name = labs[failed].laboratoryName;
+    return { ok: false, reason: result.reason, ...(labs.length > 1 && name ? { laboratoryName: name } : {}) };
+  }
+  const certificates = emptyCertificateSummary();
+  const requests = emptyRequestSummary();
+  for (const result of results) {
+    if (!result.ok) continue;
+    for (const key of Object.keys(certificates) as (keyof CertificateRefreshSummary)[]) certificates[key] += result.certificates[key];
+    for (const key of Object.keys(requests) as (keyof RequestRefreshSummary)[]) requests[key] += result.requests[key];
+  }
+  return { ok: true, certificates, requests };
+}
+
 /**
- * Everything for ONE business: its linked certificates, then its requests.
- * Never throws — a failure is returned (and recorded on the integration
- * row), so the caller's loop over businesses carries on regardless.
+ * Everything for ONE business, lab by lab. Never throws. One lab's rejected
+ * key or outage doesn't stop the others being refreshed: each records its
+ * own outcome, and the first failure is what's returned.
  */
 export async function refreshBusiness(businessId: string, options: CallOptions = BACKGROUND): Promise<RefreshResult> {
-  let integration = await db.gemLabIntegration.findFirst({ where: { id: businessId, businessId, enabled: true } });
-  if (!integration) return { ok: false, reason: "NOT_CONNECTED" };
+  const labs = await connectedLabs(businessId);
+  if (labs.length === 0) return { ok: false, reason: "NOT_CONNECTED" };
+  const results: RefreshResult[] = [];
+  for (const lab of labs) results.push(await refreshConnection(lab, options));
+  return combine(labs, results);
+}
 
+/**
+ * Everything for one business at ONE lab: its linked certificates, then its
+ * requests. Never throws — a failure is returned (and recorded on the
+ * integration row), so the caller's loop carries on regardless.
+ */
+async function refreshConnection(connection: GemLabIntegration, options: CallOptions): Promise<RefreshResult> {
+  const { businessId } = connection;
+  let integration = connection;
   try {
     const now = Date.now();
     if (integration.needsAttention) {
@@ -624,7 +675,7 @@ export async function refreshBusiness(businessId: string, options: CallOptions =
         return { ok: false, reason: failureFor(recheck.kind) };
       }
       integration = recheck.integration;
-    } else if (!integration.accessCheckedAt || now - integration.accessCheckedAt.getTime() > ACCESS_RECHECK_MS) {
+    } else if (!integration.laboratoryId || !integration.accessCheckedAt || now - integration.accessCheckedAt.getTime() > ACCESS_RECHECK_MS) {
       const recheck = await refreshGemLabAccess(integration, options);
       if (recheck.ok) integration = recheck.integration;
       else if (recheck.kind === "unauthorized") {
@@ -639,12 +690,13 @@ export async function refreshBusiness(businessId: string, options: CallOptions =
 
     const access = describeGemLabAccess(integration);
     const apiKey = apiKeyOf(integration);
+    const lab = labOf(integration);
     const certificates = access.canLookupCertificates
-      ? await refreshCertificateLinks(businessId, apiKey, integration.laboratoryName, {}, options)
+      ? await refreshCertificateLinks(businessId, apiKey, lab, {}, options)
       : emptyCertificateSummary();
     const requests =
       access.canReadRequests && access.canLookupCertificates
-        ? await refreshRequestsSince(integration, apiKey, options)
+        ? await refreshRequestsSince(integration, apiKey, lab, options)
         : emptyRequestSummary();
 
     await recordOutcome(integration, null);
@@ -654,28 +706,54 @@ export async function refreshBusiness(businessId: string, options: CallOptions =
   }
 }
 
+/** Only for a connection that has been identified (identifyLab, or a successful access check) — a row must never be stamped with an unknown lab. */
+export function labOf(integration: Pick<GemLabIntegration, "laboratoryId" | "laboratoryName">): Lab {
+  if (!integration.laboratoryId) throw new Error("GemLab: this connection hasn't been identified yet");
+  return { laboratoryId: integration.laboratoryId, laboratoryName: integration.laboratoryName };
+}
+
 /**
- * "Refresh" on one item. A failure here doesn't touch the integration's
+ * "Refresh" on one item: asks the lab(s) this item's certificates and
+ * requests belong to. A failure here doesn't touch the integration's
  * recorded outcome (that describes the scheduled refresh) except for a
  * rejected key, which is a fact about the connection whoever discovers it.
  */
 export async function refreshItem(businessId: string, itemId: string, options: CallOptions): Promise<RefreshResult> {
-  const integration = await db.gemLabIntegration.findFirst({ where: { id: businessId, businessId, enabled: true } });
-  if (!integration) return { ok: false, reason: "NOT_CONNECTED" };
-  const access = describeGemLabAccess(integration);
-  if (access.state === "needs_attention") return { ok: false, reason: "KEY_REJECTED" };
-  if (!access.canLookupCertificates) return { ok: false, reason: "NO_ACCESS" };
+  const labs = await connectedLabs(businessId);
+  if (labs.length === 0) return { ok: false, reason: "NOT_CONNECTED" };
 
+  const where = { businessId, inventoryItemId: itemId };
+  const [links, requests] = await Promise.all([
+    db.gemLabCertificateLink.findMany({ where, select: { laboratoryId: true } }),
+    db.gemLabSubmission.findMany({ where, select: { laboratoryId: true } }),
+  ]);
+  const involved = new Set([...links, ...requests].map((row) => row.laboratoryId));
+  // A row or a connection whose lab isn't identified yet could be a pair — ask.
+  const toAsk = labs.filter((lab) => !lab.laboratoryId || involved.has(lab.laboratoryId) || involved.has(null));
+  if (toAsk.length === 0 && involved.size > 0) return { ok: false, reason: "NOT_CONNECTED" };
+
+  const results = await Promise.all(toAsk.map((lab) => refreshItemAtLab(lab, itemId, options)));
+  return combine(toAsk, results);
+}
+
+async function refreshItemAtLab(connection: GemLabIntegration, itemId: string, options: CallOptions): Promise<RefreshResult> {
+  if (connection.needsAttention) return { ok: false, reason: "KEY_REJECTED" };
+  const { businessId } = connection;
   try {
+    const identified = await identifyLab(connection, options);
+    if (!identified.ok) return { ok: false, reason: failureFor(identified.kind) };
+    const { integration } = identified;
+    const access = describeGemLabAccess(integration);
+    if (!access.canLookupCertificates) return { ok: false, reason: "NO_ACCESS" };
+
     const apiKey = apiKeyOf(integration);
+    const lab = labOf(integration);
     // Requests first: one that has just been certified adds a link, which the certificate pass then confirms.
-    const requests = access.canReadRequests
-      ? await refreshItemRequests(businessId, apiKey, integration.laboratoryName, itemId, options)
-      : emptyRequestSummary();
-    const certificates = await refreshCertificateLinks(businessId, apiKey, integration.laboratoryName, { itemId }, options);
+    const requests = access.canReadRequests ? await refreshItemRequests(businessId, apiKey, lab, itemId, options) : emptyRequestSummary();
+    const certificates = await refreshCertificateLinks(businessId, apiKey, lab, { itemId }, options);
     return { ok: true, certificates, requests };
   } catch (err) {
-    return { ok: false, reason: await handleFailure(integration, err, false) };
+    return { ok: false, reason: await handleFailure(connection, err, false) };
   }
 }
 
@@ -688,6 +766,7 @@ export async function refreshAllBusinesses(): Promise<{ businessId: string; resu
   // Unscoped on purpose — no session in a cron context; this is the list of tenants to loop over.
   const integrations = await db.gemLabIntegration.findMany({
     where: { enabled: true },
+    distinct: ["businessId"],
     select: { businessId: true },
     orderBy: { businessId: "asc" },
   });
@@ -701,7 +780,7 @@ export async function refreshAllBusinesses(): Promise<{ businessId: string; resu
     // timeouts and let the next run try again.
     if (consecutiveUnreachable >= 2) {
       await db.gemLabIntegration.updateMany({
-        where: { id: businessId, businessId },
+        where: { businessId, enabled: true },
         data: { lastRefreshError: "UNREACHABLE", lastRefreshErrorAt: new Date() },
       });
       results.push({ businessId, result: { ok: false, reason: "UNREACHABLE" } });

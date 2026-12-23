@@ -3,7 +3,7 @@ import type { CertificateStanding } from "@/lib/gemlabViews";
 import type { SubmissionStatus } from "@/lib/gemlabContract";
 
 /**
- * Status badges for GRL certificates and certification requests. Every one
+ * Status badges for lab certificates and certification requests. Every one
  * pairs a colour with an icon AND words, so the status never depends on
  * colour alone (and reads the same on a black-and-white print).
  *
@@ -53,7 +53,7 @@ export function ItemCertificationBadge({ kind }: { kind: "certified" | "requeste
     return (
       <span className="badge whitespace-nowrap bg-green-100 text-green-800">
         <SealCheck size={14} weight="bold" aria-hidden="true" />
-        GRL certified
+        Lab certified
       </span>
     );
   }
@@ -61,7 +61,7 @@ export function ItemCertificationBadge({ kind }: { kind: "certified" | "requeste
     return (
       <span className="badge whitespace-nowrap bg-blue-100 text-blue-800">
         <PaperPlaneTilt size={14} weight="bold" aria-hidden="true" />
-        Sent to GRL
+        Sent to a lab
       </span>
     );
   }

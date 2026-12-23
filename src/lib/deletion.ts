@@ -92,7 +92,7 @@ async function performInventoryDeletion(entityId: string) {
   });
   if (openCertificationRequests > 0) {
     throw new Error(
-      "This item has an open GRL certification request and can't be deleted — cancel the request (or wait for the lab to finish) first.",
+      "This item has an open lab certification request and can't be deleted — cancel the request (or wait for the lab to finish) first.",
     );
   }
   await db.$transaction([

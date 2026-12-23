@@ -48,7 +48,7 @@ let ownerB: Page;
 /** The certificate the lab issues for business A's request. */
 let issuedForA = "";
 
-const cardOn = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "GRL certificate", exact: true }) });
+const cardOn = (page: Page) => page.locator("section", { has: page.getByRole("heading", { name: "Lab certificates", exact: true }) });
 
 async function link(page: Page, itemId: string, number: string) {
   await page.goto(`/inventory/${itemId}`, { waitUntil: "networkidle" });

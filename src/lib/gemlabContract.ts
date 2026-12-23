@@ -117,6 +117,12 @@ export type GemLabSubmissionRecord = {
   updatedAt: Date | null;
 };
 
+/** How a lab is named in short places (badges, buttons, notification titles). GRL goes by its initials; any other lab by its own full name. */
+export function labShortName(laboratoryName: string | null | undefined): string {
+  if (!laboratoryName) return "Lab";
+  return laboratoryName === "Gem Research Lab Ceylon" ? "GRL" : laboratoryName;
+}
+
 export type GemLabMe = {
   laboratoryId: string;
   laboratoryName: string | null;

@@ -139,16 +139,18 @@ export async function saveGemLabApiKey(formData: FormData) {
   }
 
   // The key is checked with the lab before it is kept; a key the lab rejects is never saved.
-  const result = await connectGemLab(apiKey, session.staffId);
+  // Set when replacing one lab's key; connectGemLab only accepts this business's own connections.
+  const connectionId = formData.get("connectionId");
+  const result = await connectGemLab(apiKey, session.staffId, typeof connectionId === "string" && connectionId ? connectionId : undefined);
   revalidatePath("/settings");
   revalidatePath("/certification");
   if (!result.ok) redirect("/settings?error=" + encodeURIComponent(result.error));
   // Who connected the lab, and when — never the key itself.
   await logActivity(session, {
-    action: "Connected GemLab certification",
+    action: "Connected a lab",
     entityType: "SETTINGS",
     entityId: session.businessId,
-    entityLabel: "GemLab certification",
+    entityLabel: result.laboratoryName,
     summary: result.verified ? `Connected to ${result.laboratoryName}` : "Lab key saved (the lab couldn't be reached to check it)",
   });
   redirect(
@@ -161,25 +163,26 @@ export async function saveGemLabApiKey(formData: FormData) {
   );
 }
 
-export async function disconnectGemLabIntegration() {
+export async function disconnectGemLabIntegration(connectionId: string) {
   const session = await requireSessionOrRedirect();
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
-  await disconnectGemLab();
+  const removed = typeof connectionId === "string" ? await disconnectGemLab(connectionId) : null;
+  if (!removed) return; // already disconnected (or never this business's)
   await logActivity(session, {
-    action: "Disconnected GemLab certification",
+    action: "Disconnected a lab",
     entityType: "SETTINGS",
     entityId: session.businessId,
-    entityLabel: "GemLab certification",
-    summary: "The lab key was removed; linked certificates are kept but no longer re-checked",
+    entityLabel: removed.laboratoryName,
+    summary: `The key for ${removed.laboratoryName} was removed; its linked certificates are kept but no longer re-checked`,
   });
   revalidatePath("/settings");
   revalidatePath("/certification");
 }
 
-export async function checkGemLabConnection() {
+export async function checkGemLabConnection(connectionId: string) {
   const session = await requireSessionOrRedirect();
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
-  const result = await testGemLabConnection();
+  const result = await testGemLabConnection(typeof connectionId === "string" ? connectionId : "");
   revalidatePath("/settings");
   revalidatePath("/certification");
   if (!result.ok) redirect("/settings?error=" + encodeURIComponent(result.error));

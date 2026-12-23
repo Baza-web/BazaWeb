@@ -4,16 +4,17 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations, canRefreshAllCertification, canViewCertification } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/utils";
-import { describeGemLabAccess, gemLabStaffAppUrl } from "@/lib/gemlab";
-import { REFRESH_FAILURE_MESSAGES, type RefreshFailure } from "@/lib/gemlabSync";
+import { combineGemLabAccess, connectedLabs, gemLabStaffAppUrl, toConnectedLabs } from "@/lib/gemlab";
 import {
   ATTENTION_LINK_WHERE,
   OPEN_REQUEST_WHERE,
   VALID_LINK_WHERE,
   requestStatusText,
+  staleNoticesFor,
   toCertificateView,
   toRequestView,
 } from "@/lib/gemlabViews";
+import { labShortName } from "@/lib/gemlabContract";
 import { PUBLIC_MAX_AGE_DAYS, publicFreshnessCutoff } from "@/lib/gemlabPublic";
 import { ArrowSquareOut, Certificate, Flask, Info, MagnifyingGlass, WarningCircle } from "@/components/icons";
 import { CertificateStandingBadge, RequestStatusBadge } from "@/components/certification/badges";
@@ -31,7 +32,7 @@ type Show = (typeof SHOW_OPTIONS)[number]["value"];
 const LIMIT = 200;
 
 /**
- * Every GRL certificate linked to an item, and every certification request,
+ * Every lab certificate linked to an item, and every certification request,
  * for this business — read from the ERP's stored copy (this page never
  * calls the lab; "Refresh all" does, on demand).
  *
@@ -75,8 +76,8 @@ export default async function CertificationPage({
   const wantLinks = show === "" || show === "valid" || show === "attention";
   const wantRequests = show === "" || show === "open" || show === "past";
 
-  const [integration, links, requests, validCount, attentionCount, openCount, staleCount, business] = await Promise.all([
-    db.gemLabIntegration.findFirst({ where: { id: businessId, businessId } }),
+  const [integrations, links, requests, validCount, attentionCount, openCount, staleCount, business] = await Promise.all([
+    connectedLabs(businessId),
     wantLinks
       ? db.gemLabCertificateLink.findMany({
           where: linkWhere,
@@ -110,7 +111,13 @@ export default async function CertificationPage({
     db.business.findUnique({ where: { id: businessId }, select: { showGemLabStaffLink: true } }),
   ]);
 
-  const access = describeGemLabAccess(integration);
+  const labs = toConnectedLabs(integrations);
+  const access = combineGemLabAccess(labs);
+  const severalLabs = labs.length > 1;
+  // The oldest one: "everything was checked by" is only as good as the lab checked longest ago.
+  const lastRefreshAt = integrations.every((i) => i.lastRefreshAt)
+    ? integrations.map((i) => i.lastRefreshAt!).sort((a, b) => a.getTime() - b.getTime())[0]
+    : undefined;
   const isOwner = canManageIntegrations(session.roles);
   const canRefreshAll = canRefreshAllCertification(session.roles) && access.state === "ready";
   // Same three conditions as the "Gem Research Lab" menu entry (see (app)/layout.tsx); this page is already gated by canViewCertification.
@@ -124,11 +131,14 @@ export default async function CertificationPage({
         <div className="min-w-0">
           <h1 className="page-title">Certification</h1>
           <p className="mt-1 text-sm text-stone-500">
-            GRL certificates linked to your items, and stones you&apos;ve sent to the lab.
+            Lab certificates linked to your items, and stones you&apos;ve sent to a lab.
           </p>
-          {integration?.lastRefreshAt && (
-            <p className="mt-1 text-xs text-stone-500">Last checked with the lab {formatDateTime(integration.lastRefreshAt)}</p>
+          {lastRefreshAt && (
+            <p className="mt-1 text-xs text-stone-500">
+              Last checked with {severalLabs ? "your labs" : "the lab"} {formatDateTime(lastRefreshAt)}
+            </p>
           )}
+          {severalLabs && <p className="mt-1 text-xs text-stone-500">Connected: {labs.map((lab) => lab.name).join(", ")}</p>}
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {labSystemUrl && (
@@ -146,7 +156,7 @@ export default async function CertificationPage({
       {/* Connection state */}
       {access.state === "not_configured" && (
         <Banner tone="neutral">
-          GRL certification isn&apos;t switched on for this server yet{isOwner ? " — see Settings." : "."}
+          Lab certification isn&apos;t switched on for this server yet{isOwner ? " — see Settings." : "."}
         </Banner>
       )}
       {access.state === "not_connected" && (
@@ -154,12 +164,12 @@ export default async function CertificationPage({
           {isOwner ? (
             <>
               <Link href="/settings" className="font-medium text-brand-700 underline hover:no-underline">
-                Connect GemLab in Settings
+                Connect a lab in Settings
               </Link>{" "}
-              to link GRL certificates to your items and send stones to the lab.
+              to link lab certificates to your items and send stones to the lab.
             </>
           ) : (
-            "GRL certification isn't connected for this business yet — the Owner can connect it in Settings."
+            "No lab is connected for this business yet — the Owner can connect one in Settings."
           )}
         </Banner>
       )}
@@ -175,19 +185,37 @@ export default async function CertificationPage({
           )}
         </Banner>
       )}
-      {access.state === "ready" && integration?.lastRefreshError && integration.lastRefreshErrorAt && (
-        <Banner tone="warning">
-          {REFRESH_FAILURE_MESSAGES[integration.lastRefreshError as RefreshFailure] ?? REFRESH_FAILURE_MESSAGES.UNREACHABLE} (last
-          tried {formatDateTime(integration.lastRefreshErrorAt)})
-        </Banner>
-      )}
-      {access.state === "ready" && (!access.canLookupCertificates || !access.canSendRequests || !access.canReadRequests) && (
-        <Banner tone="warning">
-          {!access.canLookupCertificates
-            ? "This key can't look up certificates — ask the lab for a new key with certificate access."
-            : "This key can look up certificates but can't send or follow certification requests — ask the lab for a new key with request access if you need that."}
-        </Banner>
-      )}
+      {access.state === "ready" &&
+        labs
+          .filter((lab) => lab.access.state === "needs_attention")
+          .map((lab) => (
+            <Banner key={lab.connectionId} tone="error">
+              {lab.name} no longer accepts this business&apos;s key, so its certificates can&apos;t be checked or refreshed.{" "}
+              {isOwner ? (
+                <Link href="/settings" className="font-medium underline hover:no-underline">
+                  Paste a new key in Settings.
+                </Link>
+              ) : (
+                "Ask the Owner to reconnect it in Settings."
+              )}
+            </Banner>
+          ))}
+      {access.state === "ready" &&
+        staleNoticesFor(integrations).map((text) => (
+          <Banner key={text} tone="warning">
+            {text}
+          </Banner>
+        ))}
+      {labs
+        .filter(({ access: a }) => a.state === "ready" && (!a.canLookupCertificates || !a.canSendRequests || !a.canReadRequests))
+        .map((lab) => (
+          <Banner key={lab.connectionId} tone="warning">
+            {severalLabs && `${lab.name}: `}
+            {!lab.access.canLookupCertificates
+              ? "This key can't look up certificates — ask the lab for a new key with certificate access."
+              : "This key can look up certificates but can't send or follow certification requests — ask the lab for a new key with request access if you need that."}
+          </Banner>
+        ))}
       {staleCount > 0 && (
         <Banner tone="warning">
           {staleCount} valid certificate{staleCount === 1 ? " hasn't" : "s haven't"} been checked with the lab for more than{" "}
@@ -248,13 +276,13 @@ export default async function CertificationPage({
       {nothingStored && !filtered ? (
         <div className="card flex flex-col items-center px-6 py-10 text-center">
           <Certificate size={36} className="text-brand-400" aria-hidden="true" />
-          <h2 className="section-title mt-3">No GRL certificates yet</h2>
+          <h2 className="section-title mt-3">No lab certificates yet</h2>
           <p className="mt-2 max-w-md text-sm text-stone-500">
             Open an item in{" "}
             <Link href="/inventory" className="font-medium text-brand-700 underline hover:no-underline">
               Inventory
             </Link>{" "}
-            and use its &ldquo;GRL certificate&rdquo; card to link a certificate you already have, or to send the stone to the
+            and use its &ldquo;Lab certificates&rdquo; card to link a certificate you already have, or to send the stone to the
             lab.
           </p>
         </div>
@@ -278,7 +306,7 @@ export default async function CertificationPage({
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-ink-900 [overflow-wrap:anywhere]">{requestStatusText(request)}</p>
                           <p className="text-xs text-stone-500">
-                            {request.typeLabel} · requested {request.requestedOn} by {request.requestedBy}
+                            {request.typeLabel} · {labShortName(request.laboratoryName)} · requested {request.requestedOn} by {request.requestedBy}
                           </p>
                         </div>
                         <div className="md:justify-self-end">
@@ -317,7 +345,7 @@ export default async function CertificationPage({
                             {certificate.certificateNumber}
                           </p>
                           <p className="text-xs text-stone-500">
-                            {certificate.typeLabel}
+                            {certificate.typeLabel} · {labShortName(certificate.laboratoryName)}
                             {certificate.issuedOn && <> · issued {certificate.issuedOn}</>} · checked {certificate.lastChecked}
                           </p>
                           {certificate.standing === "replaced" && certificate.supersededBy && (

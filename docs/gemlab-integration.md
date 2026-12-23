@@ -1,6 +1,7 @@
 # GemLab certification — how the integration works (Phase 1)
 
-GemLab is the system Gem Research Lab Ceylon (GRL) runs its laboratory on.
+GemLab is the system gem laboratories run on; Gem Research Lab Ceylon (GRL)
+is the first of them. A business can connect one lab or several.
 It is a separate product with its own database, logins and deployment. This
 ERP talks to it over GemLab's **Partner API v1** and nothing else — no
 shared database, no shared login.
@@ -13,14 +14,14 @@ page is for whoever maintains the code.
 
 | Where | What the shop sees |
 | --- | --- |
-| Inventory → an item → **GRL certificate** card | Type a certificate number → **Look up** → the lab's facts next to the item's, with "Matches" / "Looks different" per line → **Link**. A mismatch warns but never blocks. A linked certificate shows its number, status (in words, not just colour), issue date, key facts, **Verify online**, when it was last checked, **Refresh** and **Unlink** (asks first). An item can carry several certificates; a certificate number can be linked to one item per business. |
-| Same card | **Send to GRL for certification** → a short form → the request's progress in plain words ("Requested — deliver the stone to the lab", "Received by lab · sample …", "Certified", "The lab couldn't certify this — reason"). **Cancel request** while the lab hasn't received the stone. When the lab issues the certificate it is linked to the item by itself. |
-| Inventory list and its spreadsheet export | "GRL certified" / "Sent to GRL" / "Certificate needs attention" marks, a **GRL certificate** filter, a "GRL certificates" column in the export. |
+| Inventory → an item → **Lab certificates** card | Type a certificate number → **Look up** (every connected lab is asked at once; nobody has to know which one issued it) → the lab's facts next to the item's, with "Matches" / "Looks different" per line → **Link**. A mismatch warns but never blocks. A linked certificate shows its number, status (in words, not just colour), issue date, key facts, **Verify online**, when it was last checked, **Refresh** and **Unlink** (asks first). An item can carry several certificates; a certificate number can be linked to one item per business. |
+| Same card | **Send to GRL for certification** (with several labs: **Send to a lab for certification**, and the form asks which) → a short form → the request's progress in plain words ("Requested — deliver the stone to the lab", "Received by lab · sample …", "Certified", "The lab couldn't certify this — reason"). **Cancel request** while the lab hasn't received the stone. When the lab issues the certificate it is linked to the item by itself. |
+| Inventory list and its spreadsheet export | "Lab certified" / "Sent to a lab" / "Certificate needs attention" marks, a **Lab certificate** filter, a "Lab certificates" column in the export. |
 | **Certification** (menu) | Every linked certificate and every request of the business, filters (valid / needs attention / requests), **Refresh all**. |
 | Sale invoice | Certificate number under the line, with a verify link on screen and the address printed on paper. Valid certificates only. |
-| Public storefront item page, storefront list, marketplace card | "Certified by Gem Research Lab Ceylon", type, number, and a link to verify with the lab. See "What the public sees". |
-| Notifications | Owner and Admins are told when a certificate is revoked, replaced or can no longer be found at the lab, when a request is certified or turned down, and when the lab stops accepting the business's key. Whoever sent a request is told when the lab receives the stone and how it ends. |
-| Settings → GemLab certification (Owner) | Connect / replace / disconnect the key, see which lab it belongs to and what it can do, and the optional "Gem Research Lab" menu link (DEPLOY.md). |
+| Public storefront item page, storefront list, marketplace card | "Certified by" and the lab's name, type, number, and a link to verify with the lab. See "What the public sees". |
+| Notifications | Owner and Admins are told when a certificate is revoked, replaced or can no longer be found at the lab, when a request is certified or turned down, and when a lab stops accepting the business's key. Whoever sent a request is told when the lab receives the stone and how it ends. |
+| Settings → Gem labs (Owner) | Connect a lab, connect another, replace / disconnect each lab's key, see what each key can do, and the optional "Gem Research Lab" menu link (DEPLOY.md). |
 
 Activity log entries are written for: link, unlink, request, cancel,
 connecting/replacing/removing the key, and the menu-link switch.
@@ -36,7 +37,7 @@ Inventory, which every plan has.
                       │                                     │
                       ▼                                     ▼
  item card ──► certification/actions.ts ──► gemlabSync.ts ──┤  one business at a time,
- Certification page      (server actions)   (what to store) │  each with its own key
+ Certification page      (server actions)   (what to store) │  one lab at a time
                                                  │          │
                                                  ▼          │
                                            gemlabApi.ts ◄───┘   the only code that makes
@@ -77,7 +78,7 @@ the life of the item, opaque, and safe in a URL. (The SKU can be edited, so
 it goes in the description instead.) Sending the same reference twice
 returns the same request, which makes a double click harmless.
 
-Requests are polled with a moving "changed since" time kept per business,
+Requests are polled with a moving "changed since" time kept per connection,
 with a five-minute overlap so nothing is missed between runs.
 
 ### Files
@@ -98,16 +99,20 @@ with a five-minute overlap so nothing is missed between runs.
 
 ### Data model
 
-- **`GemLabIntegration`** — one per business (its id is the business id):
-  the encrypted key, which lab, what the key may do, last refresh,
-  "needs attention".
+- **`GemLabIntegration`** — one **connection**: a business and a lab, with
+  the encrypted key, what the key may do, last refresh, "needs attention".
+  Unique on (`businessId`, `laboratoryId`). `laboratoryId` is empty only
+  while a key was saved without reaching the lab; once the lab says who it
+  is, the row gets its lab, or hands its key to the connection that lab
+  already has.
 - **`GemLabCertificateLink`** — one linked certificate on one item: number,
-  type, status, dates, the lab's description of the stone (`subject`, JSON
+  which lab (`laboratoryId`), type, status, dates, the lab's description of the stone (`subject`, JSON
   — the copy pages render), the verification link (only if it passed the
   rule below), `lastSyncedAt`, and `missingAtLabSince` when the lab no
   longer returns it. Unique on (`businessId`, `certificateNumber`); indexed
   by item and by (`businessId`, `status`).
-- **`GemLabSubmission`** — one certification request: the lab's id for it,
+- **`GemLabSubmission`** — one certification request: which lab it went to
+  (`laboratoryId`, `laboratoryName`), the lab's id for it,
   status, sample number, certificate numbers, rejection reason,
   `lastSyncedAt`, and `certificatesLinkedAt` (set once its certificates
   have been linked, so a certificate someone deliberately unlinks is not
@@ -125,6 +130,15 @@ until the request is cancelled or finished; finished requests are removed
 with the item.
 
 ## Rules that protect the shop
+
+**A lab only answers for its own certificates.** Asked about another lab's
+certificate, a lab truthfully says "not found" — which would flag a good
+certificate as withdrawn and take it off the shop. So every re-check,
+request poll and cancel is limited to rows with that connection's
+`laboratoryId`. Rows of a lab that is no longer connected are left as they
+are, and age off the public pages by the 7-day rule. When people pick a lab
+in a form, the connection id that comes back is looked up among the
+caller's own business's connections.
 
 **The lab is treated as an outside service whose answers can be wrong.**
 
@@ -180,7 +194,7 @@ certificate, and never call the lab while rendering.
 | --- | --- |
 | Lab unreachable, slow (timeout) or answering 5xx | Interactive actions: one retry, then "Couldn't reach the lab — try again in a moment"; the card keeps showing the stored copy with when it was last checked. Cron: up to three retries with growing waits, then the failure is recorded for that business and the run moves on to the next one. |
 | Lab says "too many requests" (429) | The wait it asks for (`Retry-After`) is respected up to a limit (1.5 s for a person waiting, 20 s for the cron); after that: "The lab is busy right now — try again in a minute." Nothing is lost; the next run picks up. |
-| The lab rejects the key (401) | The business's connection is marked "needs attention": a banner on Settings and Certification, one notification to Owner and Admins. Its refresh is skipped (re-tried hourly) and **other businesses' refreshes are unaffected**. Linked certificates keep their last known status. Pasting a working key clears it. |
+| The lab rejects the key (401) | That connection is marked "needs attention": a banner on Settings and Certification, one notification to Owner and Admins. Its refresh is skipped (re-tried hourly) and **the business's other labs and other businesses are unaffected**. Linked certificates keep their last known status. Pasting a working key clears it. |
 | The key lacks some access (403 / not in `GET /me`) | The matching control is replaced by an explanation ("This key can't look up certificates…", "This key can't send certification requests…"). Everything the key does allow keeps working. |
 | The lab's answer doesn't match the contract | Reported, nothing stored. In a batch, well-formed entries are still applied and the malformed ones counted. |
 | `GEMLAB_API_BASE_URL` not set | Owners see a one-line hint on Settings. The item card says certification isn't set up and offers nothing to press; other staff see nothing confusing. The cron answers "skipped". |
@@ -200,7 +214,7 @@ branch. Hiding a button is never the control.
 | Certification page (`canViewCertification`) | yes | yes | yes | yes | yes | no | no |
 | Look up, link, unlink, request, cancel, refresh one item (`canChangeItemCertification`) | yes | yes | own branch | own branch | no | no | no |
 | Refresh all (`canRefreshAllCertification`) | yes | yes | no | no | no | no | no |
-| Connect / replace / disconnect the key (`canManageIntegrations`) | yes | no | no | no | no | no | no |
+| Connect / replace / test / disconnect a lab (`canManageIntegrations`) | yes | no | no | no | no | no | no |
 | "Gem Research Lab" menu switch (`canManageLabSystemLink`; the Settings page itself is Owner-only) | yes | action only | no | no | no | no | no |
 
 "Own branch" means the item's branch is the person's branch; Owner and
@@ -214,6 +228,7 @@ Admin are company-wide. The cron route accepts only `CRON_TOKEN`.
 | `tests/gemlab-e2e.spec.ts` | The whole feature through the browser against the stand-in lab, including the failure cases above, at desktop and phone widths. |
 | `tests/gemlab-authorization.spec.ts` | Every server action called directly with the session of each role that must be refused, of a manager from another branch, and of another business's Owner — with "nothing changed in the database" checks and an allowed control for each. |
 | `tests/gemlab-tenant-leak.spec.ts` | Two businesses at the same lab: nothing crosses on pages, export, notifications, public pages or the cron — even though the stand-in lab deliberately hands each business's key the other's requests. |
+| `tests/gemlab-several-labs.spec.ts` | One business with two labs: look-up without choosing, sending to the chosen lab, each lab re-checked for its own certificates only, one lab's rejected key or disconnect leaving the other alone, another business's connection refused. |
 | `tests/gemlab-lab-link.spec.ts` | The optional menu link. |
 | `tests/rbac-matrix.spec.ts` | `/certification` is in the page-access matrix. |
 
@@ -225,6 +240,6 @@ How to run them is at the end of the DEPLOY.md section.
   the lab's own page.
 - No webhooks: changes arrive at the next 15-minute check (or **Refresh**).
 - An item sent to the lab keeps its normal stock status; there is no
-  separate "at the lab" stock state, only the "Sent to GRL" mark on the
+  separate "at the lab" stock state, only the "Sent to a lab" mark on the
   list.
 - No single sign-on between the ERP and the lab's staff system.
