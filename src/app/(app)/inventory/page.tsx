@@ -8,6 +8,13 @@ import { DeleteRecordButton } from "@/components/DeleteRecordButton";
 import { Plus } from "@phosphor-icons/react/ssr";
 import { PrintButton } from "@/components/PrintButton";
 import { ExportButton } from "@/components/ExportButton";
+import { ItemCertificationBadge } from "@/components/certification/badges";
+import {
+  ITEM_CERTIFICATION_FILTERS,
+  ITEM_CERTIFICATION_INCLUDE,
+  itemCertificationKinds,
+  itemCertificationWhere,
+} from "@/lib/gemlabViews";
 
 const STATUS_COLORS: Record<string, string> = {
   IN_STOCK: "bg-green-100 text-green-700",
@@ -21,14 +28,16 @@ const STATUS_COLORS: Record<string, string> = {
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; brandId?: string; branchId?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; brandId?: string; branchId?: string; cert?: string }>;
 }) {
   const session = await requireSessionOrRedirect();
   const showCost = canViewCost(session.roles);
   const showSelling = canViewSellingPrice(session.roles);
   const canDelete = canDeleteOrRequest(session.roles);
   const canAdd = canManageInventory(session.roles);
-  const { q, status, brandId, branchId } = await searchParams;
+  const { q, status, brandId, branchId, cert: certParam } = await searchParams;
+  // Only the known values are ever used (in the query, the export link and the form).
+  const cert = ITEM_CERTIFICATION_FILTERS.some((f) => f.value === certParam) ? certParam : undefined;
 
   // Inventory stock is visible company-wide to every role — every staff member can see
   // what's in stock at any branch (price visibility is still tiered, see canViewCost/
@@ -40,6 +49,7 @@ export default async function InventoryPage({
         ...(branchId ? { branchId } : {}),
         ...(status ? { status: status as never } : {}),
         ...(brandId ? { brandId } : {}),
+        ...itemCertificationWhere(cert),
         ...(q
           ? {
               OR: [
@@ -50,7 +60,8 @@ export default async function InventoryPage({
             }
           : {}),
       },
-      include: { branch: true, brand: true },
+      // GRL certification is read from the ERP's stored copy — the list never calls the lab.
+      include: { branch: true, brand: true, ...ITEM_CERTIFICATION_INCLUDE },
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
@@ -71,6 +82,7 @@ export default async function InventoryPage({
               ...(status ? { status } : {}),
               ...(brandId ? { brandId } : {}),
               ...(branchId ? { branchId } : {}),
+              ...(cert ? { cert } : {}),
             }).toString()}`}
           />
           <PrintButton selector="#inventory-table" />
@@ -139,6 +151,14 @@ export default async function InventoryPage({
             ))}
           </select>
         )}
+        <select className="input max-w-[220px]" name="cert" defaultValue={cert ?? ""} aria-label="GRL certificate">
+          <option value="">Any certification</option>
+          {ITEM_CERTIFICATION_FILTERS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
         <button type="submit" className="btn-secondary">
           Filter
         </button>
@@ -174,7 +194,16 @@ export default async function InventoryPage({
                     {item.sku}
                   </Link>
                 </td>
-                <td>{item.name}</td>
+                <td>
+                  {item.name}
+                  {itemCertificationKinds(item).length > 0 && (
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {itemCertificationKinds(item).map((kind) => (
+                        <ItemCertificationBadge key={kind} kind={kind} />
+                      ))}
+                    </span>
+                  )}
+                </td>
                 <td>{item.category.replace("_", " ")}</td>
                 <td>{item.branch.name}</td>
                 <td className="text-xs text-stone-500">{item.brand?.name ?? "—"}</td>
@@ -219,7 +248,7 @@ export default async function InventoryPage({
                   colSpan={8 + (showCost ? 1 : 0) + (showSelling ? 1 : 0) + (canDelete ? 1 : 0)}
                   className="py-6 text-center text-stone-400"
                 >
-                  {q || status || brandId || branchId
+                  {q || status || brandId || branchId || cert
                     ? "No items match your search or filters."
                     : "No inventory items recorded yet — use Add item to get started."}
                 </td>

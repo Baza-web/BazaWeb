@@ -12,6 +12,8 @@ import { CancelRequestButton } from "@/components/CancelRequestButton";
 import { withdrawEditRequest } from "../../edit-requests/actions";
 import { PrintButton } from "@/components/PrintButton";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
+import { GrlCertificateCard } from "@/components/certification/GrlCertificateCard";
+import { getItemCertificationView } from "@/lib/gemlabViews";
 
 /** Includes the item's current value even if it predates the locked list, so editing never silently drops it. */
 function withCurrentValue(options: string[], current: string | null | undefined) {
@@ -54,7 +56,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
   // belong to their own branch, even though they can now *view* any branch's stock.
   const canEditThisItem = canManageInventory(session.roles) && (isCompanyWide(session.roles) || item.branchId === session.branchId);
 
-  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications, otherBranches] = await Promise.all([
+  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications, otherBranches, certification] = await Promise.all([
     canEditThisItem
       ? db.editRequest.findFirst({ where: { entityType: "INVENTORY", entityId: item.id, status: "PENDING" } })
       : Promise.resolve(null),
@@ -66,6 +68,8 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
     canEditThisItem && item.status === "IN_STOCK"
       ? db.branch.findMany({ where: { id: { not: item.branchId } }, orderBy: { name: "asc" } })
       : Promise.resolve([]),
+    // GRL certificates/requests for this item — the ERP's stored copy only; rendering this page never calls the lab.
+    getItemCertificationView(session, item),
   ]);
 
   const detail: { label: string; value: string | null }[] = [
@@ -167,6 +171,8 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
           <p>{item.notes}</p>
         </div>
       )}
+
+      <GrlCertificateCard view={certification} />
 
       {canEditThisItem && (
         <div className="card">

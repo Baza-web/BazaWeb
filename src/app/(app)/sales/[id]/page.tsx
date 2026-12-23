@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { validCertificatesByItem } from "@/lib/gemlabViews";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, canDeleteOrRequest, canRecordSale } from "@/lib/rbac";
@@ -37,12 +38,14 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
   const canRecord = canRecordSale(session.roles);
   const outstanding = Math.max(sale.total - sale.amountPaid, 0);
 
-  const [pendingEdit, customers, brands] = await Promise.all([
+  const [pendingEdit, customers, brands, certificatesByItem] = await Promise.all([
     db.editRequest.findFirst({ where: { entityType: "SALE", entityId: sale.id, status: "PENDING" } }),
     canDeleteOrRequest(session.roles)
       ? db.customer.findMany({ where: { branchId: sale.branchId }, orderBy: { name: "asc" } })
       : Promise.resolve([]),
     canDeleteOrRequest(session.roles) ? db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
+    // Valid GRL certificates for the items on this invoice — from the ERP's stored copy, never fetched live.
+    validCertificatesByItem(session.businessId, sale.items.map((item) => item.inventoryItemId)),
   ]);
 
   return (
@@ -93,6 +96,30 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
               <tr key={item.id}>
                 <td>
                   {item.inventoryItem.sku} — {item.inventoryItem.name}
+                  {(certificatesByItem.get(item.inventoryItemId) ?? []).map((certificate) => (
+                    <p key={certificate.certificateNumber} className="mt-0.5 text-xs text-stone-600">
+                      {certificate.laboratoryName} certificate{" "}
+                      <span className="font-mono font-medium text-ink-900">{certificate.certificateNumber}</span>
+                      {certificate.verificationUrl && (
+                        <>
+                          {" · "}
+                          <a
+                            href={certificate.verificationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-brand-700 underline underline-offset-2 hover:no-underline print:hidden"
+                          >
+                            Verify online
+                            <span className="sr-only"> (opens the lab&apos;s website in a new tab)</span>
+                          </a>
+                          {/* On paper a link can't be clicked — print the address itself instead. */}
+                          <span className="hidden [overflow-wrap:anywhere] print:inline">
+                            verify at {certificate.verificationUrl}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  ))}
                 </td>
                 <td>{item.quantity}</td>
                 <td>{formatMoney(item.priceEach)}</td>

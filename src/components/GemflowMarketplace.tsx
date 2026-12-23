@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatMoney } from "@/lib/utils";
 import { buildTenantShopUrl, type MarketplaceListing } from "@/lib/storefront";
 import { GemflowLogo, GemflowMark } from "@/components/GemflowLogo";
+import { PublicCertificateLine } from "@/components/certification/PublicCertificate";
 
 function titleCase(value: string) {
   return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
@@ -54,28 +55,35 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
               const url = buildTenantShopUrl(listing.business.slug, `/${encodeURIComponent(listing.sku)}`);
               if (!url) return null;
               return (
-                <a
+                <article
                   key={listing.itemId}
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block overflow-hidden rounded-2xl border border-white/10 bg-ink-900/60 p-5 transition hover:border-white/20"
+                  className="overflow-hidden rounded-2xl border border-white/10 bg-ink-900/60 transition hover:border-white/20"
                 >
-                  <div className="-m-5 mb-3 aspect-square bg-ink-950/60">
-                    {listing.images[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={listing.images[0]} alt={listing.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-ink-700">
-                        <GemflowMark size={40} />
-                      </div>
-                    )}
-                  </div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{titleCase(listing.category)}</p>
-                  <p className="mt-0.5 font-medium text-white">{listing.name}</p>
-                  <p className="mt-1 text-sm font-semibold text-brand-300">{formatMoney(listing.sellingPrice)}</p>
-                  <p className="mt-2 text-xs text-ink-400">{listing.business.name}</p>
-                </a>
+                  <a href={url} target="_blank" rel="noreferrer" className="block p-5">
+                    <div className="-m-5 mb-3 aspect-square bg-ink-950/60">
+                      {listing.images[0] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={listing.images[0]} alt={listing.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-ink-700">
+                          <GemflowMark size={40} />
+                        </div>
+                      )}
+                    </div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{titleCase(listing.category)}</p>
+                    <p className="mt-0.5 font-medium text-white">{listing.name}</p>
+                    <p className="mt-1 text-sm font-semibold text-brand-300">{formatMoney(listing.sellingPrice)}</p>
+                    <p className="mt-2 text-xs text-ink-400">{listing.business.name}</p>
+                  </a>
+                  {/* Outside the card's link on purpose: the verify link goes to the lab, not to the shop. */}
+                  {listing.certificates.length > 0 && (
+                    <div className="border-t border-white/10 px-5 py-1">
+                      {listing.certificates.map((certificate) => (
+                        <PublicCertificateLine key={certificate.certificateNumber} certificate={certificate} tone="dark" />
+                      ))}
+                    </div>
+                  )}
+                </article>
               );
             })}
           </div>

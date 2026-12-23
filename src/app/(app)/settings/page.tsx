@@ -2,7 +2,9 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "@/lib/googleDrive";
 import { getMailConnection, mailConnectConfigured } from "@/lib/googleMail";
-import { getGemLabIntegration, gemLabConnectConfigured } from "@/lib/gemlab";
+import { getGemLabIntegration, gemLabConnectConfigured, describeGemLabAccess, DEFAULT_LABORATORY_NAME } from "@/lib/gemlab";
+import { REFRESH_FAILURE_MESSAGES, type RefreshFailure } from "@/lib/gemlabSync";
+import { DisconnectGemLabButton } from "@/components/certification/DisconnectGemLabButton";
 import { formatDateTime } from "@/lib/utils";
 import { db } from "@/lib/db";
 import {
@@ -16,7 +18,7 @@ import {
   disconnectGemLabIntegration,
   checkGemLabConnection,
 } from "./actions";
-import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown, Certificate } from "@/components/icons";
+import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown, Certificate, XCircle } from "@/components/icons";
 import { PLAN_DETAILS } from "@/lib/stripe";
 import { Image as ImageIcon } from "@phosphor-icons/react/dist/ssr";
 import { GemflowMark } from "@/components/GemflowLogo";
@@ -57,6 +59,7 @@ export default async function SettingsPage({
     db.staff.count({ where: { active: true } }),
   ]);
 
+  const gemLabAccess = describeGemLabAccess(gemLabIntegration);
   const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
   const storefrontUrl = business ? `https://${business.slug}${suffix}/shop` : null;
 
@@ -139,13 +142,13 @@ export default async function SettingsPage({
               <GemflowMark size={36} />
             )}
           </div>
-          <form action={updateBusinessLogo} className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+          <form action={updateBusinessLogo} className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
             <input
               type="file"
               name="logo"
               accept="image/png,image/jpeg,image/gif,image/webp"
               required
-              className="text-sm text-stone-600 file:mr-3 file:rounded-lg file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink-800 hover:file:bg-stone-200"
+              className="w-full min-w-0 text-sm text-stone-600 file:mr-3 file:rounded-lg file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink-800 hover:file:bg-stone-200"
             />
             <button type="submit" className="btn-primary shrink-0 text-sm">
               Upload
@@ -339,10 +342,9 @@ export default async function SettingsPage({
           GemLab certification
         </h2>
         <p className="mb-4 text-sm text-stone-500">
-          Connects this business to <span className="font-medium text-ink-800">Gem Research Lab Ceylon (GRL)</span>
-          &apos;s own Partner API so staff can submit gemstones for certification without leaving GEMFLOW. This is an
-          early, auth-only step — the actual submit-for-certification flow on Inventory items comes in a later
-          update.
+          Connects this business to <span className="font-medium text-ink-800">Gem Research Lab Ceylon (GRL)</span> so
+          staff can link GRL certificates to inventory items, send stones to the lab for certification, and keep every
+          certificate&apos;s status up to date automatically.
         </p>
 
         {!gemLabConfigured ? (
@@ -352,43 +354,135 @@ export default async function SettingsPage({
           </p>
         ) : gemLabIntegration ? (
           <div className="space-y-3">
-            <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3">
-              <p className="text-sm font-medium text-green-800">Connected</p>
-              <p className="text-sm text-green-700">
-                Key <span className="font-mono">{gemLabIntegration.apiKeyPrefix}…</span> — connected{" "}
-                {formatDateTime(gemLabIntegration.connectedAt)} by {gemLabIntegration.connectedBy.name}.
-              </p>
-            </div>
-            <div className="flex gap-2">
+            {gemLabAccess.state === "needs_attention" ? (
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3">
+                <p className="flex items-center gap-2 text-sm font-medium text-red-800">
+                  <XCircle size={18} weight="bold" aria-hidden="true" />
+                  Needs attention — the lab no longer accepts this key
+                </p>
+                <p className="mt-1 text-sm text-red-700">
+                  Certificates can&apos;t be checked or refreshed until a new key is saved
+                  {gemLabIntegration.attentionSince && <> (since {formatDateTime(gemLabIntegration.attentionSince)})</>}. Ask the
+                  lab for a new key and paste it below.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3">
+                <p className="flex items-center gap-2 text-sm font-medium text-green-800">
+                  <CheckCircle size={18} weight="bold" aria-hidden="true" />
+                  Connected to {gemLabIntegration.laboratoryName || DEFAULT_LABORATORY_NAME}
+                </p>
+                <p className="mt-1 text-sm text-green-700">
+                  Key <span className="font-mono">{gemLabIntegration.apiKeyPrefix}…</span> — connected{" "}
+                  {formatDateTime(gemLabIntegration.connectedAt)} by {gemLabIntegration.connectedBy.name}.
+                </p>
+              </div>
+            )}
+
+            {gemLabAccess.state === "ready" && (
+              <div className="rounded-lg border border-stone-200 px-4 py-3">
+                <p className="text-sm font-medium text-ink-900">What this key can do</p>
+                {gemLabIntegration.accessCheckedAt ? (
+                  <ul className="mt-2 space-y-1.5 text-sm">
+                    {[
+                      { ok: gemLabAccess.canLookupCertificates, label: "Look up and link certificates" },
+                      { ok: gemLabAccess.canSendRequests, label: "Send stones to the lab for certification" },
+                      { ok: gemLabAccess.canReadRequests, label: "Follow certification requests as the lab works on them" },
+                    ].map((row) => (
+                      <li key={row.label} className={`flex items-start gap-2 ${row.ok ? "text-stone-700" : "text-stone-500"}`}>
+                        {row.ok ? (
+                          <CheckCircle size={16} weight="bold" className="mt-0.5 shrink-0 text-green-700" aria-hidden="true" />
+                        ) : (
+                          <XCircle size={16} weight="bold" className="mt-0.5 shrink-0 text-stone-400" aria-hidden="true" />
+                        )}
+                        <span>
+                          {row.label}
+                          <span className="sr-only">{row.ok ? " — yes" : " — no"}</span>
+                          {!row.ok && <span className="text-xs"> — not included; ask the lab for a new key with this access</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 text-sm text-stone-500">
+                    Not checked yet — the lab couldn&apos;t be reached when this key was saved. Use Test connection.
+                  </p>
+                )}
+                <p className="mt-3 text-xs text-stone-500">
+                  {gemLabIntegration.lastRefreshAt
+                    ? `Certificates last checked with the lab ${formatDateTime(gemLabIntegration.lastRefreshAt)}.`
+                    : "Certificates haven't been checked with the lab yet — that happens automatically every 15 minutes once the scheduled refresh is set up (see DEPLOY.md)."}
+                </p>
+                {gemLabIntegration.lastRefreshError && gemLabIntegration.lastRefreshErrorAt && (
+                  <p className="mt-1 flex items-start gap-1.5 text-xs text-amber-800">
+                    <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {REFRESH_FAILURE_MESSAGES[gemLabIntegration.lastRefreshError as RefreshFailure] ??
+                      REFRESH_FAILURE_MESSAGES.UNREACHABLE}{" "}
+                    (last tried {formatDateTime(gemLabIntegration.lastRefreshErrorAt)})
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
               <form action={checkGemLabConnection}>
-                <button type="submit" className="btn-secondary text-sm">
+                <button type="submit" className="btn-secondary min-h-[44px] text-sm">
                   Test connection
                 </button>
               </form>
-              <form action={disconnectGemLabIntegration}>
-                <button type="submit" className="btn-danger text-sm">
-                  Disconnect
+              <DisconnectGemLabButton action={disconnectGemLabIntegration} />
+            </div>
+
+            <details className="rounded-lg border border-stone-200" open={gemLabAccess.state === "needs_attention"}>
+              <summary className="flex min-h-[44px] cursor-pointer items-center px-4 text-sm font-medium text-ink-900">
+                Replace the key
+              </summary>
+              <form action={saveGemLabApiKey} className="space-y-3 px-4 pb-4">
+                <div>
+                  <label className="label" htmlFor="gemlab-replace-key">
+                    New key from the lab
+                  </label>
+                  <input
+                    id="gemlab-replace-key"
+                    className="input min-h-[44px] font-mono"
+                    name="apiKey"
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Paste the new key"
+                    required
+                  />
+                  <p className="mt-1 text-xs text-stone-500">
+                    The key is checked with the lab first — if the lab doesn&apos;t accept it, the current one is kept.
+                  </p>
+                </div>
+                <button type="submit" className="btn-primary min-h-[44px] text-sm">
+                  Save new key
                 </button>
               </form>
-            </div>
+            </details>
           </div>
         ) : (
           <form action={saveGemLabApiKey} className="space-y-3">
             <div>
-              <label className="label">GemLab API key</label>
+              <label className="label" htmlFor="gemlab-key">
+                Key from the lab
+              </label>
               <input
-                className="input font-mono"
+                id="gemlab-key"
+                className="input min-h-[44px] font-mono"
                 name="apiKey"
-                placeholder="Paste the key GemLab gave you when you issued it"
+                type="password"
+                autoComplete="off"
+                placeholder="Paste the key the lab gave you"
                 required
               />
-              <p className="mt-1 text-xs text-stone-400">
-                Issued from GemLab&apos;s own staff console (Partner API credentials) — GRL staff generate this for
-                your business and share it with you once. GemLab only shows it once, so paste it here right away.
+              <p className="mt-1 text-xs text-stone-500">
+                Ask GRL for a &ldquo;Partner API key&rdquo; for your business with certificate and request access. The lab
+                shows it only once, so paste it here right away. It is stored encrypted and never shown again.
               </p>
             </div>
-            <button type="submit" className="btn-primary text-sm">
-              Save
+            <button type="submit" className="btn-primary min-h-[44px] text-sm">
+              Connect
             </button>
           </form>
         )}

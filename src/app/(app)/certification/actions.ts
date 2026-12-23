@@ -1,0 +1,489 @@
+"use server";
+
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { Prisma, type GemLabIntegration, type InventoryItem } from "@prisma/client";
+import { db } from "@/lib/db";
+import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
+import { canChangeItemCertification, canRefreshAllCertification } from "@/lib/rbac";
+import { logActivity } from "@/lib/activityLog";
+import { formatDate } from "@/lib/utils";
+import { apiKeyOf, describeGemLabAccess, markGemLabKeyRejected, refreshGemLabAccess } from "@/lib/gemlab";
+import { GemLabApiError, INTERACTIVE, cancelSubmission, createSubmission, getCertificate, getSubmission } from "@/lib/gemlabApi";
+import {
+  CERTIFICATE_STATUS_LABELS,
+  CERTIFICATE_TYPES,
+  ITEM_KINDS,
+  certificateTypeLabel,
+  compareItemToCertificate,
+  normalizeCertificateNumberInput,
+  safeVerificationUrl,
+  type CertificateStatus,
+  type ComparisonRow,
+} from "@/lib/gemlabContract";
+import {
+  REFRESH_FAILURE_MESSAGES,
+  createLinkIfAbsent,
+  refreshBusiness,
+  refreshItem,
+  submissionSnapshot,
+} from "@/lib/gemlabSync";
+import { whyItemCannotBeRequested } from "@/lib/gemlabViews";
+
+/**
+ * Server actions behind the "GRL certificate" card and the Certification
+ * page. Authorization for every one of them, decided here and not in the
+ * UI that calls them:
+ *
+ *   look up / link / unlink a certificate   inventory managers (Owner,
+ *   send / cancel a certification request   Admin, Manager, Sales) — and
+ *   refresh one item from the lab           only for an item in their own
+ *                                           branch unless company-wide
+ *                                           (canChangeItemCertification)
+ *   refresh everything                      Owner / Admin
+ *                                           (canRefreshAllCertification)
+ *
+ * and for every one of them the item / certificate / request is loaded
+ * with the caller's businessId in the query, so an id from another
+ * business is simply "not found" → Forbidden.
+ *
+ * Convention (see the note on previewBulkCreateInventory in
+ * inventory/actions.ts): anything the person can fix comes back as
+ * `{ ok: false, error }`, because Next.js redacts thrown messages in
+ * production; "Forbidden" is thrown, since the UI never offers those paths.
+ */
+
+export type ActionFailure = { ok: false; error: string };
+export type ActionDone = { ok: true; message: string };
+
+const FAILURE_COPY = {
+  notReady: "GRL certification isn't connected for this business yet.",
+  keyRejected: "The lab no longer accepts this business's key — an Owner needs to reconnect it in Settings.",
+  noLookup: "This key can't look up certificates — ask the lab for a new key with certificate access.",
+  noRequests: "This key can't send certification requests — ask the lab for a new key with request access.",
+  busy: "The lab is busy right now — try again in a minute.",
+  unreachable: "Couldn't reach the lab — try again in a moment.",
+  unreadable: "The lab's answer couldn't be read — try again, and tell the Owner if it keeps happening.",
+} as const;
+
+async function requireItemForChange(itemId: string): Promise<{ session: SessionPayload; item: InventoryItem }> {
+  const session = await requireSessionOrRedirect();
+  const item = typeof itemId === "string" ? await db.inventoryItem.findFirst({ where: { id: itemId, businessId: session.businessId } }) : null;
+  // Same answer whether the item doesn't exist, belongs to another business,
+  // or is simply out of this person's reach — nothing to learn from probing.
+  if (!item || !canChangeItemCertification(session, item)) throw new Error("Forbidden");
+  return { session, item };
+}
+
+async function loadIntegration(session: SessionPayload): Promise<GemLabIntegration | null> {
+  return db.gemLabIntegration.findFirst({ where: { id: session.businessId, businessId: session.businessId, enabled: true } });
+}
+
+/** Turns a failed lab call into a sentence for staff, and reacts to the two failures that say something about the key itself. */
+async function explainFailure(integration: GemLabIntegration, err: unknown, lacking: string): Promise<ActionFailure> {
+  if (!(err instanceof GemLabApiError)) throw err;
+  switch (err.kind) {
+    case "unauthorized":
+      await markGemLabKeyRejected(integration);
+      return { ok: false, error: FAILURE_COPY.keyRejected };
+    case "forbidden":
+      // What we believed about this key's access is out of date — re-read it so the card stops offering this.
+      await refreshGemLabAccess(integration, { ...INTERACTIVE, retries: 0 }).catch(() => {});
+      return { ok: false, error: lacking };
+    case "rate_limited":
+      return { ok: false, error: FAILURE_COPY.busy };
+    case "not_configured":
+      return { ok: false, error: FAILURE_COPY.notReady };
+    case "malformed":
+      return { ok: false, error: FAILURE_COPY.unreadable };
+    default:
+      return { ok: false, error: FAILURE_COPY.unreachable };
+  }
+}
+
+function itemLabel(item: Pick<InventoryItem, "sku" | "name">) {
+  return `${item.sku} — ${item.name}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Link an existing certificate                                         */
+/* ------------------------------------------------------------------ */
+
+export type CertificatePreview = {
+  certificateNumber: string;
+  typeLabel: string;
+  status: CertificateStatus;
+  statusLabel: string;
+  issuedOn: string | null;
+  laboratoryName: string;
+  hasVerifyLink: boolean;
+  comparison: ComparisonRow[];
+  differences: number;
+  /** Why this certificate can't be linked, when it can't — the preview is still shown so staff see what the lab says. */
+  blocked: string | null;
+};
+
+type Lookup =
+  | { ok: true; integration: GemLabIntegration; certificate: Awaited<ReturnType<typeof getCertificate>>; blocked: string | null }
+  | ActionFailure;
+
+async function lookup(session: SessionPayload, item: InventoryItem, rawNumber: unknown): Promise<Lookup> {
+  const number = typeof rawNumber === "string" ? normalizeCertificateNumberInput(rawNumber) : null;
+  if (!number) {
+    return { ok: false, error: "That doesn't look like a certificate number — type it exactly as printed on the certificate, e.g. GRL-2026-000005." };
+  }
+
+  const integration = await loadIntegration(session);
+  const access = describeGemLabAccess(integration);
+  if (!integration || access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
+  if (access.state === "needs_attention") return { ok: false, error: FAILURE_COPY.keyRejected };
+  if (!access.canLookupCertificates) return { ok: false, error: FAILURE_COPY.noLookup };
+
+  let certificate;
+  try {
+    certificate = await getCertificate(apiKeyOf(integration), number, INTERACTIVE);
+  } catch (err) {
+    if (err instanceof GemLabApiError && err.kind === "not_found") {
+      return { ok: false, error: `The lab has no certificate numbered ${number}. Check the number printed on the certificate and try again.` };
+    }
+    return explainFailure(integration, err, FAILURE_COPY.noLookup);
+  }
+
+  // One certificate, one item (per business). Checked against the lab's own
+  // spelling of the number, case-insensitively.
+  const existing = await db.gemLabCertificateLink.findFirst({
+    where: { businessId: session.businessId, certificateNumber: { equals: certificate.certificateNumber, mode: "insensitive" } },
+    include: { inventoryItem: { select: { id: true, sku: true, name: true } } },
+  });
+  let blocked: string | null = null;
+  if (existing) {
+    blocked =
+      existing.inventoryItemId === item.id
+        ? "This certificate is already linked to this item."
+        : `This certificate is already linked to another item (${itemLabel(existing.inventoryItem)}). Unlink it there first if it belongs here.`;
+  } else if (certificate.status === "REVOKED") {
+    blocked = "The lab has revoked this certificate, so it can't be linked to an item.";
+  }
+  return { ok: true, integration, certificate, blocked };
+}
+
+/** Step 1 of linking: ask the lab about a number and show its facts next to the item's, so staff can confirm it's the same stone. Stores nothing. */
+export async function lookUpGrlCertificate(
+  itemId: string,
+  certificateNumber: string,
+): Promise<{ ok: true; preview: CertificatePreview } | ActionFailure> {
+  const { session, item } = await requireItemForChange(itemId);
+  const found = await lookup(session, item, certificateNumber);
+  if (!found.ok) return found;
+
+  const { certificate } = found;
+  const comparison = compareItemToCertificate(
+    { gemstoneType: item.gemstoneType, caratWeight: item.caratWeight, cut: item.cut },
+    certificate.subject,
+  );
+  return {
+    ok: true,
+    preview: {
+      certificateNumber: certificate.certificateNumber,
+      typeLabel: certificateTypeLabel(certificate.type),
+      status: certificate.status,
+      statusLabel: CERTIFICATE_STATUS_LABELS[certificate.status],
+      issuedOn: certificate.issuedAt ? formatDate(certificate.issuedAt) : null,
+      laboratoryName: certificate.laboratoryName || found.integration.laboratoryName || "Gem Research Lab Ceylon",
+      hasVerifyLink: Boolean(
+        safeVerificationUrl(certificate.verificationUrlRaw, {
+          apiBaseUrl: process.env.GEMLAB_API_BASE_URL,
+          extraHosts: process.env.GEMLAB_VERIFY_HOSTS,
+          allowLocalHttp: process.env.NODE_ENV !== "production",
+        }),
+      ),
+      comparison,
+      differences: comparison.filter((row) => row.verdict === "differs").length,
+      blocked: found.blocked,
+    },
+  };
+}
+
+/**
+ * Step 2: link it. Takes only the number — the facts are fetched from the
+ * lab again here, never accepted from the browser, so what gets stored is
+ * what the lab says and not what a form field says.
+ */
+export async function linkGrlCertificate(itemId: string, certificateNumber: string): Promise<ActionDone | ActionFailure> {
+  const { session, item } = await requireItemForChange(itemId);
+  const found = await lookup(session, item, certificateNumber);
+  if (!found.ok) return found;
+  if (found.blocked) return { ok: false, error: found.blocked };
+
+  const created = await createLinkIfAbsent(session.businessId, item.id, found.certificate, found.integration.laboratoryName, new Date(), {
+    linkedByStaffId: session.staffId,
+    submissionId: null,
+  });
+  if (!created) return { ok: false, error: "This certificate has just been linked by someone else — refresh the page to see where." };
+
+  await logActivity(session, {
+    action: "Linked GRL certificate",
+    entityType: "INVENTORY",
+    entityId: item.id,
+    entityLabel: itemLabel(item),
+    summary: `Linked GRL certificate ${created.certificateNumber} to ${itemLabel(item)}`,
+    metadata: { certificateNumber: created.certificateNumber, certificateStatus: created.status },
+  });
+  revalidateCertification(item.id);
+  return { ok: true, message: `Certificate ${created.certificateNumber} is now linked to this item.` };
+}
+
+export async function unlinkGrlCertificate(linkId: string): Promise<ActionDone | ActionFailure> {
+  const session = await requireSessionOrRedirect();
+  const link =
+    typeof linkId === "string"
+      ? await db.gemLabCertificateLink.findFirst({
+          where: { id: linkId, businessId: session.businessId },
+          include: { inventoryItem: true },
+        })
+      : null;
+  if (!link || !canChangeItemCertification(session, link.inventoryItem)) throw new Error("Forbidden");
+
+  await db.gemLabCertificateLink.deleteMany({ where: { id: link.id, businessId: session.businessId } });
+  await logActivity(session, {
+    action: "Unlinked GRL certificate",
+    entityType: "INVENTORY",
+    entityId: link.inventoryItemId,
+    entityLabel: itemLabel(link.inventoryItem),
+    summary: `Unlinked GRL certificate ${link.certificateNumber} from ${itemLabel(link.inventoryItem)}`,
+    metadata: { certificateNumber: link.certificateNumber, certificateStatus: link.status },
+  });
+  revalidateCertification(link.inventoryItemId);
+  return { ok: true, message: `Certificate ${link.certificateNumber} is no longer linked to this item.` };
+}
+
+/* ------------------------------------------------------------------ */
+/* Send an item to the lab                                              */
+/* ------------------------------------------------------------------ */
+
+const requestSchema = z.object({
+  certificateType: z.enum(CERTIFICATE_TYPES),
+  itemKind: z.enum(ITEM_KINDS),
+  description: z.string().trim().min(3, "Describe the item in a few words.").max(500, "Keep the description under 500 characters."),
+  notes: z.string().trim().max(1000, "Keep the notes under 1000 characters.").optional(),
+});
+
+/**
+ * Creates the certification request at the lab.
+ *
+ * externalReference is the item's own id — not its SKU. Both are safe to
+ * share (neither says anything about price, cost or customer), but the id
+ * never changes, whereas a SKU can be edited (and then reused by another
+ * item) while a request is still open; and the lab uses this value to
+ * recognise a repeated call for the same item (it returns the open request
+ * instead of creating a second one), which only works if it is stable. The
+ * SKU still reaches the lab — it is in the description, which is what lab
+ * staff read to match the parcel in front of them.
+ */
+export async function requestGrlCertification(itemId: string, formData: FormData): Promise<ActionDone | ActionFailure> {
+  const { session, item } = await requireItemForChange(itemId);
+
+  const parsed = requestSchema.safeParse({
+    certificateType: formData.get("certificateType"),
+    itemKind: formData.get("itemKind"),
+    description: formData.get("description") ?? "",
+    notes: formData.get("notes") ?? undefined,
+  });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form and try again." };
+
+  const cannot = whyItemCannotBeRequested(item.status);
+  if (cannot) return { ok: false, error: cannot };
+
+  const integration = await loadIntegration(session);
+  const access = describeGemLabAccess(integration);
+  if (!integration || access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
+  if (access.state === "needs_attention") return { ok: false, error: FAILURE_COPY.keyRejected };
+  if (!access.canSendRequests) return { ok: false, error: FAILURE_COPY.noRequests };
+
+  const open = await db.gemLabSubmission.findFirst({
+    where: { businessId: session.businessId, inventoryItemId: item.id, status: { in: ["REQUESTED", "RECEIVED"] } },
+  });
+  if (open) return { ok: false, error: "There's already an open request for this item — cancel it first if you need to send a different one." };
+
+  const notes = parsed.data.notes || null;
+  let remote;
+  try {
+    remote = await createSubmission(
+      apiKeyOf(integration),
+      {
+        externalReference: item.id,
+        itemKind: parsed.data.itemKind,
+        requestedCertificateType: parsed.data.certificateType,
+        description: parsed.data.description,
+        declared: {
+          species: null,
+          variety: item.gemstoneType?.slice(0, 200) ?? null,
+          weightCarats: item.caratWeight !== null ? String(item.caratWeight) : null,
+          color: null,
+          shape: item.cut?.slice(0, 200) ?? null,
+        },
+        notes,
+      },
+      INTERACTIVE,
+    );
+  } catch (err) {
+    if (err instanceof GemLabApiError && err.kind === "invalid") {
+      return { ok: false, error: "The lab didn't accept this request as written — shorten the description or notes and try again." };
+    }
+    return explainFailure(integration, err, FAILURE_COPY.noRequests);
+  }
+
+  const now = new Date();
+  const details = {
+    externalReference: remote.externalReference,
+    itemKind: remote.itemKind,
+    requestedCertificateType: remote.requestedCertificateType,
+    description: remote.description,
+    notes: remote.notes,
+    ...submissionSnapshot(remote, now),
+  };
+  try {
+    await db.gemLabSubmission.upsert({
+      where: { businessId_gemlabSubmissionId: { businessId: session.businessId, gemlabSubmissionId: remote.id } },
+      create: {
+        businessId: session.businessId,
+        inventoryItemId: item.id,
+        gemlabSubmissionId: remote.id,
+        requestedByStaffId: session.staffId,
+        ...details,
+      },
+      // The lab handed back a request we already hold (a double click, or a
+      // retry after a timeout): refresh our copy, never re-point it.
+      update: details,
+    });
+  } catch (err) {
+    if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
+    // Two clicks raced to create the same row; the other one won — that's the request we wanted.
+  }
+
+  await logActivity(session, {
+    action: "Requested GRL certification",
+    entityType: "INVENTORY",
+    entityId: item.id,
+    entityLabel: itemLabel(item),
+    summary: `Sent ${itemLabel(item)} to GRL for ${certificateTypeLabel(remote.requestedCertificateType).toLowerCase()}`,
+    metadata: { certificateType: remote.requestedCertificateType },
+  });
+  revalidateCertification(item.id);
+  return { ok: true, message: "Request sent. Deliver the stone to the lab — its status will update here once the lab receives it." };
+}
+
+export async function cancelGrlCertificationRequest(requestId: string): Promise<ActionDone | ActionFailure> {
+  const session = await requireSessionOrRedirect();
+  const row =
+    typeof requestId === "string"
+      ? await db.gemLabSubmission.findFirst({ where: { id: requestId, businessId: session.businessId }, include: { inventoryItem: true } })
+      : null;
+  if (!row || !canChangeItemCertification(session, row.inventoryItem)) throw new Error("Forbidden");
+  if (row.status !== "REQUESTED") {
+    return { ok: false, error: "This request can no longer be cancelled here — the lab has already picked it up. Contact the lab instead." };
+  }
+
+  const integration = await loadIntegration(session);
+  const access = describeGemLabAccess(integration);
+  if (!integration || access.state === "not_connected" || access.state === "not_configured") return { ok: false, error: FAILURE_COPY.notReady };
+  if (access.state === "needs_attention") return { ok: false, error: FAILURE_COPY.keyRejected };
+
+  const apiKey = apiKeyOf(integration);
+  let remote;
+  try {
+    remote = await cancelSubmission(apiKey, row.gemlabSubmissionId, INTERACTIVE);
+  } catch (err) {
+    if (err instanceof GemLabApiError && err.kind === "conflict") {
+      // The lab moved it on while our copy still said "requested" — bring our copy up to date and say so.
+      const current = await getSubmission(apiKey, row.gemlabSubmissionId, INTERACTIVE).catch(() => null);
+      if (current) {
+        await db.gemLabSubmission.updateMany({
+          where: { id: row.id, businessId: session.businessId },
+          data: submissionSnapshot(current, new Date()),
+        });
+        revalidateCertification(row.inventoryItemId);
+      }
+      return { ok: false, error: "The lab has already received this item, so the request can't be cancelled here. Contact the lab instead." };
+    }
+    if (err instanceof GemLabApiError && err.kind === "not_found") {
+      return { ok: false, error: "The lab no longer has this request — refresh to see its latest status." };
+    }
+    return explainFailure(integration, err, FAILURE_COPY.noRequests);
+  }
+
+  await db.gemLabSubmission.updateMany({
+    where: { id: row.id, businessId: session.businessId },
+    data: submissionSnapshot(remote, new Date()),
+  });
+  await logActivity(session, {
+    action: "Cancelled GRL certification request",
+    entityType: "INVENTORY",
+    entityId: row.inventoryItemId,
+    entityLabel: itemLabel(row.inventoryItem),
+    summary: `Cancelled the GRL certification request for ${itemLabel(row.inventoryItem)}`,
+  });
+  revalidateCertification(row.inventoryItemId);
+  return { ok: true, message: "Request cancelled." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Refresh                                                              */
+/* ------------------------------------------------------------------ */
+
+/** "Refresh" on one item: re-checks its linked certificates and open requests against the lab. */
+export async function refreshGrlForItem(itemId: string): Promise<ActionDone | ActionFailure> {
+  const { session, item } = await requireItemForChange(itemId);
+  const result = await refreshItem(session.businessId, item.id, INTERACTIVE);
+  revalidateCertification(item.id);
+  if (!result.ok) return { ok: false, error: REFRESH_FAILURE_MESSAGES[result.reason] };
+
+  const linked = result.requests.certificatesLinked + result.certificates.replacementsLinked;
+  const changed = result.certificates.changed + result.certificates.missing + result.requests.changed;
+  return {
+    ok: true,
+    message:
+      linked > 0
+        ? `Checked with the lab — ${linked} new certificate${linked === 1 ? "" : "s"} linked.`
+        : changed > 0
+          ? "Checked with the lab — the status has changed."
+          : "Checked with the lab — nothing has changed.",
+  };
+}
+
+const REFRESH_ALL_COOLDOWN_MS = 30_000;
+
+/** "Refresh all" on the Certification page — the same job the scheduled refresh does, for this one business, now. */
+export async function refreshAllGrlCertification(): Promise<ActionDone | ActionFailure> {
+  const session = await requireSessionOrRedirect();
+  if (!canRefreshAllCertification(session.roles)) throw new Error("Forbidden");
+
+  const integration = await loadIntegration(session);
+  if (!integration) return { ok: false, error: FAILURE_COPY.notReady };
+  if (integration.lastRefreshAt && Date.now() - integration.lastRefreshAt.getTime() < REFRESH_ALL_COOLDOWN_MS) {
+    return { ok: true, message: "Everything was checked with the lab a moment ago." };
+  }
+
+  // A person is waiting, so fail faster than the scheduled run would — but
+  // still allow a couple of retries, since this can be several calls.
+  const result = await refreshBusiness(session.businessId, { timeoutMs: 10_000, retries: 2, maxBackoffMs: 3_000 });
+  revalidatePath("/certification");
+  revalidatePath("/inventory");
+  if (!result.ok) return { ok: false, error: REFRESH_FAILURE_MESSAGES[result.reason] };
+
+  const { certificates, requests } = result;
+  const linked = requests.certificatesLinked + certificates.replacementsLinked;
+  const parts = [
+    `${certificates.checked} certificate${certificates.checked === 1 ? "" : "s"} checked`,
+    certificates.noLongerValid + certificates.missing > 0 ? `${certificates.noLongerValid + certificates.missing} no longer valid` : null,
+    requests.changed > 0 ? `${requests.changed} request${requests.changed === 1 ? "" : "s"} updated` : null,
+    linked > 0 ? `${linked} new certificate${linked === 1 ? "" : "s"} linked` : null,
+  ].filter(Boolean);
+  return { ok: true, message: `Checked with the lab — ${parts.join(", ")}.` };
+}
+
+function revalidateCertification(itemId: string) {
+  revalidatePath(`/inventory/${itemId}`);
+  revalidatePath("/inventory");
+  revalidatePath("/certification");
+}

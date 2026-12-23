@@ -10,6 +10,12 @@ import { logout, updateNavOrder } from "./actions";
 const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = [
   { href: "/dashboard", label: "Dashboard", iconKey: "dashboard" },
   { href: "/inventory", label: "Inventory", iconKey: "inventory" },
+  {
+    href: "/certification",
+    label: "Certification",
+    iconKey: "certification",
+    roles: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"],
+  },
   { href: "/customers", label: "Customers", iconKey: "customers" },
   {
     href: "/sales",

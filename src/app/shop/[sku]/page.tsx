@@ -5,6 +5,8 @@ import { formatMoney } from "@/lib/utils";
 import { resolveStorefrontBusiness, buildWhatsAppLink } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft, WhatsappLogo } from "@/components/icons";
+import { publicCertificatesForItems } from "@/lib/gemlabPublic";
+import { PublicCertificateList } from "@/components/certification/PublicCertificate";
 
 function titleCase(value: string) {
   return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
@@ -31,6 +33,11 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
     where: { sku, businessId: business.id, featuredOnline: true, status: "IN_STOCK", quantity: { gt: 0 } },
   });
   if (!item) notFound();
+
+  // GRL certificates: valid ones only, from the ERP's stored copy — this public page never calls the lab,
+  // and a revoked / replaced / unconfirmed certificate is simply not returned (see gemlabPublic.ts).
+  const certificates =
+    (await publicCertificatesForItems([{ id: item.id, businessId: business.id }])).get(item.id) ?? [];
 
   const whatsappLink = buildWhatsAppLink(business.whatsappContactNumber, item.name, item.sku);
 
@@ -77,6 +84,8 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
             <Spec label="Cut" value={item.cut} />
             <Spec label="Certification" value={item.certification} />
           </div>
+
+          <PublicCertificateList certificates={certificates} />
 
           {whatsappLink && (
             <a

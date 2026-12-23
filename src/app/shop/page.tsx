@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { formatMoney } from "@/lib/utils";
 import { resolveStorefrontBusiness } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
+import { SealCheck } from "@/components/icons";
+import { publicCertificatesForItems } from "@/lib/gemlabPublic";
 
 function titleCase(value: string) {
   return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
@@ -26,6 +28,9 @@ export default async function StorefrontPage() {
     where: { businessId: business.id, featuredOnline: true, status: "IN_STOCK", quantity: { gt: 0 } },
     orderBy: { updatedAt: "desc" },
   });
+
+  // Which of these carry a valid, recently confirmed GRL certificate (stored copy only — no call to the lab).
+  const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: business.id })));
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-10">
@@ -69,6 +74,12 @@ export default async function StorefrontPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{titleCase(item.category)}</p>
               <p className="mt-0.5 font-medium text-ink-900">{item.name}</p>
               <p className="mt-1 text-sm font-semibold text-brand-700">{formatMoney(item.sellingPrice)}</p>
+              {certificates.has(item.id) && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-stone-700">
+                  <SealCheck size={14} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
+                  GRL certified
+                </p>
+              )}
             </Link>
           ))}
         </div>

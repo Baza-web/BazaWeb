@@ -91,6 +91,13 @@ import {
   TelegramLogo,
   Butterfly,
   ClockCounterClockwise,
+  ArrowSquareOut,
+  SealCheck,
+  XCircle,
+  LinkSimple,
+  LinkBreak,
+  CircleNotch,
+  Info,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -127,6 +134,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   whatsapp: WhatsappLogo,
   platformAdmin: ShieldCheck,
   activity: ClockCounterClockwise,
+  certification: SealCheck,
 };
 
 export {
@@ -222,4 +230,11 @@ export {
   TelegramLogo,
   Butterfly,
   ClockCounterClockwise,
+  ArrowSquareOut,
+  SealCheck,
+  XCircle,
+  LinkSimple,
+  LinkBreak,
+  CircleNotch,
+  Info,
 };

@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { db } from "./db";
+import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 
 export type StorefrontBusiness = {
   id: string;
@@ -47,6 +48,8 @@ export type MarketplaceListing = {
   sellingPrice: number;
   images: string[];
   business: { name: string; slug: string };
+  /** Valid, recently confirmed GRL certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
+  certificates: PublicCertificate[];
 };
 
 /**
@@ -86,11 +89,15 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
       category: true,
       sellingPrice: true,
       images: true,
+      businessId: true,
       business: { select: { name: true, slug: true } },
     },
     orderBy: { updatedAt: "desc" },
     take: 200,
   });
+
+  // From the ERP's stored copy only — a marketplace page view never calls the lab.
+  const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId })));
 
   return items.map((item) => ({
     itemId: item.id,
@@ -100,5 +107,6 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
     sellingPrice: item.sellingPrice,
     images: item.images,
     business: item.business,
+    certificates: certificates.get(item.id) ?? [],
   }));
 }

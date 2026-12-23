@@ -131,12 +131,25 @@ export async function saveGemLabApiKey(formData: FormData) {
 
   const apiKey = String(formData.get("apiKey") ?? "").trim();
   if (!apiKey) {
-    redirect("/settings?error=" + encodeURIComponent("Paste the API key GemLab gave you when you issued it."));
+    redirect("/settings?error=" + encodeURIComponent("Paste the key the lab gave you."));
+  }
+  if (apiKey.length > 500 || /\s/.test(apiKey)) {
+    redirect("/settings?error=" + encodeURIComponent("That doesn't look like a key — paste it exactly as the lab gave it, with no spaces."));
   }
 
-  await connectGemLab(apiKey, session.staffId);
+  // The key is checked with the lab before it is kept; a key the lab rejects is never saved.
+  const result = await connectGemLab(apiKey, session.staffId);
   revalidatePath("/settings");
-  redirect("/settings?success=" + encodeURIComponent("GemLab API key saved."));
+  revalidatePath("/certification");
+  if (!result.ok) redirect("/settings?error=" + encodeURIComponent(result.error));
+  redirect(
+    "/settings?success=" +
+      encodeURIComponent(
+        result.verified
+          ? `Connected to ${result.laboratoryName}.`
+          : "Key saved, but the lab couldn't be reached to check it — use Test connection in a few minutes.",
+      ),
+  );
 }
 
 export async function disconnectGemLabIntegration() {
@@ -144,15 +157,24 @@ export async function disconnectGemLabIntegration() {
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
   await disconnectGemLab();
   revalidatePath("/settings");
+  revalidatePath("/certification");
 }
 
 export async function checkGemLabConnection() {
   const session = await requireSessionOrRedirect();
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
   const result = await testGemLabConnection();
+  revalidatePath("/settings");
+  revalidatePath("/certification");
+  if (!result.ok) redirect("/settings?error=" + encodeURIComponent(result.error));
+  const can = [
+    result.access.canLookupCertificates ? "look up certificates" : null,
+    result.access.canSendRequests ? "send certification requests" : null,
+  ].filter(Boolean);
   redirect(
-    result.ok
-      ? "/settings?success=" + encodeURIComponent(`Connected — GemLab resolved laboratory ${result.laboratoryId}.`)
-      : "/settings?error=" + encodeURIComponent(result.error),
+    "/settings?success=" +
+      encodeURIComponent(
+        `Connected to ${result.laboratoryName}. This key can ${can.length > 0 ? can.join(" and ") : "only confirm the connection — ask the lab for a key with certificate access"}.`,
+      ),
   );
 }

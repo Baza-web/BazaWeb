@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { canViewCost, canViewSellingPrice } from "@/lib/rbac";
 import { buildExportSheet, xlsxResponse, timestampedFilename, type ExportColumn } from "@/lib/xlsxExport";
+import { ITEM_CERTIFICATION_FILTERS, ITEM_CERTIFICATION_INCLUDE, itemCertificationWhere } from "@/lib/gemlabViews";
 
 type Row = Awaited<ReturnType<typeof getItems>>[number];
 
@@ -12,12 +13,14 @@ async function getItems(
   status?: string,
   brandId?: string,
   branchId?: string,
+  cert?: string,
 ) {
   return db.inventoryItem.findMany({
     where: {
       ...(branchId ? { branchId } : {}),
       ...(status ? { status: status as never } : {}),
       ...(brandId ? { brandId } : {}),
+      ...itemCertificationWhere(cert),
       ...(q
         ? {
             OR: [
@@ -28,7 +31,7 @@ async function getItems(
           }
         : {}),
     },
-    include: { branch: true, brand: true },
+    include: { branch: true, brand: true, ...ITEM_CERTIFICATION_INCLUDE },
     orderBy: { createdAt: "desc" },
     take: 5000,
   });
@@ -54,6 +57,16 @@ function buildColumns(showCost: boolean, showSelling: boolean): ExportColumn<Row
     { header: "Quantity", value: (r) => r.quantity, width: 10 },
     { header: "Low stock at", value: (r) => r.lowStockAt, width: 12 },
     { header: "Status", value: (r) => r.status, width: 14 },
+    {
+      // Valid GRL certificates only — the same rule as the "GRL certified" indicator on the list.
+      header: "GRL certificates",
+      value: (r) =>
+        r.gemLabCertificateLinks
+          .filter((l) => (l.status === "ISSUED" || l.status === "AMENDED") && !l.missingAtLabSince)
+          .map((l) => l.certificateNumber)
+          .join(", ") || undefined,
+      width: 22,
+    },
   );
   return cols;
 }
@@ -71,7 +84,9 @@ export async function GET(request: Request) {
   const status = searchParams.get("status") ?? undefined;
   const brandId = searchParams.get("brandId") ?? undefined;
   const branchId = searchParams.get("branchId") ?? undefined;
-  const items = await getItems(q, status, brandId, branchId);
+  const certParam = searchParams.get("cert") ?? undefined;
+  const cert = ITEM_CERTIFICATION_FILTERS.some((f) => f.value === certParam) ? certParam : undefined;
+  const items = await getItems(q, status, brandId, branchId, cert);
   const showCost = canViewCost(session.roles);
   const showSelling = canViewSellingPrice(session.roles);
 
