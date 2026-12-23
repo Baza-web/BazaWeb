@@ -92,6 +92,7 @@ import {
   Butterfly,
   ClockCounterClockwise,
   ArrowSquareOut,
+  Flask,
   SealCheck,
   XCircle,
   LinkSimple,
@@ -135,6 +136,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   platformAdmin: ShieldCheck,
   activity: ClockCounterClockwise,
   certification: SealCheck,
+  labSystem: Flask,
 };
 
 export {
@@ -231,6 +233,7 @@ export {
   Butterfly,
   ClockCounterClockwise,
   ArrowSquareOut,
+  Flask,
   SealCheck,
   XCircle,
   LinkSimple,

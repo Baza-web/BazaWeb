@@ -1352,6 +1352,44 @@ nothing else on Settings is affected. A GRL staff member issues the key
 from GemLab's own tenant console (Partner API credentials, shown once at
 creation) and shares it with the business's Owner to paste in here.
 
+### "Gem Research Lab" menu link (optional — for the business that runs the lab)
+
+Lab staff who also work in this ERP can get a menu link straight to the
+lab's own staff system (GemlabOS). Two things have to be true before
+anyone sees it:
+
+1. The server knows where the lab system lives. Add to `.env`:
+
+   ```
+   GEMLAB_STAFF_APP_URL=https://gemlabos.baza-boutique.com
+   ```
+
+   then redeploy: `docker compose up -d --build app`. It must be a full
+   `https://…` (or `http://…`) address. If it is unset or not a valid
+   address, the link is never rendered anywhere and nothing else changes.
+   It is independent of `GEMLAB_API_BASE_URL` — no API key needs to be
+   connected.
+
+2. The business has switched it on: **Settings → GemLab certification →
+   "Show Gem Research Lab system in the menu"** (Owner). It is **off by
+   default for every business**. This is a multi-tenant system: other
+   businesses only *send stones to* the lab and must not be shown a link
+   to the lab's staff system, so turn it on only for the business whose
+   team actually works there.
+
+With both in place, everyone in that business who can see **Certification**
+(Owner, Admin, Manager, Sales, Accountant) gets a "Gem Research Lab" entry
+in the menu and an "Open lab system" button on the Certification page.
+Both open the lab system in a new browser tab.
+
+There is **no single sign-on**. The lab system keeps its own accounts and
+its own login page: lab staff sign in there with their lab account. The
+link is the configured address exactly as written — no token, user id or
+email is added to it — so being able to click it grants nothing by
+itself. No migration step beyond the usual one on redeploy
+(`20261223083000_business_gemlab_staff_link` adds the per-business
+switch).
+
 ## Demo data (optional, for testing navigation)
 
 To click through the whole app with realistic sample data instead of

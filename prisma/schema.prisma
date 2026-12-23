@@ -222,6 +222,14 @@ model Business {
   storefrontEnabled     Boolean @default(false)
   whatsappContactNumber String?
 
+  // "Show Gem Research Lab system in the menu" (Settings → GemLab
+  // certification). Off by default and per business on purpose: the link
+  // goes to the lab's own STAFF system (GEMLAB_STAFF_APP_URL), which only
+  // the business that runs the lab should see — every other business merely
+  // sends stones to it. Lives here, not on GemLabIntegration, because it has
+  // nothing to do with whether a Partner API key is connected.
+  showGemLabStaffLink Boolean @default(false)
+
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
   // Business phone number — NOT the human-readable number above, and not

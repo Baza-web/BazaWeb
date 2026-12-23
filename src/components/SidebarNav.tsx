@@ -5,7 +5,9 @@ import { NavLink } from "./NavLink";
 import { NAV_ICONS } from "./icons";
 import { PencilSimple, Check, X, DotsSixVertical } from "./icons";
 
-type NavItem = { href: string; label: string; iconKey: string };
+/** `key` identifies an entry whose address isn't fixed (a link that leaves the app); everything else is identified by its href. */
+type NavItem = { href: string; label: string; iconKey: string; key?: string; external?: boolean };
+const idOf = (item: NavItem) => item.key ?? item.href;
 
 export function SidebarNav({
   nav,
@@ -35,7 +37,7 @@ export function SidebarNav({
 
   function save() {
     startTransition(async () => {
-      await updateNavOrderAction(items.map((i) => i.href));
+      await updateNavOrderAction(items.map(idOf));
       setEditMode(false);
     });
   }
@@ -54,7 +56,14 @@ export function SidebarNav({
       <div className="flex min-h-0 flex-1 flex-col">
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4">
           {items.map((item) => (
-            <NavLink key={item.href} href={item.href} label={item.label} iconKey={item.iconKey} onNavigate={onNavigate} />
+            <NavLink
+              key={idOf(item)}
+              href={item.href}
+              label={item.label}
+              iconKey={item.iconKey}
+              external={item.external}
+              onNavigate={onNavigate}
+            />
           ))}
         </nav>
         {canEditNav && (
@@ -101,7 +110,7 @@ export function SidebarNav({
           const Icon = NAV_ICONS[item.iconKey];
           return (
             <li
-              key={item.href}
+              key={idOf(item)}
               draggable
               onDragStart={() => setDragIndex(i)}
               onDragOver={(e) => e.preventDefault()}

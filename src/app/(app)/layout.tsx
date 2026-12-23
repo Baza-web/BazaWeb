@@ -1,7 +1,8 @@
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ROLE_LABELS, canEditNavOrder } from "@/lib/rbac";
+import { ROLE_LABELS, canEditNavOrder, canViewCertification } from "@/lib/rbac";
+import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
@@ -92,6 +93,16 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
   { href: "/settings", label: "Settings", iconKey: "settings", roles: ["OWNER"] },
 ];
 
+type NavEntry = { href: string; label: string; iconKey: string; key?: string; external?: boolean };
+
+/** What the sidebar order remembers this entry by — fixed, so changing GEMLAB_STAFF_APP_URL never loses its place. */
+const LAB_SYSTEM_NAV_KEY = "external:gem-research-lab";
+
+function insertAfter(items: NavEntry[], href: string, entry: NavEntry): NavEntry[] {
+  const at = items.findIndex((item) => item.href === href);
+  return at === -1 ? [...items, entry] : [...items.slice(0, at + 1), entry, ...items.slice(at + 1)];
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSessionOrRedirect();
 
@@ -101,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
 
@@ -112,7 +123,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = isPlatformSuperadmin(session.email)
     ? [...roleFilteredNav, { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" }]
     : roleFilteredNav;
-  const visibleNav = applyNavOrder(nav, navOrder);
+  // "Gem Research Lab": a link out to the lab's own staff system. Shown only
+  // when the server has an address for it (GEMLAB_STAFF_APP_URL), THIS
+  // business has switched it on in Settings (off by default — every other
+  // business merely sends stones to the lab), and the person can see
+  // Certification at all. A plain link: the lab system has its own login.
+  const labSystemUrl = gemLabStaffAppUrl();
+  const navWithLab: NavEntry[] =
+    labSystemUrl && business?.showGemLabStaffLink && canViewCertification(session.roles)
+      ? insertAfter(nav, "/certification", {
+          href: labSystemUrl,
+          key: LAB_SYSTEM_NAV_KEY,
+          label: "Gem Research Lab",
+          iconKey: "labSystem",
+          external: true,
+        })
+      : nav;
+  const visibleNav = applyNavOrder(navWithLab, navOrder);
 
   return (
     <AppShell

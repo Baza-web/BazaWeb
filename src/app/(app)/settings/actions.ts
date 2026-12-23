@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageIntegrations } from "@/lib/rbac";
+import { canManageIntegrations, canManageLabSystemLink } from "@/lib/rbac";
+import { logActivity } from "@/lib/activityLog";
 import { disconnectDrive } from "@/lib/googleDrive";
 import { disconnectMail } from "@/lib/googleMail";
 import { connectGemLab, disconnectGemLab, testGemLabConnection } from "@/lib/gemlab";
@@ -176,5 +177,34 @@ export async function checkGemLabConnection() {
       encodeURIComponent(
         `Connected to ${result.laboratoryName}. This key can ${can.length > 0 ? can.join(" and ") : "only confirm the connection — ask the lab for a key with certificate access"}.`,
       ),
+  );
+}
+
+/**
+ * "Show Gem Research Lab system in the menu" — per business, off by default.
+ * Owner/Admin only, checked here (the Settings page that shows the switch is
+ * itself Owner-only, but an action is reachable without its page). Business
+ * is the one model the tenant extension doesn't scope, so the row is picked
+ * by the session's own businessId — never by anything the form sends.
+ */
+export async function updateLabSystemLink(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageLabSystemLink(session.roles)) throw new Error("Forbidden");
+
+  const show = formData.get("showGemLabStaffLink") === "on";
+  await db.business.update({ where: { id: session.businessId }, data: { showGemLabStaffLink: show } });
+  await logActivity(session, {
+    action: show ? "Turned on the Gem Research Lab menu link" : "Turned off the Gem Research Lab menu link",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "GemLab certification",
+    summary: show
+      ? "Gem Research Lab system link is now shown in the menu"
+      : "Gem Research Lab system link is no longer shown in the menu",
+  });
+  revalidatePath("/", "layout");
+  redirect(
+    "/settings?success=" +
+      encodeURIComponent(show ? "Gem Research Lab is now in the menu." : "Gem Research Lab has been removed from the menu."),
   );
 }

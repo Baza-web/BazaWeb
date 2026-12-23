@@ -24,6 +24,31 @@ import { GEMLAB_SCOPES } from "./gemlabContract";
 const DEFAULT_LABORATORY_SLUG = "grl";
 export const DEFAULT_LABORATORY_NAME = "Gem Research Lab Ceylon";
 
+/**
+ * Where the lab's own STAFF system (GemlabOS) lives, from
+ * GEMLAB_STAFF_APP_URL — or null when that is unset or isn't a plain
+ * absolute http(s) address, in which case the menu link simply isn't
+ * rendered anywhere. Only ever read from the environment: nothing a user
+ * types can become this link.
+ *
+ * This is a plain link, not single sign-on: the lab system keeps its own
+ * accounts and its own login, and the address is used exactly as configured
+ * — no token, id or email is ever added to it.
+ */
+export function gemLabStaffAppUrl(): string | null {
+  const raw = process.env.GEMLAB_STAFF_APP_URL?.trim();
+  if (!raw) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (!url.hostname || url.username || url.password) return null;
+  return url.toString();
+}
+
 export function gemLabConnectConfigured() {
   return gemLabApiConfigured();
 }

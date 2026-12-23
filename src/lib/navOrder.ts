@@ -9,18 +9,25 @@ export async function getNavOrder(): Promise<string[]> {
 }
 
 /**
- * Reorders `items` to match `order` (a list of hrefs), placing any item not
- * mentioned in `order` after the ones that are, in their original relative
- * order — so a newly added nav entry (or one hidden by RBAC for this role)
- * never disappears or jumps unexpectedly, it just lands at the end until
- * someone drags it somewhere else.
+ * Reorders `items` to match `order`, placing any item not mentioned in
+ * `order` after the ones that are, in their original relative order — so a
+ * newly added nav entry (or one hidden by RBAC for this role) never
+ * disappears or jumps unexpectedly, it just lands at the end until someone
+ * drags it somewhere else.
+ *
+ * An item is identified by its `key` when it has one, otherwise by its
+ * href. Internal pages have no key (their href never changes); a link that
+ * leaves the app carries a fixed key instead, because its address comes
+ * from configuration and may change — the saved order must not be tied to
+ * it, and must not store it.
  */
-export function applyNavOrder<T extends { href: string }>(items: T[], order: string[]): T[] {
+export function applyNavOrder<T extends { href: string; key?: string }>(items: T[], order: string[]): T[] {
   if (order.length === 0) return items;
-  const rank = new Map(order.map((href, i) => [href, i]));
+  const rank = new Map(order.map((id, i) => [id, i]));
+  const idOf = (item: T) => item.key ?? item.href;
   return [...items].sort((a, b) => {
-    const ra = rank.has(a.href) ? rank.get(a.href)! : order.length + items.indexOf(a);
-    const rb = rank.has(b.href) ? rank.get(b.href)! : order.length + items.indexOf(b);
+    const ra = rank.has(idOf(a)) ? rank.get(idOf(a))! : order.length + items.indexOf(a);
+    const rb = rank.has(idOf(b)) ? rank.get(idOf(b))! : order.length + items.indexOf(b);
     return ra - rb;
   });
 }

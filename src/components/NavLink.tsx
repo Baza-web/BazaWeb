@@ -2,22 +2,42 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ICONS } from "./icons";
+import { ArrowSquareOut, NAV_ICONS } from "./icons";
 
 export function NavLink({
   href,
   label,
   iconKey,
+  external = false,
   onNavigate,
 }: {
   href: string;
   label: string;
   iconKey: string;
+  /** A link that leaves the app: opens in a new tab, is never "the current page", and says so. */
+  external?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(href + "/");
+  const active = !external && (pathname === href || pathname.startsWith(href + "/"));
   const Icon = NAV_ICONS[iconKey];
+
+  if (external) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={onNavigate}
+        className="group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-200 transition-colors hover:bg-white/5 hover:text-white"
+      >
+        {Icon && <Icon size={20} className="shrink-0 text-ink-400 group-hover:text-ink-100" aria-hidden="true" />}
+        <span className="min-w-0 flex-1">{label}</span>
+        <ArrowSquareOut size={14} className="shrink-0 text-ink-400 group-hover:text-ink-100" aria-hidden="true" />
+        <span className="sr-only">(opens in a new tab)</span>
+      </a>
+    );
+  }
 
   return (
     <Link

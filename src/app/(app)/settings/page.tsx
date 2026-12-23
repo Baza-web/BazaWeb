@@ -2,7 +2,13 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "@/lib/googleDrive";
 import { getMailConnection, mailConnectConfigured } from "@/lib/googleMail";
-import { getGemLabIntegration, gemLabConnectConfigured, describeGemLabAccess, DEFAULT_LABORATORY_NAME } from "@/lib/gemlab";
+import {
+  getGemLabIntegration,
+  gemLabConnectConfigured,
+  describeGemLabAccess,
+  gemLabStaffAppUrl,
+  DEFAULT_LABORATORY_NAME,
+} from "@/lib/gemlab";
 import { REFRESH_FAILURE_MESSAGES, type RefreshFailure } from "@/lib/gemlabSync";
 import { DisconnectGemLabButton } from "@/components/certification/DisconnectGemLabButton";
 import { formatDateTime } from "@/lib/utils";
@@ -17,6 +23,7 @@ import {
   saveGemLabApiKey,
   disconnectGemLabIntegration,
   checkGemLabConnection,
+  updateLabSystemLink,
 } from "./actions";
 import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown, Certificate, XCircle } from "@/components/icons";
 import { PLAN_DETAILS } from "@/lib/stripe";
@@ -51,6 +58,7 @@ export default async function SettingsPage({
         storefrontEnabled: true,
         whatsappContactNumber: true,
         whatsappPhoneNumberId: true,
+        showGemLabStaffLink: true,
         plan: true,
         grantedFree: true,
       },
@@ -60,6 +68,7 @@ export default async function SettingsPage({
   ]);
 
   const gemLabAccess = describeGemLabAccess(gemLabIntegration);
+  const labSystemUrl = gemLabStaffAppUrl();
   const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
   const storefrontUrl = business ? `https://${business.slug}${suffix}/shop` : null;
 
@@ -486,6 +495,36 @@ export default async function SettingsPage({
             </button>
           </form>
         )}
+
+        <form action={updateLabSystemLink} className="mt-5 border-t border-stone-100 pt-4">
+          <h3 className="text-sm font-medium text-ink-900">Gem Research Lab staff system</h3>
+          <label className="mt-2 flex min-h-[44px] cursor-pointer items-start gap-3 py-2 text-sm text-ink-800">
+            <input
+              type="checkbox"
+              name="showGemLabStaffLink"
+              defaultChecked={business?.showGemLabStaffLink ?? false}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded border-stone-300"
+              aria-describedby="lab-system-link-help"
+            />
+            <span>Show Gem Research Lab system in the menu</span>
+          </label>
+          <p id="lab-system-link-help" className="text-xs text-stone-500">
+            Adds a &ldquo;Gem Research Lab&rdquo; link to the menu for people who can see Certification. It opens the
+            lab&apos;s own staff system in a new tab. Lab staff sign in there with their lab account — it is a
+            separate login, and nothing about your account here is passed across. Only turn this on if your team works
+            in the lab&apos;s system.
+          </p>
+          {!labSystemUrl && (
+            <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
+              <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
+              This server doesn&apos;t have the lab system&apos;s address yet (<code>GEMLAB_STAFF_APP_URL</code>, see{" "}
+              <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
+            </p>
+          )}
+          <button type="submit" className="btn-primary mt-3 min-h-[44px] text-sm">
+            Save
+          </button>
+        </form>
       </div>
     </div>
   );

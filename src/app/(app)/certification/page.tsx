@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations, canRefreshAllCertification, canViewCertification } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/utils";
-import { describeGemLabAccess } from "@/lib/gemlab";
+import { describeGemLabAccess, gemLabStaffAppUrl } from "@/lib/gemlab";
 import { REFRESH_FAILURE_MESSAGES, type RefreshFailure } from "@/lib/gemlabSync";
 import {
   ATTENTION_LINK_WHERE,
@@ -15,7 +15,7 @@ import {
   toRequestView,
 } from "@/lib/gemlabViews";
 import { PUBLIC_MAX_AGE_DAYS, publicFreshnessCutoff } from "@/lib/gemlabPublic";
-import { ArrowSquareOut, Certificate, Info, MagnifyingGlass, WarningCircle } from "@/components/icons";
+import { ArrowSquareOut, Certificate, Flask, Info, MagnifyingGlass, WarningCircle } from "@/components/icons";
 import { CertificateStandingBadge, RequestStatusBadge } from "@/components/certification/badges";
 import { RefreshAllButton } from "@/components/certification/RefreshAllButton";
 
@@ -75,7 +75,7 @@ export default async function CertificationPage({
   const wantLinks = show === "" || show === "valid" || show === "attention";
   const wantRequests = show === "" || show === "open" || show === "past";
 
-  const [integration, links, requests, validCount, attentionCount, openCount, staleCount] = await Promise.all([
+  const [integration, links, requests, validCount, attentionCount, openCount, staleCount, business] = await Promise.all([
     db.gemLabIntegration.findFirst({ where: { id: businessId, businessId } }),
     wantLinks
       ? db.gemLabCertificateLink.findMany({
@@ -107,11 +107,14 @@ export default async function CertificationPage({
     db.gemLabCertificateLink.count({
       where: { businessId, ...VALID_LINK_WHERE, lastSyncedAt: { lt: publicFreshnessCutoff() } },
     }),
+    db.business.findUnique({ where: { id: businessId }, select: { showGemLabStaffLink: true } }),
   ]);
 
   const access = describeGemLabAccess(integration);
   const isOwner = canManageIntegrations(session.roles);
   const canRefreshAll = canRefreshAllCertification(session.roles) && access.state === "ready";
+  // Same three conditions as the "Gem Research Lab" menu entry (see (app)/layout.tsx); this page is already gated by canViewCertification.
+  const labSystemUrl = business?.showGemLabStaffLink ? gemLabStaffAppUrl() : null;
   const filtered = Boolean(show || q);
   const nothingStored = validCount + attentionCount + openCount === 0 && links.length === 0 && requests.length === 0;
 
@@ -127,7 +130,17 @@ export default async function CertificationPage({
             <p className="mt-1 text-xs text-stone-500">Last checked with the lab {formatDateTime(integration.lastRefreshAt)}</p>
           )}
         </div>
-        {canRefreshAll && <RefreshAllButton />}
+        <div className="flex flex-wrap items-start gap-2">
+          {labSystemUrl && (
+            <a href={labSystemUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-[44px] print:hidden">
+              <Flask size={16} aria-hidden="true" />
+              Open lab system
+              <ArrowSquareOut size={14} aria-hidden="true" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          )}
+          {canRefreshAll && <RefreshAllButton />}
+        </div>
       </div>
 
       {/* Connection state */}

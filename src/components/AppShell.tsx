@@ -11,7 +11,7 @@ import { List, X, ChatCircle, Bell, CaretLeft, CaretRight } from "./icons";
 import { initials } from "@/lib/utils";
 import { GemflowMark } from "./GemflowLogo";
 
-type NavItem = { href: string; label: string; iconKey: string };
+type NavItem = { href: string; label: string; iconKey: string; key?: string; external?: boolean };
 type LinkedAccountSummary = { staffId: string; businessId: string; businessName: string };
 
 export function AppShell({

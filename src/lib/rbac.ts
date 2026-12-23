@@ -305,6 +305,16 @@ export function canRefreshAllCertification(roles: Role | Role[]) {
 }
 
 /**
+ * Who may switch "Show Gem Research Lab system in the menu" on or off for
+ * their business: Owner and Admin. (The switch sits on the Settings page,
+ * which is itself Owner-only, so in practice an Owner flips it — the action
+ * still makes its own check rather than rely on that.)
+ */
+export function canManageLabSystemLink(roles: Role | Role[]) {
+  return hasAny(roles, STAFF_MANAGER_ROLES);
+}
+
+/**
  * Returns a Prisma `where` fragment that scopes a query to the caller's
  * branch unless they hold a company-wide role, in which case `branchFilter`
  * (e.g. from a dashboard dropdown) is honored verbatim.
