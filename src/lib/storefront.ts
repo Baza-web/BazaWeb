@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { db } from "./db";
+import { unscopedDb } from "./db";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 
 export type StorefrontBusiness = {
@@ -24,7 +24,7 @@ export async function resolveStorefrontBusiness(): Promise<StorefrontBusiness | 
   const tenantSlug = (await headers()).get("x-tenant-slug");
   if (!tenantSlug) return null;
 
-  const business = await db.business.findUnique({
+  const business = await unscopedDb.business.findUnique({
     where: { slug: tenantSlug },
     select: { id: true, name: true, slug: true, logoUrl: true, active: true, storefrontEnabled: true, whatsappContactNumber: true },
   });
@@ -34,9 +34,9 @@ export async function resolveStorefrontBusiness(): Promise<StorefrontBusiness | 
 }
 
 /** A wa.me link pre-filled with an enquiry about one item. Null if the business hasn't set a contact number. */
-export function buildWhatsAppLink(whatsappContactNumber: string | null, itemName: string, sku: string): string | null {
+export function buildWhatsAppLink(whatsappContactNumber: string | null, itemName: string, sku: string, seenOn = "your online storefront"): string | null {
   if (!whatsappContactNumber) return null;
-  const text = `Hi, I'm interested in ${itemName} (SKU: ${sku}) from your online storefront.`;
+  const text = `Hi, I'm interested in ${itemName} (SKU: ${sku}) from ${seenOn}.`;
   return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(text)}`;
 }
 
@@ -45,7 +45,8 @@ export type MarketplaceListing = {
   sku: string;
   name: string;
   category: string;
-  sellingPrice: number;
+  /** null = the owner chose "Price on request"; the amount never leaves the server. */
+  price: number | null;
   images: string[];
   business: { name: string; slug: string };
   /** Valid, recently confirmed GRL certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
@@ -67,7 +68,7 @@ export function buildTenantShopUrl(slug: string, path = ""): string | null {
 }
 
 /**
- * Every featured, in-stock item across every business that has turned its
+ * Every PUBLIC, in-stock item across every business that has turned its
  * storefront on — read for the platform's own marketplace homepage (see
  * src/app/page.tsx), never for a tenant's own /shop (that one stays scoped
  * to resolveStorefrontBusiness's single business). Unscoped by design: this
@@ -75,9 +76,9 @@ export function buildTenantShopUrl(slug: string, path = ""): string | null {
  * and only for these two public, non-sensitive fields (name, price).
  */
 export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
-  const items = await db.inventoryItem.findMany({
+  const items = await unscopedDb.inventoryItem.findMany({
     where: {
-      featuredOnline: true,
+      visibility: "PUBLIC",
       status: "IN_STOCK",
       quantity: { gt: 0 },
       business: { active: true, storefrontEnabled: true },
@@ -88,6 +89,7 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
       name: true,
       category: true,
       sellingPrice: true,
+      publicShowPrice: true,
       images: true,
       businessId: true,
       business: { select: { name: true, slug: true } },
@@ -104,7 +106,7 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
     sku: item.sku,
     name: item.name,
     category: item.category,
-    sellingPrice: item.sellingPrice,
+    price: item.publicShowPrice ? item.sellingPrice : null,
     images: item.images,
     business: item.business,
     certificates: certificates.get(item.id) ?? [],

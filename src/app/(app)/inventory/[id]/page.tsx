@@ -17,6 +17,7 @@ import { getItemCertificationView } from "@/lib/gemlabViews";
 import { ensureItemLabelCodes, hasItemLabelFeature } from "@/lib/itemQr";
 import { buildQRSymbol, qrScanUrl } from "@/lib/qr";
 import { QrCode } from "@/components/icons";
+import { ItemVisibilityFields } from "@/components/ItemVisibilityFields";
 
 /** Includes the item's current value even if it predates the locked list, so editing never silently drops it. */
 function withCurrentValue(options: string[], current: string | null | undefined) {
@@ -408,20 +409,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               </div>
             )}
             <div className="sm:col-span-2 rounded-lg border border-dashed border-brand-300 bg-brand-50/40 p-3">
-              <label className="flex items-center gap-2 text-sm text-stone-700">
-                <input
-                  type="checkbox"
-                  name="featuredOnline"
-                  defaultChecked={item.featuredOnline}
-                  disabled={!!pendingEdit}
-                  className="h-4 w-4 rounded border-stone-300"
-                />
-                Feature on the public storefront
-              </label>
-              <p className="mt-1 text-xs text-stone-400">
-                Shows this item at your storefront URL (see Settings &gt; Public storefront) once it&apos;s enabled
-                there. Needs quantity &gt; 0 and status In Stock to actually appear.
-              </p>
+              <ItemVisibilityFields item={item} showPrices={canViewSellingPrice(session.roles)} disabled={!!pendingEdit} />
               <div className="mt-2">
                 <label className="label">Online description (optional)</label>
                 <textarea

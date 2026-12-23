@@ -137,6 +137,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   activity: ClockCounterClockwise,
   certification: SealCheck,
   labSystem: Flask,
+  trade: Diamond,
 };
 
 export {

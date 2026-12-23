@@ -270,6 +270,22 @@ export function canManageLabelTemplates(roles: Role | Role[]) {
   return hasAny(roles, STAFF_SCOPED_MANAGER_ROLES);
 }
 
+/**
+ * Owner/Admin — changing who can see items (only the shop / trade / public)
+ * for many items at once, on /inventory/marketplace. The same two roles
+ * whose item edits apply without approval: a Manager or Salesperson can
+ * still propose it for one item through its edit form, which an Owner or
+ * Admin approves.
+ */
+export function canPublishItems(roles: Role | Role[]) {
+  return hasAny(roles, STAFF_MANAGER_ROLES);
+}
+
+/** Who may browse other dealers' stones in the trade room — the people who buy and sell stock. The business must ALSO be an approved dealer; see src/lib/trade.ts, which checks both. */
+export function canViewTradeRoom(roles: Role | Role[]) {
+  return hasAny(roles, INVENTORY_MANAGER_ROLES);
+}
+
 /** Checking a tool out/in or issuing a supply is a routine workshop action — same audience as who can actually do the work, not just who manages the catalog. */
 export function canCheckOutSuppliesOrTools(roles: Role | Role[]) {
   return hasAny(roles, QC_INSPECTOR_ROLES);

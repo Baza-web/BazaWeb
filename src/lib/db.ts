@@ -83,9 +83,9 @@ export const db = clients.scoped;
 
 /**
  * The same connection pool WITHOUT the tenant-scoping extension. Exists for
- * exactly one kind of caller: a public, unauthenticated route that resolves
- * its tenant from its own data (today only the QR scan page, which resolves
- * the business from the scanned code) and must behave identically whether or
+ * public, unauthenticated routes that resolve
+ * their tenant from their own data (the QR scan page from the scanned code,
+ * /shop from the subdomain, the marketplace across all of them) and must behave identically whether or
  * not the visitor's browser happens to carry a staff session cookie. `db`
  * can't do that: with a cookie present it force-overwrites `businessId` in
  * every `where`, so a staff member of business B scanning business A's
@@ -93,7 +93,9 @@ export const db = clients.scoped;
  * `where: { businessId: A }` was silently replaced with B.
  *
  * Rules for using it — there is no safety net here, so each one matters:
- *  - never from an authenticated (app) route or server action; use `db`;
+ *  - never from an authenticated (app) route or server action; use `db`.
+ *    The one exception is src/lib/trade.ts, whose whole purpose is showing
+ *    one approved dealer another's stones, and which checks both sides;
  *  - every query filters by a globally unique key (a QR code) or by an
  *    explicit businessId that came from such a lookup — never by an id
  *    taken from the request alone;

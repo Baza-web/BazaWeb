@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canViewCost, canViewSellingPrice, canDeleteOrRequest, canManageInventory } from "@/lib/rbac";
+import { canViewCost, canViewSellingPrice, canDeleteOrRequest, canManageInventory, canPublishItems } from "@/lib/rbac";
 import { formatMoney } from "@/lib/utils";
 import { deleteInventoryItemPermanently } from "./actions";
 import { DeleteRecordButton } from "@/components/DeleteRecordButton";
@@ -15,6 +15,7 @@ import {
   itemCertificationKinds,
   itemCertificationWhere,
 } from "@/lib/gemlabViews";
+import { itemVisibility } from "@/lib/itemVisibility";
 import { hasItemLabelFeature } from "@/lib/itemQr";
 import { PrintLabelsButton, SelectAllRowsCheckbox } from "@/components/labels/InventoryLabelSelection";
 
@@ -91,6 +92,11 @@ export default async function InventoryPage({
           />
           <PrintButton selector="#inventory-table" />
           {canPrintLabels && <PrintLabelsButton tableSelector="#inventory-table" />}
+          {canPublishItems(session.roles) && (
+            <Link href="/inventory/marketplace" className="btn-secondary print:hidden">
+              Marketplace
+            </Link>
+          )}
           {canAdd && (
             <Link href="/inventory/transfers" className="btn-secondary print:hidden">
               Transfers
@@ -207,6 +213,9 @@ export default async function InventoryPage({
                 </td>
                 <td>
                   {item.name}
+                  {item.visibility !== "SHOP" && (
+                    <span className={`badge ml-2 ${itemVisibility(item.visibility).badge}`}>{itemVisibility(item.visibility).label}</span>
+                  )}
                   {itemCertificationKinds(item).length > 0 && (
                     <span className="mt-1 flex flex-wrap gap-1">
                       {itemCertificationKinds(item).map((kind) => (

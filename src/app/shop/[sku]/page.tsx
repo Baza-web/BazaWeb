@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db } from "@/lib/db";
+import { unscopedDb } from "@/lib/db";
 import { formatMoney } from "@/lib/utils";
+import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { resolveStorefrontBusiness, buildWhatsAppLink } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft, WhatsappLogo } from "@/components/icons";
@@ -28,9 +29,9 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
   if (!business) notFound();
 
   // Unscoped (public route) but explicitly filtered to this resolved business
-  // AND featuredOnline — never trust the sku alone to decide what's public.
-  const item = await db.inventoryItem.findFirst({
-    where: { sku, businessId: business.id, featuredOnline: true, status: "IN_STOCK", quantity: { gt: 0 } },
+  // AND visibility PUBLIC — never trust the sku alone to decide what's public.
+  const item = await unscopedDb.inventoryItem.findFirst({
+    where: { sku, businessId: business.id, visibility: "PUBLIC", status: "IN_STOCK", quantity: { gt: 0 } },
   });
   if (!item) notFound();
 
@@ -71,7 +72,7 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{titleCase(item.category)}</p>
           <h1 className="mt-1 text-2xl font-semibold text-ink-900">{item.name}</h1>
-          <p className="mt-2 text-xl font-semibold text-brand-700">{formatMoney(item.sellingPrice)}</p>
+          <p className="mt-2 text-xl font-semibold text-brand-700">{item.publicShowPrice ? formatMoney(item.sellingPrice) : PRICE_ON_REQUEST}</p>
 
           {item.onlineDescription && <p className="mt-4 text-sm leading-relaxed text-stone-700">{item.onlineDescription}</p>}
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatMoney } from "@/lib/utils";
+import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { buildTenantShopUrl, type MarketplaceListing } from "@/lib/storefront";
 import { GemflowLogo, GemflowMark } from "@/components/GemflowLogo";
 import { PublicCertificateLine } from "@/components/certification/PublicCertificate";
@@ -72,7 +73,7 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
                     </div>
                     <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{titleCase(listing.category)}</p>
                     <p className="mt-0.5 font-medium text-white">{listing.name}</p>
-                    <p className="mt-1 text-sm font-semibold text-brand-300">{formatMoney(listing.sellingPrice)}</p>
+                    <p className="mt-1 text-sm font-semibold text-brand-300">{listing.price !== null ? formatMoney(listing.price) : PRICE_ON_REQUEST}</p>
                     <p className="mt-2 text-xs text-ink-400">{listing.business.name}</p>
                   </a>
                   {/* Outside the card's link on purpose: the verify link goes to the lab, not to the shop. */}

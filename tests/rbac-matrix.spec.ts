@@ -28,6 +28,8 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   // Label templates + the "show price on QR page" switch — business-wide settings
   // (canManageLabelTemplates). Printing itself is /inventory/labels, in OPEN_ROUTES below.
   { path: "/inventory/labels/templates", allowed: ["OWNER", "ADMIN", "MANAGER"] },
+  // Choosing what the public and other dealers can see (canPublishItems).
+  { path: "/inventory/marketplace", allowed: ["OWNER", "ADMIN"] },
   { path: "/purchasing", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/qr", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/repairs", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },
@@ -36,6 +38,8 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/settings", allowed: ["OWNER"] },
   { path: "/staff", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/targets", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES"] },
+  // Role gate only; an unapproved business gets an explanation instead of stones (tests/marketplace.spec.ts).
+  { path: "/trade", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES"] },
   { path: "/travel", allowed: ["OWNER", "ADMIN"] },
   { path: "/whatsapp-orders", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/workshop", allowed: ["OWNER", "ADMIN", "MANAGER", "CRAFTSMAN"] },

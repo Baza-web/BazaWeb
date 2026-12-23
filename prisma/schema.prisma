@@ -222,6 +222,13 @@ model Business {
   storefrontEnabled     Boolean @default(false)
   whatsappContactNumber String?
 
+  // Approved gem dealer: may open the trade room and see other approved
+  // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
+  // ONLY from /platform-admin (updateBusinessSubscription) — a business can
+  // never approve itself.
+  tradeApprovedAt      DateTime?
+  tradeApprovedByEmail String?
+
   // "Show Gem Research Lab system in the menu" (Settings → GemLab
   // certification). Off by default and per business on purpose: the link
   // goes to the lab's own STAFF system (GEMLAB_STAFF_APP_URL), which only
@@ -737,6 +744,13 @@ model DisciplinaryRecord {
   @@index([businessId])
 }
 
+// See InventoryItem.visibility.
+enum ItemVisibility {
+  SHOP
+  TRADE
+  PUBLIC
+}
+
 model InventoryItem {
   id                String       @id @default(cuid())
   businessId        String
@@ -761,11 +775,19 @@ model InventoryItem {
   quantity          Int          @default(1)
   lowStockAt        Int          @default(1)
   notes             String?
-  // Public storefront (Phase 1 — see src/app/shop/). Shown only when the
-  // owning Business also has storefrontEnabled=true; onlineDescription is
-  // separate from the internal `notes` field deliberately — notes is
-  // internal-only shorthand, this is customer-facing prose.
-  featuredOnline    Boolean      @default(false)
+  // Who can see this item outside the business's own staff. Private until
+  // someone decides otherwise. TRADE = approved gem dealers on the platform
+  // (Business.tradeApprovedAt, see src/lib/trade.ts); PUBLIC = the shop's own
+  // /shop page and the marketplace, when Business.storefrontEnabled is on.
+  // PUBLIC includes TRADE. onlineDescription is separate from the internal
+  // `notes` field deliberately — notes is internal-only shorthand, this is
+  // customer-facing prose.
+  visibility        ItemVisibility @default(SHOP)
+  // false = the public sees "Price on request" instead of sellingPrice.
+  publicShowPrice   Boolean      @default(true)
+  // What approved dealers are quoted. Null = "Price on request"; the retail
+  // price is never shown to dealers in its place.
+  tradePrice        Float?
   onlineDescription String?
   branchId          String
   brandId           String?
@@ -789,6 +811,7 @@ model InventoryItem {
 
   @@index([branchId])
   @@index([status])
+  @@index([visibility, status])
   @@index([brandId])
   @@index([businessId])
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { db } from "@/lib/db";
+import { unscopedDb } from "@/lib/db";
 import { formatMoney } from "@/lib/utils";
+import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { resolveStorefrontBusiness } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { SealCheck } from "@/components/icons";
@@ -24,8 +25,8 @@ export default async function StorefrontPage() {
 
   // Unscoped (no session on this public route) but explicitly filtered to
   // this one resolved business — same reasoning as the public QR scan route.
-  const items = await db.inventoryItem.findMany({
-    where: { businessId: business.id, featuredOnline: true, status: "IN_STOCK", quantity: { gt: 0 } },
+  const items = await unscopedDb.inventoryItem.findMany({
+    where: { businessId: business.id, visibility: "PUBLIC", status: "IN_STOCK", quantity: { gt: 0 } },
     orderBy: { updatedAt: "desc" },
   });
 
@@ -73,7 +74,12 @@ export default async function StorefrontPage() {
               </div>
               <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{titleCase(item.category)}</p>
               <p className="mt-0.5 font-medium text-ink-900">{item.name}</p>
-              <p className="mt-1 text-sm font-semibold text-brand-700">{formatMoney(item.sellingPrice)}</p>
+              {(item.gemstoneType || item.caratWeight) && (
+                <p className="text-sm text-stone-600">
+                  {[item.gemstoneType, item.caratWeight ? `${item.caratWeight} ct` : null].filter(Boolean).join(" · ")}
+                </p>
+              )}
+              <p className="mt-1 text-sm font-semibold text-brand-700">{item.publicShowPrice ? formatMoney(item.sellingPrice) : PRICE_ON_REQUEST}</p>
               {certificates.has(item.id) && (
                 <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-stone-700">
                   <SealCheck size={14} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />

@@ -10,6 +10,7 @@ import { branchScope, canManageInventory, canDeleteOrRequest, canViewCost, canVi
 import { saveUploadedImages } from "@/lib/uploads";
 import { initiateDeletion } from "@/lib/deletion";
 import { initiateEdit } from "@/lib/editRequests";
+import { itemVisibility } from "@/lib/itemVisibility";
 import { formatMoney } from "@/lib/utils";
 import { parsePlainSheet, type PlainRow } from "@/lib/xlsxImport";
 import { inventoryBulkCreateHeaders } from "@/lib/bulkCreateColumns";
@@ -267,7 +268,9 @@ const editableItemSchema = z.object({
   lowStockAt: z.coerce.number().int().min(0).default(1),
   notes: z.string().optional(),
   brandId: z.string().optional(),
-  featuredOnline: z.coerce.boolean().optional().default(false),
+  visibility: z.enum(["SHOP", "TRADE", "PUBLIC"]),
+  publicShowPrice: z.boolean(),
+  tradePrice: numOrUndef.pipe(z.number().min(0).optional()),
   onlineDescription: z.string().optional(),
 });
 
@@ -305,16 +308,33 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     lowStockAt: formData.get("lowStockAt") || 1,
     notes: emptyToUndefined(formData.get("notes")),
     brandId: emptyToUndefined(formData.get("brandId")),
-    featuredOnline: formData.get("featuredOnline"),
+    // A form without these fields (an old tab, a role that can't see prices) must leave them as they are, never publish or hide anything.
+    visibility: formData.get("visibility") ?? item.visibility,
+    publicShowPrice: formData.has("visibility") ? formData.get("publicShowPrice") === "on" : item.publicShowPrice,
+    tradePrice:
+      canViewSellingPrice(session.roles) && formData.has("tradePrice") ? formData.get("tradePrice") : (item.tradePrice ?? undefined),
     onlineDescription: emptyToUndefined(formData.get("onlineDescription")),
   });
+
+  // Who sees the item, and at what price, only travels with the edit when this person changed it.
+  // Everything else in the form is a snapshot; a request approved days later must not quietly make
+  // public an item an Owner has made private in the meantime.
+  const { visibility, publicShowPrice, tradePrice: rawTradePrice, ...details } = parsed;
+  const tradePrice = rawTradePrice ?? null;
+  const exposure = {
+    ...(visibility !== item.visibility ? { visibility } : {}),
+    ...(publicShowPrice !== item.publicShowPrice ? { publicShowPrice } : {}),
+    ...(tradePrice !== item.tradePrice ? { tradePrice } : {}),
+  };
 
   const changeNotes: string[] = [];
   if (parsed.name !== item.name) changeNotes.push(`Name: ${item.name} → ${parsed.name}`);
   if (parsed.costPrice !== item.costPrice) changeNotes.push(`Cost: ${formatMoney(item.costPrice)} → ${formatMoney(parsed.costPrice)}`);
   if (parsed.sellingPrice !== item.sellingPrice) changeNotes.push(`Price: ${formatMoney(item.sellingPrice)} → ${formatMoney(parsed.sellingPrice)}`);
   if ((parsed.brandId ?? null) !== item.brandId) changeNotes.push("Brand changed");
-  if (parsed.featuredOnline !== item.featuredOnline) changeNotes.push(parsed.featuredOnline ? "Featured online" : "Removed from storefront");
+  if (exposure.visibility) changeNotes.push(`Who can see it: ${itemVisibility(item.visibility).label} → ${itemVisibility(visibility).label}`);
+  if (exposure.publicShowPrice !== undefined) changeNotes.push(publicShowPrice ? "Price shown to the public" : "Price hidden from the public");
+  if (exposure.tradePrice !== undefined) changeNotes.push(`Trade price: ${item.tradePrice === null ? "none" : formatMoney(item.tradePrice)} → ${tradePrice === null ? "none" : formatMoney(tradePrice)}`);
   const fieldSummary = changeNotes.length > 0 ? changeNotes.join("; ") : "Updated item details";
 
   await initiateEdit(
@@ -323,7 +343,7 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     itemId,
     `${item.sku} — ${item.name}`,
     fieldSummary,
-    { ...parsed, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null, onlineDescription: parsed.onlineDescription ?? null },
+    { ...details, ...exposure, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null, onlineDescription: parsed.onlineDescription ?? null },
   );
 
   await upsertAttributeOptions([

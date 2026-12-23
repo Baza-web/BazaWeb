@@ -186,7 +186,7 @@ export async function setupGemLabFixtures(): Promise<GemLabFixtures> {
       status: "IN_STOCK" as const,
       quantity: 1,
       // Public pages only list featured items — the E2E checks the certificate there too.
-      featuredOnline: key === "request" || key === "link" || key === "other",
+      visibility: key === "request" || key === "link" || key === "other" ? ("PUBLIC" as const) : ("SHOP" as const),
       businessId,
       branchId,
     };

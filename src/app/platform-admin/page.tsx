@@ -162,6 +162,15 @@ export default async function PlatformAdminPage({
                     Subdomain ({b.slug}
                     {subdomainSuffix})
                   </label>
+                  <label className="flex items-center gap-1.5 text-sm text-stone-600">
+                    <input
+                      type="checkbox"
+                      name="tradeApproved"
+                      defaultChecked={Boolean(b.tradeApprovedAt)}
+                      className="h-4 w-4 rounded border-stone-300"
+                    />
+                    Approved gem dealer (trade room)
+                  </label>
                   <button type="submit" className="btn-primary text-sm">
                     Save
                   </button>

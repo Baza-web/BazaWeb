@@ -64,14 +64,23 @@ export async function updateBusinessSubscription(businessId: string, formData: F
   const subscriptionStatus = statusSchema.parse(formData.get("subscriptionStatus"));
   const grantedFree = formData.get("grantedFree") === "on";
   const subdomainEnabled = formData.get("subdomainEnabled") === "on";
+  const tradeApproved = formData.get("tradeApproved") === "on";
 
   if (!name) {
     redirect("/platform-admin?error=" + encodeURIComponent("Business name can't be empty."));
   }
 
+  // Keep the original approval date and approver when nothing changed.
+  const current = await db.business.findUniqueOrThrow({ where: { id: businessId }, select: { tradeApprovedAt: true } });
+  const tradeApproval =
+    tradeApproved === Boolean(current.tradeApprovedAt)
+      ? {}
+      : { tradeApprovedAt: tradeApproved ? new Date() : null, tradeApprovedByEmail: tradeApproved ? session.email : null };
+
   await db.business.update({
     where: { id: businessId },
     data: {
+      ...tradeApproval,
       name,
       plan,
       subscriptionStatus,

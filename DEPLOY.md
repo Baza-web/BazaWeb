@@ -364,10 +364,12 @@ Once a business's subdomain is reachable (the three steps above —
 DNS/certificate/nginx, plus `TENANT_SUBDOMAIN_SUFFIX` set), each business's
 own Owner can turn on a public product catalog at
 `<their-subdomain>/shop` from **Settings > Public storefront** — no extra
-server config, no new env var. They mark individual Inventory items
-"Feature online" (on that item's own page), set a WhatsApp number in that
-same Settings card, and the page lists everything featured, in stock, with
-quantity above zero. There's no checkout: a visitor taps "Enquire on
+server config, no new env var. Under **Inventory > Marketplace** an Owner or
+Admin ticks the items to show and presses **Public** (or sets one item on its
+own page), sets a WhatsApp number in that same Settings card, and the page
+lists every public item that is in stock with quantity above zero. New items
+are always private until someone changes them. An item can say "Price on
+request" instead of its price. There's no checkout: a visitor taps "Enquire on
 WhatsApp" and it opens a chat pre-filled with that item's name and SKU.
 Nothing here affects a business that hasn't turned it on — `/shop` 404s
 cleanly for any subdomain that hasn't enabled it.
@@ -376,7 +378,7 @@ cleanly for any subdomain that hasn't enabled it.
 
 If `GEMFLOW_HOME_HOST` is set (see "Making the subdomain actually sign a
 tenant in" above), visiting that bare host's root now shows a live
-marketplace aggregating every business's storefront-enabled, featured
+marketplace aggregating every business's storefront-enabled, public
 items — not the old static marketing page. Each card links out to that
 item's own business's `<subdomain>/shop/<sku>` (needs
 `TENANT_SUBDOMAIN_SUFFIX` set too, same as the per-tenant storefront
@@ -384,6 +386,23 @@ above — without it, a card simply doesn't render a link). The marketing
 pitch that used to live at the root moved to `/about`, still linked from
 the marketplace's own nav. No new env var beyond the two already covered
 in this section.
+
+### The trade room (approved gem dealers only)
+
+Items set to **Trade** are visible only to other businesses on the platform
+that you have approved. To approve one, open **/platform-admin**, tick
+**Approved gem dealer (trade room)** on that business and save; unticking it
+removes its access and hides its stones from dealers at once. Approval works
+both ways: only approved businesses can look, and only their stones are
+listed. Dealers see the trade price if there is one, otherwise the price the
+public sees, otherwise "Price on request". Cost, notes and supplier are never
+sent.
+
+No environment variables. The upgrade runs the migration
+`20261223190000_item_visibility_and_trade` (`prisma migrate deploy`, part of
+the normal update): items already featured online stay public and everything
+else becomes private. It removes the old `featuredOnline` column, so take the
+usual database backup first; going back to an older version needs that backup.
 
 ## Optional: "Sign in with Google"
 

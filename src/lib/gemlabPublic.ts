@@ -1,5 +1,5 @@
 import "server-only";
-import { db } from "./db";
+import { unscopedDb } from "./db";
 import { VALID_CERTIFICATE_STATUSES, certificateTypeLabel, isRenderableVerificationUrl } from "./gemlabContract";
 
 /**
@@ -20,8 +20,8 @@ import { VALID_CERTIFICATE_STATUSES, certificateTypeLabel, isRenderableVerificat
  *    stops for any reason (key removed or rejected, cron not running): an
  *    unconfirmed claim quietly expires instead of standing forever.
  *
- * There is no session on these routes, so nothing here relies on the
- * tenant-scoping Prisma extension: the caller passes the items it has
+ * Read with unscopedDb, because the answer must not change when the visitor
+ * happens to carry some business's staff cookie: the caller passes the items it has
  * already resolved for the right business(es), each with its businessId,
  * and a certificate is only returned for an item when the link row belongs
  * to that same business.
@@ -46,7 +46,7 @@ export async function publicCertificatesForItems(
   if (items.length === 0) return byItem;
   const businessOf = new Map(items.map((item) => [item.id, item.businessId]));
 
-  const links = await db.gemLabCertificateLink.findMany({
+  const links = await unscopedDb.gemLabCertificateLink.findMany({
     where: {
       inventoryItemId: { in: [...businessOf.keys()] },
       businessId: { in: [...new Set(businessOf.values())] },

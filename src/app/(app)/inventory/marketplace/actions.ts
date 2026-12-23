@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { requireSessionOrRedirect } from "@/lib/auth";
+import { canPublishItems } from "@/lib/rbac";
+import { logActivity } from "@/lib/activityLog";
+import { itemVisibility } from "@/lib/itemVisibility";
+
+const MAX_AT_ONCE = 500;
+
+const schema = z.object({
+  itemIds: z.array(z.string().min(1).max(60)).min(1).max(MAX_AT_ONCE),
+  visibility: z.enum(["SHOP", "TRADE", "PUBLIC"]),
+});
+
+/**
+ * Sets who can see every ticked item. The ids come from the browser, but
+ * `db` adds this business to the filter, so another business's id matches
+ * nothing. Sold items are left alone: nobody sees them either way.
+ */
+export async function setItemsVisibility(back: string, formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canPublishItems(session.roles)) throw new Error("Forbidden");
+
+  // Only this page's own filters are carried back, whatever was bound.
+  const from = new URLSearchParams(back);
+  const params = new URLSearchParams();
+  for (const key of ["show", "q"]) if (from.get(key)) params.set(key, from.get(key)!.slice(0, 80));
+
+  const parsed = schema.safeParse({ itemIds: formData.getAll("itemId").map(String), visibility: formData.get("visibility") });
+  if (!parsed.success) {
+    params.set("error", formData.getAll("itemId").length === 0 ? "Tick at least one stone or item first." : "Choose who can see the ticked items.");
+    redirect(`/inventory/marketplace?${params}`);
+  }
+
+  const { itemIds, visibility } = parsed.data;
+  const where = { id: { in: itemIds }, status: { not: "SOLD" as const }, visibility: { not: visibility } };
+  const changing = await db.inventoryItem.findMany({ where, select: { id: true, sku: true, visibility: true } });
+  await db.inventoryItem.updateMany({ where: { id: { in: changing.map((i) => i.id) } }, data: { visibility } });
+
+  const label = itemVisibility(visibility).label;
+  await Promise.all(
+    changing.map((item) =>
+      logActivity(session, {
+        action: "ITEM_VISIBILITY_CHANGED",
+        entityType: "INVENTORY",
+        entityId: item.id,
+        entityLabel: item.sku,
+        summary: `Who can see ${item.sku}: ${itemVisibility(item.visibility).label} → ${label}`,
+      }),
+    ),
+  );
+
+  revalidatePath("/inventory", "layout");
+  params.set(
+    "message",
+    changing.length === 0 ? `Nothing to change: already set to ${label}.` : `${changing.length} item${changing.length === 1 ? "" : "s"} set to ${label}.`,
+  );
+  redirect(`/inventory/marketplace?${params}`);
+}

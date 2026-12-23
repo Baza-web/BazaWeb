@@ -1,7 +1,7 @@
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ROLE_LABELS, canEditNavOrder, canViewCertification } from "@/lib/rbac";
+import { ROLE_LABELS, canEditNavOrder, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
@@ -112,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, tradeApprovedAt: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
 
@@ -139,7 +139,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           external: true,
         })
       : nav;
-  const visibleNav = applyNavOrder(navWithLab, navOrder);
+  // Only approved dealers have a trade room; the page itself checks again (src/lib/trade.ts).
+  const navWithTrade =
+    business?.tradeApprovedAt && canViewTradeRoom(session.roles)
+      ? insertAfter(navWithLab, "/inventory", { href: "/trade", label: "Trade room", iconKey: "trade" })
+      : navWithLab;
+  const visibleNav = applyNavOrder(navWithTrade, navOrder);
 
   return (
     <AppShell
