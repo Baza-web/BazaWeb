@@ -1291,6 +1291,113 @@ then redeploy (`docker compose up -d --build app`). Migration
 `20261124090000_qr_management` is applied automatically the same way as
 any other.
 
+## Inventory QR labels and the public verify address
+
+Every inventory item has its own QR code, printed on its gem sticker or
+jewellery tag from **Inventory → tick items → Print labels**, or
+**Print label** on an item's own page. Scanning a sticker opens that item's
+public page (`/q/<code>`): the business's name and logo, photos, name, SKU
+and gem/metal details — never cost price, supplier or customer data, and
+the selling price only if the business switches on **Show price on QR
+page** (Inventory → Print labels → Templates & settings; off by default).
+
+Who can do what: any signed-in staff member can print labels for items
+they can already see (a role that can't see selling prices can't print
+them either). Saving or deleting label templates and the "Show price"
+switch are Owner/Admin/Branch Manager only. The whole area is part of the
+QR module, so it follows the same plan as QR Management (Pro, or a
+business with free access granted).
+
+**A printed sticker is permanent, so the address inside its QR must never
+change.** Decide it once, before the first real label is printed:
+
+```
+QR_PUBLIC_BASE_URL=https://verify.baza-boutique.com
+```
+
+A short dedicated host is deliberate — fewer characters means larger
+squares in the QR, which is what lets a ~10 mm sticker scan — and it lets
+nginx serve the public item page there and nothing else, so the staff
+login is never one tap away from a customer's scan. If `QR_PUBLIC_BASE_URL`
+is blank the labels use `NEXT_PUBLIC_APP_URL` instead (and then the request's
+own host). Codes printed with either address keep working: `/q/<code>` is
+the same route on both hosts, and `operation.baza-boutique.com/q/<code>`
+is never taken away.
+
+Turn it on in this order — **do not print real labels until step 4
+loads**, or the first stickers will point at an address that isn't live:
+
+1. **DNS**: add an `A` record for `verify.baza-boutique.com` → your
+   server's IP. Wait until `dig verify.baza-boutique.com` shows it.
+2. **Certificate**: add the name to your existing certificate (same
+   HTTP-01 webroot method as everywhere else in this guide — your current
+   nginx config already answers the challenge for any hostname pointed at
+   this server):
+   ```bash
+   docker compose run --rm --entrypoint certbot certbot certonly --webroot \
+     -w /var/www/certbot \
+     -d operation.baza-boutique.com \
+     -d verify.baza-boutique.com \
+     --expand
+   ```
+   `--expand` replaces the certificate's whole domain list — keep every
+   `-d` you have used before (`gemflow.…`, each tenant subdomain) and add
+   this one. The certificate files stay under
+   `/etc/letsencrypt/live/operation.baza-boutique.com/`.
+3. **nginx**: add the verify host as its **own** server block — do not
+   add it to the main block's `server_name`, which would expose the whole
+   ERP on it:
+   ```bash
+   cp nginx/verify.ssl.conf nginx/conf.d/verify.conf
+   sed -i 's/VERIFY_DOMAIN/verify.baza-boutique.com/g; s/YOUR_DOMAIN/operation.baza-boutique.com/g' nginx/conf.d/verify.conf
+   docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload
+   ```
+   That block proxies only `/q/…` (GET only), `/_next/static/…` and
+   `/icons/…`, serves `/uploads/inventory/…` (item photos) and
+   `/uploads/logos/…` (business logos) from disk, and returns 404 for
+   everything else — including `/login`, `/api/…` and every other folder
+   under `/uploads/`.
+4. **Check it** before going further:
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://verify.baza-boutique.com/q/TEST      # 200 ("This code isn't active")
+   curl -s -o /dev/null -w '%{http_code}\n' https://verify.baza-boutique.com/login       # 404
+   curl -s -o /dev/null -w '%{http_code}\n' https://verify.baza-boutique.com/            # 404
+   ```
+5. **Env var**: add `QR_PUBLIC_BASE_URL=https://verify.baza-boutique.com`
+   (no trailing slash) to `.env` and redeploy
+   (`docker compose up -d --build app`). Migration
+   `20261223100000_inventory_item_qr_labels` is applied automatically on
+   that restart, the same way as any other.
+6. **Backfill** a QR code for the items that already exist (new items get
+   theirs when they are created, and any item gets one the first time it
+   is opened, so this only makes old stock printable in bulk straight
+   away). It is safe to run more than once:
+   ```bash
+   docker compose exec app node_modules/.bin/tsx prisma/backfill-item-qr.ts --dry-run   # shows counts, changes nothing
+   docker compose exec app node_modules/.bin/tsx prisma/backfill-item-qr.ts
+   ```
+7. Open any item in Inventory: its **QR label** card should show a public
+   page link beginning `https://verify.baza-boutique.com/q/`. Scan the
+   on-screen code with a phone before printing the first roll.
+
+**Printing.** Labels print through the browser's own print window, on
+whatever label printer is installed on that PC — there is no printer
+driver or server-side component to deploy. The designer ships three
+starter sizes (30 × 15 mm gem sticker, 22 × 12 mm small gem sticker, 60 ×
+12 mm two-panel jewellery tag); they are ordinary editable templates, so
+replace their measurements with the ones on your label roll's box. In the
+print window set the paper size to the label's size, margins to *None*
+and scale to *100%* — any other scale changes the printed size. The
+designer warns in words when a QR's squares fall under about 0.3 mm (or
+the code under 9 mm) and says the smallest size that will scan.
+
+**What happens to old stickers.** A label code belongs to its item for
+good and can't be edited, deactivated or deleted from QR Management.
+Deleting an item (allowed only when it has no sale, memo or repair
+history, as before) leaves its code behind as a retired code: scanning
+the old sticker shows "This code isn't active", never an error, and the
+code is never reissued to another item.
+
 ## AI Voice Studio (optional — Creative Hub voice-overs)
 
 On **Creative Hub > AI Voice Studio**, staff can clone a real, consenting
