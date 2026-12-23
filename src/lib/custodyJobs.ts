@@ -87,6 +87,11 @@ export async function nextRecutJobNumber(tx: TxClient): Promise<string> {
   return nextJobNumber("RC", existing.map((j) => j.jobNumber));
 }
 
+export async function nextLabTripNumber(tx: TxClient): Promise<string> {
+  const existing = await tx.labTrip.findMany({ select: { tripNumber: true } });
+  return nextJobNumber("LB", existing.map((t) => t.tripNumber));
+}
+
 /** True for the unique-constraint error two people get when they create the same job number at once. */
 export function isUniqueClash(err: unknown) {
   return typeof err === "object" && err !== null && (err as Prisma.PrismaClientKnownRequestError).code === "P2002";

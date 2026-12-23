@@ -166,14 +166,33 @@ export async function getCustodyRows(tab: CustodyTab, opts: { q?: string; branch
     );
   }
 
-  // Labs: the status alone says the stone is out; the open lab trip supplies who has it.
+  // Labs: AT_LAB is shared by outside-lab trips (LabTrip) and the in-house GemLab flow.
+  // An open LabTrip names the lab; otherwise the name the sending code wrote on its
+  // SENT_TO_LAB movement is shown (display only — the status decides where the stone is).
   const items = await db.inventoryItem.findMany({
     where: { ...branch, ...search, status: "AT_LAB" },
     select: ITEM_LITE,
     orderBy: { updatedAt: "asc" },
     take: CUSTODY_PAGE_SIZE,
   });
-  return items.map((item) => row(item, { name: "Lab" }));
+  if (items.length === 0) return [];
+  const ids = items.map((i) => i.id);
+  const [trips, sends] = await Promise.all([
+    db.labTrip.findMany({ where: { itemId: { in: ids }, status: "OUT" }, include: { lab: { select: { name: true } } } }),
+    db.stockMovement.findMany({
+      where: { itemId: { in: ids }, type: "SENT_TO_LAB" },
+      select: { itemId: true, holderName: true, occurredAt: true, sourceRef: true },
+      orderBy: { occurredAt: "desc" },
+    }),
+  ]);
+  return items
+    .map((item) => {
+      const trip = trips.find((t) => t.itemId === item.id);
+      if (trip) return row(item, { name: trip.lab.name, reference: trip.tripNumber, sentAt: trip.sentAt, expectedBackAt: trip.expectedReturnAt });
+      const sent = sends.find((m) => m.itemId === item.id);
+      return row(item, { name: sent?.holderName ?? "A lab", reference: sent?.sourceRef ?? null, sentAt: sent?.occurredAt ?? null });
+    })
+    .sort((a, b) => (a.sentAt?.getTime() ?? 0) - (b.sentAt?.getTime() ?? 0));
 }
 
 export type CustodyTotal = { pieces: number; carats: number; costValue: number };
@@ -290,8 +309,18 @@ export async function getItemCustody(item: { id: string; status: ItemStatus; qua
       if (job) return out(job.cutter.name, `With cutter ${job.cutter.name}`, job.sentAt, job.expectedReturnAt, job.jobNumber);
       return { summary: "With a cutter", holderName: null, ...none };
     }
-    case "AT_LAB":
+    case "AT_LAB": {
+      const trip = await db.labTrip.findFirst({
+        where: { itemId: item.id, status: "OUT" },
+        include: { lab: { select: { name: true } } },
+        orderBy: { sentAt: "desc" },
+      });
+      if (trip) return out(trip.lab.name, `At lab ${trip.lab.name}`, trip.sentAt, trip.expectedReturnAt, trip.tripNumber);
+      // Sent by another flow (in-house GemLab): show what its SENT_TO_LAB movement recorded.
+      const sent = await db.stockMovement.findFirst({ where: { itemId: item.id, type: "SENT_TO_LAB" }, orderBy: { occurredAt: "desc" } });
+      if (sent?.holderName) return out(sent.holderName, `At lab ${sent.holderName}`, sent.occurredAt, null, sent.sourceRef);
       return { summary: "At a lab", holderName: null, ...none };
+    }
     case "SOLD": {
       const saleItem = await db.saleItem.findFirst({
         where: { inventoryItemId: item.id },

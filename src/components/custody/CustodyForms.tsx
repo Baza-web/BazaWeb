@@ -344,7 +344,16 @@ export function ConfirmNoteForm({
   );
 }
 
-export function FeeForm({ action, partyWord = "cutter" }: { action: FormAction; partyWord?: string }) {
+export function FeeForm({
+  action,
+  partyWord = "cutter",
+  referenceOnly = false,
+}: {
+  action: FormAction;
+  partyWord?: string;
+  /** Lab fees: noted on the trip only — no "paid" tick, no cost change. */
+  referenceOnly?: boolean;
+}) {
   const id = useId();
   const { pending, error, done, run } = useCustodyAction(action);
   return (
@@ -356,12 +365,18 @@ export function FeeForm({ action, partyWord = "cutter" }: { action: FormAction; 
           </label>
           <input id={`${id}-fee`} name="fee" type="number" inputMode="decimal" step="0.01" min="0" required className={FIELD} />
         </div>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
-          <input type="checkbox" name="feePaid" className="h-5 w-5" />
-          Already paid to the {partyWord}
-        </label>
+        {!referenceOnly && (
+          <label className="flex min-h-[44px] items-center gap-2 text-sm">
+            <input type="checkbox" name="feePaid" className="h-5 w-5" />
+            Already paid to the {partyWord}
+          </label>
+        )}
       </div>
-      <p className="text-xs text-stone-500">The fee is added to the stone&apos;s cost. Type 0 if nothing was charged.</p>
+      <p className="text-xs text-stone-500">
+        {referenceOnly
+          ? `Kept on the trip for reference. It is not added to the stone's cost — record the payment to the ${partyWord} as an expense under Accounting. Type 0 if nothing was charged.`
+          : "The fee is added to the stone's cost. Type 0 if nothing was charged."}
+      </p>
       <Feedback error={error} done={done} />
       <button type="submit" disabled={pending} className="btn-primary min-h-[44px] disabled:opacity-50">
         {pending ? "Saving…" : "Save fee"}
@@ -444,6 +459,99 @@ export function ServicePartyForm({
       <Feedback error={error} done={done} />
       <button type="submit" disabled={pending} className={`${party ? "btn-secondary" : "btn-primary"} min-h-[44px] disabled:opacity-50`}>
         {pending ? "Saving…" : party ? "Save changes" : `Add ${word}`}
+      </button>
+    </form>
+  );
+}
+
+export function SendToLabForm({ action, labs, today }: { action: FormAction; labs: { id: string; name: string }[]; today: string }) {
+  const id = useId();
+  const { pending, error, done, run } = useCustodyAction(action);
+  return (
+    <form action={(fd) => run(fd)} className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${id}-lab`}>
+            Lab <span aria-hidden="true">*</span>
+          </label>
+          <select id={`${id}-lab`} name="labId" className={FIELD} required defaultValue="">
+            <option value="" disabled>
+              Choose a lab
+            </option>
+            {labs.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-sent`}>
+            Date sent <span aria-hidden="true">*</span>
+          </label>
+          <input id={`${id}-sent`} name="sentAt" type="date" className={FIELD} required defaultValue={today} max={today} />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-expected`}>
+            Expected back (optional)
+          </label>
+          <input id={`${id}-expected`} name="expectedReturnAt" type="date" className={FIELD} min={today} />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${id}-note`}>
+            Note (optional)
+          </label>
+          <input id={`${id}-note`} name="note" className={FIELD} maxLength={300} placeholder="e.g. full report with origin" />
+        </div>
+      </div>
+      <Feedback error={error} done={done} />
+      <button type="submit" disabled={pending} className="btn-primary min-h-[44px] w-full disabled:opacity-50 sm:w-auto">
+        {pending ? "Sending…" : "Send to lab"}
+      </button>
+      <p className="text-xs text-stone-500">The stone can&apos;t be sold while it is at the lab.</p>
+    </form>
+  );
+}
+
+export function ReceiveFromLabForm({ action, today, sentDay, canEnterFee }: { action: FormAction; today: string; sentDay: string; canEnterFee: boolean }) {
+  const id = useId();
+  const { pending, error, done, run } = useCustodyAction(action);
+  return (
+    <form action={(fd) => run(fd)} className="space-y-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor={`${id}-date`}>
+            Date back <span aria-hidden="true">*</span>
+          </label>
+          <input id={`${id}-date`} name="returnedAt" type="date" className={FIELD} required defaultValue={today} min={sentDay} max={today} />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-cert`}>
+            Certificate number (optional)
+          </label>
+          <input id={`${id}-cert`} name="certificateNumber" className={FIELD} maxLength={80} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        </div>
+        {canEnterFee && (
+          <div>
+            <label className="label" htmlFor={`${id}-fee`}>
+              Lab&apos;s fee (optional)
+            </label>
+            <input id={`${id}-fee`} name="fee" type="number" inputMode="decimal" step="0.01" min="0" className={FIELD} aria-describedby={`${id}-fee-help`} />
+            <p id={`${id}-fee-help`} className="mt-1 text-xs text-stone-500">
+              Kept for reference only — not added to the stone&apos;s cost.
+            </p>
+          </div>
+        )}
+        <div className={canEnterFee ? "" : "sm:col-span-2"}>
+          <label className="label" htmlFor={`${id}-note`}>
+            Note (optional)
+          </label>
+          <input id={`${id}-note`} name="note" className={FIELD} maxLength={300} placeholder="e.g. unheated, Ceylon origin" />
+        </div>
+      </div>
+      <Feedback error={error} done={done} />
+      <button type="submit" disabled={pending} className="btn-primary min-h-[44px] w-full disabled:opacity-50 sm:w-auto">
+        {pending ? "Saving…" : "Back from lab — return to stock"}
       </button>
     </form>
   );

@@ -26,6 +26,11 @@ const OTHER = {
   cutterName: "Other Tenant Cutter Works",
   cutSku: "ISO-OTHER-0002",
   cutItemName: "Other Tenant Spinel 2.00ct",
+  // Lab trips (ServiceParty kind LAB + LabTrip)
+  labName: "Other Tenant Gem Lab",
+  labSku: "ISO-OTHER-0003",
+  labItemName: "Other Tenant Garnet 3.00ct",
+  certificate: "OTHER-CERT-778899",
 };
 
 const db = new PrismaClient();
@@ -118,6 +123,42 @@ test.describe("tenant isolation — stone custody", () => {
       });
     }
 
+    // A stone of the other business that is at ITS lab on trip LB-001, plus a closed trip with a certificate number.
+    if (!(await db.inventoryItem.findUnique({ where: { sku: OTHER.labSku } }))) {
+      const owner = await db.staff.findFirstOrThrow({ where: { businessId: business.id, email: OTHER.email } });
+      const lab = await db.serviceParty.create({ data: { businessId: business.id, kind: "LAB", name: OTHER.labName } });
+      const labItem = await db.inventoryItem.create({
+        data: {
+          businessId: business.id,
+          sku: OTHER.labSku,
+          name: OTHER.labItemName,
+          category: "LOOSE_STONE",
+          gemstoneType: "Garnet",
+          caratWeight: 3,
+          costPrice: 100000,
+          sellingPrice: 200000,
+          status: "AT_LAB",
+          branchId: branch.id,
+        },
+      });
+      await db.labTrip.create({
+        data: { businessId: business.id, tripNumber: "LB-001", itemId: labItem.id, labId: lab.id, sentAt: new Date(), sentById: owner.id },
+      });
+      await db.labTrip.create({
+        data: {
+          businessId: business.id,
+          tripNumber: "LB-000",
+          itemId: labItem.id,
+          labId: lab.id,
+          status: "RECEIVED",
+          sentAt: new Date(Date.now() - 20 * 86_400_000),
+          returnedAt: new Date(Date.now() - 10 * 86_400_000),
+          certificateNumber: OTHER.certificate,
+          sentById: owner.id,
+        },
+      });
+    }
+
     // Any item of the demo business (seeded by `npm run seed:demo`).
     const demo = await db.inventoryItem.findFirstOrThrow({
       where: { businessId: { not: business.id }, sku: { startsWith: "DEMO-" } },
@@ -147,6 +188,21 @@ test.describe("tenant isolation — stone custody", () => {
       await expect(page.getByText(OTHER.cutSku)).toHaveCount(0);
       await expect(page.getByText(OTHER.cutItemName)).toHaveCount(0);
       await expect(page.getByText(OTHER.cutterName)).toHaveCount(0);
+    }
+
+    // Lab trips: neither the other tenant's trip, stone, lab nor certificate number shows up anywhere.
+    for (const path of [
+      "/inventory/lab-trips",
+      "/inventory/lab-trips?tab=returned",
+      `/inventory/lab-trips?tab=returned&q=${OTHER.certificate}`,
+      "/inventory/directory?kind=lab",
+      "/inventory/where?tab=labs",
+    ]) {
+      await page.goto(path, { waitUntil: "networkidle" });
+      await expect(page.getByText(OTHER.labSku)).toHaveCount(0);
+      await expect(page.getByText(OTHER.labItemName)).toHaveCount(0);
+      await expect(page.getByText(OTHER.labName)).toHaveCount(0);
+      await expect(page.getByText(OTHER.certificate)).toHaveCount(0);
     }
 
     // Scan box: the other tenant's exact stock number must not resolve.
@@ -185,10 +241,18 @@ test.describe("tenant isolation — stone custody", () => {
     await page.goto("/inventory/directory", { waitUntil: "networkidle" });
     await expect(page.getByText(OTHER.cutterName).first()).toBeVisible();
 
-    // Dashboard tiles count only this business's own stones (one in the shop, one with its cutter).
+    // Same for its lab trips.
+    await page.goto("/inventory/lab-trips", { waitUntil: "networkidle" });
+    await expect(page.locator("table").getByText(OTHER.labSku)).toBeVisible();
+    await expect(page.getByText(/DEMO-/)).toHaveCount(0);
+    await page.goto("/inventory/lab-trips?tab=returned", { waitUntil: "networkidle" });
+    await expect(page.locator("table").getByText(OTHER.certificate)).toBeVisible();
+
+    // Dashboard tiles count only this business's own stones (one in the shop, one with its cutter, one at its lab).
     await page.goto("/dashboard", { waitUntil: "networkidle" });
     const tiles = page.locator("section", { hasText: "Where is my stock" }).first();
     await expect(tiles.getByText("4.2 ct", { exact: true })).toBeVisible();
     await expect(tiles.getByText("2 ct", { exact: true })).toBeVisible();
+    await expect(tiles.getByText("3 ct", { exact: true })).toBeVisible();
   });
 });

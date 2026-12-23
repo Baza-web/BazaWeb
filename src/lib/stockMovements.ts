@@ -65,6 +65,15 @@ export type MovementInput = {
  * It records history; it does not move the item. The caller changes
  * InventoryItem.status (the single source of truth for where an item is now)
  * in the same transaction.
+ *
+ * For a flow that keeps its own order rows (the in-house lab), that is all
+ * that is needed: while the item is AT_LAB with no open LabTrip, "Where is my
+ * stock" and the item page show the holder name, date and reference from the
+ * latest SENT_TO_LAB movement. When the stone is back, set the status to
+ * IN_STOCK and record BACK_FROM_LAB with holder { type: "SHOP", branchId }
+ * (LAB_CANCELLED if it came back without a report). Guard the status change
+ * with `updateMany({ where: { id, status: "IN_STOCK" } })` and check the
+ * count, so a stone that was sold a moment earlier is not sent out.
  */
 export async function recordMovement(client: DbClient, input: MovementInput) {
   const businessId = input.businessId ?? (await requireCurrentBusinessId());

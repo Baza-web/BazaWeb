@@ -34,9 +34,11 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
 
   const [parties, openJobs] = await Promise.all([
     db.serviceParty.findMany({ where: { kind }, orderBy: [{ active: "desc" }, { name: "asc" }] }),
-    kind === "CUTTER" ? db.recutJob.groupBy({ by: ["cutterId"], where: { status: "OUT" }, _count: { _all: true } }) : Promise.resolve([]),
+    kind === "CUTTER"
+      ? db.recutJob.groupBy({ by: ["cutterId"], where: { status: "OUT" }, _count: { _all: true } }).then((g) => g.map((r) => [r.cutterId, r._count._all] as const))
+      : db.labTrip.groupBy({ by: ["labId"], where: { status: "OUT" }, _count: { _all: true } }).then((g) => g.map((r) => [r.labId, r._count._all] as const)),
   ]);
-  const outByParty = new Map(openJobs.map((g) => [g.cutterId, g._count._all]));
+  const outByParty = new Map(openJobs);
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -45,8 +47,8 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
           <h1 className="page-title">Cutters &amp; labs</h1>
           <p className="text-sm text-stone-500">The people outside the shop you hand stones to.</p>
         </div>
-        <Link href="/inventory/recutting" className="btn-secondary">
-          Recutting jobs
+        <Link href={kind === "LAB" ? "/inventory/lab-trips" : "/inventory/recutting"} className="btn-secondary">
+          {kind === "LAB" ? "Lab trips" : "Recutting jobs"}
         </Link>
       </div>
 

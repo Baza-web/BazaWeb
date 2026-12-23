@@ -382,6 +382,7 @@ model Business {
   stockMovements            StockMovement[]
   serviceParties            ServiceParty[]
   recutJobs                 RecutJob[]
+  labTrips                  LabTrip[]
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
   gemLabIntegrations        GemLabIntegration[]
@@ -660,6 +661,8 @@ model Staff {
   stockMovementsRecorded      StockMovement[]
   recutJobsSent               RecutJob[]                  @relation("RecutJobSentBy")
   recutJobsReceived           RecutJob[]                  @relation("RecutJobReceivedBy")
+  labTripsSent                LabTrip[]                   @relation("LabTripSentBy")
+  labTripsReceived            LabTrip[]                   @relation("LabTripReceivedBy")
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   activityLogs                StaffActivityLog[]
@@ -767,6 +770,7 @@ model InventoryItem {
   stockTransfers  StockTransfer[]
   stockMovements  StockMovement[]
   recutJobs       RecutJob[]
+  labTrips        LabTrip[]
   business        Business         @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -3129,6 +3133,7 @@ model ServiceParty {
   updatedAt  DateTime         @updatedAt
 
   recutJobs RecutJob[]
+  labTrips  LabTrip[]
   movements StockMovement[]
   business  Business        @relation(fields: [businessId], references: [id])
 
@@ -3195,4 +3200,48 @@ model RecutJob {
   @@index([businessId, status, sentAt])
   @@index([itemId, status])
   @@index([cutterId])
+}
+
+// One trip of one stone to an OUTSIDE lab (any lab in the directory) for a
+// certificate. While status = OUT the item's status is AT_LAB. The in-house
+// GemLab / GRL certification flow does not use this table — it keeps its own
+// order rows and only shares the AT_LAB status and the movement helper.
+model LabTrip {
+  id         String           @id @default(cuid())
+  businessId String
+  tripNumber String // LB-001, per business
+  itemId     String
+  labId      String
+  status     CustodyJobStatus @default(OUT)
+
+  sentAt           DateTime
+  expectedReturnAt DateTime?
+  sendNote         String?
+
+  returnedAt        DateTime?
+  certificateNumber String?
+  returnNote        String?
+  // What the lab charged — kept for reference only (visible to cost roles).
+  // It is not added to the stone's cost and nothing is posted for it.
+  fee           Float?
+  feeRecordedAt DateTime?
+
+  cancelledAt DateTime?
+  cancelNote  String?
+
+  sentById     String
+  receivedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  item       InventoryItem @relation(fields: [itemId], references: [id])
+  lab        ServiceParty  @relation(fields: [labId], references: [id])
+  sentBy     Staff         @relation("LabTripSentBy", fields: [sentById], references: [id])
+  receivedBy Staff?        @relation("LabTripReceivedBy", fields: [receivedById], references: [id])
+  business   Business      @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, tripNumber])
+  @@index([businessId, status, sentAt])
+  @@index([itemId, status])
+  @@index([labId])
 }

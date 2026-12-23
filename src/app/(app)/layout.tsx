@@ -12,6 +12,7 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
   { href: "/inventory", label: "Inventory", iconKey: "inventory" },
   { href: "/inventory/where", label: "Where is my stock", iconKey: "custody" },
   { href: "/inventory/recutting", label: "Recutting", iconKey: "recut" },
+  { href: "/inventory/lab-trips", label: "Lab trips", iconKey: "labTrip" },
   { href: "/customers", label: "Customers", iconKey: "customers" },
   {
     href: "/sales",

@@ -1083,6 +1083,28 @@ requests.
 **No env vars, no cron.** Migration `20261223120100_recutting` is applied
 automatically on the next `docker compose up -d --build`.
 
+## Lab trips (stones sent to outside labs)
+
+**Lab trips** (sidebar) tracks stones sent to any outside lab for a
+certificate. This is separate from the in-house GemLab certification module.
+
+1. Add the labs once: **Lab trips → Cutters & labs → Labs** (same directory
+   as cutters, same people can manage it).
+2. Open a stone in Inventory → **Send to lab**: lab, date sent, optional
+   expected-back date and note. This opens a trip numbered per business
+   (LB-001 …); the stone cannot be sold until it is back.
+3. **Back from lab**: date back, certificate number (optional) and note.
+   **Cancel trip** is for a stone that comes back without a certificate.
+4. The lab's fee is optional and can be entered only by Owner, Admin or
+   Accountant. It is kept on the trip **for reference only**: it is not added
+   to the stone's cost and nothing is posted to the books — record the
+   payment to the lab as an expense under Accounting as before.
+
+The Lab trips page can be searched by stock number, trip number or
+certificate number. **No env vars, no cron.** Migration
+`20261223120200_lab_trips` is applied automatically on the next
+`docker compose up -d --build`.
+
 ## AI scanning (Accounting + Sales)
 
 On the **Accounting** page, "Record an expense" has a **Scan a receipt**
