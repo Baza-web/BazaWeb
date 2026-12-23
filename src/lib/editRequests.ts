@@ -1,4 +1,5 @@
 import "server-only";
+import { saleCostSplit } from "./saleCost";
 import { db } from "./db";
 import type { SessionPayload } from "./auth";
 import type { Prisma } from "@prisma/client";
@@ -6,6 +7,8 @@ import { round2 } from "./utils";
 import { notifyStaff } from "./notifications";
 import { repostSaleJournalEntry, repostExpenseJournalEntry } from "./ledger";
 import { requireCurrentBusinessId } from "./tenantContext";
+import { recordMovement } from "./stockMovements";
+import { FLOW_MANAGED_STATUSES, ITEM_STATUS_LABELS } from "./custodyLabels";
 
 export type EditableEntityType = "STAFF" | "INVENTORY" | "CUSTOMER" | "SALE" | "BRAND" | "EXPENSE" | "BROKER";
 
@@ -47,7 +50,7 @@ async function applySaleEdit(id: string, data: Prisma.JsonObject, session: Sessi
   const amountPaid = typeof rawAmountPaid === "number" ? rawAmountPaid : sale.amountPaid;
   const total = Math.max(round2(sale.subtotal - discount + sale.tax), 0);
   const paymentStatus = amountPaid >= total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
-  const costOfGoodsSold = round2(sale.items.reduce((s, it) => s + it.inventoryItem.costPrice * it.quantity, 0));
+  const costOfGoodsSold = saleCostSplit(sale.items);
   const taxAccountId = sale.taxRateId
     ? (await db.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null
     : null;
@@ -108,13 +111,51 @@ async function applyExpenseEdit(id: string, data: Prisma.JsonObject, session: Se
   });
 }
 
+/**
+ * An approved (or Owner/Admin-immediate) inventory edit. A manual status change or a
+ * corrected carat weight is part of the stone's story, so it also lands in the item's
+ * movement history — in the same transaction as the edit itself.
+ */
+/** An edit that can't be applied any more, with a reason the reviewer should read (other errors are hidden in production). */
+export class EditNoLongerPossibleError extends Error {}
+
+async function applyInventoryEdit(id: string, data: Prisma.JsonObject, session: SessionPayload) {
+  await db.$transaction(async (tx) => {
+    const before = await tx.inventoryItem.findUniqueOrThrow({ where: { id } });
+    // Asked for before the stone left the shop, approved after: the cutter, lab or
+    // transfer it is with decides its status now, not the old request.
+    if (data.status !== undefined && data.status !== before.status && FLOW_MANAGED_STATUSES.includes(before.status)) {
+      throw new EditNoLongerPossibleError(`This item is "${ITEM_STATUS_LABELS[before.status]}" now, so this request can't change its status. Reject the request, or bring the item back first.`);
+    }
+    const after = await tx.inventoryItem.update({ where: { id }, data: data as Prisma.InventoryItemUpdateInput });
+    if (after.status !== before.status) {
+      await recordMovement(tx, {
+        itemId: id,
+        type: "STATUS_CHANGED",
+        holder: { type: after.status === "IN_REPAIR" ? "REPAIR" : "SHOP", branchId: after.branchId },
+        note: `${ITEM_STATUS_LABELS[before.status]} → ${ITEM_STATUS_LABELS[after.status]} (set by hand)`,
+        staffId: session.staffId,
+      });
+    }
+    if ((after.caratWeight ?? null) !== (before.caratWeight ?? null)) {
+      await recordMovement(tx, {
+        itemId: id,
+        type: "ADJUSTMENT",
+        holder: { type: "SHOP", branchId: after.branchId },
+        caratBefore: before.caratWeight,
+        caratAfter: after.caratWeight,
+        note: "Carat weight edited on the item",
+        staffId: session.staffId,
+      });
+    }
+  });
+}
+
 const PERFORMERS: Record<EditableEntityType, (id: string, data: Prisma.JsonObject, session: SessionPayload) => Promise<void>> = {
   STAFF: async (id, data) => {
     await db.staff.update({ where: { id }, data: data as Prisma.StaffUpdateInput });
   },
-  INVENTORY: async (id, data) => {
-    await db.inventoryItem.update({ where: { id }, data: data as Prisma.InventoryItemUpdateInput });
-  },
+  INVENTORY: applyInventoryEdit,
   CUSTOMER: async (id, data) => {
     await db.customer.update({ where: { id }, data: data as Prisma.CustomerUpdateInput });
   },

@@ -1017,6 +1017,189 @@ Note: "statement" here is a real `.xlsx` spreadsheet generated on each
 send, not a Google Sheet — no Google Drive/Sheets account or setup is
 needed for this feature.
 
+## Stone custody: "Where is my stock" and movement history
+
+Answers "who has every stone right now, and what happened to it?".
+
+- **Where is my stock** (sidebar, right under Inventory — every signed-in
+  role, same as the Inventory list): tabs *In shop / With cutters / At labs
+  / On consignment / In transit*, each row with the holder, the date sent
+  and the days out. A stone out past its expected-back date reads
+  "Overdue by N days"; one out 30+ days with no date reads "Long
+  outstanding". The box at the top is built for a barcode/QR scanner (it is
+  focused when the page opens; scan, the scanner presses Enter): an exact
+  stock number, an 8-character label code, or a scanned link ending in
+  `/q/{code}` opens that stone. Anything else just filters the list. The
+  page shows no prices or costs.
+- **Every item page** has a "Where is it now" card and a **Movements**
+  timeline (date, what happened, details, who recorded it). Sale and memo
+  values on the timeline follow the existing price rules; cost-side amounts
+  show only to Owner/Admin/Accountant.
+- **Dashboard tiles**: pieces and total carats per location; value at cost
+  only for Owner/Admin/Accountant.
+
+Movements are written automatically from now on by the flows that already
+exist: item added (form or bulk import), sale and sale void, broker memo out
+and returned, branch transfer sent / received / cancelled, repair order
+opened and closed, and a status or carat weight changed by hand. The history
+is append-only — nothing in the app edits or deletes a movement; a
+correction is a new entry. An item with real movement history can no longer
+be permanently deleted (change its status instead), same rule as an item
+with sales.
+
+**No env vars.** The schema change ships as migration
+`20261223120000_stock_movements` and is applied automatically on the next
+start (`docker compose up -d --build` — the entrypoint runs
+`prisma migrate deploy`).
+
+**One-time backfill after the first deploy** — gives every existing item an
+"Opening record", plus the movement behind its current state where the
+existing rows say so (sold → its sale, in transit → the open transfer, on
+consignment → each outstanding memo line). It only inserts movements, never
+changes stock, and is safe to run again (already-backfilled items are
+skipped):
+
+```bash
+# dry run first — prints what it would add, per business
+docker compose exec app node_modules/.bin/tsx prisma/backfill-stock-movements.ts
+# then write
+docker compose exec app node_modules/.bin/tsx prisma/backfill-stock-movements.ts --apply
+```
+
+## Recutting (stones sent to cutters)
+
+**Recutting** (sidebar) tracks every stone handed to a cutter and what came
+back.
+
+1. Add your cutters once: **Recutting → Cutters & labs** (name, phone,
+   notes). Owner, Admin, Branch Manager and Sales can manage this list. A
+   cutter is never deleted — untick **Active** to retire one.
+2. Open a stone in Inventory → **Send to cutter**: cutter, date, weight sent
+   (pre-filled with the current carat weight), optional expected-back date
+   and note. This opens a job numbered per business (RC-001, RC-002 …) and
+   the stone cannot be sold until it is back. Only single pieces in stock can
+   be sent, and not while the stone has an edit waiting for approval.
+3. **Receive back**: date, new weight, note — the weight lost is recorded
+   and the stone's carat weight is updated. A new weight above the weight
+   sent is refused unless the person confirms it and gives a reason (kept on
+   the job). **Cancel job** is for a stone that comes back uncut: it returns
+   to stock exactly as it was.
+4. **The cutter's fee** can only be entered by roles that may see cost
+   (Owner, Admin, Accountant) — at receive time, or afterwards from the
+   stone's page if a Manager or Sales person received it. The fee is added to
+   the stone's cost (cost per carat is recalculated) and posted to the
+   journal: Dr 1200 Inventory, Cr 1000 Cash if already paid, or Cr 2000
+   Accounts Payable if not — then **Mark fee as paid** posts Dr 2000 / Cr
+   1000. A fee dated inside a closed accounting period is refused (reopen the
+   period in Accounting Setup first). Unpaid fees count as accounts payable
+   on Financial Statements, and stones out with a cutter stay in stock value.
+
+Sending, receiving and cancelling apply immediately (they record where the
+stone physically is, like a branch transfer) and each writes to the stone's
+Movements timeline and the Activity log; they do not go through Edit
+requests.
+
+**No env vars, no cron.** Migration `20261223120100_recutting` is applied
+automatically on the next `docker compose up -d --build`.
+
+## Lab trips (stones sent to outside labs)
+
+**Lab trips** (sidebar) tracks stones sent to any outside lab for a
+certificate. It is for labs that are NOT connected to the ERP. For a connected
+lab (Settings → Gem labs, e.g. GRL) use **Lab certificates** on the stone's
+page instead: once that lab confirms it has the stone, the stone shows as
+**At lab** by itself and can't be sold; when it is physically back, press
+**Stone is back** on its page. The lab finishing the certificate does not put
+it back in stock on its own.
+
+1. Add the labs once: **Lab trips → Cutters & labs → Labs** (same directory
+   as cutters, same people can manage it).
+2. Open a stone in Inventory → **Send to an outside lab**: lab, date sent, optional
+   expected-back date and note. This opens a trip numbered per business
+   (LB-001 …); the stone cannot be sold until it is back.
+3. **Back from lab**: date back, certificate number (optional) and note.
+   **Cancel trip** is for a stone that comes back without a certificate.
+4. The lab's fee is optional and can be entered only by Owner, Admin or
+   Accountant. It is kept on the trip **for reference only**: it is not added
+   to the stone's cost and nothing is posted to the books — record the
+   payment to the lab as an expense under Accounting as before.
+
+The Lab trips page can be searched by stock number, trip number or
+certificate number. **No env vars, no cron.** Migration
+`20261223120200_lab_trips` is applied automatically on the next
+`docker compose up -d --build`.
+
+## Consignment both ways (memos to buyers, and stones held for suppliers)
+
+**Out — a memo can now go straight to a buyer.** On **Brokers & Memos →
+Issue a memo**, choose "A broker" or "A buyer (customer)". A buyer is an
+existing customer of that branch. Memos to buyers are listed under
+**Brokers & Memos → Memos to buyers**; broker memos stay on each broker's
+page. Same people as before: Owner and Admin only.
+
+On any memo (broker or buyer) **Record returned or sold** now takes two
+numbers per item: how many came back, and how many were kept and paid for.
+Sold pieces become one normal Sale (it appears under Sales, with the price
+and payment you enter). The approval rule is unchanged: the Owner's entry
+applies at once; an Admin's entry waits for another Owner/Admin to approve
+it, and nothing moves until then. Voiding such a sale puts the pieces back
+out on the memo, not into the shop. Memo sales are recorded without tax —
+if you charge tax on them, tell us before relying on this.
+
+**In — a stone a supplier leaves with you to sell.** Add the stone to
+Inventory as usual, open it, and choose **Held on consignment from a
+supplier**: supplier (from Purchasing), date received, optional return-by
+date. Anyone who can manage inventory can do this; the **agreed price** (what
+you pay the supplier if it sells) can be entered only by Owner, Admin or
+Accountant, and the stone cannot be sold until it is entered.
+
+- The stone can be sold like any other, but it is **not counted in your own
+  stock value** anywhere (dashboard, statements, reports). It is listed
+  under **Where is my stock → Held for others** and on the dashboard tile of
+  the same name.
+- When it sells, the cost of the sale is the agreed price and it becomes
+  **owed to the supplier** (Accounts Payable in the journal and on the
+  statements). Your own Inventory account is not touched.
+- **Pay {supplier}** on the item page (Owner, Admin, Accountant) records the
+  payment, in full or in part.
+- **Return to owner** hands the unsold stone back: it leaves stock with a
+  movement on its history. The item is never deleted.
+
+**No env vars, no cron.** Migration `20261223120300_consignment` is applied
+automatically on the next `docker compose up -d --build`. Existing memos are
+untouched (they simply have nothing sold yet).
+
+## Per-carat prices and the price code
+
+**Per carat.** Any item with a carat weight now shows, on its page, the cost
+per carat and margin (Owner, Admin and Accountant only) and the selling
+price per carat (everyone who can see selling prices). When adding a
+gemstone or editing an item you can type the selling price either as a total
+or per carat — the other box is worked out from the carat weight. Only the
+total is stored, so nothing changes for existing items.
+
+**Price code.** A price code lets staff read a stone's cost from its tag
+without customers being able to. It is off until you set it:
+
+1. Sign in as Owner or Admin and open **Where is my stock → Price code**
+   (or the "Set a price code" link on any item).
+2. Enter a word of **exactly ten different letters**. The first letter
+   stands for 1, the second for 2 … the ninth for 9, and the tenth for 0.
+   The page shows the key and an example before you save.
+3. From then on every item shows **Cost in price code** to everyone who can
+   open the item. Cents are left out (the cost is rounded to the nearest
+   whole amount). For a stone held on consignment the code is the price
+   agreed with its owner.
+
+Only Owner and Admin can see or change the word; it is never sent to other
+roles' browsers and never written to the activity log. Changing the word
+changes every code at once — tags already written with the old word no
+longer match. **Remove price code** turns the feature off again.
+
+**No env vars, no cron.** Migration `20261223120400_price_code` (one new
+optional column on the business) is applied automatically on the next
+`docker compose up -d --build`.
+
 ## AI scanning (Accounting + Sales)
 
 On the **Accounting** page, "Record an expense" has a **Scan a receipt**

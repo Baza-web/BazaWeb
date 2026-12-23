@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type APIResponse, type Page } from "@playwr
 import ExcelJS from "exceljs";
 import { DEMO_ACCOUNTS } from "./support/accounts";
 import {
+  bringStoneBack,
   APP_PORT,
   CERTS,
   FAKE_KEYS,
@@ -269,6 +270,8 @@ test('"Refresh all" by one business leaves the other business\'s records untouch
 });
 
 test("public pages show each shop its own certificates only", async ({ browser }) => {
+  // Business A's stone was at the lab; a stone that is away isn't on public pages.
+  await bringStoneBack(ownerA, fx.items.authz.id);
   const visitor = await browser.newPage();
 
   // Business A's storefront: its own certified item, with its certificate.

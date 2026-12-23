@@ -10,6 +10,7 @@ export function NavLink({
   iconKey,
   external = false,
   onNavigate,
+  siblingHrefs = [],
 }: {
   href: string;
   label: string;
@@ -17,9 +18,12 @@ export function NavLink({
   /** A link that leaves the app: opens in a new tab, is never "the current page", and says so. */
   external?: boolean;
   onNavigate?: () => void;
+  /** Every href in the same menu — lets a nested entry (/inventory/where) win over its parent (/inventory) instead of both lighting up. */
+  siblingHrefs?: string[];
 }) {
   const pathname = usePathname();
-  const active = !external && (pathname === href || pathname.startsWith(href + "/"));
+  const matches = (h: string) => pathname === h || pathname.startsWith(h + "/");
+  const active = !external && matches(href) && !siblingHrefs.some((h) => h.length > href.length && matches(h));
   const Icon = NAV_ICONS[iconKey];
 
   if (external) {

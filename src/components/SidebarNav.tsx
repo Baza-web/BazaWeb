@@ -70,6 +70,7 @@ export function SidebarNav({
               iconKey={item.iconKey}
               external={item.external}
               onNavigate={onNavigate}
+              siblingHrefs={items.map((i) => i.href)}
             />
           ))}
         </nav>

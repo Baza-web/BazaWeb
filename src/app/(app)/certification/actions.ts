@@ -38,9 +38,13 @@ import {
   refreshFailureMessage,
   refreshBusiness,
   refreshItem,
+  storeSubmissionNews,
   submissionSnapshot,
 } from "@/lib/gemlabSync";
 import { whyItemCannotBeRequested } from "@/lib/gemlabViews";
+import { GEMLAB_MOVEMENT_SOURCE, connectedLabHolding } from "@/lib/gemlabCustody";
+import { recordMovement } from "@/lib/stockMovements";
+import { CustodyError, assertNotFuture, parseDay, text, toActionError, type ActionResult } from "@/lib/custodyJobs";
 
 /**
  * Server actions behind the "Lab certificates" card and the Certification
@@ -49,6 +53,7 @@ import { whyItemCannotBeRequested } from "@/lib/gemlabViews";
  *
  *   look up / link / unlink a certificate   inventory managers (Owner,
  *   send / cancel a certification request   Admin, Manager, Sales) — and
+ *   confirm the stone is back               (same people)
  *   refresh one item from the lab           only for an item in their own
  *                                           branch unless company-wide
  *                                           (canChangeItemCertification)
@@ -451,10 +456,7 @@ export async function cancelGrlCertificationRequest(requestId: string): Promise<
       // The lab moved it on while our copy still said "requested" — bring our copy up to date and say so.
       const current = await getSubmission(apiKey, row.gemlabSubmissionId, INTERACTIVE).catch(() => null);
       if (current) {
-        await db.gemLabSubmission.updateMany({
-          where: { id: row.id, businessId: session.businessId },
-          data: submissionSnapshot(current, new Date()),
-        });
+        await storeSubmissionNews(row, current, new Date());
         revalidateCertification(row.inventoryItemId);
       }
       return { ok: false, error: "The lab has already received this item, so the request can't be cancelled here. Contact the lab instead." };
@@ -539,4 +541,55 @@ function revalidateCertification(itemId: string) {
   revalidatePath(`/inventory/${itemId}`);
   revalidatePath("/inventory");
   revalidatePath("/certification");
+}
+
+/**
+ * "Stone is back": someone in the shop has the stone in their hand again.
+ * Nothing is asked of the lab — this records a fact about our own stock, so
+ * it works when the lab is offline or no longer connected.
+ */
+export async function receiveStoneFromConnectedLab(itemId: string, formData: FormData): Promise<ActionResult> {
+  const { session, item } = await requireItemForChange(itemId);
+  try {
+    const holding = await connectedLabHolding(item);
+    if (!holding) throw new CustodyError("This stone isn't at a connected lab any more — refresh the page.");
+    const { request, labName, sampleNumber } = holding;
+    const returnedAt = parseDay(formData.get("returnedAt"), "date back", { required: true })!;
+    assertNotFuture(returnedAt, "date back");
+    const note = text(formData.get("note"));
+    const certified = request.status === "CERTIFIED";
+    const numbers = request.certificateNumbers;
+
+    await db.$transaction(async (tx) => {
+      const moved = await tx.inventoryItem.updateMany({ where: { id: item.id, businessId: session.businessId, status: "AT_LAB" }, data: { status: "IN_STOCK" } });
+      if (moved.count !== 1) throw new CustodyError("Someone else just recorded this stone as back — refresh the page.");
+      await recordMovement(tx, {
+        itemId: item.id,
+        type: certified ? "BACK_FROM_LAB" : "LAB_CANCELLED",
+        occurredAt: returnedAt,
+        holder: { type: "SHOP", branchId: item.branchId },
+        quantity: 1,
+        source: { type: GEMLAB_MOVEMENT_SOURCE, id: request.id, ref: sampleNumber },
+        note:
+          [certified && numbers.length ? `Certificate no. ${numbers.join(", ")}` : certified ? null : "Returned without a certificate", note]
+            .filter(Boolean)
+            .join(" — ") || null,
+        staffId: session.staffId,
+      });
+    });
+
+    await logActivity(session, {
+      action: "Received stone back from lab",
+      entityType: "INVENTORY",
+      entityId: item.id,
+      entityLabel: itemLabel(item),
+      summary: `${itemLabel(item)} is back from ${labName}`,
+    });
+    revalidateCertification(item.id);
+    revalidatePath("/inventory/where");
+    revalidatePath("/dashboard");
+    return { ok: true, message: `${item.sku} is back in stock.` };
+  } catch (err) {
+    return toActionError(err);
+  }
 }

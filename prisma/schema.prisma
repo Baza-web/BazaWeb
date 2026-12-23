@@ -61,6 +61,15 @@ enum ItemStatus {
   // this state, same as every other non-IN_STOCK status (Sales only ever
   // queries status: "IN_STOCK").
   IN_TRANSIT
+  // Stone custody (see StockMovement): out of the shop with an outside
+  // cutter or lab. Like every other non-IN_STOCK status these are
+  // unsellable; WHO holds the stone comes from the open job row, never from
+  // the status alone.
+  WITH_CUTTER
+  AT_LAB
+  // A stone held on consignment that went back to the supplier who owns it —
+  // out of stock for good, kept (never deleted) so its history survives.
+  RETURNED_TO_OWNER
 }
 
 enum TaskType {
@@ -406,11 +415,23 @@ model Business {
   cashDrawerSessions        CashDrawerSession[]
   assets                    Asset[]
   assetDepreciationEntries  AssetDepreciationEntry[]
-  stockTransfers            StockTransfer[]
-  staffActivityLogs         StaffActivityLog[]
-  gemLabIntegrations        GemLabIntegration[]
-  gemLabCertificateLinks    GemLabCertificateLink[]
-  gemLabSubmissions         GemLabSubmission[]
+  // Price code (see src/lib/priceCode.ts and /inventory/price-code): a
+  // ten-letter word with no repeated letter, stored upper-case; its letters
+  // stand for the digits 1,2,…,9,0 so a stone's cost can be written on its
+  // tag in a form customers cannot read. Owner/Admin set it. Null = the
+  // business does not use a price code, and no coded cost is shown anywhere.
+  priceCodeWord             String?
+
+  stockMovements         StockMovement[]
+  serviceParties         ServiceParty[]
+  recutJobs              RecutJob[]
+  labTrips               LabTrip[]
+  consignmentsIn         ConsignmentIn[]
+  stockTransfers         StockTransfer[]
+  staffActivityLogs      StaffActivityLog[]
+  gemLabIntegrations     GemLabIntegration[]
+  gemLabCertificateLinks GemLabCertificateLink[]
+  gemLabSubmissions      GemLabSubmission[]
 }
 
 model Branch {
@@ -450,6 +471,7 @@ model Branch {
   assets             Asset[]
   stockTransfersFrom StockTransfer[]     @relation("StockTransferFrom")
   stockTransfersTo   StockTransfer[]     @relation("StockTransferTo")
+  stockMovements     StockMovement[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -682,6 +704,12 @@ model Staff {
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
   assetsCreated               Asset[]
+  stockMovementsRecorded      StockMovement[]
+  recutJobsSent               RecutJob[]              @relation("RecutJobSentBy")
+  recutJobsReceived           RecutJob[]              @relation("RecutJobReceivedBy")
+  labTripsSent                LabTrip[]               @relation("LabTripSentBy")
+  labTripsReceived            LabTrip[]               @relation("LabTripReceivedBy")
+  consignmentsInRecorded      ConsignmentIn[]
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   activityLogs                StaffActivityLog[]
@@ -756,9 +784,9 @@ enum ItemVisibility {
 }
 
 model InventoryItem {
-  id                String       @id @default(cuid())
+  id                String         @id @default(cuid())
   businessId        String
-  sku               String       @unique
+  sku               String         @unique
   name              String
   category          ItemCategory
   metalType         String?
@@ -772,12 +800,12 @@ model InventoryItem {
   certification     String?
   costPrice         Float
   sellingPrice      Float
-  images            String[]     @default([])
-  documents         String[]     @default([])
+  images            String[]       @default([])
+  documents         String[]       @default([])
   driveLink         String?
-  status            ItemStatus   @default(IN_STOCK)
-  quantity          Int          @default(1)
-  lowStockAt        Int          @default(1)
+  status            ItemStatus     @default(IN_STOCK)
+  quantity          Int            @default(1)
+  lowStockAt        Int            @default(1)
   notes             String?
   // Who can see this item outside the business's own staff. Private until
   // someone decides otherwise. TRADE = approved gem dealers on the platform
@@ -788,15 +816,15 @@ model InventoryItem {
   // customer-facing prose.
   visibility        ItemVisibility @default(SHOP)
   // false = the public sees "Price on request" instead of sellingPrice.
-  publicShowPrice   Boolean      @default(true)
+  publicShowPrice   Boolean        @default(true)
   // What approved dealers are quoted. Null = "Price on request"; the retail
   // price is never shown to dealers in its place.
   tradePrice        Float?
   onlineDescription String?
   branchId          String
   brandId           String?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   branch                 Branch                  @relation(fields: [branchId], references: [id])
   brand                  Brand?                  @relation(fields: [brandId], references: [id])
@@ -804,6 +832,10 @@ model InventoryItem {
   repairOrders           RepairOrder[]
   brokerMemoItems        BrokerMemoItem[]
   stockTransfers         StockTransfer[]
+  stockMovements         StockMovement[]
+  recutJobs              RecutJob[]
+  labTrips               LabTrip[]
+  consignmentIn          ConsignmentIn?
   // GRL certificates linked to this item and certification requests sent to
   // the lab for it (see the GemLab models near GemLabIntegration). Links are
   // only the ERP's stored copy of an external record, so they go away with
@@ -922,6 +954,8 @@ model Customer {
   activities         CustomerActivity[]
   rewardTransactions RewardTransaction[]
   orders             Order[]
+  stockMovements     StockMovement[]
+  memos              BrokerMemo[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -1055,16 +1089,24 @@ model RewardTransaction {
 }
 
 model SaleItem {
-  id              String @id @default(cuid())
-  businessId      String
-  saleId          String
-  inventoryItemId String
-  quantity        Int    @default(1)
-  priceEach       Float
+  id                String  @id @default(cuid())
+  businessId        String
+  saleId            String
+  inventoryItemId   String
+  quantity          Int     @default(1)
+  priceEach         Float
+  // Set when this line sold a stone held on consignment from a supplier: its
+  // cost of sale is this agreed price, owed to the supplier (Accounts
+  // Payable) — it was never part of our own inventory value.
+  consignedCostEach Float?
+  // Set when this line records pieces sold off a memo (no stock was taken
+  // again — it left when the memo was issued).
+  brokerMemoItemId  String?
 
-  sale          Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
-  business      Business      @relation(fields: [businessId], references: [id])
+  sale           Sale            @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  inventoryItem  InventoryItem   @relation(fields: [inventoryItemId], references: [id])
+  brokerMemoItem BrokerMemoItem? @relation(fields: [brokerMemoItemId], references: [id], onDelete: SetNull)
+  business       Business        @relation(fields: [businessId], references: [id])
 
   @@index([saleId])
   @@index([businessId])
@@ -1408,6 +1450,8 @@ model Supplier {
 
   purchaseOrders PurchaseOrder[]
   gemstoneSpecs  OrderGemstoneSpec[]
+  stockMovements StockMovement[]
+  consignmentsIn ConsignmentIn[]
   business       Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -1682,8 +1726,9 @@ model SalesTarget {
 
 enum MemoStatus {
   OPEN
-  PARTIALLY_RETURNED
-  RETURNED
+  PARTIALLY_RETURNED // some pieces returned or sold, some still out
+  RETURNED // nothing out, nothing sold
+  CLOSED // nothing out, at least one piece sold
 }
 
 enum MemoEditRequestStatus {
@@ -1706,10 +1751,11 @@ model Broker {
   createdById String
   createdAt   DateTime @default(now())
 
-  branch    Branch       @relation(fields: [branchId], references: [id])
-  createdBy Staff        @relation(fields: [createdById], references: [id])
+  branch    Branch          @relation(fields: [branchId], references: [id])
+  createdBy Staff           @relation(fields: [createdById], references: [id])
   memos     BrokerMemo[]
-  business  Business     @relation(fields: [businessId], references: [id])
+  movements StockMovement[]
+  business  Business        @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
   @@index([businessId])
@@ -1719,7 +1765,10 @@ model BrokerMemo {
   id               String     @id @default(cuid())
   businessId       String
   memoNumber       String     @unique
-  brokerId         String
+  // Exactly one of brokerId / customerId is set: a memo goes either to a
+  // broker or straight to a buyer (an existing customer).
+  brokerId         String?
+  customerId       String?
   branchId         String
   status           MemoStatus @default(OPEN)
   issuedAt         DateTime   @default(now())
@@ -1729,13 +1778,16 @@ model BrokerMemo {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
-  broker       Broker                  @relation(fields: [brokerId], references: [id])
+  // Restrict: a broker / customer with memo history is never deleted out from under it.
+  broker       Broker?                 @relation(fields: [brokerId], references: [id], onDelete: Restrict)
+  customer     Customer?               @relation(fields: [customerId], references: [id], onDelete: Restrict)
   branch       Branch                  @relation(fields: [branchId], references: [id])
   createdBy    Staff                   @relation("MemoCreatedBy", fields: [createdById], references: [id])
   items        BrokerMemoItem[]
   editRequests BrokerMemoEditRequest[]
   business     Business                @relation(fields: [businessId], references: [id])
 
+  @@index([customerId])
   @@index([brokerId])
   @@index([branchId])
   @@index([businessId])
@@ -1748,10 +1800,14 @@ model BrokerMemoItem {
   inventoryItemId  String
   quantity         Int    @default(1)
   returnedQuantity Int    @default(0)
+  // Pieces the broker / buyer kept and paid for (each batch becomes a Sale).
+  // Outstanding = quantity - returnedQuantity - soldQuantity.
+  soldQuantity     Int    @default(0)
   valueEach        Float
 
   memo          BrokerMemo    @relation(fields: [memoId], references: [id], onDelete: Cascade)
   inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  saleItems     SaleItem[]
   business      Business      @relation(fields: [businessId], references: [id])
 
   @@index([memoId])
@@ -1764,17 +1820,21 @@ model BrokerMemoItem {
 // their own request. itemReturns is a JSON array of
 // { memoItemId, returnQuantity }.
 model BrokerMemoEditRequest {
-  id            String                @id @default(cuid())
-  businessId    String
-  memoId        String
-  status        MemoEditRequestStatus @default(PENDING)
-  itemReturns   Json
-  notesChange   String?
-  reason        String?
-  requestedById String
-  reviewedById  String?
-  reviewedAt    DateTime?
-  createdAt     DateTime              @default(now())
+  id                String                @id @default(cuid())
+  businessId        String
+  memoId            String
+  status            MemoEditRequestStatus @default(PENDING)
+  // [{ memoItemId, returnQuantity, soldQuantity?, soldPriceEach? }]
+  itemReturns       Json
+  // Payment taken for the sold pieces, applied when the request is approved.
+  saleAmountPaid    Float?
+  salePaymentMethod PaymentMethod?
+  notesChange       String?
+  reason            String?
+  requestedById     String
+  reviewedById      String?
+  reviewedAt        DateTime?
+  createdAt         DateTime              @default(now())
 
   memo        BrokerMemo @relation(fields: [memoId], references: [id], onDelete: Cascade)
   requestedBy Staff      @relation("MemoEditRequester", fields: [requestedById], references: [id])
@@ -3100,13 +3160,13 @@ enum QRTargetType {
 }
 
 model QRCode {
-  id          String       @id @default(cuid())
-  businessId  String
-  code        String       @unique
-  label       String
-  targetType  QRTargetType
-  targetId    String?
-  externalUrl String?
+  id              String       @id @default(cuid())
+  businessId      String
+  code            String       @unique
+  label           String
+  targetType      QRTargetType
+  targetId        String?
+  externalUrl     String?
   // Set ONLY on an inventory item's own, system-issued label code (see
   // src/lib/itemQr.ts) — null on every manually created code. @unique is
   // what guarantees "exactly one label QR per item" at the database, not
@@ -3119,11 +3179,11 @@ model QRCode {
   // the usual "not active" message for it (resolveQRTarget -> not_found).
   // A row with this set is never editable/deletable from QR Management
   // (see assertManualQRCode in src/app/(app)/qr/actions.ts).
-  inventoryItemId String?  @unique
-  active      Boolean      @default(true)
-  createdById String
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  inventoryItemId String?      @unique
+  active          Boolean      @default(true)
+  createdById     String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   createdBy Staff    @relation(fields: [createdById], references: [id])
   scans     QRScan[]
@@ -3267,4 +3327,285 @@ model WhatsAppInboundOrder {
   @@index([fromPhone])
   @@index([businessId])
   @@index([targetOrderId])
+}
+
+// ───────────────────────── Stone custody ─────────────────────────
+// "Who has every stone right now, and what happened to it?"
+//
+// StockMovement is an APPEND-ONLY history: rows are only ever inserted (by
+// recordMovement in src/lib/stockMovements.ts, inside the same transaction as
+// the change they describe) and never updated or deleted — a correction is a
+// new movement. It is a record, not the source of truth for where an item is
+// NOW: that stays InventoryItem.status plus the open job/transfer/memo row
+// (see src/lib/custody.ts), so the two can never disagree about state.
+
+enum StockMovementType {
+  OPENING
+  CREATED
+  SOLD
+  SALE_VOIDED
+  MEMO_OUT
+  MEMO_RETURNED
+  MEMO_SOLD
+  TRANSFER_SENT
+  TRANSFER_RECEIVED
+  TRANSFER_CANCELLED
+  REPAIR_IN
+  REPAIR_OUT
+  STATUS_CHANGED
+  SENT_TO_CUTTER
+  BACK_FROM_CUTTER
+  CUTTER_CANCELLED
+  SENT_TO_LAB
+  BACK_FROM_LAB
+  LAB_CANCELLED
+  CONSIGNED_IN
+  RETURNED_TO_OWNER
+  ADJUSTMENT
+}
+
+/// Who holds the item once the movement has happened.
+enum StockHolderType {
+  SHOP
+  CUTTER
+  LAB
+  BROKER
+  BUYER
+  CUSTOMER
+  BRANCH_TRANSIT
+  REPAIR
+  SUPPLIER
+}
+
+model StockMovement {
+  id         String            @id @default(cuid())
+  businessId String
+  itemId     String
+  type       StockMovementType
+  occurredAt DateTime          @default(now())
+
+  // Holder after this movement. holderName is a display snapshot taken at
+  // the time (a renamed broker doesn't rewrite history); the optional ids
+  // link back to the live record while it still exists.
+  holderType           StockHolderType
+  holderName           String?
+  holderBrokerId       String?
+  holderCustomerId     String?
+  holderSupplierId     String?
+  holderBranchId       String?
+  holderServicePartyId String?
+
+  quantity     Int?
+  caratBefore  Float?
+  caratAfter   Float?
+  // Money attached to the movement (sale value, memo value, fee, agreed
+  // price). amountIsCost marks cost-side figures, shown only to canViewCost.
+  amount       Float?
+  amountIsCost Boolean @default(false)
+
+  // What produced this movement, e.g. "SALE" / "BROKER_MEMO" /
+  // "STOCK_TRANSFER" / "REPAIR_ORDER" / "RECUT_JOB" / "LAB_TRIP" — plain
+  // strings (not FKs) because a voided Sale row is deleted while its
+  // movement must stay.
+  sourceType String?
+  sourceId   String?
+  sourceRef  String?
+  note       String?
+
+  // Null only for rows written by the backfill script.
+  staffId   String?
+  createdAt DateTime @default(now())
+
+  // Cascade: an item can only be hard-deleted when it has no real history
+  // (see performInventoryDeletion), i.e. nothing but its opening record.
+  item               InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  staff              Staff?        @relation(fields: [staffId], references: [id])
+  holderBroker       Broker?       @relation(fields: [holderBrokerId], references: [id], onDelete: SetNull)
+  holderCustomer     Customer?     @relation(fields: [holderCustomerId], references: [id], onDelete: SetNull)
+  holderSupplier     Supplier?     @relation(fields: [holderSupplierId], references: [id], onDelete: SetNull)
+  holderBranch       Branch?       @relation(fields: [holderBranchId], references: [id], onDelete: SetNull)
+  holderServiceParty ServiceParty? @relation(fields: [holderServicePartyId], references: [id], onDelete: SetNull)
+  business           Business      @relation(fields: [businessId], references: [id])
+
+  @@index([itemId, occurredAt])
+  @@index([businessId, occurredAt])
+  @@index([businessId, type])
+}
+
+// Outside people a stone is handed to for work: cutters (recutting) and labs
+// (certification trips). One directory with a kind rather than two near-identical
+// tables — same fields, same screens, and a movement's holder can point at
+// either. Never hard-deleted once used: set active = false instead.
+enum ServicePartyKind {
+  CUTTER
+  LAB
+}
+
+model ServiceParty {
+  id         String           @id @default(cuid())
+  businessId String
+  kind       ServicePartyKind
+  name       String
+  phone      String?
+  notes      String?
+  active     Boolean          @default(true)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  recutJobs RecutJob[]
+  labTrips  LabTrip[]
+  movements StockMovement[]
+  business  Business        @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, kind, active])
+}
+
+enum CustodyJobStatus {
+  OUT // the stone is with the cutter / lab
+  RECEIVED // back in the shop
+  CANCELLED // came back untouched; nothing about the stone changed
+}
+
+// One trip of one stone to a cutter. While status = OUT the item's status is
+// WITH_CUTTER (unsellable) and this row says who has it and since when.
+model RecutJob {
+  id         String           @id @default(cuid())
+  businessId String
+  jobNumber  String // RC-001, per business
+  itemId     String
+  cutterId   String
+  status     CustodyJobStatus @default(OUT)
+
+  sentAt           DateTime
+  weightSent       Float
+  expectedReturnAt DateTime?
+  sendNote         String?
+
+  receivedAt           DateTime?
+  weightReceived       Float?
+  weightLost           Float?
+  // Set only when a weight above the weight sent was knowingly accepted.
+  weightOverrideReason String?
+  receiveNote          String?
+
+  // The cutter's fee is capitalised into the stone's cost. Null = not entered
+  // yet (the person who received the stone back may not be allowed to see
+  // costs; someone who is records it afterwards).
+  fee                      Float?
+  feePaid                  Boolean   @default(false)
+  feeRecordedAt            DateTime?
+  feePaidAt                DateTime?
+  costBefore               Float?
+  costAfter                Float?
+  // Journal entries posted for the fee / its later payment (plain ids — the
+  // JournalEntry model only carries typed links for sales and expenses).
+  feeJournalEntryId        String?
+  feePaymentJournalEntryId String?
+
+  cancelledAt DateTime?
+  cancelNote  String?
+
+  sentById     String
+  receivedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  item       InventoryItem @relation(fields: [itemId], references: [id])
+  cutter     ServiceParty  @relation(fields: [cutterId], references: [id])
+  sentBy     Staff         @relation("RecutJobSentBy", fields: [sentById], references: [id])
+  receivedBy Staff?        @relation("RecutJobReceivedBy", fields: [receivedById], references: [id])
+  business   Business      @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, jobNumber])
+  @@index([businessId, status, sentAt])
+  @@index([itemId, status])
+  @@index([cutterId])
+}
+
+// One trip of one stone to an OUTSIDE lab (any lab in the directory) for a
+// certificate. While status = OUT the item's status is AT_LAB. The in-house
+// GemLab / GRL certification flow does not use this table — it keeps its own
+// order rows and only shares the AT_LAB status and the movement helper.
+model LabTrip {
+  id         String           @id @default(cuid())
+  businessId String
+  tripNumber String // LB-001, per business
+  itemId     String
+  labId      String
+  status     CustodyJobStatus @default(OUT)
+
+  sentAt           DateTime
+  expectedReturnAt DateTime?
+  sendNote         String?
+
+  returnedAt        DateTime?
+  certificateNumber String?
+  returnNote        String?
+  // What the lab charged — kept for reference only (visible to cost roles).
+  // It is not added to the stone's cost and nothing is posted for it.
+  fee               Float?
+  feeRecordedAt     DateTime?
+
+  cancelledAt DateTime?
+  cancelNote  String?
+
+  sentById     String
+  receivedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  item       InventoryItem @relation(fields: [itemId], references: [id])
+  lab        ServiceParty  @relation(fields: [labId], references: [id])
+  sentBy     Staff         @relation("LabTripSentBy", fields: [sentById], references: [id])
+  receivedBy Staff?        @relation("LabTripReceivedBy", fields: [receivedById], references: [id])
+  business   Business      @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, tripNumber])
+  @@index([businessId, status, sentAt])
+  @@index([itemId, status])
+  @@index([labId])
+}
+
+// A stone held in OUR shop on consignment from a supplier (consignment in).
+// It can be sold like any other stone, but it is not ours: it is left out of
+// our own stock value everywhere, and when a piece sells its cost of sale is
+// the agreed price, owed to the supplier. One row per item, kept for good.
+//
+// Not stored here on purpose (single source of truth elsewhere):
+//  - whether it is still held / sold / returned → InventoryItem.status
+//  - what we owe the supplier → the SaleItem rows carrying consignedCostEach
+//    (a voided sale deletes its rows, so the amount owed follows by itself).
+model ConsignmentIn {
+  id         String @id @default(cuid())
+  businessId String
+  itemId     String @unique
+  supplierId String
+
+  receivedAt  DateTime
+  // What we pay the supplier per piece if it sells. Null = not entered yet
+  // (only cost roles may enter it); the stone cannot be sold until it is.
+  agreedPrice Float?
+  returnBy    DateTime?
+  note        String?
+
+  // Running total paid to the supplier for sold pieces.
+  paidAmount Float     @default(0)
+  lastPaidAt DateTime?
+
+  // Set when the unsold pieces went back to the supplier.
+  returnedAt       DateTime?
+  returnedQuantity Int?
+  returnNote       String?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  item      InventoryItem @relation(fields: [itemId], references: [id])
+  supplier  Supplier      @relation(fields: [supplierId], references: [id])
+  createdBy Staff         @relation(fields: [createdById], references: [id])
+  business  Business      @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, returnedAt])
+  @@index([supplierId])
 }

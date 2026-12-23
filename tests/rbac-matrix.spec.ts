@@ -21,6 +21,7 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/brands", allowed: ["OWNER", "ADMIN"] },
   { path: "/brokers", allowed: ["OWNER", "ADMIN"] },
   { path: "/certification", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
+  { path: "/brokers/buyers", allowed: ["OWNER", "ADMIN"] },
   { path: "/creative", allowed: ["OWNER", "ADMIN", "CREATIVE"] },
   { path: "/deletion-requests", allowed: ["OWNER", "ADMIN"] },
   { path: "/edit-requests", allowed: ["OWNER", "ADMIN"] },
@@ -31,6 +32,9 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/inventory/labels/templates", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   // Choosing what the public and other dealers can see (canPublishItems).
   { path: "/inventory/marketplace", allowed: ["OWNER", "ADMIN"] },
+  // Cutter / lab directory: part of managing inventory (canManageInventory).
+  { path: "/inventory/directory", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES"] },
+  { path: "/inventory/price-code", allowed: ["OWNER", "ADMIN"] },
   { path: "/purchasing", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/qr", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/repairs", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },
@@ -65,6 +69,10 @@ const OPEN_ROUTES = [
   // Any role that can see an inventory item can print its QR label (prices are
   // withheld per role inside the page, not by blocking it).
   "/inventory/labels",
+  // Stone custody — open like the Inventory list it sits under; it shows no prices or costs.
+  "/inventory/where",
+  "/inventory/recutting",
+  "/inventory/lab-trips",
   "/leave",
   "/orders",
   "/roster",

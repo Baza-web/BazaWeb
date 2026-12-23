@@ -16,7 +16,7 @@ const TYPE_LABELS: Record<string, string> = {
   BROKER: "Broker",
 };
 
-export default async function EditRequestsPage() {
+export default async function EditRequestsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await requireSessionOrRedirect();
   if (!canReviewCustomerRequests(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
@@ -32,6 +32,7 @@ export default async function EditRequestsPage() {
     orderBy: { createdAt: "desc" },
     take: 100,
   });
+  const { error } = await searchParams;
   const pending = requests.filter((r) => r.status === "PENDING");
   const decided = requests.filter((r) => r.status !== "PENDING");
 
@@ -49,6 +50,7 @@ export default async function EditRequestsPage() {
         </div>
         <PrintButton selector="#pending-edit-requests" label="Print" />
       </div>
+      {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
       <div className="print-report-header">
         <h2 className="font-display text-xl font-semibold">Edit requests</h2>

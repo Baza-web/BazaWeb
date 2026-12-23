@@ -4,6 +4,7 @@ import { canManageInventory, canViewCost, isCompanyWide } from "@/lib/rbac";
 import { createInventoryItem } from "../../actions";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
 import { Diamond } from "@/components/icons";
+import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 
 async function attributeOptions(kind: "GEMSTONE_TYPE" | "CLARITY" | "CUT" | "CERTIFICATION") {
   const rows = await db.inventoryAttributeOption.findMany({
@@ -119,10 +120,7 @@ export default async function NewGemstonePage() {
           ) : (
             <input type="hidden" name="costPrice" value="0" />
           )}
-          <div>
-            <label className="label">Selling price</label>
-            <input className="input" name="sellingPrice" type="number" step="0.01" required />
-          </div>
+          <SellingPriceFields />
           <div>
             <label className="label">Quantity</label>
             <input className="input" name="quantity" type="number" defaultValue={1} min={1} />

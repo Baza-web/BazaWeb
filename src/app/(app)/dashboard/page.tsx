@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
+import { CustodyTiles } from "@/components/custody/CustodyTiles";
 import {
   branchScope,
   isCompanyWide,
@@ -459,15 +460,16 @@ export default async function DashboardPage() {
       _sum: { total: true, amountPaid: true },
     }),
     db.inventoryItem.findMany({
-      where: { ...scope, category: "LOOSE_STONE", status: "IN_STOCK" },
+      // Own stock only: stones held on consignment from a supplier are under "Held for others".
+      where: { ...scope, category: "LOOSE_STONE", status: "IN_STOCK", consignmentIn: null },
       select: { gemstoneType: true, quantity: true, costPrice: true, caratWeight: true },
     }),
     db.inventoryItem.findMany({
-      where: { ...scope, metalType: "Gold", status: "IN_STOCK" },
+      where: { ...scope, metalType: "Gold", status: "IN_STOCK", consignmentIn: null },
       select: { category: true, quantity: true, costPrice: true, grossWeightG: true },
     }),
     db.inventoryItem.findMany({
-      where: { ...scope, metalType: "Silver", status: "IN_STOCK" },
+      where: { ...scope, metalType: "Silver", status: "IN_STOCK", consignmentIn: null },
       select: { category: true, quantity: true, costPrice: true, grossWeightG: true },
     }),
     canManageRepairs(session.roles) || session.roles.includes("CRAFTSMAN")
@@ -501,8 +503,8 @@ export default async function DashboardPage() {
     }),
     canManageBrokers(session.roles)
       ? db.brokerMemoItem.findMany({
-          where: { memo: { ...scope, status: { not: "RETURNED" } } },
-          select: { quantity: true, returnedQuantity: true, valueEach: true },
+          where: { memo: { ...scope, status: { in: ["OPEN", "PARTIALLY_RETURNED"] } } },
+          select: { quantity: true, returnedQuantity: true, soldQuantity: true, valueEach: true },
         })
       : Promise.resolve(null),
     db.rosterShift.count({ where: { staffId: session.staffId, date: { gte: monthStart, lt: monthEnd } } }),
@@ -582,10 +584,10 @@ export default async function DashboardPage() {
   const openPOBalance = openPOs ? round2((openPOs._sum.totalAmount ?? 0) - (openPOs._sum.amountPaid ?? 0)) : null;
 
   const brokerOutstandingCount = brokerMemoItems
-    ? brokerMemoItems.reduce((s, i) => s + (i.quantity - i.returnedQuantity), 0)
+    ? brokerMemoItems.reduce((s, i) => s + (i.quantity - i.returnedQuantity - i.soldQuantity), 0)
     : null;
   const brokerOutstandingValue = brokerMemoItems
-    ? round2(brokerMemoItems.reduce((s, i) => s + (i.quantity - i.returnedQuantity) * i.valueEach, 0))
+    ? round2(brokerMemoItems.reduce((s, i) => s + (i.quantity - i.returnedQuantity - i.soldQuantity) * i.valueEach, 0))
     : null;
 
   return (
@@ -699,6 +701,8 @@ export default async function DashboardPage() {
       </div>
 
       <ProjectsTasksWidget session={session} />
+
+      <CustodyTiles session={session} />
 
       <div className="card">
         <div className="mb-3 flex items-center justify-between">

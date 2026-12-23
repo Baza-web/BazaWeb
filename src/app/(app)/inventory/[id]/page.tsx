@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageInventory, canViewCost, canViewSellingPrice, isCompanyWide } from "@/lib/rbac";
 import { formatMoney, formatDateTime, formatDate } from "@/lib/utils";
+import { FLOW_MANAGED_STATUSES, ITEM_STATUS_LABELS } from "@/lib/custodyLabels";
 import { updateInventoryStatus, addInventoryDocuments, updateInventoryDriveLink, updateInventoryItem } from "../actions";
 import { initiateTransfer } from "../transfers/actions";
 import { FileText, Plus, GoogleDriveLogo } from "@/components/icons";
@@ -18,6 +19,9 @@ import { ensureItemLabelCodes, hasItemLabelFeature } from "@/lib/itemQr";
 import { buildQRSymbol, qrScanUrl } from "@/lib/qr";
 import { QrCode } from "@/components/icons";
 import { ItemVisibilityFields } from "@/components/ItemVisibilityFields";
+import { ItemCustodyPanel } from "@/components/custody/ItemCustodyPanel";
+import { ItemPricing } from "@/components/custody/ItemPricing";
+import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 
 /** Includes the item's current value even if it predates the locked list, so editing never silently drops it. */
 function withCurrentValue(options: string[], current: string | null | undefined) {
@@ -227,6 +231,10 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
         </div>
       )}
 
+      <ItemPricing item={item} session={session} />
+
+      <ItemCustodyPanel item={item} session={session} />
+
       {item.notes && (
         <div className="card">
           <p className="text-xs text-stone-500">Notes</p>
@@ -236,9 +244,9 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
 
       <GrlCertificateCard view={certification} />
 
-      {canEditThisItem && (
+      {canEditThisItem && !FLOW_MANAGED_STATUSES.includes(item.status) && (
         <div className="card">
-          <p className="mb-2 text-sm font-medium">Status: {item.status.replace("_", " ")}</p>
+          <p className="mb-2 text-sm font-medium">Status: {ITEM_STATUS_LABELS[item.status]}</p>
           <form action={updateInventoryStatus.bind(null, item.id)} className="flex gap-2 print:hidden">
             <select className="input max-w-[200px]" name="status" defaultValue={item.status} disabled={!!pendingEdit}>
               <option value="IN_STOCK">In stock</option>
@@ -384,10 +392,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               </div>
             )}
             {canViewSellingPrice(session.roles) ? (
-              <div>
-                <label className="label">Selling price</label>
-                <input className="input" type="number" step="0.01" name="sellingPrice" defaultValue={item.sellingPrice} disabled={!!pendingEdit} required />
-              </div>
+              <SellingPriceFields defaultValue={item.sellingPrice} defaultCarat={item.caratWeight} disabled={!!pendingEdit} hideWithoutCarat />
             ) : (
               <input type="hidden" name="sellingPrice" value={item.sellingPrice} />
             )}

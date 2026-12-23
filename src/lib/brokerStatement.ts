@@ -10,6 +10,8 @@ type StatementRow = {
   category: string;
   quantity: number;
   returnedQuantity: number;
+  /** Pieces the broker's buyer kept and paid for — no longer outstanding. */
+  soldQuantity: number;
   valueEach: number;
 };
 
@@ -39,7 +41,7 @@ export async function generateBrokerStatementXlsx(brokerName: string, rows: Stat
     "Item",
     "Category",
     "Qty taken",
-    "Qty returned",
+    "Qty returned or sold",
     "Qty outstanding",
     "Value each",
     "Outstanding value",
@@ -53,7 +55,8 @@ export async function generateBrokerStatementXlsx(brokerName: string, rows: Stat
 
   let totalOutstandingValue = 0;
   rows.forEach((row, i) => {
-    const outstanding = row.quantity - row.returnedQuantity;
+    const settled = row.returnedQuantity + row.soldQuantity;
+    const outstanding = Math.max(row.quantity - settled, 0);
     const outstandingValue = outstanding * row.valueEach;
     totalOutstandingValue += outstandingValue;
 
@@ -65,7 +68,7 @@ export async function generateBrokerStatementXlsx(brokerName: string, rows: Stat
       row.itemName,
       row.category,
       row.quantity,
-      row.returnedQuantity,
+      settled,
       outstanding,
       row.valueEach,
       outstandingValue,

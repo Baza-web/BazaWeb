@@ -27,7 +27,8 @@ export default async function ReportsInsightsPage({
       include: { sales: { select: { total: true, createdAt: true } } },
     }),
     db.inventoryItem.findMany({
-      where: { ...scope, status: { in: ["IN_STOCK", "RESERVED"] } },
+      // Own stock only — stones held on consignment from a supplier are not our stock value.
+      where: { ...scope, status: { in: ["IN_STOCK", "RESERVED"] }, consignmentIn: null },
       select: { category: true, costPrice: true, quantity: true },
     }),
     db.saleItem.findMany({

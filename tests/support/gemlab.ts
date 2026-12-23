@@ -13,6 +13,7 @@ import { DEMO_ACCOUNTS } from "./accounts";
  *                                       another branch and another business
  *   tests/gemlab-tenant-leak.spec.ts    nothing crosses between businesses
  *   tests/gemlab-several-labs.spec.ts   one business, two labs, kept apart
+ *   tests/gemlab-stone-custody.spec.ts  "At lab" while the lab has the stone
  *
  * They need two things the plain RBAC matrix doesn't, so they skip
  * themselves unless GEMLAB_FAKE_URL is set:
@@ -222,6 +223,7 @@ export async function clearGemLabRows(items: GemLabFixtures["items"]) {
   const ids = Object.values(items).map((item) => item.id);
   await db.gemLabCertificateLink.deleteMany({ where: { inventoryItemId: { in: ids } } });
   await db.gemLabSubmission.deleteMany({ where: { inventoryItemId: { in: ids } } });
+  await db.stockMovement.deleteMany({ where: { itemId: { in: ids } } });
   // Only the notifications that point at a test item (or at Settings, for a rejected test key).
   await db.notification.deleteMany({
     where: { type: "CERTIFICATION_UPDATE", OR: [{ link: { in: ids.map((id) => `/inventory/${id}`) } }, { link: "/settings" }] },
@@ -332,6 +334,15 @@ export async function connectAnotherLab(page: Page, key: string) {
 async function settled(page: Page) {
   await page.waitForURL(/\/settings\?(success|error)=/, { timeout: 60_000 });
   await page.waitForLoadState("networkidle");
+}
+
+/** On the item's page: Where is it now → Stone is back. A stone the lab has stays off sale and off public pages until someone does this. */
+export async function bringStoneBack(page: Page, itemId: string) {
+  await page.goto(`/inventory/${itemId}`, { waitUntil: "networkidle" });
+  const now = page.locator('section[aria-labelledby="custody-now"]');
+  await now.getByText(/^Stone is back from /).click();
+  await now.getByRole("button", { name: "Stone is back", exact: true }).click();
+  await now.getByText(/^In the shop/).waitFor();
 }
 
 export async function runCron(request: APIRequestContext) {

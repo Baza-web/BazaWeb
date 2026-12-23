@@ -55,7 +55,8 @@ export default async function BrandDashboardPage({ params }: { params: Promise<{
     db.expense.findMany({ where: { brandId: id, date: { gte: monthStart } }, select: { amount: true } }),
     db.expense.findMany({ where: { brandId: id, date: { gte: lastMonthStart, lte: lastMonthEnd } }, select: { amount: true } }),
     db.sale.findMany({ where: { brandId: id, createdAt: { gte: trendStart } }, select: { total: true, createdAt: true } }),
-    db.inventoryItem.findMany({ where: { brandId: id }, select: { quantity: true, costPrice: true, status: true } }),
+    // Own stock only — a stone held on consignment from a supplier is not part of this brand's stock value.
+    db.inventoryItem.findMany({ where: { brandId: id, consignmentIn: null }, select: { quantity: true, costPrice: true, status: true } }),
     db.staff.findMany({ where: { brands: { some: { id } }, deletedAt: null }, select: { id: true, name: true, role: true, active: true } }),
     db.sale.findMany({
       where: { brandId: id },

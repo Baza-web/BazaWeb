@@ -204,6 +204,15 @@ export function canManageBrands(roles: Role | Role[]) {
   return hasAny(roles, STAFF_MANAGER_ROLES);
 }
 
+/**
+ * Owner/Admin only — the price code word decodes every coded cost on every
+ * tag, so only they may see or change it (see /inventory/price-code). The
+ * coded cost itself is shown to anyone who can open the item.
+ */
+export function canManagePriceCode(roles: Role | Role[]) {
+  return hasAny(roles, STAFF_MANAGER_ROLES);
+}
+
 /** Owner only — connecting Drive hands the app a live, reusable credential to an external account; tighter than any other integration/structural setting. */
 export function canManageIntegrations(roles: Role | Role[]) {
   return hasAny(roles, ["OWNER"]);

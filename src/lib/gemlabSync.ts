@@ -30,6 +30,7 @@ import {
   notifyCertificationManagers,
   refreshGemLabAccess,
 } from "./gemlab";
+import { labJustTookStoneIn, markStoneAtLab } from "./gemlabCustody";
 
 /**
  * Keeps the ERP's stored copies of lab certificates and certification
@@ -94,6 +95,26 @@ export function submissionSnapshot(submission: GemLabSubmissionRecord, now: Date
     remoteUpdatedAt: submission.updatedAt,
     lastSyncedAt: now,
   };
+}
+
+/**
+ * Stores the lab's current view of a request, guarded on the status we last
+ * read (so two refreshes at once can't both act on the same change) and, in
+ * the same transaction, moves the stone to the lab if this is the news that
+ * it arrived. Returns whether our copy was the one updated.
+ */
+export async function storeSubmissionNews(row: GemLabSubmission, remote: GemLabSubmissionRecord, now: Date): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    const updated = await tx.gemLabSubmission.updateMany({
+      where: { id: row.id, businessId: row.businessId, status: row.status },
+      data: submissionSnapshot(remote, now),
+    });
+    if (updated.count !== 1) return false;
+    if (labJustTookStoneIn(row.status, remote.status)) {
+      await markStoneAtLab(tx, row, { sampleNumber: remote.sampleNumber, at: remote.updatedAt });
+    }
+    return true;
+  });
 }
 
 type ItemLabel = { id: string; sku: string; name: string };
@@ -335,7 +356,7 @@ const REQUEST_NEWS: Partial<Record<GemLabSubmission["status"], (item: string, s:
     title: `${lab} certified your item`,
     body: `${item} has been certified${
       s.certificateNumbers.length ? ` — ${s.certificateNumbers.join(", ")}` : ""
-    }. The certificate is linked to the item automatically.`,
+    }. The certificate is linked to the item automatically. When the stone is back in the shop, press “Stone is back” on its page.`,
   }),
   REJECTED: (item, s, lab) => ({
     title: `${lab} couldn't certify your item`,
@@ -358,11 +379,7 @@ async function applySubmission(
   summary: RequestRefreshSummary,
 ) {
   summary.checked++;
-  const updated = await db.gemLabSubmission.updateMany({
-    where: { id: row.id, businessId, status: row.status },
-    data: submissionSnapshot(remote, now),
-  });
-  const statusChanged = updated.count === 1 && remote.status !== row.status;
+  const statusChanged = (await storeSubmissionNews(row, remote, now)) && remote.status !== row.status;
 
   if (statusChanged) {
     summary.changed++;

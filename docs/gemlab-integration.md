@@ -188,6 +188,24 @@ Public pages show the lab's name, the certificate type, its number and the
 verify link. They never show the gemmological detail, never show a revoked
 certificate, and never call the lab while rendering.
 
+### Where the stone is
+
+`src/lib/gemlabCustody.ts` ties a request to stone custody ("Where is my stock"):
+
+| What happens | The stone |
+|---|---|
+| Request sent | Nothing moves: it is still in the shop and can be sold |
+| Lab confirms receipt (or is first seen as certified) | **At lab**, off sale and off the public shop, with a "Sent to lab" movement carrying the lab's sample number |
+| Lab certifies or rejects | Still **At lab**: it isn't back in the shop yet |
+| Someone presses **Stone is back** on the item | In stock again, with a "Back from lab" movement and the certificate number |
+
+Only a single piece that is in stock is moved. A reserved or in-repair stone,
+or a line of several pieces, keeps its status. **Stone is back** needs no
+answer from the lab, so it works when the lab is offline or was disconnected;
+it follows the same rule as the other item-level actions (own branch, not
+Accountant/Craftsman/Creative). An older request to change the status can't be
+approved while the stone is away.
+
 ## When things go wrong
 
 | Situation | What happens |
@@ -212,7 +230,7 @@ branch. Hiding a button is never the control.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | See a certificate on an item they can open | yes | yes | yes | yes | yes | yes | yes |
 | Certification page (`canViewCertification`) | yes | yes | yes | yes | yes | no | no |
-| Look up, link, unlink, request, cancel, refresh one item (`canChangeItemCertification`) | yes | yes | own branch | own branch | no | no | no |
+| Look up, link, unlink, request, cancel, refresh, "Stone is back" for one item (`canChangeItemCertification`) | yes | yes | own branch | own branch | no | no | no |
 | Refresh all (`canRefreshAllCertification`) | yes | yes | no | no | no | no | no |
 | Connect / replace / test / disconnect a lab (`canManageIntegrations`) | yes | no | no | no | no | no | no |
 | "Gem Research Lab" menu switch (`canManageLabSystemLink`; the Settings page itself is Owner-only) | yes | action only | no | no | no | no | no |
@@ -228,6 +246,7 @@ Admin are company-wide. The cron route accepts only `CRON_TOKEN`.
 | `tests/gemlab-e2e.spec.ts` | The whole feature through the browser against the stand-in lab, including the failure cases above, at desktop and phone widths. |
 | `tests/gemlab-authorization.spec.ts` | Every server action called directly with the session of each role that must be refused, of a manager from another branch, and of another business's Owner — with "nothing changed in the database" checks and an allowed control for each. |
 | `tests/gemlab-tenant-leak.spec.ts` | Two businesses at the same lab: nothing crosses on pages, export, notifications, public pages or the cron — even though the stand-in lab deliberately hands each business's key the other's requests. |
+| `tests/gemlab-stone-custody.spec.ts` | Where the stone is during certification: in the shop until the lab has it, then At lab and off sale, back only when someone presses "Stone is back"; the same call refused for blocked roles, another branch and another business; a printed sticker opens its stone. |
 | `tests/gemlab-several-labs.spec.ts` | One business with two labs: look-up without choosing, sending to the chosen lab, each lab re-checked for its own certificates only, one lab's rejected key or disconnect leaving the other alone, another business's connection refused. |
 | `tests/gemlab-lab-link.spec.ts` | The optional menu link. |
 | `tests/rbac-matrix.spec.ts` | `/certification` is in the page-access matrix. |

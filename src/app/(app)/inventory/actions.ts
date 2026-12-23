@@ -18,6 +18,8 @@ import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import { ensureItemLabelCodes } from "@/lib/itemQr";
 import { getBrandAccount } from "@/lib/brandSocialAccounts";
 import { fetchShopifyInventory, ShopifyApiError } from "@/lib/shopify";
+import { recordMovement, recordMovements } from "@/lib/stockMovements";
+import { FLOW_MANAGED_STATUSES, ITEM_STATUS_LABELS } from "@/lib/custodyLabels";
 
 /**
  * Lets whoever can already create/edit inventory items add a new canonical name to one of
@@ -154,8 +156,20 @@ export async function createInventoryItem(formData: FormData) {
   const docFiles = formData.getAll("documents").filter((f) => f instanceof File) as File[];
   const documents = await saveUploadedImages(docFiles, "inventory-documents", true);
 
-  const item = await db.inventoryItem.create({
-    data: { ...parsed, brandId: parsed.brandId ?? null, images, documents, businessId: await requireCurrentBusinessId() },
+  const businessId = await requireCurrentBusinessId();
+  const item = await db.$transaction(async (tx) => {
+    const created = await tx.inventoryItem.create({
+      data: { ...parsed, brandId: parsed.brandId ?? null, images, documents, businessId },
+    });
+    await recordMovement(tx, {
+      itemId: created.id,
+      type: "CREATED",
+      holder: { type: "SHOP", branchId: created.branchId },
+      quantity: created.quantity,
+      caratAfter: created.caratWeight,
+      staffId: session.staffId,
+    });
+    return created;
   });
 
   await upsertAttributeOptions([
@@ -204,17 +218,10 @@ export async function updateInventoryDriveLink(itemId: string, formData: FormDat
 
 const statusSchema = z.enum(["IN_STOCK", "RESERVED", "SOLD", "IN_REPAIR", "CONSIGNMENT"]);
 
-const STATUS_LABELS: Record<string, string> = {
-  IN_STOCK: "In stock",
-  RESERVED: "Reserved",
-  SOLD: "Sold",
-  IN_REPAIR: "In repair",
-  CONSIGNMENT: "Consignment",
-  // Not a selectable target here (see statusSchema above) — only reached via
-  // initiateTransfer — but still needs a label when showing the *previous*
-  // status in a change summary.
-  IN_TRANSIT: "In transit",
-};
+// Labels cover every status, including the ones that aren't a selectable
+// target here (see statusSchema above) — they still appear as the *previous*
+// status in a change summary.
+const STATUS_LABELS = ITEM_STATUS_LABELS;
 
 /** Owner's status change applies immediately; anyone else's is a pending request an Owner must approve first. */
 export async function updateInventoryStatus(itemId: string, formData: FormData) {
@@ -224,6 +231,11 @@ export async function updateInventoryStatus(itemId: string, formData: FormData) 
 
   if (item.status === "IN_TRANSIT") {
     throw new Error("This item is mid-transfer — receive or cancel it from Stock Transfers before changing its status.");
+  }
+  // Out with a cutter or lab, or handed back to its owner: where it is comes from the
+  // open job, so only that job's own receive/cancel step may change the status.
+  if (FLOW_MANAGED_STATUSES.includes(item.status)) {
+    throw new Error(`This item is "${STATUS_LABELS[item.status]}" — its status changes when that is completed, not from here.`);
   }
   const status = statusSchema.parse(formData.get("status"));
   if (status === item.status) return;
@@ -639,16 +651,26 @@ export async function applyBulkCreateInventory(batchId: string, selectedRowNumbe
   const toCreate = rows.filter((r) => selected.has(r.rowNumber) && r.errors.length === 0 && r.data);
 
   if (toCreate.length > 0) {
-    await db.inventoryItem.createMany({ data: toCreate.map((r) => r.data) as Prisma.InventoryItemCreateManyInput[] });
-    // createMany returns no ids, so find the new rows by their (globally unique) SKUs to issue their QR label codes.
-    const createdItems = await db.inventoryItem.findMany({
-      where: { sku: { in: toCreate.map((r) => String((r.data as Record<string, unknown>).sku)) } },
-      select: { id: true },
+    const createdIds = await db.$transaction(async (tx) => {
+      const created = await tx.inventoryItem.createManyAndReturn({
+        data: toCreate.map((r) => r.data) as Prisma.InventoryItemCreateManyInput[],
+        select: { id: true, branchId: true, quantity: true, caratWeight: true },
+      });
+      await recordMovements(
+        tx,
+        created.map((c) => ({
+          itemId: c.id,
+          type: "CREATED" as const,
+          holder: { type: "SHOP" as const, branchId: c.branchId },
+          quantity: c.quantity,
+          caratAfter: c.caratWeight,
+          note: "Added by bulk import",
+          staffId: session.staffId,
+        })),
+      );
+      return created.map((c) => c.id);
     });
-    await ensureItemLabelCodes(
-      createdItems.map((i) => i.id),
-      session.staffId,
-    );
+    await ensureItemLabelCodes(createdIds, session.staffId);
     await upsertAttributeOptions(
       toCreate.flatMap((r) => {
         const d = r.data as Record<string, unknown>;

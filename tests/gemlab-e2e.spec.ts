@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { DEMO_ACCOUNTS } from "./support/accounts";
 import {
+  bringStoneBack,
   APP_PORT,
   CERTS,
   FAKE_KEYS,
@@ -321,6 +322,9 @@ test("the certificate is on the invoice, the storefront item page and the market
   await expect(line.getByText(issuedNumber, { exact: true })).toBeVisible();
   await expect(line.getByRole("link", { name: /Verify online/ })).toHaveAttribute("rel", "noopener noreferrer");
   await shot("14-invoice");
+
+  // The lab had the stone, so it is off public pages until it is back in the shop.
+  await bringStoneBack(page, fx.items.request.id);
 
   // Public pages: a brand-new, logged-out browser.
   const visitor = await browser.newPage({ viewport: DESKTOP });

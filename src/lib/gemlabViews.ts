@@ -207,6 +207,9 @@ export function whyItemCannotBeRequested(status: ItemStatus): string | null {
     SOLD: "This item has been sold",
     CONSIGNMENT: "This item is out on consignment",
     IN_TRANSIT: "This item is in transit between branches",
+    WITH_CUTTER: "This item is with a cutter",
+    AT_LAB: "This item is already at a lab",
+    RETURNED_TO_OWNER: "This item went back to its owner",
   };
   return `${where[status] ?? "This item isn't in stock"}, so it can't be sent to the lab from here.`;
 }

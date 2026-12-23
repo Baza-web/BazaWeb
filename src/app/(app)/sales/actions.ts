@@ -17,6 +17,9 @@ import { initiateEdit } from "@/lib/editRequests";
 import { postSaleJournalEntry, repostSaleJournalEntry } from "@/lib/ledger";
 import { earnRewardsForSale } from "@/lib/rewards";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { recordMovement } from "@/lib/stockMovements";
+import { saleCostSplit } from "@/lib/saleCost";
+import { syncItemStatusAfterMemo } from "@/lib/memoSales";
 
 const EXT_TO_MEDIA_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -249,11 +252,13 @@ export async function createSale(formData: FormData) {
     throw new Error("The same item appears more than once in this sale — combine it into a single line.");
   }
 
+  let customerName: string | null = null;
   if (parsed.customerId) {
     const customer = await db.customer.findFirst({
       where: { id: parsed.customerId, branchId: parsed.branchId },
     });
     if (!customer) throw new Error("That customer does not belong to this branch.");
+    customerName = customer.name;
   }
 
   // Re-fetch authoritative prices/stock from the DB; never trust client totals.
@@ -261,19 +266,35 @@ export async function createSale(formData: FormData) {
   // out-of-branch item id simply won't be found here.
   const inventoryItems = await db.inventoryItem.findMany({
     where: { id: { in: itemIds }, branchId: parsed.branchId, status: "IN_STOCK" },
+    include: { consignmentIn: { select: { agreedPrice: true } } },
   });
 
   let subtotal = 0;
-  let costOfGoodsSold = 0;
+  // A stone held on consignment from a supplier is not our stock: its cost of
+  // sale is the agreed price, fixed on the sale line and owed to the supplier.
+  const consignedCostEach = new Map<string, number>();
   for (const line of parsed.items) {
     const inv = inventoryItems.find((i) => i.id === line.inventoryItemId);
     if (!inv) throw new Error("One of the selected items is no longer available in this branch.");
     if (inv.quantity < line.quantity) throw new Error(`Not enough stock for ${inv.name}`);
+    if (inv.consignmentIn) {
+      if (inv.consignmentIn.agreedPrice === null) {
+        throw new Error(
+          `${inv.sku} is held on consignment and has no agreed price yet. Ask the Owner, an Admin or the Accountant to enter it on the item page, then record the sale.`,
+        );
+      }
+      consignedCostEach.set(inv.id, inv.consignmentIn.agreedPrice);
+    }
     subtotal += round2(line.priceEach * line.quantity);
-    costOfGoodsSold += round2(inv.costPrice * line.quantity);
   }
   subtotal = round2(subtotal);
-  costOfGoodsSold = round2(costOfGoodsSold);
+  const costOfGoodsSold = saleCostSplit(
+    parsed.items.map((line) => ({
+      quantity: line.quantity,
+      consignedCostEach: consignedCostEach.get(line.inventoryItemId) ?? null,
+      inventoryItem: { costPrice: inventoryItems.find((i) => i.id === line.inventoryItemId)!.costPrice },
+    })),
+  );
 
   const discount = round2(parsed.discount);
 
@@ -317,6 +338,7 @@ export async function createSale(formData: FormData) {
             inventoryItemId: line.inventoryItemId,
             quantity: line.quantity,
             priceEach: line.priceEach,
+            consignedCostEach: consignedCostEach.get(line.inventoryItemId) ?? null,
             businessId: saleBusinessId,
           })),
         },
@@ -369,10 +391,18 @@ export async function createSale(formData: FormData) {
         throw new Error(`Not enough stock for ${inv.name} — someone else may have just sold it.`);
       }
       const updated = await tx.inventoryItem.findUniqueOrThrow({ where: { id: inv.id } });
-      if (updated.quantity <= 0) {
-        await tx.inventoryItem.update({ where: { id: inv.id }, data: { status: "SOLD" } });
-      }
+      // Nothing left in the shop: SOLD — unless pieces of this line are still out on a memo.
+      if (updated.quantity <= 0) await syncItemStatusAfterMemo(tx, inv.id);
       finalQuantities[inv.id] = updated.quantity;
+      await recordMovement(tx, {
+        itemId: inv.id,
+        type: "SOLD",
+        holder: { type: "CUSTOMER", name: customerName ?? "Walk-in customer", customerId: parsed.customerId || null },
+        quantity: line.quantity,
+        amount: round2(line.priceEach * line.quantity),
+        source: { type: "SALE", id: created.id, ref: created.invoiceNumber },
+        staffId: session.staffId,
+      });
     }
 
     await tx.ledgerEntry.create({
@@ -549,7 +579,7 @@ export async function recordSalePayment(saleId: string, formData: FormData) {
 
   const amountPaid = round2(Math.min(sale.amountPaid + amount, sale.total));
   const paymentStatus = amountPaid >= sale.total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
-  const costOfGoodsSold = round2(sale.items.reduce((s, it) => s + it.inventoryItem.costPrice * it.quantity, 0));
+  const costOfGoodsSold = saleCostSplit(sale.items);
   const taxAccountId = sale.taxRateId
     ? (await db.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null
     : null;

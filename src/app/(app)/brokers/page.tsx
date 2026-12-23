@@ -8,6 +8,7 @@ import { MemoForm } from "@/components/MemoForm";
 import { createBroker } from "./actions";
 import { Handshake, WarningCircle } from "@/components/icons";
 import { PrintButton } from "@/components/PrintButton";
+import { memoOutstanding, OPEN_MEMO_STATUSES } from "@/lib/memoMath";
 
 export default async function BrokersPage() {
   const session = await requireSessionOrRedirect();
@@ -17,7 +18,7 @@ export default async function BrokersPage() {
 
   const scope = branchScope(session);
 
-  const [brokers, inventory, branches] = await Promise.all([
+  const [brokers, inventory, branches, customers, buyerMemosOpen] = await Promise.all([
     db.broker.findMany({
       where: scope,
       include: { memos: { include: { items: true } } },
@@ -28,6 +29,8 @@ export default async function BrokersPage() {
       orderBy: { name: "asc" },
     }),
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
+    db.customer.findMany({ where: scope, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.brokerMemo.count({ where: { ...scope, customerId: { not: null }, status: { in: OPEN_MEMO_STATUSES } } }),
   ]);
 
   const brokerStats = brokers.map((broker) => {
@@ -35,7 +38,7 @@ export default async function BrokersPage() {
     let outstandingValue = 0;
     for (const memo of broker.memos) {
       for (const item of memo.items) {
-        const out = item.quantity - item.returnedQuantity;
+        const out = memoOutstanding(item);
         outstandingCount += out;
         outstandingValue += out * item.valueEach;
       }
@@ -73,6 +76,7 @@ export default async function BrokersPage() {
               quantity: i.quantity,
             }))}
             brokers={brokers.map((b) => ({ id: b.id, name: b.name }))}
+            customers={customers}
             branches={branches}
             showBranchSelect={isCompanyWide(session.roles)}
             defaultBranchId={session.branchId ?? branches[0]?.id ?? ""}
@@ -126,6 +130,19 @@ export default async function BrokersPage() {
           </form>
         </div>
       </div>
+
+      <Link
+        href="/brokers/buyers"
+        className="card flex min-h-[44px] flex-wrap items-center justify-between gap-2 hover:bg-stone-50 print:hidden"
+      >
+        <span>
+          <span className="font-medium text-ink-900">Memos to buyers</span>
+          <span className="block text-sm text-stone-500">Stones customers have taken on approval — record what came back and what they kept.</span>
+        </span>
+        <span className="text-sm font-medium text-brand-700">
+          {buyerMemosOpen} open →
+        </span>
+      </Link>
 
       <div id="brokers-table" className="card">
         <div className="mb-3 flex items-center justify-between">
