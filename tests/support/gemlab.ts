@@ -31,6 +31,8 @@ import { DEMO_ACCOUNTS } from "./accounts";
  */
 
 export const FAKE_URL = (process.env.GEMLAB_FAKE_URL ?? "").replace(/\/+$/, "");
+/** The port the app under test listens on, for the shop and marketplace addresses (which are not the base URL). */
+export const APP_PORT = process.env.GEMLAB_APP_PORT ?? "3000";
 export const CRON_TOKEN = process.env.CRON_TOKEN ?? "";
 export const GEMLAB_SUITE_ENABLED = Boolean(FAKE_URL && CRON_TOKEN);
 export const SKIP_REASON =
@@ -186,7 +188,7 @@ export async function setupGemLabFixtures(): Promise<GemLabFixtures> {
       cut: spec.cut,
       status: "IN_STOCK" as const,
       quantity: 1,
-      // Public pages only list featured items — the E2E checks the certificate there too.
+      // Public pages only list items set to Public — the E2E checks the certificate there too.
       visibility: key === "request" || key === "link" || key === "other" ? ("PUBLIC" as const) : ("SHOP" as const),
       businessId,
       branchId,

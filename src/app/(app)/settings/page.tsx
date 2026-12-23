@@ -521,8 +521,10 @@ export default async function SettingsPage({
           {!labSystemUrl && (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
               <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
-              This server doesn&apos;t have the lab system&apos;s address yet (<code>GEMLAB_STAFF_APP_URL</code>, see{" "}
-              <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                This server doesn&apos;t have the lab system&apos;s address yet (<code>GEMLAB_STAFF_APP_URL</code>, see{" "}
+                <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
+              </span>
             </p>
           )}
           <button type="submit" className="btn-primary mt-3 min-h-[44px] text-sm">
@@ -552,8 +554,10 @@ export default async function SettingsPage({
           {!gemLog && (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
               <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
-              This server doesn&apos;t have the GemLog OS address yet (<code>GEMLOG_OS_URL</code>, see <code>DEPLOY.md</code>
-              ), so the link won&apos;t appear until it is set.
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                This server doesn&apos;t have the GemLog OS address yet (<code>GEMLOG_OS_URL</code>, see{" "}
+                <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
+              </span>
             </p>
           )}
           <button type="submit" className="btn-primary mt-3 min-h-[44px] text-sm">

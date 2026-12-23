@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type APIResponse, type Page } from "@playwr
 import ExcelJS from "exceljs";
 import { DEMO_ACCOUNTS } from "./support/accounts";
 import {
+  APP_PORT,
   CERTS,
   FAKE_KEYS,
   GEMLAB_SUITE_ENABLED,
@@ -38,8 +39,8 @@ const expect = baseExpect.configure({ timeout: 25_000 });
 test.describe.configure({ mode: "serial", timeout: 240_000 });
 test.skip(!GEMLAB_SUITE_ENABLED, SKIP_REASON);
 
-const shopUrl = (slug: string, sku = "") => `http://${slug}.localhost:3000/shop${sku ? `/${sku}` : ""}`;
-const MARKET_URL = "http://market.localhost:3000/";
+const shopUrl = (slug: string, sku = "") => `http://${slug}.localhost:${APP_PORT}/shop${sku ? `/${sku}` : ""}`;
+const MARKET_URL = `http://market.localhost:${APP_PORT}/`;
 
 let fx: GemLabFixtures;
 let ownerA: Page;
@@ -84,7 +85,7 @@ test.beforeAll(async ({ browser }) => {
   await testDb().business.update({ where: { id: fx.businessB.id }, data: { storefrontEnabled: true } });
   await testDb().inventoryItem.updateMany({
     where: { id: { in: [fx.items.leak.id, fx.items.authz.id, fx.items.other.id] } },
-    data: { featuredOnline: true },
+    data: { visibility: "PUBLIC" },
   });
 
   ownerA = await signedInPage(browser, DEMO_ACCOUNTS.OWNER);
@@ -100,7 +101,7 @@ test.afterAll(async () => {
   await clearGemLabRows(fx.items);
   await testDb().inventoryItem.updateMany({
     where: { id: { in: [fx.items.leak.id, fx.items.authz.id, fx.items.other.id] } },
-    data: { featuredOnline: false },
+    data: { visibility: "SHOP" },
   });
   await testDb().gemLabIntegration.deleteMany({ where: { businessId: fx.businessB.id } });
   await fakeLab.reset().catch(() => {});

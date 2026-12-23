@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect as baseExpect, test, type Page } from "@playwright/test";
 import { DEMO_ACCOUNTS } from "./support/accounts";
 import {
+  APP_PORT,
   CERTS,
   FAKE_KEYS,
   GEMLAB_SUITE_ENABLED,
@@ -74,8 +75,8 @@ async function lookUp(number: string) {
   await card().getByRole("button", { name: "Look up" }).click();
 }
 
-const shopUrl = (slug: string, sku = "") => `http://${slug}.localhost:3000/shop${sku ? `/${sku}` : ""}`;
-const MARKET_URL = "http://market.localhost:3000/";
+const shopUrl = (slug: string, sku = "") => `http://${slug}.localhost:${APP_PORT}/shop${sku ? `/${sku}` : ""}`;
+const MARKET_URL = `http://market.localhost:${APP_PORT}/`;
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(240_000); // first login on a dev server compiles the app
