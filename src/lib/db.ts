@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { getCurrentBusinessId } from "./tenantContext";
 
-const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createClient> };
+const globalForPrisma = globalThis as unknown as { prismaClients?: ReturnType<typeof createClients> };
 
 /**
  * Every tenant-owned model (everything except Business itself) gets the
@@ -38,9 +38,9 @@ const WHERE_SCOPED_OPERATIONS = new Set([
   "deleteMany",
 ]);
 
-function createClient() {
-  const client = new PrismaClient();
-  return client.$extends({
+function createClients() {
+  const base = new PrismaClient();
+  const scoped = base.$extends({
     name: "tenantScoping",
     query: {
       $allModels: {
@@ -70,13 +70,36 @@ function createClient() {
       },
     },
   });
+  return { base, scoped };
 }
 
-export const db = globalForPrisma.prisma ?? createClient();
+const clients = globalForPrisma.prismaClients ?? createClients();
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db;
+  globalForPrisma.prismaClients = clients;
 }
+
+export const db = clients.scoped;
+
+/**
+ * The same connection pool WITHOUT the tenant-scoping extension. Exists for
+ * exactly one kind of caller: a public, unauthenticated route that resolves
+ * its tenant from its own data (today only the QR scan page, which resolves
+ * the business from the scanned code) and must behave identically whether or
+ * not the visitor's browser happens to carry a staff session cookie. `db`
+ * can't do that: with a cookie present it force-overwrites `businessId` in
+ * every `where`, so a staff member of business B scanning business A's
+ * sticker was told the code "isn't active", and an explicit
+ * `where: { businessId: A }` was silently replaced with B.
+ *
+ * Rules for using it — there is no safety net here, so each one matters:
+ *  - never from an authenticated (app) route or server action; use `db`;
+ *  - every query filters by a globally unique key (a QR code) or by an
+ *    explicit businessId that came from such a lookup — never by an id
+ *    taken from the request alone;
+ *  - every create sets businessId explicitly.
+ */
+export const unscopedDb = clients.base;
 
 /**
  * The type of the `tx` a `db.$transaction(async (tx) => ...)` callback

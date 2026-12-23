@@ -16,6 +16,10 @@ export default async function QRManagementPage() {
 
   const [qrCodes, products, branches, tours, gemstones, certificates] = await Promise.all([
     db.qRCode.findMany({
+      // Inventory items' own label codes are managed from the item itself
+      // (Inventory > item > QR label), not here — there is one per item, so
+      // listing them would bury the handful of manual codes this page is for.
+      where: { inventoryItemId: null },
       include: { createdBy: true, _count: { select: { scans: true } } },
       orderBy: { createdAt: "desc" },
     }),
@@ -44,6 +48,14 @@ export default async function QRManagementPage() {
         Every QR code is dynamic — scan it, change what it points to anytime, without reprinting the physical
         code. Scans never expose cost prices, customer names or order values; see each code&apos;s public page
         before printing it.
+      </p>
+      <p className="text-sm text-stone-500">
+        Looking for the sticker on a stone or a piece of jewellery? Every inventory item already has its own
+        QR label —{" "}
+        <Link href="/inventory" className="font-medium text-brand-700 hover:underline">
+          open the item in Inventory
+        </Link>{" "}
+        and choose Print label.
       </p>
 
       <div className="card">
