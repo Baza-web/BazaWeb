@@ -54,7 +54,14 @@ export function SidebarNav({
       <div className="flex min-h-0 flex-1 flex-col">
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4">
           {items.map((item) => (
-            <NavLink key={item.href} href={item.href} label={item.label} iconKey={item.iconKey} onNavigate={onNavigate} />
+            <NavLink
+              key={item.href}
+              href={item.href}
+              label={item.label}
+              iconKey={item.iconKey}
+              onNavigate={onNavigate}
+              siblingHrefs={items.map((i) => i.href)}
+            />
           ))}
         </nav>
         {canEditNav && (

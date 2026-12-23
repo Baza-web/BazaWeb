@@ -6,6 +6,8 @@ import { round2 } from "./utils";
 import { notifyStaff } from "./notifications";
 import { repostSaleJournalEntry, repostExpenseJournalEntry } from "./ledger";
 import { requireCurrentBusinessId } from "./tenantContext";
+import { recordMovement } from "./stockMovements";
+import { ITEM_STATUS_LABELS } from "./custodyLabels";
 
 export type EditableEntityType = "STAFF" | "INVENTORY" | "CUSTOMER" | "SALE" | "BRAND" | "EXPENSE" | "BROKER";
 
@@ -108,13 +110,43 @@ async function applyExpenseEdit(id: string, data: Prisma.JsonObject, session: Se
   });
 }
 
+/**
+ * An approved (or Owner/Admin-immediate) inventory edit. A manual status change or a
+ * corrected carat weight is part of the stone's story, so it also lands in the item's
+ * movement history — in the same transaction as the edit itself.
+ */
+async function applyInventoryEdit(id: string, data: Prisma.JsonObject, session: SessionPayload) {
+  await db.$transaction(async (tx) => {
+    const before = await tx.inventoryItem.findUniqueOrThrow({ where: { id } });
+    const after = await tx.inventoryItem.update({ where: { id }, data: data as Prisma.InventoryItemUpdateInput });
+    if (after.status !== before.status) {
+      await recordMovement(tx, {
+        itemId: id,
+        type: "STATUS_CHANGED",
+        holder: { type: after.status === "IN_REPAIR" ? "REPAIR" : "SHOP", branchId: after.branchId },
+        note: `${ITEM_STATUS_LABELS[before.status]} → ${ITEM_STATUS_LABELS[after.status]} (set by hand)`,
+        staffId: session.staffId,
+      });
+    }
+    if ((after.caratWeight ?? null) !== (before.caratWeight ?? null)) {
+      await recordMovement(tx, {
+        itemId: id,
+        type: "ADJUSTMENT",
+        holder: { type: "SHOP", branchId: after.branchId },
+        caratBefore: before.caratWeight,
+        caratAfter: after.caratWeight,
+        note: "Carat weight edited on the item",
+        staffId: session.staffId,
+      });
+    }
+  });
+}
+
 const PERFORMERS: Record<EditableEntityType, (id: string, data: Prisma.JsonObject, session: SessionPayload) => Promise<void>> = {
   STAFF: async (id, data) => {
     await db.staff.update({ where: { id }, data: data as Prisma.StaffUpdateInput });
   },
-  INVENTORY: async (id, data) => {
-    await db.inventoryItem.update({ where: { id }, data: data as Prisma.InventoryItemUpdateInput });
-  },
+  INVENTORY: applyInventoryEdit,
   CUSTOMER: async (id, data) => {
     await db.customer.update({ where: { id }, data: data as Prisma.CustomerUpdateInput });
   },

@@ -61,6 +61,15 @@ enum ItemStatus {
   // this state, same as every other non-IN_STOCK status (Sales only ever
   // queries status: "IN_STOCK").
   IN_TRANSIT
+  // Stone custody (see StockMovement): out of the shop with an outside
+  // cutter or lab. Like every other non-IN_STOCK status these are
+  // unsellable; WHO holds the stone comes from the open job row, never from
+  // the status alone.
+  WITH_CUTTER
+  AT_LAB
+  // A stone held on consignment that went back to the supplier who owns it —
+  // out of stock for good, kept (never deleted) so its history survives.
+  RETURNED_TO_OWNER
 }
 
 enum TaskType {
@@ -370,6 +379,7 @@ model Business {
   cashDrawerSessions        CashDrawerSession[]
   assets                    Asset[]
   assetDepreciationEntries  AssetDepreciationEntry[]
+  stockMovements            StockMovement[]
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
   gemLabIntegrations        GemLabIntegration[]
@@ -412,6 +422,7 @@ model Branch {
   assets             Asset[]
   stockTransfersFrom StockTransfer[]     @relation("StockTransferFrom")
   stockTransfersTo   StockTransfer[]     @relation("StockTransferTo")
+  stockMovements     StockMovement[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -644,6 +655,7 @@ model Staff {
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
   assetsCreated               Asset[]
+  stockMovementsRecorded      StockMovement[]
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
   activityLogs                StaffActivityLog[]
@@ -749,6 +761,7 @@ model InventoryItem {
   repairOrders    RepairOrder[]
   brokerMemoItems BrokerMemoItem[]
   stockTransfers  StockTransfer[]
+  stockMovements  StockMovement[]
   business        Business         @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -859,6 +872,7 @@ model Customer {
   activities         CustomerActivity[]
   rewardTransactions RewardTransaction[]
   orders             Order[]
+  stockMovements     StockMovement[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -1345,6 +1359,7 @@ model Supplier {
 
   purchaseOrders PurchaseOrder[]
   gemstoneSpecs  OrderGemstoneSpec[]
+  stockMovements StockMovement[]
   business       Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -1646,6 +1661,7 @@ model Broker {
   branch    Branch       @relation(fields: [branchId], references: [id])
   createdBy Staff        @relation(fields: [createdById], references: [id])
   memos     BrokerMemo[]
+  movements StockMovement[]
   business  Business     @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -2982,4 +2998,105 @@ model WhatsAppInboundOrder {
   @@index([fromPhone])
   @@index([businessId])
   @@index([targetOrderId])
+}
+
+// ───────────────────────── Stone custody ─────────────────────────
+// "Who has every stone right now, and what happened to it?"
+//
+// StockMovement is an APPEND-ONLY history: rows are only ever inserted (by
+// recordMovement in src/lib/stockMovements.ts, inside the same transaction as
+// the change they describe) and never updated or deleted — a correction is a
+// new movement. It is a record, not the source of truth for where an item is
+// NOW: that stays InventoryItem.status plus the open job/transfer/memo row
+// (see src/lib/custody.ts), so the two can never disagree about state.
+
+enum StockMovementType {
+  OPENING
+  CREATED
+  SOLD
+  SALE_VOIDED
+  MEMO_OUT
+  MEMO_RETURNED
+  MEMO_SOLD
+  TRANSFER_SENT
+  TRANSFER_RECEIVED
+  TRANSFER_CANCELLED
+  REPAIR_IN
+  REPAIR_OUT
+  STATUS_CHANGED
+  SENT_TO_CUTTER
+  BACK_FROM_CUTTER
+  CUTTER_CANCELLED
+  SENT_TO_LAB
+  BACK_FROM_LAB
+  LAB_CANCELLED
+  CONSIGNED_IN
+  RETURNED_TO_OWNER
+  ADJUSTMENT
+}
+
+/// Who holds the item once the movement has happened.
+enum StockHolderType {
+  SHOP
+  CUTTER
+  LAB
+  BROKER
+  BUYER
+  CUSTOMER
+  BRANCH_TRANSIT
+  REPAIR
+  SUPPLIER
+}
+
+model StockMovement {
+  id         String            @id @default(cuid())
+  businessId String
+  itemId     String
+  type       StockMovementType
+  occurredAt DateTime          @default(now())
+
+  // Holder after this movement. holderName is a display snapshot taken at
+  // the time (a renamed broker doesn't rewrite history); the optional ids
+  // link back to the live record while it still exists.
+  holderType       StockHolderType
+  holderName       String?
+  holderBrokerId   String?
+  holderCustomerId String?
+  holderSupplierId String?
+  holderBranchId   String?
+
+  quantity     Int?
+  caratBefore  Float?
+  caratAfter   Float?
+  // Money attached to the movement (sale value, memo value, fee, agreed
+  // price). amountIsCost marks cost-side figures, shown only to canViewCost.
+  amount       Float?
+  amountIsCost Boolean @default(false)
+
+  // What produced this movement, e.g. "SALE" / "BROKER_MEMO" /
+  // "STOCK_TRANSFER" / "REPAIR_ORDER" / "RECUT_JOB" / "LAB_TRIP" — plain
+  // strings (not FKs) because a voided Sale row is deleted while its
+  // movement must stay.
+  sourceType String?
+  sourceId   String?
+  sourceRef  String?
+  note       String?
+
+  // Null only for rows written by the backfill script.
+  staffId   String?
+  createdAt DateTime @default(now())
+
+  // Cascade: an item can only be hard-deleted when it has no real history
+  // (see performInventoryDeletion), i.e. nothing but its opening record.
+  item           InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  staff          Staff?        @relation(fields: [staffId], references: [id])
+  holderBroker   Broker?       @relation(fields: [holderBrokerId], references: [id], onDelete: SetNull)
+  holderCustomer Customer?     @relation(fields: [holderCustomerId], references: [id], onDelete: SetNull)
+  holderSupplier Supplier?     @relation(fields: [holderSupplierId], references: [id], onDelete: SetNull)
+  holderBranch   Branch?       @relation(fields: [holderBranchId], references: [id], onDelete: SetNull)
+  business       Business      @relation(fields: [businessId], references: [id])
+
+  @@index([itemId, occurredAt])
+  @@index([businessId, occurredAt])
+  @@index([businessId, type])
 }

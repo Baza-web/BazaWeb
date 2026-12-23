@@ -8,6 +8,7 @@ import { canManageRepairs, canEditDeleteRepairs, isCompanyWide } from "@/lib/rba
 import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { recordMovement } from "@/lib/stockMovements";
 
 const numOrUndef = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
@@ -77,9 +78,25 @@ export async function createRepairOrder(formData: FormData): Promise<{ error: st
   const files = formData.getAll("photos").filter((f) => f instanceof File) as File[];
   const photos = await saveUploadedImages(files, "repairs");
 
-  const order = await db.repairOrder.create({
-    data: { ...parsed, photos, createdById: session.staffId, businessId: await requireCurrentBusinessId() },
-    include: { customer: true },
+  const businessId = await requireCurrentBusinessId();
+  const order = await db.$transaction(async (tx) => {
+    const created = await tx.repairOrder.create({
+      data: { ...parsed, photos, createdById: session.staffId, businessId },
+      include: { customer: true },
+    });
+    // A repair order doesn't change the stock item's status by itself (staff set
+    // "In repair" from the item page), so this is a record of the order, not a move.
+    if (created.relatedInventoryItemId) {
+      await recordMovement(tx, {
+        itemId: created.relatedInventoryItemId,
+        type: "REPAIR_IN",
+        holder: { type: "REPAIR", name: created.customer.name, customerId: created.customerId, branchId },
+        source: { type: "REPAIR_ORDER", id: created.id },
+        note: created.description,
+        staffId: session.staffId,
+      });
+    }
+    return created;
   });
 
   await Promise.all(
@@ -117,13 +134,27 @@ export async function updateRepairStatus(orderId: string, formData: FormData) {
   const status = statusSchema.parse(formData.get("status"));
   const finalCost = numOrUndef.parse(formData.get("finalCost"));
 
-  await db.repairOrder.update({
-    where: { id: orderId },
-    data: {
-      status,
-      finalCost: finalCost ?? order.finalCost,
-      completedAt: status === "COMPLETED" ? new Date() : order.completedAt,
-    },
+  const wasOpen = order.status !== "COMPLETED" && order.status !== "CANCELLED";
+  const nowClosed = status === "COMPLETED" || status === "CANCELLED";
+  await db.$transaction(async (tx) => {
+    await tx.repairOrder.update({
+      where: { id: orderId },
+      data: {
+        status,
+        finalCost: finalCost ?? order.finalCost,
+        completedAt: status === "COMPLETED" ? new Date() : order.completedAt,
+      },
+    });
+    if (order.relatedInventoryItemId && wasOpen && nowClosed) {
+      await recordMovement(tx, {
+        itemId: order.relatedInventoryItemId,
+        type: "REPAIR_OUT",
+        holder: { type: "SHOP", branchId: order.branchId },
+        source: { type: "REPAIR_ORDER", id: order.id },
+        note: status === "COMPLETED" ? "Repair completed" : "Repair cancelled",
+        staffId: session.staffId,
+      });
+    }
   });
 
   if (status === "READY" || status === "COMPLETED") {
@@ -274,7 +305,20 @@ export async function deleteRepairOrder(orderId: string): Promise<{ error: strin
   if (!isCompanyWide(session.roles) && existing.branchId !== session.branchId) throw new Error("Forbidden");
 
   try {
-    await db.repairOrder.delete({ where: { id: orderId } });
+    await db.$transaction(async (tx) => {
+      await tx.repairOrder.delete({ where: { id: orderId } });
+      const stillOpen = existing.status !== "COMPLETED" && existing.status !== "CANCELLED";
+      if (existing.relatedInventoryItemId && stillOpen) {
+        await recordMovement(tx, {
+          itemId: existing.relatedInventoryItemId,
+          type: "REPAIR_OUT",
+          holder: { type: "SHOP", branchId: existing.branchId },
+          source: { type: "REPAIR_ORDER", id: existing.id },
+          note: "Repair order deleted",
+          staffId: session.staffId,
+        });
+      }
+    });
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Couldn't delete this order." };
   }

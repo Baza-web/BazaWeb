@@ -8,15 +8,9 @@ import { DeleteRecordButton } from "@/components/DeleteRecordButton";
 import { Plus } from "@phosphor-icons/react/ssr";
 import { PrintButton } from "@/components/PrintButton";
 import { ExportButton } from "@/components/ExportButton";
+import { ItemStatusBadge } from "@/components/custody/MovementIcon";
+import { ITEM_STATUS_LABELS } from "@/lib/custodyLabels";
 
-const STATUS_COLORS: Record<string, string> = {
-  IN_STOCK: "bg-green-100 text-green-700",
-  RESERVED: "bg-amber-100 text-amber-700",
-  SOLD: "bg-stone-200 text-stone-600",
-  IN_REPAIR: "bg-blue-100 text-blue-700",
-  CONSIGNMENT: "bg-purple-100 text-purple-700",
-  IN_TRANSIT: "bg-orange-100 text-orange-700",
-};
 
 export default async function InventoryPage({
   searchParams,
@@ -74,6 +68,9 @@ export default async function InventoryPage({
             }).toString()}`}
           />
           <PrintButton selector="#inventory-table" />
+          <Link href="/inventory/where" className="btn-secondary print:hidden">
+            Where is my stock
+          </Link>
           {canAdd && (
             <Link href="/inventory/transfers" className="btn-secondary print:hidden">
               Transfers
@@ -113,11 +110,11 @@ export default async function InventoryPage({
         />
         <select className="input max-w-[180px]" name="status" defaultValue={status ?? ""}>
           <option value="">All statuses</option>
-          <option value="IN_STOCK">In stock</option>
-          <option value="RESERVED">Reserved</option>
-          <option value="SOLD">Sold</option>
-          <option value="IN_REPAIR">In repair</option>
-          <option value="CONSIGNMENT">Consignment</option>
+          {Object.entries(ITEM_STATUS_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
         {brands.length > 0 && (
           <select className="input max-w-[180px]" name="brandId" defaultValue={brandId ?? ""}>
@@ -191,9 +188,7 @@ export default async function InventoryPage({
                 {showCost && <td>{formatMoney(item.costPrice)}</td>}
                 {showSelling && <td>{formatMoney(item.sellingPrice)}</td>}
                 <td>
-                  <span className={`badge ${STATUS_COLORS[item.status]}`}>
-                    {item.status.replace("_", " ")}
-                  </span>
+                  <ItemStatusBadge status={item.status} />
                 </td>
                 {canDelete && (
                   <td className="print:hidden">

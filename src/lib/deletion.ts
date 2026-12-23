@@ -5,6 +5,7 @@ import { notifyStaff } from "./notifications";
 import { reverseSaleJournalEntry, reverseExpenseJournalEntry } from "./ledger";
 import { reverseRewardsForSale } from "./rewards";
 import { requireCurrentBusinessId } from "./tenantContext";
+import { recordMovement } from "./stockMovements";
 
 export type DeletableEntityType = "STAFF" | "INVENTORY" | "SALE" | "CUSTOMER" | "EXPENSE" | "BROKER" | "BRAND";
 
@@ -77,6 +78,17 @@ async function performInventoryDeletion(entityId: string) {
       "This item has sale, memo, or repair history and can't be deleted — change its status instead if it's no longer available.",
     );
   }
+  // Same rule for custody history: anything beyond the opening record (a trip to a
+  // cutter or lab, a transfer, a consignment) is real history — the item is never
+  // hard-deleted then. Its bare opening record goes with it (FK cascade).
+  const custodyHistory = await db.stockMovement.count({
+    where: { itemId: entityId, type: { notIn: ["OPENING", "CREATED"] } },
+  });
+  if (custodyHistory > 0) {
+    throw new Error(
+      "This item has movement history (transfers, cutters, labs or consignment) and can't be deleted — change its status instead if it's no longer available.",
+    );
+  }
   await db.inventoryItem.delete({ where: { id: entityId } });
 }
 
@@ -92,6 +104,14 @@ async function performSaleDeletion(entityId: string, session: SessionPayload) {
       if (updated.status === "SOLD" && updated.quantity > 0) {
         await tx.inventoryItem.update({ where: { id: item.inventoryItemId }, data: { status: "IN_STOCK" } });
       }
+      await recordMovement(tx, {
+        itemId: item.inventoryItemId,
+        type: "SALE_VOIDED",
+        holder: { type: "SHOP", branchId: updated.branchId },
+        quantity: item.quantity,
+        source: { type: "SALE", id: sale.id, ref: sale.invoiceNumber },
+        staffId: session.staffId,
+      });
     }
     await tx.ledgerEntry.deleteMany({ where: { saleId: entityId } });
     await reverseSaleJournalEntry(session, entityId, tx);

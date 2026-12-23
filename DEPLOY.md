@@ -998,6 +998,55 @@ Note: "statement" here is a real `.xlsx` spreadsheet generated on each
 send, not a Google Sheet — no Google Drive/Sheets account or setup is
 needed for this feature.
 
+## Stone custody: "Where is my stock" and movement history
+
+Answers "who has every stone right now, and what happened to it?".
+
+- **Where is my stock** (sidebar, right under Inventory — every signed-in
+  role, same as the Inventory list): tabs *In shop / With cutters / At labs
+  / On consignment / In transit*, each row with the holder, the date sent
+  and the days out. A stone out past its expected-back date reads
+  "Overdue by N days"; one out 30+ days with no date reads "Long
+  outstanding". The box at the top is built for a barcode/QR scanner (it is
+  focused when the page opens; scan, the scanner presses Enter): an exact
+  stock number, an 8-character label code, or a scanned link ending in
+  `/q/{code}` opens that stone. Anything else just filters the list. The
+  page shows no prices or costs.
+- **Every item page** has a "Where is it now" card and a **Movements**
+  timeline (date, what happened, details, who recorded it). Sale and memo
+  values on the timeline follow the existing price rules; cost-side amounts
+  show only to Owner/Admin/Accountant.
+- **Dashboard tiles**: pieces and total carats per location; value at cost
+  only for Owner/Admin/Accountant.
+
+Movements are written automatically from now on by the flows that already
+exist: item added (form or bulk import), sale and sale void, broker memo out
+and returned, branch transfer sent / received / cancelled, repair order
+opened and closed, and a status or carat weight changed by hand. The history
+is append-only — nothing in the app edits or deletes a movement; a
+correction is a new entry. An item with real movement history can no longer
+be permanently deleted (change its status instead), same rule as an item
+with sales.
+
+**No env vars.** The schema change ships as migration
+`20261223120000_stock_movements` and is applied automatically on the next
+start (`docker compose up -d --build` — the entrypoint runs
+`prisma migrate deploy`).
+
+**One-time backfill after the first deploy** — gives every existing item an
+"Opening record", plus the movement behind its current state where the
+existing rows say so (sold → its sale, in transit → the open transfer, on
+consignment → each outstanding memo line). It only inserts movements, never
+changes stock, and is safe to run again (already-backfilled items are
+skipped):
+
+```bash
+# dry run first — prints what it would add, per business
+docker compose exec app node_modules/.bin/tsx prisma/backfill-stock-movements.ts
+# then write
+docker compose exec app node_modules/.bin/tsx prisma/backfill-stock-movements.ts --apply
+```
+
 ## AI scanning (Accounting + Sales)
 
 On the **Accounting** page, "Record an expense" has a **Scan a receipt**

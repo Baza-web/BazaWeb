@@ -17,6 +17,7 @@ import { initiateEdit } from "@/lib/editRequests";
 import { postSaleJournalEntry, repostSaleJournalEntry } from "@/lib/ledger";
 import { earnRewardsForSale } from "@/lib/rewards";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { recordMovement } from "@/lib/stockMovements";
 
 const EXT_TO_MEDIA_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -249,11 +250,13 @@ export async function createSale(formData: FormData) {
     throw new Error("The same item appears more than once in this sale — combine it into a single line.");
   }
 
+  let customerName: string | null = null;
   if (parsed.customerId) {
     const customer = await db.customer.findFirst({
       where: { id: parsed.customerId, branchId: parsed.branchId },
     });
     if (!customer) throw new Error("That customer does not belong to this branch.");
+    customerName = customer.name;
   }
 
   // Re-fetch authoritative prices/stock from the DB; never trust client totals.
@@ -373,6 +376,15 @@ export async function createSale(formData: FormData) {
         await tx.inventoryItem.update({ where: { id: inv.id }, data: { status: "SOLD" } });
       }
       finalQuantities[inv.id] = updated.quantity;
+      await recordMovement(tx, {
+        itemId: inv.id,
+        type: "SOLD",
+        holder: { type: "CUSTOMER", name: customerName ?? "Walk-in customer", customerId: parsed.customerId || null },
+        quantity: line.quantity,
+        amount: round2(line.priceEach * line.quantity),
+        source: { type: "SALE", id: created.id, ref: created.invoiceNumber },
+        staffId: session.staffId,
+      });
     }
 
     await tx.ledgerEntry.create({

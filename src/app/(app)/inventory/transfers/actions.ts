@@ -7,6 +7,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageInventory, isCompanyWide, branchScope, COMPANY_WIDE_ROLES } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { recordMovement } from "@/lib/stockMovements";
 
 const initiateSchema = z.object({
   toBranchId: z.string().min(1),
@@ -37,7 +38,7 @@ export async function initiateTransfer(itemId: string, formData: FormData) {
     });
     if (result.count !== 1) throw new Error("Someone else just transferred or sold this item.");
 
-    await tx.stockTransfer.create({
+    const transfer = await tx.stockTransfer.create({
       data: {
         inventoryItemId: itemId,
         fromBranchId: item.branchId,
@@ -46,6 +47,15 @@ export async function initiateTransfer(itemId: string, formData: FormData) {
         sentById: session.staffId,
         businessId,
       },
+    });
+    await recordMovement(tx, {
+      itemId,
+      type: "TRANSFER_SENT",
+      holder: { type: "BRANCH_TRANSIT", branchId: parsed.toBranchId },
+      quantity: item.quantity,
+      source: { type: "STOCK_TRANSFER", id: transfer.id },
+      note: parsed.notes,
+      staffId: session.staffId,
     });
   });
 
@@ -89,6 +99,14 @@ export async function receiveTransfer(transferId: string) {
       where: { id: transferId },
       data: { status: "RECEIVED", receivedById: session.staffId, receivedAt: new Date() },
     });
+    await recordMovement(tx, {
+      itemId: transfer.inventoryItemId,
+      type: "TRANSFER_RECEIVED",
+      holder: { type: "SHOP", branchId: transfer.toBranchId },
+      quantity: transfer.inventoryItem.quantity,
+      source: { type: "STOCK_TRANSFER", id: transfer.id },
+      staffId: session.staffId,
+    });
   });
 
   await notifyStaff(
@@ -120,6 +138,13 @@ export async function cancelTransfer(transferId: string) {
   await db.$transaction(async (tx) => {
     await tx.inventoryItem.update({ where: { id: transfer.inventoryItemId }, data: { status: "IN_STOCK" } });
     await tx.stockTransfer.update({ where: { id: transferId }, data: { status: "CANCELLED" } });
+    await recordMovement(tx, {
+      itemId: transfer.inventoryItemId,
+      type: "TRANSFER_CANCELLED",
+      holder: { type: "SHOP", branchId: transfer.fromBranchId },
+      source: { type: "STOCK_TRANSFER", id: transfer.id },
+      staffId: session.staffId,
+    });
   });
 
   revalidatePath("/inventory/transfers");

@@ -1,0 +1,323 @@
+import "server-only";
+import type { ItemStatus, Prisma } from "@prisma/client";
+import { db } from "./db";
+import { round2 } from "./utils";
+import { daysBetween, outFlag, parseScanInput, type OutFlag } from "./custodyLabels";
+
+/**
+ * "Where is it now?" — read side of stone custody.
+ *
+ * One source of truth: InventoryItem.status says WHERE an item is; the open
+ * row behind that status (an in-transit StockTransfer, an outstanding memo
+ * line, later an open recut job or lab trip) says WHO has it and since when.
+ * Nothing here reads StockMovement to decide state — that table is history.
+ */
+
+export const CUSTODY_TABS = ["shop", "cutters", "labs", "consignment", "transit"] as const;
+export type CustodyTab = (typeof CUSTODY_TABS)[number];
+
+export const CUSTODY_TAB_LABELS: Record<CustodyTab, string> = {
+  shop: "In shop",
+  cutters: "With cutters",
+  labs: "At labs",
+  consignment: "On consignment",
+  transit: "In transit",
+};
+
+/** Statuses that count as physically in the shop (a reserved or in-repair piece is still on the premises). */
+export const IN_SHOP_STATUSES: ItemStatus[] = ["IN_STOCK", "RESERVED", "IN_REPAIR"];
+
+export type CustodyRow = {
+  key: string;
+  itemId: string;
+  sku: string;
+  name: string;
+  gemstoneType: string | null;
+  caratWeight: number | null;
+  pieces: number;
+  status: ItemStatus;
+  branchName: string;
+  holderName: string;
+  /** Memo number, destination branch, … — the paperwork behind the holder. */
+  reference: string | null;
+  sentAt: Date | null;
+  expectedBackAt: Date | null;
+  daysOut: number | null;
+  flag: OutFlag;
+};
+
+type ItemLite = {
+  id: string;
+  sku: string;
+  name: string;
+  gemstoneType: string | null;
+  caratWeight: number | null;
+  quantity: number;
+  status: ItemStatus;
+  branch: { name: string };
+};
+
+const ITEM_LITE = {
+  id: true,
+  sku: true,
+  name: true,
+  gemstoneType: true,
+  caratWeight: true,
+  quantity: true,
+  status: true,
+  branch: { select: { name: true } },
+} satisfies Prisma.InventoryItemSelect;
+
+function searchWhere(q: string | undefined): Prisma.InventoryItemWhereInput {
+  if (!q) return {};
+  return {
+    OR: [
+      { sku: { contains: q, mode: "insensitive" } },
+      { name: { contains: q, mode: "insensitive" } },
+      { gemstoneType: { contains: q, mode: "insensitive" } },
+    ],
+  };
+}
+
+function row(
+  item: ItemLite,
+  holder: { name: string; reference?: string | null; sentAt?: Date | null; expectedBackAt?: Date | null; pieces?: number; key?: string },
+): CustodyRow {
+  const sentAt = holder.sentAt ?? null;
+  return {
+    key: holder.key ?? item.id,
+    itemId: item.id,
+    sku: item.sku,
+    name: item.name,
+    gemstoneType: item.gemstoneType,
+    caratWeight: item.caratWeight,
+    pieces: holder.pieces ?? item.quantity,
+    status: item.status,
+    branchName: item.branch.name,
+    holderName: holder.name,
+    reference: holder.reference ?? null,
+    sentAt,
+    expectedBackAt: holder.expectedBackAt ?? null,
+    daysOut: sentAt ? daysBetween(sentAt) : null,
+    flag: sentAt ? outFlag(sentAt, holder.expectedBackAt) : { level: "ok", text: "" },
+  };
+}
+
+export const CUSTODY_PAGE_SIZE = 200;
+
+/** Rows for one tab of the "Where is my stock" page. `branchId` narrows to one branch; stock is visible company-wide to every role, same as the Inventory list. */
+export async function getCustodyRows(tab: CustodyTab, opts: { q?: string; branchId?: string } = {}): Promise<CustodyRow[]> {
+  const branch = opts.branchId ? { branchId: opts.branchId } : {};
+  const search = searchWhere(opts.q?.trim() || undefined);
+
+  if (tab === "shop") {
+    const items = await db.inventoryItem.findMany({
+      where: { ...branch, ...search, status: { in: IN_SHOP_STATUSES }, quantity: { gt: 0 } },
+      select: ITEM_LITE,
+      orderBy: { sku: "asc" },
+      take: CUSTODY_PAGE_SIZE,
+    });
+    return items.map((item) => row(item, { name: item.branch.name }));
+  }
+
+  if (tab === "transit") {
+    const transfers = await db.stockTransfer.findMany({
+      where: { status: "IN_TRANSIT", inventoryItem: { ...search }, ...(opts.branchId ? { OR: [{ fromBranchId: opts.branchId }, { toBranchId: opts.branchId }] } : {}) },
+      include: { inventoryItem: { select: ITEM_LITE }, toBranch: { select: { name: true } }, fromBranch: { select: { name: true } } },
+      orderBy: { sentAt: "asc" },
+      take: CUSTODY_PAGE_SIZE,
+    });
+    return transfers.map((t) =>
+      row(t.inventoryItem, { key: t.id, name: `On the way to ${t.toBranch.name}`, reference: `From ${t.fromBranch.name}`, sentAt: t.sentAt }),
+    );
+  }
+
+  if (tab === "consignment") {
+    const lines = await db.brokerMemoItem.findMany({
+      where: { memo: { status: { not: "RETURNED" }, ...branch }, inventoryItem: { ...search } },
+      include: { inventoryItem: { select: ITEM_LITE }, memo: { include: { broker: { select: { name: true } } } } },
+      orderBy: { memo: { issuedAt: "asc" } },
+      take: CUSTODY_PAGE_SIZE,
+    });
+    return lines
+      .filter((l) => l.quantity - l.returnedQuantity > 0)
+      .map((l) =>
+        row(l.inventoryItem, {
+          key: l.id,
+          name: l.memo.broker.name,
+          reference: l.memo.memoNumber,
+          sentAt: l.memo.issuedAt,
+          expectedBackAt: l.memo.expectedReturnAt,
+          pieces: l.quantity - l.returnedQuantity,
+        }),
+      );
+  }
+
+  // Cutters / labs: the status alone says the stone is out; the open job (added with
+  // the recutting and lab-trip modules) supplies who has it and since when.
+  const status: ItemStatus = tab === "cutters" ? "WITH_CUTTER" : "AT_LAB";
+  const items = await db.inventoryItem.findMany({
+    where: { ...branch, ...search, status },
+    select: ITEM_LITE,
+    orderBy: { updatedAt: "asc" },
+    take: CUSTODY_PAGE_SIZE,
+  });
+  return items.map((item) => row(item, { name: tab === "cutters" ? "Cutter" : "Lab" }));
+}
+
+export type CustodyTotal = { pieces: number; carats: number; costValue: number };
+export type CustodyTotals = Record<CustodyTab, CustodyTotal>;
+
+type Valued = { quantity: number; caratWeight: number | null; costPrice: number };
+
+function total(rows: Valued[]): CustodyTotal {
+  return {
+    pieces: rows.reduce((s, r) => s + r.quantity, 0),
+    carats: round2(rows.reduce((s, r) => s + (r.caratWeight ?? 0) * r.quantity, 0)),
+    costValue: round2(rows.reduce((s, r) => s + r.costPrice * r.quantity, 0)),
+  };
+}
+
+/**
+ * Pieces, carats and value at cost per location. `scope` is the same Prisma
+ * where-fragment the dashboard already uses (branchScope). costValue is always
+ * computed here; whether it is SHOWN is the caller's canViewCost decision.
+ */
+export async function getCustodyTotals(scope: { branchId?: string } = {}): Promise<CustodyTotals> {
+  const valued = { quantity: true, caratWeight: true, costPrice: true, status: true } as const;
+  const [items, memoLines] = await Promise.all([
+    db.inventoryItem.findMany({
+      where: { ...scope, status: { in: [...IN_SHOP_STATUSES, "WITH_CUTTER", "AT_LAB", "IN_TRANSIT"] }, quantity: { gt: 0 } },
+      select: valued,
+    }),
+    db.brokerMemoItem.findMany({
+      where: { memo: { status: { not: "RETURNED" }, ...scope } },
+      select: { quantity: true, returnedQuantity: true, inventoryItem: { select: { caratWeight: true, costPrice: true } } },
+    }),
+  ]);
+
+  const by = (statuses: ItemStatus[]) => items.filter((i) => statuses.includes(i.status));
+  return {
+    shop: total(by(IN_SHOP_STATUSES)),
+    cutters: total(by(["WITH_CUTTER"])),
+    labs: total(by(["AT_LAB"])),
+    transit: total(by(["IN_TRANSIT"])),
+    consignment: total(
+      memoLines
+        .map((l) => ({ quantity: l.quantity - l.returnedQuantity, caratWeight: l.inventoryItem.caratWeight, costPrice: l.inventoryItem.costPrice }))
+        .filter((l) => l.quantity > 0),
+    ),
+  };
+}
+
+export type ItemCustody = {
+  /** Plain-words answer, e.g. "With broker Nimal Perera" or "In the shop — Main Branch". */
+  summary: string;
+  holderName: string | null;
+  reference: string | null;
+  sentAt: Date | null;
+  expectedBackAt: Date | null;
+  daysOut: number | null;
+  flag: OutFlag;
+  /** Other pieces of the same stock line that are out at the same time (a multi-quantity line partly on memo). */
+  alsoOut: { holderName: string; pieces: number; reference: string | null; sentAt: Date }[];
+};
+
+/** The single clear answer for one item's page: where it is now, who has it, out since when. */
+export async function getItemCustody(item: { id: string; status: ItemStatus; quantity: number; branch: { name: string } }): Promise<ItemCustody> {
+  const none: Pick<ItemCustody, "reference" | "sentAt" | "expectedBackAt" | "daysOut" | "flag" | "alsoOut"> = {
+    reference: null,
+    sentAt: null,
+    expectedBackAt: null,
+    daysOut: null,
+    flag: { level: "ok", text: "" },
+    alsoOut: [],
+  };
+  const out = (holderName: string, summary: string, sentAt: Date, expectedBackAt: Date | null, reference: string | null): ItemCustody => ({
+    summary,
+    holderName,
+    reference,
+    sentAt,
+    expectedBackAt,
+    daysOut: daysBetween(sentAt),
+    flag: outFlag(sentAt, expectedBackAt),
+    alsoOut: [],
+  });
+
+  const memoLines = await db.brokerMemoItem.findMany({
+    where: { inventoryItemId: item.id, memo: { status: { not: "RETURNED" } } },
+    include: { memo: { include: { broker: { select: { name: true } } } } },
+    orderBy: { memo: { issuedAt: "asc" } },
+  });
+  const outstanding = memoLines
+    .map((l) => ({ holderName: l.memo.broker.name, pieces: l.quantity - l.returnedQuantity, reference: l.memo.memoNumber, sentAt: l.memo.issuedAt, expectedBackAt: l.memo.expectedReturnAt }))
+    .filter((l) => l.pieces > 0);
+
+  switch (item.status) {
+    case "IN_TRANSIT": {
+      const transfer = await db.stockTransfer.findFirst({
+        where: { inventoryItemId: item.id, status: "IN_TRANSIT" },
+        include: { toBranch: { select: { name: true } }, fromBranch: { select: { name: true } } },
+        orderBy: { sentAt: "desc" },
+      });
+      if (transfer) return out(transfer.toBranch.name, `In transit to ${transfer.toBranch.name}`, transfer.sentAt, null, `From ${transfer.fromBranch.name}`);
+      return { summary: "In transit to another branch", holderName: null, ...none };
+    }
+    case "CONSIGNMENT": {
+      const first = outstanding[0];
+      if (first) {
+        return { ...out(first.holderName, `On consignment with ${first.holderName}`, first.sentAt, first.expectedBackAt, first.reference), alsoOut: outstanding.slice(1) };
+      }
+      return { summary: "Out on consignment", holderName: null, ...none };
+    }
+    case "WITH_CUTTER":
+      return { summary: "With a cutter", holderName: null, ...none };
+    case "AT_LAB":
+      return { summary: "At a lab", holderName: null, ...none };
+    case "SOLD": {
+      const saleItem = await db.saleItem.findFirst({
+        where: { inventoryItemId: item.id },
+        include: { sale: { include: { customer: { select: { name: true } } } } },
+        orderBy: { sale: { createdAt: "desc" } },
+      });
+      if (saleItem) {
+        const buyer = saleItem.sale.customer?.name ?? "a walk-in customer";
+        return { summary: `Sold to ${buyer}`, holderName: buyer, ...none, reference: saleItem.sale.invoiceNumber, sentAt: saleItem.sale.createdAt, alsoOut: outstanding };
+      }
+      return { summary: "Sold", holderName: null, ...none, alsoOut: outstanding };
+    }
+    case "RETURNED_TO_OWNER":
+      return { summary: "Returned to its owner — no longer in stock", holderName: null, ...none };
+    case "IN_REPAIR":
+      return { summary: `In repair — ${item.branch.name}`, holderName: item.branch.name, ...none, alsoOut: outstanding };
+    case "RESERVED":
+      return { summary: `In the shop (reserved) — ${item.branch.name}`, holderName: item.branch.name, ...none, alsoOut: outstanding };
+    default:
+      return { summary: `In the shop — ${item.branch.name}`, holderName: item.branch.name, ...none, alsoOut: outstanding };
+  }
+}
+
+/**
+ * Resolves what was typed or scanned into the scan box to one inventory item:
+ * a QR code (bare, or the tail of a scanned /q/{code} URL) pointing at a
+ * PRODUCT, else an exact stock number. Returns null when nothing matches —
+ * the page then falls back to an ordinary text search, never an error.
+ */
+export async function resolveScan(raw: string): Promise<{ itemId: string } | null> {
+  const { qrCode, sku } = parseScanInput(raw);
+  if (!sku) return null;
+
+  if (qrCode) {
+    const qr = await db.qRCode.findFirst({
+      where: { code: { equals: qrCode, mode: "insensitive" }, targetType: "PRODUCT", targetId: { not: null } },
+      select: { targetId: true },
+    });
+    if (qr?.targetId) {
+      const item = await db.inventoryItem.findFirst({ where: { id: qr.targetId }, select: { id: true } });
+      if (item) return { itemId: item.id };
+    }
+  }
+
+  const bySku = await db.inventoryItem.findFirst({ where: { sku: { equals: sku, mode: "insensitive" } }, select: { id: true } });
+  return bySku ? { itemId: bySku.id } : null;
+}

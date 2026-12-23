@@ -54,6 +54,8 @@ const OPEN_ROUTES = [
   "/attendance",
   "/customers",
   "/inventory",
+  // Stone custody — open like the Inventory list it sits under; it shows no prices or costs.
+  "/inventory/where",
   "/leave",
   "/orders",
   "/roster",

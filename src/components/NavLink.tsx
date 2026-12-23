@@ -9,14 +9,18 @@ export function NavLink({
   label,
   iconKey,
   onNavigate,
+  siblingHrefs = [],
 }: {
   href: string;
   label: string;
   iconKey: string;
   onNavigate?: () => void;
+  /** Every href in the same menu — lets a nested entry (/inventory/where) win over its parent (/inventory) instead of both lighting up. */
+  siblingHrefs?: string[];
 }) {
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(href + "/");
+  const matches = (h: string) => pathname === h || pathname.startsWith(h + "/");
+  const active = matches(href) && !siblingHrefs.some((h) => h.length > href.length && matches(h));
   const Icon = NAV_ICONS[iconKey];
 
   return (

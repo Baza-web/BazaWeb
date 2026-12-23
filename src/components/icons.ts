@@ -97,6 +97,7 @@ import type { Icon } from "@phosphor-icons/react";
 export const NAV_ICONS: Record<string, Icon> = {
   dashboard: House,
   inventory: Diamond,
+  custody: MapPin,
   customers: UsersThree,
   sales: Receipt,
   accounting: ChartLineUp,

@@ -13,6 +13,7 @@ import { round2 } from "@/lib/utils";
 import { generateBrokerStatementXlsx, brokerStatementEmailHtml } from "@/lib/brokerStatement";
 import { sendEmail } from "@/lib/email";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { recordMovement } from "@/lib/stockMovements";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
   if (value === null) return undefined;
@@ -229,6 +230,15 @@ export async function createMemo(formData: FormData) {
       if (updated.quantity <= 0) {
         await tx.inventoryItem.update({ where: { id: line.inventoryItemId }, data: { status: "CONSIGNMENT" } });
       }
+      await recordMovement(tx, {
+        itemId: line.inventoryItemId,
+        type: "MEMO_OUT",
+        holder: { type: "BROKER", name: broker.name, brokerId: broker.id },
+        quantity: line.quantity,
+        amount: round2(line.valueEach * line.quantity),
+        source: { type: "BROKER_MEMO", id: memo.id, ref: memo.memoNumber },
+        staffId: session.staffId,
+      });
     }
 
     return memo;
@@ -260,6 +270,7 @@ async function applyMemoEditChanges(
   memo: MemoWithItems,
   itemReturns: { memoItemId: string; returnQuantity: number }[],
   notesChange: string | undefined,
+  recordedByStaffId: string,
 ) {
   await db.$transaction(async (tx) => {
     for (const r of itemReturns) {
@@ -279,6 +290,15 @@ async function applyMemoEditChanges(
           quantity: { increment: r.returnQuantity },
           status: invItem.status === "CONSIGNMENT" ? "IN_STOCK" : invItem.status,
         },
+      });
+      await recordMovement(tx, {
+        itemId: item.inventoryItemId,
+        type: "MEMO_RETURNED",
+        holder: { type: "SHOP", branchId: invItem.branchId },
+        quantity: r.returnQuantity,
+        source: { type: "BROKER_MEMO", id: memo.id, ref: memo.memoNumber },
+        note: `Returned by ${memo.broker.name}`,
+        staffId: recordedByStaffId,
       });
     }
 
@@ -327,7 +347,7 @@ export async function requestMemoEdit(memoId: string, formData: FormData) {
   if (!hasChange) throw new Error("Nothing to change.");
 
   if (session.roles.includes("OWNER")) {
-    await applyMemoEditChanges(memo, parsed.itemReturns, parsed.notesChange);
+    await applyMemoEditChanges(memo, parsed.itemReturns, parsed.notesChange, session.staffId);
     revalidatePath(`/brokers/${memo.brokerId}`);
     revalidatePath("/inventory");
     return;
@@ -385,7 +405,7 @@ export async function reviewMemoEditRequest(requestId: string, formData: FormDat
     });
   } else {
     const itemReturns = request.itemReturns as { memoItemId: string; returnQuantity: number }[];
-    await applyMemoEditChanges(request.memo, itemReturns, request.notesChange ?? undefined);
+    await applyMemoEditChanges(request.memo, itemReturns, request.notesChange ?? undefined, session.staffId);
     await db.brokerMemoEditRequest.update({
       where: { id: requestId },
       data: { status: "APPROVED", reviewedById: session.staffId, reviewedAt: new Date() },

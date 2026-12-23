@@ -61,7 +61,7 @@ jobs:
         run: npm run build
 
       - name: Run RBAC matrix suite
-        run: npx playwright test tests/rbac-matrix.spec.ts
+        run: npx playwright test tests/rbac-matrix.spec.ts tests/tenant-isolation.spec.ts
         env:
           CI: true
 

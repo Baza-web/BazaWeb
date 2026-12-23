@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
+import { CustodyTiles } from "@/components/custody/CustodyTiles";
 import {
   branchScope,
   isCompanyWide,
@@ -699,6 +700,8 @@ export default async function DashboardPage() {
       </div>
 
       <ProjectsTasksWidget session={session} />
+
+      <CustodyTiles session={session} />
 
       <div className="card">
         <div className="mb-3 flex items-center justify-between">

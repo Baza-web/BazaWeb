@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageInventory, canViewCost, canViewSellingPrice, isCompanyWide } from "@/lib/rbac";
 import { formatMoney, formatDateTime, formatDate } from "@/lib/utils";
+import { FLOW_MANAGED_STATUSES, ITEM_STATUS_LABELS } from "@/lib/custodyLabels";
 import { updateInventoryStatus, addInventoryDocuments, updateInventoryDriveLink, updateInventoryItem } from "../actions";
 import { initiateTransfer } from "../transfers/actions";
 import { FileText, Plus, GoogleDriveLogo } from "@/components/icons";
@@ -12,6 +13,7 @@ import { CancelRequestButton } from "@/components/CancelRequestButton";
 import { withdrawEditRequest } from "../../edit-requests/actions";
 import { PrintButton } from "@/components/PrintButton";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
+import { ItemCustodyPanel } from "@/components/custody/ItemCustodyPanel";
 
 /** Includes the item's current value even if it predates the locked list, so editing never silently drops it. */
 function withCurrentValue(options: string[], current: string | null | undefined) {
@@ -161,6 +163,8 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
         </div>
       </div>
 
+      <ItemCustodyPanel item={item} session={session} />
+
       {item.notes && (
         <div className="card">
           <p className="text-xs text-stone-500">Notes</p>
@@ -168,9 +172,9 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
         </div>
       )}
 
-      {canEditThisItem && (
+      {canEditThisItem && !FLOW_MANAGED_STATUSES.includes(item.status) && (
         <div className="card">
-          <p className="mb-2 text-sm font-medium">Status: {item.status.replace("_", " ")}</p>
+          <p className="mb-2 text-sm font-medium">Status: {ITEM_STATUS_LABELS[item.status]}</p>
           <form action={updateInventoryStatus.bind(null, item.id)} className="flex gap-2 print:hidden">
             <select className="input max-w-[200px]" name="status" defaultValue={item.status} disabled={!!pendingEdit}>
               <option value="IN_STOCK">In stock</option>
