@@ -1,0 +1,21 @@
+{
+  "id": "sub_cmxzy7qsl003ese4gjch0wo03",
+  "externalReference": "INV-LIVE-MXZY7HM5-B",
+  "status": "REJECTED",
+  "itemKind": "GEMSTONE",
+  "requestedCertificateType": "GEMSTONE_IDENTIFICATION",
+  "description": "Glass-filled ruby, 3.2 ct",
+  "declared": {
+    "species": "Corundum",
+    "variety": null,
+    "weightCarats": null,
+    "color": null,
+    "shape": null
+  },
+  "notes": null,
+  "sampleNumber": null,
+  "certificateNumbers": [],
+  "rejectionReason": "We do not certify glass-filled material.",
+  "createdAt": "2026-12-23T09:46:51.621Z",
+  "updatedAt": "2026-12-23T09:46:52.195Z"
+}

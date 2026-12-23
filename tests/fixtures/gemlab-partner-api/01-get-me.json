@@ -1,0 +1,11 @@
+{
+  "laboratoryId": "cmxztg8wr000zdttcalux2evv",
+  "laboratoryName": "Gem Research Lab Ceylon",
+  "scopes": [
+    "partner:ping",
+    "partner:certificates:read",
+    "partner:submissions:write",
+    "partner:submissions:read"
+  ],
+  "credentialName": "BazaWeb ERP (live run MXZY7HM5)"
+}

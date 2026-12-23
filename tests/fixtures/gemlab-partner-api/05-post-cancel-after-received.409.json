@@ -1,0 +1,5 @@
+{
+  "statusCode": 409,
+  "error": "Conflict",
+  "message": "Only a REQUESTED submission can be cancelled (this one is RECEIVED)"
+}

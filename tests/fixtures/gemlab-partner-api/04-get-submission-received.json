@@ -1,0 +1,21 @@
+{
+  "id": "sub_cmxzy7l5i002ose4gmp6p8iyu",
+  "externalReference": "INV-LIVE-MXZY7HM5",
+  "status": "RECEIVED",
+  "itemKind": "GEMSTONE",
+  "requestedCertificateType": "GEMSTONE_IDENTIFICATION",
+  "description": "1.09 ct padparadscha sapphire, cushion",
+  "declared": {
+    "species": null,
+    "variety": "Padparadscha",
+    "weightCarats": "1.09",
+    "color": null,
+    "shape": "Cushion"
+  },
+  "notes": "Customer needs it by Friday",
+  "sampleNumber": "GRL-S-2026-000003",
+  "certificateNumbers": [],
+  "rejectionReason": null,
+  "createdAt": "2026-12-23T09:46:44.310Z",
+  "updatedAt": "2026-12-23T09:46:45.561Z"
+}

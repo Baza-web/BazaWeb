@@ -1,0 +1,30 @@
+{
+  "certificates": [
+    {
+      "certificateNumber": "GRL-2026-000003",
+      "type": "GEMSTONE_IDENTIFICATION",
+      "status": "REVOKED",
+      "issuedAt": "2026-12-23T09:46:47.320Z",
+      "statusChangedAt": "2026-12-23T09:46:50.471Z",
+      "supersededByCertificateNumber": null,
+      "verificationUrl": "http://localhost:3000/verify/GRL-2026-000003",
+      "laboratoryName": "Gem Research Lab Ceylon",
+      "subject": {
+        "kind": "GEMSTONE",
+        "species": "Natural corundum",
+        "variety": "Padparadscha",
+        "color": "Orangish pink",
+        "shape": "Cushion",
+        "cut": null,
+        "weightCarats": "1.09",
+        "dimensionsMm": null,
+        "transparency": null,
+        "origin": null,
+        "treatment": null,
+        "description": null
+      },
+      "submissionId": "sub_cmxzy7l5i002ose4gmp6p8iyu"
+    }
+  ],
+  "notFound": []
+}

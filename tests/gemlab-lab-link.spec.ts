@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Browser, type Page } from "@playwright/test";
 import { DEMO_ACCOUNTS } from "./support/accounts";
 import { TEST_ACCOUNTS, callAction, recordServerActions, setupGemLabFixtures, signedInPage, testDb, type GemLabFixtures } from "./support/gemlab";
 
@@ -22,6 +22,9 @@ import { TEST_ACCOUNTS, callAction, recordServerActions, setupGemLabFixtures, si
 const LAB_URL = (process.env.GEMLAB_STAFF_APP_URL ?? "").trim();
 const SHOTS = process.env.GEMLAB_SCREENSHOT_DIR ?? path.join("test-results", "gemlab");
 const LINK_NAME = /^Gem Research Lab/;
+
+// A dev server compiles pages and actions on first use, so allow more than the default 5 s.
+const expect = baseExpect.configure({ timeout: 25_000 });
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
