@@ -129,6 +129,10 @@ export function LabelView({
             width: `${qrBox.w}mm`,
             height: `${qrBox.h}mm`,
             display: "block",
+            // The browser snaps this box to whole CSS pixels and, by default,
+            // clips the drawing to it. At most positions that shaves up to a
+            // quarter of a millimetre off the code's right or bottom edge.
+            overflow: "visible",
           }}
         >
           <path d={item.qr.path} fill="#000" />
