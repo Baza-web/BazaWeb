@@ -54,13 +54,21 @@ function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
   );
 }
 
+const BOARD = { width: 1440, columns: 2, cellHeight: 350, top: 220, bottom: 130 };
+
+/** Known before it is drawn, so the page can keep the space free. */
+export const clientPictureSize = (designs: number) => ({
+  width: BOARD.width,
+  height: BOARD.top + Math.ceil(designs / BOARD.columns) * BOARD.cellHeight + BOARD.bottom,
+});
+
 /** The picture for the client: every design with a big number to answer with. */
 export async function clientPicture(designs: NecklaceDesign[], name: string, businessName: string): Promise<Blob> {
   await document.fonts.ready;
-  const [width, columns, cellHeight, top, bottom] = [1440, 2, 350, 220, 130];
+  const { columns, cellHeight, top } = BOARD;
+  const { width, height } = clientPictureSize(designs.length);
   const cellWidth = width / columns;
-  const rows = Math.ceil(designs.length / columns);
-  const [canvas, ctx] = newCanvas(width, top + rows * cellHeight + bottom);
+  const [canvas, ctx] = newCanvas(width, height);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";

@@ -19,7 +19,7 @@ import {
   type NecklaceMaking,
 } from "@/lib/nameNecklace";
 import { formatDate } from "@/lib/utils";
-import { clientPicture, designPicture, saveFile, workshopPdf } from "./necklacePictures";
+import { clientPicture, clientPictureSize, designPicture, saveFile, workshopPdf } from "./necklacePictures";
 import { WorkshopSheet } from "./WorkshopSheet";
 
 const PATH = "/name-necklaces";
@@ -66,6 +66,8 @@ export function NameNecklaceDesigner({
   const [notice, setNotice] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [canShare, setCanShare] = useState(false);
+  // The very picture the client will get, so what is shown is what is sent.
+  const [picture, setPicture] = useState<{ blob: Blob; url: string } | null>(null);
   const chosenRef = useRef<HTMLHeadingElement>(null);
 
   const wanted = cleanNecklaceName(typed);
@@ -75,6 +77,7 @@ export function NameNecklaceDesigner({
   const design = picked ? designFor(picked, making) : null;
   const widthMm = design ? necklaceWidthMm(design, size.side, Number(size.text)) : NECKLACE_MM.default;
   const heightMm = design ? necklaceHeightMm(design, widthMm) : 0;
+  const pictureSize = clientPictureSize(usable.length);
   const ready = Boolean(name) && upToDate && !drawing && usable.length > 0;
 
   useEffect(() => {
@@ -85,6 +88,19 @@ export function NameNecklaceDesigner({
       setCanShare(false);
     }
   }, []);
+
+  useEffect(() => {
+    const drawable = designs.filter((d) => d.path);
+    if (!name || drawable.length === 0) return setPicture(null);
+    let wantedStill = true;
+    clientPicture(drawable, name, businessName)
+      .then((blob) => wantedStill && setPicture({ blob, url: URL.createObjectURL(blob) }))
+      .catch(() => wantedStill && setError("The picture for the client could not be drawn. Please reload the page."));
+    return () => {
+      wantedStill = false;
+    };
+  }, [name, designs, businessName]);
+  useEffect(() => () => void (picture && URL.revokeObjectURL(picture.url)), [picture]);
 
   // Redraw shortly after the typing stops.
   useEffect(() => {
@@ -139,8 +155,9 @@ export function NameNecklaceDesigner({
       saveFile(blob, fileName);
       setNotice("This phone cannot share that kind of file directly. It is downloaded, so attach it in WhatsApp as a document.");
     });
-  const board = (how: "download" | "share") =>
-    deliver(() => clientPicture(usable, name, businessName), necklaceFileName(name, "necklace-designs.png"), how);
+  const send = (how: "download" | "share") =>
+    picture && deliver(() => picture.blob, necklaceFileName(name, "necklace-designs.png"), how);
+  const canSend = ready && !busy && Boolean(picture);
 
   const sheet = design && { design, making, name, widthMm, note: note.trim(), businessName, printedOn: formatDate(new Date()) };
   const finalName = design ? `design-${design.number}-${making}-${formatMm(widthMm)}mm` : "";
@@ -178,19 +195,9 @@ export function NameNecklaceDesigner({
               aria-describedby="necklace-name-help"
             />
           </div>
-          <button type="button" className="btn-primary" onClick={() => board("download")} disabled={!ready || busy}>
-            <DownloadSimple size={18} aria-hidden="true" />
-            Download for client
-          </button>
-          {canShare && (
-            <button type="button" className="btn-secondary" onClick={() => board("share")} disabled={!ready || busy}>
-              <ShareNetwork size={18} aria-hidden="true" />
-              Share
-            </button>
-          )}
         </div>
         <p id="necklace-name-help" className="text-sm text-stone-600">
-          Capital and small letters are drawn as you type them. The download is one picture with all the designs and their numbers.
+          Capital and small letters are drawn as you type them.
         </p>
         {name && upToDate && usable.length === 0 && (
           <p role="alert" className="text-sm font-medium text-red-700">
@@ -200,9 +207,48 @@ export function NameNecklaceDesigner({
       </section>
 
       {name && usable.length > 0 && (
+        <section className="card space-y-4" aria-labelledby="necklace-step-send" aria-busy={!canSend}>
+          <div>
+            <h2 id="necklace-step-send" className="section-title">2. All {usable.length} designs in one picture</h2>
+            <p className="mt-1 text-sm text-stone-600">This is what the client sees. They answer with a number.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className="btn-primary min-h-[44px]" onClick={() => send("download")} disabled={!canSend}>
+              <DownloadSimple size={18} aria-hidden="true" />
+              Download for client
+            </button>
+            {canShare && (
+              <button type="button" className="btn-secondary min-h-[44px]" onClick={() => send("share")} disabled={!canSend}>
+                <ShareNetwork size={18} aria-hidden="true" />
+                Share
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => send("download")}
+            disabled={!canSend}
+            aria-label="Save this picture"
+            style={{ aspectRatio: `${pictureSize.width} / ${pictureSize.height}` }}
+            className={`block w-full max-w-xl overflow-hidden rounded-lg border border-stone-300 bg-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 enabled:hover:border-ink-900 ${
+              ready ? "" : "opacity-60"
+            }`}
+          >
+            {picture ? (
+              // Drawn in this browser, so there is nothing for next/image to optimise.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={picture.url} alt={`All ${usable.length} numbered designs for ${name}`} {...pictureSize} className="h-auto w-full" />
+            ) : (
+              <span className="text-sm text-stone-600">Drawing the picture…</span>
+            )}
+          </button>
+        </section>
+      )}
+
+      {name && usable.length > 0 && (
         <section className="card space-y-4" aria-labelledby="necklace-step-choice">
           <h2 id="necklace-step-choice" ref={chosenRef} tabIndex={-1} className="section-title outline-none">
-            2. {design ? `Design ${design.number} for ${name}` : "Which number did the client choose?"}
+            3. {design ? `Design ${design.number} for ${name}` : "Which number did the client choose?"}
           </h2>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Design number">
             {usable.map((d) => (

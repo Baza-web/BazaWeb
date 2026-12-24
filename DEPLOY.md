@@ -2070,7 +2070,7 @@ Nothing to configure. The `20261224090000_gem_details` migration adds the column
 ## Name Necklace fonts
 
 Menu: **Name Necklace fonts**, for Owner, Admin, Manager, Sales and Craftsman. Type a name, send the
-client one picture with all 12 designs, pick the number they answer with, choose crafting or engraving
+client the one picture with all 12 designs (shown on the page; tap it or the button to save it), pick the number they answer with, choose crafting or engraving
 and the size in mm, then print or download the PDF (exact size), SVG (editable) or PNG.
 
 - **To turn it on: nothing.** No environment variables, migration or cron job. It arrives with the next

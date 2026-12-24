@@ -22,7 +22,7 @@ test("a name becomes 12 numbered designs, one picture for the client, and a real
   await openMenuSection(page, "Orders & workshop");
   await page.getByRole("link", { name: "Name Necklace fonts", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Name Necklace fonts" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Download for client" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Download for client" })).toHaveCount(0);
 
   await page.getByLabel("Name on the necklace").fill("Basith");
   await expect(page.getByRole("heading", { name: "The designs for Basith" })).toBeVisible();
@@ -34,6 +34,12 @@ test("a name becomes 12 numbered designs, one picture for the client, and a real
   expect(sheet.download.suggestedFilename()).toBe("Basith-necklace-designs.png");
   expect(pngSize(sheet.data)).toEqual([1440, 2450]);
   if (SHOTS) await sheet.download.saveAs(`${SHOTS}/client-picture.png`);
+
+  // The same picture is on the page, and tapping it saves it too.
+  const shown = page.getByRole("img", { name: "All 12 numbered designs for Basith" });
+  await expect(shown).toBeVisible();
+  expect(await shown.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1440, 2450]);
+  expect((await saved(page, "Save this picture")).data.equals(sheet.data)).toBe(true);
 
   // The client answers "5".
   await page.getByRole("button", { name: "5", exact: true }).click();
@@ -100,6 +106,7 @@ test("a name becomes 12 numbered designs, one picture for the client, and a real
   // Another name keeps the chosen number; a design card can be tapped too.
   await page.getByLabel("Name on the necklace").fill("Dil");
   await expect(page.getByRole("heading", { name: "Design 5 for Dil" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "All 12 numbered designs for Dil" })).toBeVisible();
   await cards.nth(1).click();
   await expect(page.getByRole("heading", { name: "Design 2 for Dil" })).toBeFocused();
   await page.reload();
@@ -112,7 +119,7 @@ test("letters the designs do not have are explained, and typed code stays plain 
   await page.goto("/name-necklaces");
   await page.getByLabel("Name on the necklace").fill("සිතුමි");
   await expect(page.getByText("These designs have English letters only.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Download for client" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Download for client" })).toHaveCount(0);
 
   await page.goto(`/name-necklaces?name=${encodeURIComponent("<b>Al</b>")}&design=999&name=x`);
   await expect(page.getByRole("heading", { name: "The designs for <b>Al</b>" })).toBeVisible();
