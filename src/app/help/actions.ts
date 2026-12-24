@@ -2,34 +2,13 @@
 
 import { z } from "zod";
 import { after } from "next/server";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
 import { afterOpened, answerTicket, customerWrote, markSolved, openTicket, ticketFromKey, ticketPath, ticketsToday } from "@/lib/support";
-import { MAX_MESSAGE, MAX_SUBJECT, supportSystem } from "@/lib/supportRules";
+import { MAX_MESSAGE, MAX_SUBJECT, TICKETS_AN_HOUR, TICKETS_A_DAY, supportSystem } from "@/lib/supportRules";
+import { tooMany, visitor } from "@/lib/visitorLimit";
 
-// In memory, like the sign-in limiter: enough for one server, on top of the
-// limits kept in the database (per address, per ticket, and per day).
-const HOUR = 60 * 60 * 1000;
-const seen = new Map<string, number[]>();
-function tooMany(what: string, most: number, within: number) {
-  const now = Date.now();
-  if (seen.size > 5000) for (const [key, times] of seen) if (times.every((t) => now - t > HOUR)) seen.delete(key);
-  const times = (seen.get(what) ?? []).filter((t) => now - t < within);
-  times.push(now);
-  seen.set(what, times);
-  return times.length > most;
-}
-
-/** The address nginx saw. Not the first x-forwarded-for entry: a visitor can write that one themselves. */
-async function visitor() {
-  const h = await headers();
-  return h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
-}
-
-const TICKETS_AN_HOUR = 5;
-const TICKETS_A_DAY = 8;
 const WAIT = "That's a lot of messages in a short time. Please wait a few minutes, or write more in a question you already asked.";
 
 const ticketSchema = z.object({
@@ -53,7 +32,7 @@ export async function askForHelp(formData: FormData): Promise<{ error?: string }
     email: session?.email ?? formData.get("email"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  if (tooMany(`ticket:${session?.staffId ?? (await visitor())}`, TICKETS_AN_HOUR, HOUR)) return { error: WAIT };
+  if (tooMany(`ticket:${session?.staffId ?? (await visitor())}`, TICKETS_AN_HOUR)) return { error: WAIT };
   if ((await ticketsToday(parsed.data.email)) >= TICKETS_A_DAY) return { error: WAIT };
 
   const ticket = await openTicket({ ...parsed.data, businessId: session?.businessId, staffId: session?.staffId });

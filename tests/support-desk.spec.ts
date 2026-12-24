@@ -233,3 +233,39 @@ test("one visitor can't flood the desk, and what they typed is kept", async ({ b
   await expect(page.getByLabel("Your question")).toHaveValue("Where is the marketplace button?");
   expect(await db.supportTicket.count({ where: { subject: "Support test: flood 6" } })).toBe(0);
 });
+
+test("the partners' website: a message becomes a ticket for a person, from that website only", async ({ request, browser }) => {
+  const AURA = "https://aura.baza-boutique.com";
+  const send = (form: Record<string, string>, headers: Record<string, string> = {}, address = `203.0.113.${++ip}`) =>
+    request.post("/api/platform/enquiry", { multipart: { name: "Partner", email: mail("partner"), want: "Buy a system", system: "GemLog OS", message: "Support test: we have forty jewellers as customers.", ...form }, headers: { origin: AURA, "x-real-ip": address, ...headers } });
+  const open = await request.get("/api/platform/enquiry");
+  expect(await open.json()).toEqual({ open: true });
+  expect(open.headers()["access-control-allow-origin"]).toBe(AURA);
+
+  expect((await send({}, { origin: "https://elsewhere.example" })).status()).toBe(403);
+  expect((await send({ website: "x" })).status()).toBe(429);
+  for (const bad of [{ name: " " }, { email: "nobody" }, { want: "Give me the keys" }, { message: "hi" }] as Record<string, string>[]) {
+    const refused = await send(bad);
+    expect(refused.status(), JSON.stringify(bad)).toBe(400);
+    expect((await refused.json()).error).toBeTruthy();
+  }
+  expect(await db.supportTicket.count({ where: { customerEmail: mail("partner") } })).toBe(0);
+
+  const sent = await send({});
+  expect(sent.status()).toBe(200);
+  const { page: path } = await sent.json();
+  const mine = { where: { customerEmail: mail("partner") }, include: { messages: true } };
+  await expect.poll(async () => (await db.supportTicket.findFirstOrThrow(mine)).status).toBe("NEEDS_PERSON");
+  const saved = await db.supportTicket.findFirstOrThrow(mine);
+  expect(saved).toMatchObject({ system: "partners", subject: "Buy a system: GemLog OS", customerName: "Partner" });
+  expect(saved.handOverReason).not.toBe("The assistant wasn't sure");
+  const page = await visitor(browser);
+  await page.goto(path);
+  await expect(page.getByText("we have forty jewellers as customers.")).toBeVisible();
+  await page.context().close();
+
+  // One visitor can't fill the desk.
+  const codes = [];
+  for (let i = 0; i < 7; i++) codes.push((await send({ email: mail(`flood${i}`) }, {}, "203.0.113.250")).status());
+  expect(codes).toEqual([200, 200, 200, 200, 200, 429, 429]);
+});

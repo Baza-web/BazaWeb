@@ -2202,7 +2202,16 @@ fix a fault in the software.
 4. **Email** (optional): with `RESEND_API_KEY` and `NEXT_PUBLIC_APP_URL` set, the
    customer gets the link to their page, and a note when a person has answered.
 
-Limits, in `src/lib/supportRules.ts` and `src/app/help/actions.ts`: 5 questions an
+**Partners and buyers.** The group's website for partners, `aura.baza-boutique.com`
+(source in `sites/aura`), sends its form to `/api/platform/enquiry` on this app. It
+arrives in the same support desk as "Selling with us, or buying a system", and
+always goes to a person, never to the assistant. The website is hosted on Vercel
+(project `aura-site`), not on this server; its form shows by itself as soon as this
+app has the route, and a plain link to `/help` is shown while it doesn't answer.
+Nothing to set here. To change the site: edit `sites/aura`, then deploy that folder
+to the Vercel project as a production deployment (static files, no build).
+
+Limits, in `src/lib/supportRules.ts`: 5 questions an
 hour per visitor, 8 answers by the assistant per question, 200 a day in total.
 
 To try it without a key: `node scripts/fake-ai.mjs`, and start the app with

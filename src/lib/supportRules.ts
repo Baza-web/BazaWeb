@@ -6,7 +6,13 @@ import type { SupportStatus } from "@prisma/client";
  * over, and how the assistant's answer is read. See src/lib/support.ts.
  */
 
-export type SupportSystem = { key: string; label: string; notes: string };
+export type SupportSystem = {
+  key: string;
+  label: string;
+  notes: string;
+  /** Set: the assistant never answers these, a person always does. The text is the reason shown to the owner. */
+  person?: string;
+};
 
 /**
  * Only write here what is true in the product today: the assistant tells
@@ -70,6 +76,12 @@ export const SUPPORT_SYSTEMS: SupportSystem[] = [
 - Opening a new business, and set-password links for its owners, are done by our team.
 - Questions from buyers about a home, a price, a contract or a payment are for the property company itself, not for our support.`,
   },
+  {
+    key: "partners",
+    label: "Selling with us, or buying a system",
+    notes: "Someone who wants to sell our systems, offer them in their country, or buy one. Never answer about prices, commissions or what is for sale.",
+    person: "Partner or buyer",
+  },
   { key: "other", label: "Something else", notes: "The customer didn't choose a system. Ask which one they use if it isn't clear from their message." },
 ];
 
@@ -77,6 +89,9 @@ export const supportSystem = (key: string) => SUPPORT_SYSTEMS.find((s) => s.key 
 
 export const MAX_SUBJECT = 120;
 export const MAX_MESSAGE = 3000;
+/** New questions from one visitor or account in an hour, and from one e-mail address in a day. */
+export const TICKETS_AN_HOUR = 5;
+export const TICKETS_A_DAY = 8;
 export const MAX_GUIDE = 6000;
 /** Per ticket, so one conversation can't run for ever. */
 export const MAX_CUSTOMER_MESSAGES = 30;

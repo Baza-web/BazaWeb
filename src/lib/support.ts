@@ -166,6 +166,7 @@ export async function answerTicket(ticketId: string): Promise<void> {
   const theirs = ticket.messages.filter((m) => m.author === "CUSTOMER");
   const rule = needsPersonFor([ticket.subject, theirs.at(-1)?.body ?? ""].join("\n"));
   if (rule) return handOver(ticket, rule, WITH_THE_TEAM);
+  if (system?.person) return handOver(ticket, system.person, WITH_THE_TEAM);
   if (!aiConfigured() || !system) return handOver(ticket, "The assistant is not switched on", WITH_THE_TEAM);
   if (ticket.messages.filter((m) => m.author === "ASSISTANT").length >= MAX_ASSISTANT_ANSWERS) return handOver(ticket, "Long conversation, still not solved", WITH_THE_TEAM);
   const today = await db.supportMessage.count({ where: { author: "ASSISTANT", createdAt: { gt: new Date(Date.now() - 24 * HOUR) } } });
