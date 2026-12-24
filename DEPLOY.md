@@ -2075,7 +2075,7 @@ another currency; the rate used is saved with the sale.
    If the source can't be reached, the last rates stay in use and their date is
    shown. An Owner can always type their own rate in Settings.
 4. **Gold and silver** come in the same file, so there is nothing else to turn
-   on. Every role sees them on the Dashboard (**Today's prices**): 24K, 22K and
+   on. Every role sees them on the Dashboard (**Today's prices**, tap to open): 24K, 22K and
    18K gold, pure and 925 silver, per gram and per 8 grams, in the business's
    currency. They are world market prices of the metal, without local duty or
    making charges, and they change no price in the system by themselves.

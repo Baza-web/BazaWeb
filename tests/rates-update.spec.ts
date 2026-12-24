@@ -81,6 +81,16 @@ test("the dashboard shows gold, silver and currencies in the shop's currency, to
   await owner.goto("/dashboard", { waitUntil: "networkidle" });
   const prices = owner.getByRole("region", { name: "Today's prices" });
   const row = (label: string, where = prices) => where.getByRole("row", { name: label });
+  // Closed at first, with the gold price in sight; a tap opens it and a tap closes it.
+  const bar = (where = prices) => where.locator("summary");
+  await expect(bar()).toContainText("24K gold LKR 30,300.00 a gram");
+  await expect(row("24K")).toBeHidden();
+  await tw.shot(owner, "prices-closed-phone", 390, 844);
+  await bar().click();
+  await expect(row("24K")).toBeVisible();
+  await bar().press("Enter");
+  await expect(row("24K")).toBeHidden();
+  await bar().click();
   // 100 US dollars a gram, at 303 rupees to the dollar.
   await expect(row("24K")).toContainText("30,300.00");
   await expect(row("24K")).toContainText("242,400.00");
@@ -100,6 +110,7 @@ test("the dashboard shows gold, silver and currencies in the shop's currency, to
   const sales = await tw.signIn(browser, "a", "SALES");
   await sales.goto("/dashboard", { waitUntil: "networkidle" });
   const theirs = sales.getByRole("region", { name: "Today's prices" });
+  await bar(theirs).click();
   await expect(row("24K", theirs)).toContainText("31,000.00");
   await expect(theirs.getByText("Worked out with your own dollar rate.")).toBeVisible();
   await db.businessExchangeRate.deleteMany({ where: { businessId: shop.id } });
@@ -108,6 +119,8 @@ test("the dashboard shows gold, silver and currencies in the shop's currency, to
   const days = await db.exchangeRateDay.findMany({ orderBy: { day: "asc" } });
   for (const d of days) await db.exchangeRateDay.update({ where: { day: d.day }, data: { day: new Date(d.day.getTime() - 6 * 86_400_000) } });
   await sales.reload({ waitUntil: "networkidle" });
+  await expect(bar(theirs)).toContainText("6 days old. Check before you quote.");
+  await bar(theirs).click();
   await expect(theirs.getByRole("status")).toContainText("These prices are 6 days old");
   for (const d of [...days].reverse()) await db.exchangeRateDay.update({ where: { day: new Date(d.day.getTime() - 6 * 86_400_000) }, data: { day: d.day } });
 });
