@@ -1,6 +1,6 @@
 import { ArrowSquareOut, NAV_ICONS } from "./icons";
 
-/** One of the group's own systems in the menu: its name, and a button for each place to go. Every one opens in a new tab. With nowhere to go yet, it says so. */
+/** One of the group's own systems in the menu: its name, and a button for each place to go. Every one opens in a new tab. */
 export function SystemLinks({
   label,
   iconKey,
@@ -19,8 +19,7 @@ export function SystemLinks({
         {Icon && <Icon size={20} className="shrink-0 text-ink-400" aria-hidden="true" />}
         {label}
       </p>
-      {links.length === 0 && <p className="mt-1 pl-8 text-xs text-ink-400">Not online yet</p>}
-      <div className="mt-2 flex flex-wrap gap-2 empty:hidden">
+      <div className="mt-2 flex flex-wrap gap-2">
         {links.map((link) => (
           <a
             key={link.label}

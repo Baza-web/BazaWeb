@@ -7,7 +7,7 @@ export type ClientSystem = { key: string; label: string; accountHint: string };
 
 export const CLIENT_SYSTEMS: ClientSystem[] = [
   { key: "gemlab-os", label: "GemLab OS", accountHint: "Their laboratory code, for example gem-research-lab-ceylon" },
-  { key: "content-engine", label: "Content Engine", accountHint: "A code. Leave it empty: once they have signed in there, they appear under Not on the list yet, and you choose this client" },
+  { key: "content-engine", label: "YouTube Automation (Content Engine)", accountHint: "A code. Leave it empty: once they have signed in there, they appear under Not on the list yet, and you choose this client" },
   { key: "ceylon-tea", label: "Ceylon Tea", accountHint: "Their factory's short name, for example ambethenna-tea-factory" },
   { key: "realty-os", label: "Prime OS (RealtyOS)", accountHint: "Their own web address, for example bazarealty.baza-boutique.com" },
   { key: "dineflow", label: "DineFlow", accountHint: "The name of their restaurant's account" },

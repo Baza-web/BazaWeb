@@ -76,8 +76,8 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     ["GemLog OS: Sign in", gemLog, "/login"],
     ["GemLab OS: Front page", labFront, "/"],
     ["GemLab OS: Sign in", labStaff, "/login"],
-    ["Content Engine: Open", content, "/"],
-    ["Content Engine: Sign in", content, "/admin/login"],
+    ["YouTube Automation (Content Engine): Open", content, "/"],
+    ["YouTube Automation (Content Engine): Sign in", content, "/admin/login"],
     ["Ceylon Tea: Front page", teaShop, "/"],
     ["Ceylon Tea: Sign in", teaErp, "/login"],
     ["Ceylon Tea: Manage factories", teaErp, "/platform"],
@@ -99,11 +99,14 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   }
-  // Built but not hosted: named, with nothing to press.
-  for (const [name, address] of [["DineFlow", dineFlow], ["SLAPS", slaps]] as const) {
-    const group = section.getByRole("group", { name });
-    await expect(group).toBeVisible();
-    await expect(group.getByText("Not online yet")).toHaveCount(address ? 0 : 1);
+  // Built but not hosted: its saved screens instead, which open without signing in.
+  for (const [name, address] of [["GemLab OS", labFront || labStaff], ["DineFlow", dineFlow], ["SLAPS", slaps]] as const) {
+    const link = section.getByRole("link", { name: `${name}: Preview (opens in a new tab)`, exact: true });
+    await expect(link, name).toHaveCount(address ? 0 : 1);
+    if (address) continue;
+    const [tab] = await Promise.all([owner.waitForEvent("popup"), link.click()]);
+    await expect(tab.getByRole("heading", { level: 1, name })).toBeVisible();
+    await tab.close();
   }
   if (process.env.SHOTS_DIR) await owner.screenshot({ path: `${process.env.SHOTS_DIR}/menu-saas.png` });
 

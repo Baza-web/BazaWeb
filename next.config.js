@@ -14,6 +14,22 @@ const nextConfig = {
       bodySizeLimit: "10mb",
     },
   },
+  // Saved screens of systems that have no server yet (scripts/previews). Plain pages:
+  // nothing in them may run, be sent anywhere, or show up in a search engine.
+  async rewrites() {
+    return [{ source: "/preview/:system(gemlab-os|dineflow|slaps)", destination: "/preview/:system/index.html" }];
+  },
+  async headers() {
+    return [
+      {
+        source: "/preview/:path*",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Content-Security-Policy", value: "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" },
+        ],
+      },
+    ];
+  },
 };
 
 module.exports = nextConfig;

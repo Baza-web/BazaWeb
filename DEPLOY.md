@@ -1911,13 +1911,13 @@ is no switch in Settings:
 | In the menu | Buttons | Shown when `.env` has |
 |---|---|---|
 | GemLog OS | Front page (the marketplace), Sign in (traders and shops) | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
-| GemLab OS | Front page (public certificate check) | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
+| GemLab OS | Front page (public certificate check). Shows one button, Preview, until one of its two addresses is set | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
-| Content Engine | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
+| YouTube Automation (Content Engine) | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
 | Ceylon Tea | Front page (the shop), Sign in (staff), Manage factories (the tea system's own owner sign-in) | `TEA_SHOP_URL=https://tea.baza-boutique.com`, `TEA_ERP_URL=https://managetea.baza-boutique.com` |
 | Prime OS (RealtyOS) | Front page (the RealtyOS website), Sign in (Prime Group's system), Manage clients (the owner's console) | `REALTY_SITE_URL=https://realtysaas.baza-boutique.com`, `PRIME_OS_URL=https://primeos.baza-boutique.com`, `REALTY_PLATFORM_URL=https://platform.baza-boutique.com` |
-| DineFlow | Front page, Sign in. Says "Not online yet" until its address is set | `DINEFLOW_URL=https://dineflow.baza-boutique.com`, only once that site is hosted |
-| SLAPS | Sign in, Member sign in, Manage associations. Says "Not online yet" until its address is set | `SLAPS_URL=…`, only once it is hosted |
+| DineFlow | Front page, Sign in. Shows one button, Preview, until its address is set | `DINEFLOW_URL=https://dineflow.baza-boutique.com`, only once that site is hosted |
+| SLAPS | Sign in, Member sign in, Manage associations. Shows one button, Preview, until its address is set | `SLAPS_URL=…`, only once it is hosted |
 | Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |
 | Platform Admin | | always |
 
@@ -1926,6 +1926,14 @@ Leave an address blank until that system answers there. After a change in `.env`
 own accounts, plans and sign-in: these are links, not single sign-on, and
 Platform Admin's plans apply to this system only. To add another system, see
 `src/lib/saasSystems.ts`.
+
+**Previews.** GemLab OS, DineFlow and SLAPS can be looked at before they have a
+server: `/preview/gemlab-os`, `/preview/dineflow` and `/preview/slaps` show their
+real screens, saved with made-up data. Nothing to switch on, and nothing in them
+runs or is saved. They open without signing in, so the address can be sent to a
+possible client; search engines are told not to list them. Setting a system's
+address swaps its Preview button for the real ones. To save them again:
+`scripts/previews/README.md`.
 
 ### The side menu
 

@@ -2,7 +2,7 @@ import { externalAppUrl, gemLogUrl } from "./externalApp";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "./gemlab";
 
 export type SystemLink = { label: string; href: string };
-export type SaasSystem = { key: string; label: string; iconKey: string; planned?: boolean; links: SystemLink[] };
+export type SaasSystem = { key: string; label: string; iconKey: string; preview?: string; links: SystemLink[] };
 
 /**
  * The group's own systems, for the platform owner's "SaaS Business" menu
@@ -10,7 +10,8 @@ export type SaasSystem = { key: string; label: string; iconKey: string; planned?
  * navSections.ts. Each has its own address, accounts and sign-in: these are
  * plain links, and nothing about the user is added to them. An address the
  * server doesn't know gives no link, and a system without links isn't shown,
- * unless it is `planned`: then the menu says it is not online yet.
+ * unless it has a `preview`: its screens saved with sample data, served from
+ * public/preview by this app until the system has an address of its own.
  */
 export function saasSystems(): SaasSystem[] {
   const page = (address: string | null, path: string) => address && new URL(path, address).toString();
@@ -34,20 +35,21 @@ export function saasSystems(): SaasSystem[] {
       ],
     },
     {
-      // Gem labs. The front page is the public certificate check.
+      // Gem labs. The front page is the public certificate check. Not hosted yet.
       key: "platform:gemlab-os",
       label: "GemLab OS",
       iconKey: "labSystem",
+      preview: "/preview/gemlab-os",
       links: [
         { label: "Front page", href: gemLabPublicUrl() },
         { label: "Sign in", href: page(gemLabStaffAppUrl(), "/login") },
       ],
     },
     {
-      // Has no public front page: its address opens the brands, or asks to sign in.
+      // Videos for YouTube channels. Has no public front page: its address opens the brands, or asks to sign in.
       // The owner's sign-in is separate from the one its client businesses use.
       key: "platform:content-engine",
-      label: "Content Engine",
+      label: "YouTube Automation (Content Engine)",
       iconKey: "contentEngine",
       links: [
         { label: "Open", href: contentEngine },
@@ -85,7 +87,7 @@ export function saasSystems(): SaasSystem[] {
       key: "platform:dineflow",
       label: "DineFlow",
       iconKey: "dineFlow",
-      planned: true,
+      preview: "/preview/dineflow",
       links: [
         { label: "Front page", href: page(dineFlow, "/restaurants") },
         { label: "Sign in", href: dineFlow },
@@ -97,7 +99,7 @@ export function saasSystems(): SaasSystem[] {
       key: "platform:slaps",
       label: "SLAPS",
       iconKey: "slaps",
-      planned: true,
+      preview: "/preview/slaps",
       links: [
         { label: "Sign in", href: page(slaps, "/login") },
         { label: "Member sign in", href: page(slaps, "/member-login") },
@@ -115,5 +117,6 @@ export function saasSystems(): SaasSystem[] {
   ];
   return systems
     .map((system) => ({ ...system, links: system.links.flatMap(({ label, href }) => (href ? [{ label, href }] : [])) }))
-    .filter((system) => system.planned || system.links.length > 0);
+    .map((system) => (system.links.length === 0 && system.preview ? { ...system, links: [{ label: "Preview", href: system.preview }] } : system))
+    .filter((system) => system.links.length > 0);
 }

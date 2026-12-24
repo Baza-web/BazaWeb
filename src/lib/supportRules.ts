@@ -49,7 +49,7 @@ export const SUPPORT_SYSTEMS: SupportSystem[] = [
   },
   {
     key: "content-engine",
-    label: "Content Engine (videos and posts)",
+    label: "YouTube Automation (Content Engine)",
     notes: `Content Engine prepares videos and posts for a business's own channels. A person approves each one before it is published.
 - Clients sign in at /login on the Content Engine's address.
 - Nothing is published without approval.`,

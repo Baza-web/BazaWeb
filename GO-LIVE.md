@@ -207,8 +207,8 @@ the end (lab updates, customer support, and the renewal of the security certific
    **Lifetime free (any tier)** → save. Without it, stickers show "upgrade to
    Pro".
 2. **Settings → Currency and exchange rates**: check your books are in LKR.
-3. Your own menu has **SaaS Business** at the top, with GemLog OS, the
-   Content Engine, Ceylon Tea, Prime OS (RealtyOS), DineFlow and SLAPS (both marked "Not online yet"), Aura Trading Lab, Clients, Customer support and Platform Admin; GemLab OS joins after Part 5. Only you see it. If your
+3. Your own menu has **SaaS Business** at the top, with GemLog OS,
+   GemLab OS, YouTube Automation (Content Engine), Ceylon Tea, Prime OS (RealtyOS), DineFlow, SLAPS, Aura Trading Lab, Clients, Customer support and Platform Admin. GemLab OS, DineFlow and SLAPS have one button, **Preview**: their screens with made-up data (GemLab OS gets its real buttons in Part 5). Only you see this menu. If your
    staff should have the GemLog OS link too: **Settings → GemLog OS** → **Show GemLog
    OS in the menu**. Then **Settings → Business logo**: upload your crest if it isn't there yet. The browser tab
    and the phone's home-screen icon now use each shop's own name and logo; without a
