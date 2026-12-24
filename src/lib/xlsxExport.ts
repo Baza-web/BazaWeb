@@ -23,7 +23,7 @@ export async function buildExportSheet<T>(
   idOf?: (row: T) => string,
 ) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Baza Boutique";
+  workbook.creator = "GemLog OS";
   workbook.created = new Date();
   addSheet(workbook, sheetTitle, columns, rows, currency, idOf);
   const buffer = await workbook.xlsx.writeBuffer();
@@ -36,7 +36,7 @@ export async function buildExportWorkbook(
   currency: CurrencyCode,
 ) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Baza Boutique";
+  workbook.creator = "GemLog OS";
   workbook.created = new Date();
   for (const s of sheets) addSheet(workbook, s.title, s.columns, s.rows, currency, s.idOf);
   const buffer = await workbook.xlsx.writeBuffer();

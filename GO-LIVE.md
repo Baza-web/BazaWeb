@@ -193,6 +193,10 @@ with the two new ones at the end.
    Pro".
 2. **Settings → Currency and exchange rates**: check your books are in LKR.
 3. **Settings → GemLog OS** → switch on **Show GemLog OS in the menu**.
+   Then **Settings → Business logo**: upload your crest if it isn't there yet. The browser tab
+   and the phone's home-screen icon now use each shop's own name and logo; without a
+   logo they show the GemLog OS gem. Phones that already have the app can take a few
+   days to change, or remove the icon and add it again.
 4. **Inventory → Marketplace** button: everything is private unless it was already
    shown online. Check that list before you share the GemLog OS address.
 5. Open a stock item, print one sticker on plain paper and scan it with a phone.

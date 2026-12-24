@@ -42,6 +42,25 @@ export default async function SignupPage({
 
           <form action={signup} className="space-y-4">
             <input type="hidden" name="plan" value={plan} />
+            <fieldset>
+              <legend className="label">What do you do?</legend>
+              {[
+                { value: "SHOP", label: "Jewellery shop or boutique" },
+                { value: "TRADER", label: "Gem trader" },
+              ].map((option) => (
+                <label key={option.value} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-ink-800">
+                  <input
+                    type="radio"
+                    name="kind"
+                    value={option.value}
+                    defaultChecked={option.value === "SHOP"}
+                    className="h-5 w-5 shrink-0 border-stone-300"
+                  />
+                  {option.label}
+                </label>
+              ))}
+              <p className="text-xs text-stone-500">Sets up your menu. You can change it later in Settings.</p>
+            </fieldset>
             <div>
               <label className="label" htmlFor="businessName">
                 Business name

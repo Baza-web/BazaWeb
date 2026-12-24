@@ -64,6 +64,8 @@ async function createBusinessRecord(params: {
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   subdomainEnabled?: boolean;
+  /** A gem trader: starts with the short menu (src/lib/simpleMenu.ts). */
+  simpleMenu?: boolean;
   /** Currency of the accounts; left out = the platform's default. The owner can change it in Settings until the first record. */
   currency?: CurrencyCode;
 }) {
@@ -84,6 +86,7 @@ async function createBusinessRecord(params: {
       slug,
       ...(params.currency ? { currency: params.currency } : {}),
       subdomainEnabled: params.subdomainEnabled ?? false,
+      simpleMenu: params.simpleMenu ?? false,
       ...(params.plan ? { plan: params.plan } : {}),
       ...(params.stripeCustomerId ? { stripeCustomerId: params.stripeCustomerId } : {}),
       ...(params.stripeSubscriptionId ? { stripeSubscriptionId: params.stripeSubscriptionId } : {}),
@@ -118,6 +121,7 @@ export async function provisionBusiness(params: {
   ownerName?: string;
   branchName?: string;
   subdomainEnabled?: boolean;
+  simpleMenu?: boolean;
   currency?: CurrencyCode;
 }) {
   assertStrongOwnerPassword(params.ownerPassword);
@@ -143,6 +147,7 @@ export async function provisionBusinessFromCheckout(params: {
   plan: Plan;
   stripeCustomerId: string;
   stripeSubscriptionId: string;
+  simpleMenu?: boolean;
   currency?: CurrencyCode;
 }) {
   return createBusinessRecord(params);

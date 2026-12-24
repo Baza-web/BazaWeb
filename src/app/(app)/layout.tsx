@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ROLE_LABELS, canEditNavOrder, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
+import { ROLE_LABELS, canEditNavOrder, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { gemLogUrl } from "@/lib/externalApp";
+import { withSimpleMenu } from "@/lib/simpleMenu";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
@@ -115,6 +117,18 @@ function insertAfter(items: NavEntry[], href: string, entry: NavEntry): NavEntry
   return at === -1 ? [...items, entry] : [...items.slice(0, at + 1), entry, ...items.slice(at + 1)];
 }
 
+/** Each business sees its own name on the browser tab and when the app is put on a phone's home screen. */
+export async function generateMetadata(): Promise<Metadata> {
+  const session = await requireSessionOrRedirect();
+  const business = await db.business.findUnique({ where: { id: session.businessId }, select: { slug: true, logoUrl: true } });
+  return {
+    title: session.businessName,
+    manifest: business ? `/app-manifest/${business.slug}` : null,
+    appleWebApp: { capable: true, title: session.businessName, statusBarStyle: "default" },
+    ...(business?.logoUrl ? { icons: { icon: business.logoUrl, apple: business.logoUrl } } : {}),
+  };
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSessionOrRedirect();
 
@@ -124,7 +138,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, tradeApprovedAt: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
 
@@ -171,7 +185,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     business?.tradeApprovedAt && canViewTradeRoom(session.roles)
       ? insertAfter(navWithGemLog, "/inventory", { href: "/trade", label: "Trade room", iconKey: "trade" })
       : navWithGemLog;
-  const visibleNav = applyNavOrder(navWithTrade, navOrder);
+  // The short menu adds a direct way to "which stones do the public see",
+  // otherwise a button on Inventory.
+  const navWithMarketplace =
+    business?.simpleMenu && canPublishItems(session.roles)
+      ? insertAfter(navWithTrade, "/inventory", { href: "/inventory/marketplace", label: "Marketplace", iconKey: "marketplace" })
+      : navWithTrade;
+  const orderedNav = applyNavOrder(navWithMarketplace, navOrder);
+  const visibleNav = business?.simpleMenu ? withSimpleMenu(orderedNav) : orderedNav;
 
   return (
     <AppShell

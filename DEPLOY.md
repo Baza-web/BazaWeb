@@ -1884,6 +1884,18 @@ Certification. It opens in a new tab and has its own sign-in; nothing about
 the user is added to the address. The migration
 `20261223200000_business_gemlog_link` adds the switch.
 
+### Short menu for gem traders (optional)
+
+**Settings → Menu** (Owner or Admin) switches a business between the full menu
+and a short one: stock, marketplace, where is my stock, booths, trade room,
+certification, customers, sales, memos and settings, with every other page under
+"More". On **Platform admin → Create a business**, choosing "Gem trader" starts
+them with the short menu. It only moves links; who may open a page is unchanged.
+Off for every existing business. Migration: `20261224150000_simple_menu`.
+
+The browser tab, home-screen name and icon come from each business's own name and
+logo (`/app-manifest/<business>`), with the GemLog OS gem when there is no logo.
+
 ## Demo data (optional, for testing navigation)
 
 To click through the whole app with realistic sample data instead of

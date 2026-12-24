@@ -18,6 +18,8 @@ const schema = z.object({
   ownerEmail: z.string().trim().email(),
   ownerPassword: z.string().min(1),
   currency: z.enum(CURRENCY_CODES),
+  /** Which menu they start with; a missing or unknown answer means the full one. */
+  kind: z.enum(["SHOP", "TRADER"]).catch("SHOP"),
 });
 
 /** Same fallback qr.ts uses — kept local to avoid a cross-file refactor for one helper. */
@@ -39,13 +41,14 @@ export async function signup(formData: FormData) {
     ownerEmail: formData.get("ownerEmail"),
     ownerPassword: formData.get("ownerPassword"),
     currency: formData.get("currency"),
+    kind: formData.get("kind"),
   });
 
   if (!parsed.success) {
     redirect(`/signup?plan=${formData.get("plan")}&error=` + encodeURIComponent("Fill in every field with a valid email."));
   }
 
-  const { plan, businessName, ownerName, ownerEmail, ownerPassword, currency } = parsed.data;
+  const { plan, businessName, ownerName, ownerEmail, ownerPassword, currency, kind } = parsed.data;
 
   try {
     assertStrongOwnerPassword(ownerPassword);
@@ -87,6 +90,7 @@ export async function signup(formData: FormData) {
         passwordHash,
         plan,
         currency,
+        kind,
       },
     });
     checkoutUrl = session.url;

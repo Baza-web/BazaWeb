@@ -146,6 +146,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   labSystem: Flask,
   gemLog: Globe,
   trade: Diamond,
+  marketplace: Storefront,
 };
 
 export {

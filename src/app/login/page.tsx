@@ -4,6 +4,13 @@ import { googleSignInConfigured } from "@/lib/google-auth";
 import { db } from "@/lib/db";
 import { GemflowLogo } from "@/components/GemflowLogo";
 
+/** A shop's own address says whose sign-in it is; everywhere else it is the platform's. */
+export async function generateMetadata() {
+  const slug = (await headers()).get("x-tenant-slug");
+  const business = slug ? await db.business.findUnique({ where: { slug }, select: { name: true } }) : null;
+  return { title: `Sign in to ${business?.name ?? "GemLog OS"}` };
+}
+
 export default async function LoginPage({
   searchParams,
 }: {

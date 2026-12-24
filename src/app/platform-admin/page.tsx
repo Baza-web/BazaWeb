@@ -88,6 +88,18 @@ export default async function PlatformAdminPage({
               </label>
               <CurrencySelect id="new-business-currency" suggested={null} />
             </div>
+            <div>
+              <label className="label" htmlFor="new-business-kind">
+                What they are
+              </label>
+              <select id="new-business-kind" name="kind" className="input" defaultValue="SHOP" aria-describedby="new-business-kind-help">
+                <option value="SHOP">Shop or boutique (full menu)</option>
+                <option value="TRADER">Gem trader (short menu)</option>
+              </select>
+              <p id="new-business-kind-help" className="mt-1 text-xs text-stone-500">
+                Only sets which menu they start with. They can change it in Settings.
+              </p>
+            </div>
             <div className="flex items-end">
               <label className="flex items-center gap-1.5 text-sm text-stone-600">
                 <input type="checkbox" name="subdomainEnabled" className="h-4 w-4 rounded border-stone-300" />

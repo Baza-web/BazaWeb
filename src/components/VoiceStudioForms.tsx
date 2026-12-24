@@ -143,7 +143,7 @@ export function CloneVoiceForm({
         <input type="checkbox" name="consent" className="mt-0.5" required />
         <span>
           I confirm the person in this recording has agreed to have their voice cloned and used to generate speech for
-          Baza Boutique.
+          this business.
         </span>
       </label>
 

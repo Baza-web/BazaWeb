@@ -1,12 +1,12 @@
 {
-  "name": "Baza Boutique",
-  "short_name": "Baza Boutique",
+  "name": "GemLog OS",
+  "short_name": "GemLog OS",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#f7f5f1",
   "theme_color": "#a66316",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/icons/gemlog-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/gemlog-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }

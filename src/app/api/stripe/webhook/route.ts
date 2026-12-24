@@ -56,6 +56,7 @@ export async function POST(request: NextRequest) {
           passwordHash,
           ownerName: ownerName || undefined,
           currency: isCurrencyCode(session.metadata?.currency) ? session.metadata.currency : undefined,
+          simpleMenu: session.metadata?.kind === "TRADER",
           plan,
           stripeCustomerId: customerId,
           stripeSubscriptionId: subscriptionId,

@@ -21,7 +21,7 @@ import {
   updateStorefrontSettings,
   updateWhatsAppInboundSettings,
   saveGemLabApiKey,
-  updateGemLogLink,
+  updateGemLogLink, updateMenuStyle,
   updateLabSystemLink,
 } from "./actions";
 import { GoogleDriveLogo, EnvelopeSimple, WarningCircle, CheckCircle, Storefront, WhatsappLogo, Crown, Certificate, XCircle } from "@/components/icons";
@@ -59,6 +59,7 @@ export default async function SettingsPage({
         whatsappPhoneNumberId: true,
         showGemLabStaffLink: true,
         showGemLogLink: true,
+        simpleMenu: true,
         plan: true,
         grantedFree: true,
       },
@@ -412,6 +413,36 @@ export default async function SettingsPage({
               </span>
             </p>
           )}
+          <button type="submit" className="btn-primary mt-3 min-h-[44px] text-sm">
+            Save
+          </button>
+        </form>
+      </div>
+
+      <div className="card">
+        <h2 className="mb-1 text-lg font-medium text-ink-900">Menu</h2>
+        <form action={updateMenuStyle}>
+          <fieldset>
+            <legend className="text-sm text-stone-500">For everyone in this business.</legend>
+            {[
+              { value: "FULL", label: "Full menu", help: "Every page is listed. For shops with staff, orders and a workshop." },
+              { value: "SHORT", label: "Short menu", help: "Stock, booths, certificates, sales, customers and memos. The rest is one tap away under “More”. For gem traders." },
+            ].map((option) => (
+              <label key={option.value} className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2 text-sm text-ink-800">
+                <input
+                  type="radio"
+                  name="menu"
+                  value={option.value}
+                  defaultChecked={(option.value === "SHORT") === Boolean(business?.simpleMenu)}
+                  className="mt-0.5 h-5 w-5 shrink-0 border-stone-300"
+                />
+                <span>
+                  {option.label}
+                  <span className="block text-xs text-stone-500">{option.help}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
           <button type="submit" className="btn-primary mt-3 min-h-[44px] text-sm">
             Save
           </button>

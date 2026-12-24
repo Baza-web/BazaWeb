@@ -21,6 +21,7 @@ export async function createTenant(formData: FormData) {
   const ownerName = String(formData.get("ownerName") ?? "").trim() || undefined;
   const branchName = String(formData.get("branchName") ?? "").trim() || undefined;
   const subdomainEnabled = formData.get("subdomainEnabled") === "on";
+  const simpleMenu = formData.get("kind") === "TRADER";
   const currency = formData.get("currency");
   if (!isCurrencyCode(currency)) redirect("/platform-admin?error=" + encodeURIComponent("Choose the currency of their accounts."));
 
@@ -30,7 +31,7 @@ export async function createTenant(formData: FormData) {
 
   let result;
   try {
-    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled, currency });
+    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled, simpleMenu, currency });
   } catch (err) {
     const message = err instanceof BusinessSlugTakenError ? err.message : (err as Error).message;
     redirect("/platform-admin?error=" + encodeURIComponent(message));

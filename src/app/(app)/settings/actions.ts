@@ -5,7 +5,7 @@ import { bookCurrencyLocked, ratesForBusiness, repriceItems } from "@/lib/exchan
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageGemLogLink, canManageIntegrations, canManageLabSystemLink } from "@/lib/rbac";
+import { canChooseMenu, canManageGemLogLink, canManageIntegrations, canManageLabSystemLink } from "@/lib/rbac";
 import { logActivity } from "@/lib/activityLog";
 import { disconnectDrive } from "@/lib/googleDrive";
 import { disconnectMail } from "@/lib/googleMail";
@@ -316,4 +316,23 @@ export async function removeOwnRate(formData: FormData) {
     summary: `${currency}: back to the published rate`,
   });
   currencyResult("success", `The published rate is used for ${currency} again.`);
+}
+
+/** Full menu or the short one for gem traders (src/lib/simpleMenu.ts). Moves links only; changes nobody's access. */
+export async function updateMenuStyle(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canChooseMenu(session.roles)) throw new Error("Forbidden");
+
+  const simple = formData.get("menu") === "SHORT";
+  await db.business.update({ where: { id: session.businessId }, data: { simpleMenu: simple } });
+  await logActivity(session, {
+    action: simple ? "Changed to the short menu" : "Changed to the full menu",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "Menu",
+    summary: simple ? "The menu shows everyday pages, the rest is under More" : "The menu shows every page",
+  });
+
+  revalidatePath("/", "layout");
+  redirect("/settings?success=" + encodeURIComponent(simple ? "The short menu is on." : "The full menu is on."));
 }

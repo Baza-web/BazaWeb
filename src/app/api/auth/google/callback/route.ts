@@ -40,7 +40,7 @@ export async function GET(request: Request) {
   if (activeCandidates.length === 0) {
     return redirectToLogin(
       request,
-      "No active Baza Boutique account found for that Google account. Ask your admin to add you under Staff.",
+      "No active account found for that Google account. Ask your admin to add you under Staff.",
     );
   }
 

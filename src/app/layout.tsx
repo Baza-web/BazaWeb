@@ -20,19 +20,19 @@ const montserrat = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Baza Boutique",
-  description: "Jewelry & gem business management",
-  manifest: "/manifest.json",
+  // Signed-in pages carry the business's own name and icon: src/app/(app)/layout.tsx.
+  title: "GemLog OS",
+  description: "Stock, sales and certificates for gem traders, jewellers and gem labs",
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/gemlog-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/gemlog-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/icons/icon-180.png", sizes: "180x180", type: "image/png" }],
+    apple: [{ url: "/icons/gemlog-180.png", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,
-    title: "Baza Boutique",
+    title: "GemLog OS",
     statusBarStyle: "default",
   },
 };

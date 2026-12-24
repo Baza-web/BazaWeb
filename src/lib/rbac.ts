@@ -346,6 +346,11 @@ export function canRefreshAllCertification(roles: Role | Role[]) {
   return hasAny(roles, STAFF_MANAGER_ROLES);
 }
 
+/** Who may choose between the full menu and the short one for their business: Owner and Admin. */
+export function canChooseMenu(roles: Role | Role[]) {
+  return hasAny(roles, STAFF_MANAGER_ROLES);
+}
+
 /** Who may switch "Show GemLog OS in the menu" on or off for their business: Owner and Admin. */
 export function canManageGemLogLink(roles: Role | Role[]) {
   return hasAny(roles, STAFF_MANAGER_ROLES);
