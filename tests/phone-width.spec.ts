@@ -10,11 +10,11 @@ test("everyday pages fit a phone", async ({ page }) => {
   for (const path of [
     "/dashboard", "/inventory", "/inventory/new", "/inventory/marketplace", "/inventory/where", "/inventory/booths",
     "/inventory/recutting", "/inventory/lab-trips", "/certification", "/customers", "/sales", "/sales/new", "/brokers",
-    "/settings", "/account", "/inbox", "/notifications", "/accounting", "/reports", "/purchasing", "/repairs", "/orders",
+    "/settings", "/account", "/inbox", "/notifications", "/accounting", "/reports", "/purchasing", "/repairs", "/name-necklaces", "/name-necklaces?name=Basith&design=5", "/orders",
     "/staff", "/branches", "/tasks", "/targets", "/leave", "/attendance", "/roster", "/activity", "/qr", "/travel",
   ]) {
     await page.goto(path, { waitUntil: "networkidle" });
-    expect(new URL(page.url()).pathname, `${path} opens`).toBe(path);
+    expect(new URL(page.url()).pathname, `${path} opens`).toBe(path.split("?")[0]);
     // The browser zooms out to fit whatever is too wide, so the window itself grows.
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect.soft(width, `${path} is ${width}px wide on a 390px phone`).toBeLessThanOrEqual(390);

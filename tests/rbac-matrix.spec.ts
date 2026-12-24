@@ -37,6 +37,8 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/inventory/price-code", allowed: ["OWNER", "ADMIN"] },
   // Show booths (canViewBooths).
   { path: "/inventory/booths", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
+  // Name necklace designs (canUseNameNecklaces).
+  { path: "/name-necklaces", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },
   { path: "/purchasing", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/qr", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/repairs", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },

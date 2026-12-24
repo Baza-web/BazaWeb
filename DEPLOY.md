@@ -2039,6 +2039,22 @@ Nothing to configure. The `20261224090000_gem_details` migration adds the column
 - Sticker templates have a new "Colour, origin, treatment" tick, off by default, so existing stickers print as before.
 - Receiving a stone back from the cutter clears its old measurements unless new ones are typed in.
 
+## Name Necklace fonts
+
+Menu: **Name Necklace fonts**, for Owner, Admin, Manager, Sales and Craftsman. Type a name, send the
+client one picture with all 12 designs, pick the number they answer with, choose crafting or engraving
+and the size in mm, then print or download the PDF (exact size), SVG (editable) or PNG.
+
+- **To turn it on: nothing.** No environment variables, migration or cron job. It arrives with the next
+  `docker compose up -d --build`.
+- **Nothing is saved** to an order or a customer. Keep the file or the printed sheet with the order.
+- **Printing:** choose "Actual size" or 100%, never "Fit to page". Every sheet has a line that must
+  measure 50 mm; check it with a ruler the first time on each printer.
+- **English letters only.** Other alphabets get a message, not a wrong drawing.
+- **Fonts** are in `src/data/necklace-fonts`, with their licences (SIL Open Font License, commercial use
+  allowed). To add one, append it to `DESIGNS` in `src/lib/nameNecklaceOutlines.ts`. Never reorder the
+  list: clients answer with the design number.
+
 ## Booths: taking stones to a gem or jewellery show
 
 Nothing to configure. The `20261224120000_booths` migration adds the `Booth` and `BoothStone` tables and is applied by

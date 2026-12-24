@@ -238,8 +238,15 @@ docker compose up -d app
 3. Same page → switch on **Show Gem Research Lab system in the menu**.
 4. On a stock item, look up the test certificate's number and link it.
 
-Google Drive backup of certificates comes last, because it needs a Google
-sign-in to be set up first: GemLab's `docs/drive-backup.md`.
+**Two extras for the lab, whenever you like.** Everything works without them,
+and each needs an account of yours first:
+
+- **Copies of every certificate in Google Drive** — GemLab's
+  `docs/drive-backup.md`.
+- **E-mails to clients when their certificate is ready** — GemLab's
+  `DEPLOY.md`, "Turning on e-mails to clients". Needs a Resend account and a
+  few DNS records at Hostinger. Then the lab switches it on under
+  **Settings → E-mails to your clients**; until then no client gets anything.
 
 ---
 

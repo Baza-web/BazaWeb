@@ -82,6 +82,12 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
     roles: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"],
   },
   {
+    href: "/name-necklaces",
+    label: "Name Necklace fonts",
+    iconKey: "nameNecklace",
+    roles: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"],
+  },
+  {
     href: "/purchasing",
     label: "Purchasing",
     iconKey: "purchasing",

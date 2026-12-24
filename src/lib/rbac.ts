@@ -97,6 +97,11 @@ export function canManageRepairs(roles: Role | Role[]) {
   return hasAny(roles, REPAIR_MANAGER_ROLES);
 }
 
+/** Name necklace designs: the people who sell a custom piece and the craftsmen who make it, the same audience as Repairs & Custom Orders. */
+export function canUseNameNecklaces(roles: Role | Role[]) {
+  return canManageRepairs(roles) || hasAny(roles, ["CRAFTSMAN"]);
+}
+
 /** Editing an order's core details or deleting it outright is tighter than day-to-day intake/assignment — Owner/Admin only. */
 export function canEditDeleteRepairs(roles: Role | Role[]) {
   return hasAny(roles, ["OWNER", "ADMIN"]);
