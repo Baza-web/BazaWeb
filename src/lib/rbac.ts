@@ -57,6 +57,11 @@ export function canRecordSale(roles: Role | Role[]) {
   return hasAny(roles, SALE_RECORDER_ROLES);
 }
 
+/** Show booths: whoever packs the stones, sells them there or keeps the books. Packing needs canManageInventory, selling canRecordSale. */
+export function canViewBooths(roles: Role | Role[]) {
+  return canManageInventory(roles) || canRecordSale(roles);
+}
+
 export function canManageAccounting(roles: Role | Role[]) {
   return hasAny(roles, ACCOUNTING_MANAGER_ROLES);
 }

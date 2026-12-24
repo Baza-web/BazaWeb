@@ -16,6 +16,7 @@ export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
   IN_TRANSIT: "In transit",
   WITH_CUTTER: "With cutter",
   AT_LAB: "At lab",
+  AT_BOOTH: "At a booth",
   RETURNED_TO_OWNER: "Returned to owner",
 };
 
@@ -28,14 +29,15 @@ export const ITEM_STATUS_BADGE: Record<ItemStatus, string> = {
   IN_TRANSIT: "bg-orange-100 text-orange-800",
   WITH_CUTTER: "bg-sky-100 text-sky-800",
   AT_LAB: "bg-teal-100 text-teal-800",
+  AT_BOOTH: "bg-indigo-100 text-indigo-800",
   RETURNED_TO_OWNER: "bg-stone-200 text-stone-700",
 };
 
 /** Statuses that mean the stone is physically outside the shop with someone else. */
-export const OUT_OF_SHOP_STATUSES: ItemStatus[] = ["WITH_CUTTER", "AT_LAB", "IN_TRANSIT", "CONSIGNMENT"];
+export const OUT_OF_SHOP_STATUSES: ItemStatus[] = ["WITH_CUTTER", "AT_LAB", "AT_BOOTH", "IN_TRANSIT", "CONSIGNMENT"];
 
 /** Statuses set only by a custody flow (send/receive, transfer, return to owner) — never pickable in the manual status form. */
-export const FLOW_MANAGED_STATUSES: ItemStatus[] = ["IN_TRANSIT", "WITH_CUTTER", "AT_LAB", "RETURNED_TO_OWNER"];
+export const FLOW_MANAGED_STATUSES: ItemStatus[] = ["IN_TRANSIT", "WITH_CUTTER", "AT_LAB", "AT_BOOTH", "RETURNED_TO_OWNER"];
 
 export const MOVEMENT_LABELS: Record<StockMovementType, string> = {
   OPENING: "Opening record",
@@ -59,6 +61,8 @@ export const MOVEMENT_LABELS: Record<StockMovementType, string> = {
   LAB_CANCELLED: "Lab trip cancelled",
   CONSIGNED_IN: "Received on consignment from supplier",
   RETURNED_TO_OWNER: "Returned to its owner",
+  SENT_TO_BOOTH: "Taken to a booth",
+  BACK_FROM_BOOTH: "Back from a booth",
   ADJUSTMENT: "Adjustment",
 };
 
@@ -85,6 +89,8 @@ export const MOVEMENT_ICON: Record<StockMovementType, string> = {
   LAB_CANCELLED: "undo",
   CONSIGNED_IN: "handshake",
   RETURNED_TO_OWNER: "undo",
+  SENT_TO_BOOTH: "booth",
+  BACK_FROM_BOOTH: "storefront",
   ADJUSTMENT: "swap",
 };
 
@@ -98,6 +104,7 @@ export const HOLDER_LABELS: Record<StockHolderType, string> = {
   BRANCH_TRANSIT: "In transit to branch",
   REPAIR: "Repair",
   SUPPLIER: "Supplier",
+  BOOTH: "Booth",
 };
 
 /** Whole days between two instants, never negative. "Sent this morning" is day 0. */

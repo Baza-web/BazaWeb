@@ -1,5 +1,5 @@
 import { round2 } from "./utils";
-import { roundMoney, toBook, type CurrencyCode } from "./currency";
+import { fromBook, isUsableRate, roundMoney, toBook, type CurrencyCode, type Price } from "./currency";
 
 /**
  * What a sale is worth, in the currency the customer is charged in and in the
@@ -59,6 +59,13 @@ export function saleMoney(input: SaleInput): SaleMoney {
     linePricesInBooks: input.lines.map((l) => toBook(l.priceEach, rate, book)),
     status,
   };
+}
+
+/** A stone's own price in the currency of a sale: exact when it was priced in that currency, converted otherwise. */
+export function ownPriceIn(item: { price: Price; sellingPrice: number }, currency: CurrencyCode, rate: number, book: CurrencyCode): number {
+  if (item.price.currency === currency) return item.price.amount;
+  if (currency === book) return item.sellingPrice;
+  return isUsableRate(rate) ? fromBook(item.sellingPrice, rate, currency) : 0;
 }
 
 /** The parts of a stored sale a later payment needs. */

@@ -7,6 +7,7 @@ import { reverseRewardsForSale } from "./rewards";
 import { requireCurrentBusinessId } from "./tenantContext";
 import { memoHolder, syncItemStatusAfterMemo, syncMemoStatus } from "./memoSales";
 import { recordMovement } from "./stockMovements";
+import { putBackAtBooth } from "./booths";
 
 export type DeletableEntityType = "STAFF" | "INVENTORY" | "SALE" | "CUSTOMER" | "EXPENSE" | "BROKER" | "BRAND";
 
@@ -136,6 +137,19 @@ async function performSaleDeletion(entityId: string, session: SessionPayload) {
           quantity: item.quantity,
           source: { type: "SALE", id: sale.id, ref: sale.invoiceNumber },
           note: `Back out on memo ${line.memo.memoNumber}`,
+          staffId: session.staffId,
+        });
+        continue;
+      }
+      const booth = sale.boothId ? await putBackAtBooth(tx, sale.boothId, item.inventoryItemId, item.quantity) : null;
+      if (booth) {
+        await recordMovement(tx, {
+          itemId: item.inventoryItemId,
+          type: "SALE_VOIDED",
+          holder: { type: "BOOTH", name: booth.name, branchId: booth.branchId },
+          quantity: item.quantity,
+          source: { type: "SALE", id: sale.id, ref: sale.invoiceNumber },
+          note: `Back at the booth ${booth.name}`,
           staffId: session.staffId,
         });
         continue;

@@ -4,8 +4,8 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { createSale, scanOrder, reviewWhatsAppOrder, type ScanOrderResult } from "@/app/(app)/sales/actions";
 import { useCurrency } from "@/components/CurrencyProvider";
 import { RateField, type KnownRates } from "@/components/RateField";
-import { CURRENCY_CODES, CURRENCY_NAMES, fromBook, isUsableRate, roundMoney, type CurrencyCode, type Price } from "@/lib/currency";
-import { saleMoney } from "@/lib/saleMoney";
+import { CURRENCY_CODES, CURRENCY_NAMES, isUsableRate, roundMoney, type CurrencyCode, type Price } from "@/lib/currency";
+import { ownPriceIn, saleMoney } from "@/lib/saleMoney";
 import { formatMoney } from "@/lib/utils";
 
 type InventoryOption = {
@@ -153,13 +153,9 @@ export function SaleForm({
     });
   }
 
-  /** The stone's own price in the currency of this sale: exact when it was priced in that currency, converted otherwise. */
   function ownPrice(inventoryItemId: string, inCurrency: CurrencyCode, atRate: number): number {
     const item = inventory.find((i) => i.id === inventoryItemId);
-    if (!item) return 0;
-    if (item.price.currency === inCurrency) return item.price.amount;
-    if (inCurrency === book) return item.sellingPrice;
-    return isUsableRate(atRate) ? fromBook(item.sellingPrice, atRate, inCurrency) : 0;
+    return item ? ownPriceIn(item, inCurrency, atRate, book) : 0;
   }
   const pricedLines = lines.map((l) => ({ ...l, priceEach: l.priceEach ?? ownPrice(l.inventoryItemId, currency, rate) }));
 

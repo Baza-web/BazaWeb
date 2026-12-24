@@ -67,6 +67,9 @@ enum ItemStatus {
   // the status alone.
   WITH_CUTTER
   AT_LAB
+  // Taken to a show booth (see Booth): sold only from that booth's own sale
+  // screen, so the office can never sell the same stone at the same time.
+  AT_BOOTH
   // A stone held on consignment that went back to the supplier who owns it —
   // out of stock for good, kept (never deleted) so its history survives.
   RETURNED_TO_OWNER
@@ -435,6 +438,8 @@ model Business {
   labTrips               LabTrip[]
   consignmentsIn         ConsignmentIn[]
   stockTransfers         StockTransfer[]
+  booths                 Booth[]
+  boothStones            BoothStone[]
   staffActivityLogs      StaffActivityLog[]
   gemLabIntegrations     GemLabIntegration[]
   gemLabCertificateLinks GemLabCertificateLink[]
@@ -479,6 +484,7 @@ model Branch {
   assets             Asset[]
   stockTransfersFrom StockTransfer[]     @relation("StockTransferFrom")
   stockTransfersTo   StockTransfer[]     @relation("StockTransferTo")
+  booths             Booth[]
   stockMovements     StockMovement[]
   business           Business            @relation(fields: [businessId], references: [id])
 
@@ -722,6 +728,7 @@ model Staff {
   consignmentsInRecorded      ConsignmentIn[]
   stockTransfersSent          StockTransfer[]         @relation("StockTransferSentBy")
   stockTransfersReceived      StockTransfer[]         @relation("StockTransferReceivedBy")
+  boothsCreated               Booth[]
   activityLogs                StaffActivityLog[]
   gemLabIntegrationsConnected GemLabIntegration[]
   gemLabCertificatesLinked    GemLabCertificateLink[]
@@ -858,6 +865,7 @@ model InventoryItem {
   saleItems              SaleItem[]
   repairOrders           RepairOrder[]
   brokerMemoItems        BrokerMemoItem[]
+  boothStones            BoothStone[]
   stockTransfers         StockTransfer[]
   stockMovements         StockMovement[]
   recutJobs              RecutJob[]
@@ -918,6 +926,64 @@ enum StockTransferStatus {
   IN_TRANSIT
   RECEIVED
   CANCELLED
+}
+
+/// A stand at a gem or jewellery show: the stones taken there from one branch,
+/// sold there in the show's currency, and brought back afterwards. The sales
+/// are ordinary Sales of that branch (Sale.boothId points here).
+model Booth {
+  id          String    @id @default(cuid())
+  businessId  String
+  branchId    String
+  name        String
+  place       String?
+  // What customers are charged in there; can be changed on each sale.
+  currency    String
+  startsOn    DateTime?
+  endsOn      DateTime?
+  notes       String?
+  // Closed once every stone is sold or back. Null = open.
+  closedAt    DateTime?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  branch    Branch       @relation(fields: [branchId], references: [id])
+  createdBy Staff        @relation(fields: [createdById], references: [id])
+  business  Business     @relation(fields: [businessId], references: [id])
+  stones    BoothStone[]
+  sales     Sale[]
+
+  @@index([businessId, closedAt])
+  @@index([branchId])
+}
+
+/// One stock number taken to a booth. The same stone taken, brought back and
+/// taken again to the same booth reuses its row.
+model BoothStone {
+  id              String           @id @default(cuid())
+  businessId      String
+  boothId         String
+  inventoryItemId String
+  quantity        Int
+  status          BoothStoneStatus @default(OUT)
+  takenAt         DateTime         @default(now())
+  returnedAt      DateTime?
+
+  booth         Booth         @relation(fields: [boothId], references: [id], onDelete: Cascade)
+  inventoryItem InventoryItem @relation(fields: [inventoryItemId], references: [id])
+  business      Business      @relation(fields: [businessId], references: [id])
+
+  @@unique([boothId, inventoryItemId])
+  @@index([inventoryItemId, status])
+  @@index([businessId])
+}
+
+enum BoothStoneStatus {
+  /// At the booth (at least one piece).
+  OUT
+  /// Every piece was sold there.
+  SOLD
+  RETURNED
 }
 
 enum InventoryAttributeKind {
@@ -1067,6 +1133,8 @@ model Sale {
   exchangeDifference Float         @default(0)
   paymentStatus      PaymentStatus @default(UNPAID)
   paymentMethod      PaymentMethod @default(CASH)
+  // Set when the sale was made at a show booth.
+  boothId            String?
   notes              String?
   createdAt          DateTime      @default(now())
 
@@ -1074,6 +1142,7 @@ model Sale {
   brand              Brand?                @relation(fields: [brandId], references: [id])
   staff              Staff                 @relation(fields: [staffId], references: [id])
   customer           Customer?             @relation(fields: [customerId], references: [id])
+  booth              Booth?                @relation(fields: [boothId], references: [id])
   taxRate            TaxRate?              @relation(fields: [taxRateId], references: [id])
   items              SaleItem[]
   payments           SalePayment[]
@@ -1090,6 +1159,7 @@ model Sale {
   @@index([branchId])
   @@index([brandId])
   @@index([customerId])
+  @@index([boothId])
   @@index([taxRateId])
   @@index([businessId])
 }
@@ -3434,6 +3504,8 @@ enum StockMovementType {
   LAB_CANCELLED
   CONSIGNED_IN
   RETURNED_TO_OWNER
+  SENT_TO_BOOTH
+  BACK_FROM_BOOTH
   ADJUSTMENT
 }
 
@@ -3448,6 +3520,7 @@ enum StockHolderType {
   BRANCH_TRANSIT
   REPAIR
   SUPPLIER
+  BOOTH
 }
 
 model StockMovement {

@@ -71,6 +71,7 @@ export async function deleteBranch(branchId: string): Promise<{ error: string } 
           salesTargets: true,
           brokers: true,
           brokerMemos: true,
+          booths: true,
         },
       },
     },

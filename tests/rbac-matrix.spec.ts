@@ -35,6 +35,8 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   // Cutter / lab directory: part of managing inventory (canManageInventory).
   { path: "/inventory/directory", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES"] },
   { path: "/inventory/price-code", allowed: ["OWNER", "ADMIN"] },
+  // Show booths (canViewBooths).
+  { path: "/inventory/booths", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/purchasing", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/qr", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/repairs", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },

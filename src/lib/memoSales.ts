@@ -49,7 +49,8 @@ export async function piecesOutOnMemo(tx: TxClient, itemId: string) {
 /**
  * Re-derives an item's status after pieces moved between shop, memo and
  * sold. Only ever touches the statuses this flow owns — an item at a cutter,
- * lab, repair or in transit is left exactly as it is.
+ * lab, repair or in transit is left exactly as it is, and so is one at a
+ * booth while it still has a piece there.
  *
  * RETURNED_TO_OWNER (a consigned stone whose unsold pieces went back to the
  * supplier) is final unless a voided sale puts a piece back in our hands or
@@ -57,7 +58,8 @@ export async function piecesOutOnMemo(tx: TxClient, itemId: string) {
  */
 export async function syncItemStatusAfterMemo(tx: TxClient, itemId: string) {
   const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: itemId }, select: { status: true, quantity: true } });
-  if (item.status !== "IN_STOCK" && item.status !== "CONSIGNMENT" && item.status !== "SOLD" && item.status !== "RETURNED_TO_OWNER") return item.status;
+  if (item.status === "AT_BOOTH" && item.quantity > 0) return item.status;
+  if (item.status !== "AT_BOOTH" && item.status !== "IN_STOCK" && item.status !== "CONSIGNMENT" && item.status !== "SOLD" && item.status !== "RETURNED_TO_OWNER") return item.status;
   const out = await piecesOutOnMemo(tx, itemId);
   if (item.status === "RETURNED_TO_OWNER") {
     if (item.quantity <= 0 && out <= 0) return item.status;

@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db";
+import { db, type TxClient } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { asCurrency, CURRENCY_CODES, formatRate, isUsableRate, type CurrencyCode } from "@/lib/currency";
 import { ratesForBusiness } from "@/lib/exchangeRates";
@@ -23,6 +23,7 @@ import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import { recordMovement } from "@/lib/stockMovements";
 import { saleCostSplit } from "@/lib/saleCost";
 import { syncItemStatusAfterMemo } from "@/lib/memoSales";
+import { markSoldAtBooth, openBoothFor } from "@/lib/booths";
 
 const EXT_TO_MEDIA_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -248,13 +249,23 @@ function invoiceNumber() {
   return `INV-${Date.now().toString(36).toUpperCase()}-${random}`;
 }
 
-async function recordSale(formData: FormData): Promise<string> {
+/**
+ * Records one sale. `boothId` = sold at that show booth: the stones must be at
+ * the booth (AT_BOOTH) instead of in the shop, and the branch is the booth's.
+ */
+async function recordSale(formData: FormData, boothId: string | null = null) {
   const session = await requireSessionOrRedirect();
   if (!canRecordSale(session.roles)) throw new Error("Forbidden");
 
-  const branchId = isCompanyWide(session.roles)
-    ? String(formData.get("branchId"))
-    : session.branchId ?? String(formData.get("branchId"));
+  const booth = boothId ? await openBoothFor(session, boothId) : null;
+  if (boothId && !booth) throw new SaleRefused("This booth is closed, or isn't in your branch.");
+  const soldFrom = booth ? "AT_BOOTH" : "IN_STOCK";
+
+  const branchId = booth
+    ? booth.branchId
+    : isCompanyWide(session.roles)
+      ? String(formData.get("branchId"))
+      : session.branchId ?? String(formData.get("branchId"));
 
   const rawItems = JSON.parse(String(formData.get("itemsJson") || "[]"));
   const whatsappOrderId = String(formData.get("whatsappOrderId") || "").trim() || null;
@@ -288,12 +299,20 @@ async function recordSale(formData: FormData): Promise<string> {
     if (!customer) throw new SaleRefused("That customer does not belong to this branch.");
     customerName = customer.name;
   }
+  // A buyer met for the first time: saved as a customer together with the sale.
+  const newBuyer = parsed.customerId ? null : newBuyerFrom(formData);
+  if (newBuyer) customerName = newBuyer.name;
 
   // Re-fetch authoritative prices/stock from the DB; never trust client totals.
-  // Scoped to this sale's branch and in-stock items only — a stale or
-  // out-of-branch item id simply won't be found here.
+  // Scoped to this sale's branch and to items in the shop (or at this booth)
+  // only — a stale or out-of-branch item id simply won't be found here.
   const inventoryItems = await db.inventoryItem.findMany({
-    where: { id: { in: itemIds }, branchId: parsed.branchId, status: "IN_STOCK" },
+    where: {
+      id: { in: itemIds },
+      branchId: parsed.branchId,
+      status: soldFrom,
+      ...(booth ? { boothStones: { some: { boothId: booth.id, status: "OUT" as const } } } : {}),
+    },
     include: { consignmentIn: { select: { agreedPrice: true } } },
   });
 
@@ -302,7 +321,7 @@ async function recordSale(formData: FormData): Promise<string> {
   const consignedCostEach = new Map<string, number>();
   for (const line of parsed.items) {
     const inv = inventoryItems.find((i) => i.id === line.inventoryItemId);
-    if (!inv) throw new SaleRefused("One of the selected items is no longer available in this branch.");
+    if (!inv) throw new SaleRefused(booth ? "One of these stones is no longer at this booth. Someone may have just sold it." : "One of the selected items is no longer available in this branch.");
     if (inv.quantity < line.quantity) throw new SaleRefused(`Not enough stock for ${inv.name}`);
     if (inv.consignmentIn) {
       if (inv.consignmentIn.agreedPrice === null) {
@@ -353,10 +372,12 @@ async function recordSale(formData: FormData): Promise<string> {
 
   const saleBusinessId = await requireCurrentBusinessId();
   const sale = await db.$transaction(async (tx) => {
+    const customerId = newBuyer ? await saveBuyer(tx, newBuyer, parsed.branchId, saleBusinessId) : parsed.customerId || null;
     const created = await tx.sale.create({
       data: {
         invoiceNumber: invoiceNumber(),
-        customerId: parsed.customerId || null,
+        customerId,
+        boothId: booth?.id ?? null,
         branchId: parsed.branchId,
         brandId: parsed.brandId || null,
         staffId: session.staffId,
@@ -431,7 +452,7 @@ async function recordSale(formData: FormData): Promise<string> {
         where: {
           id: inv.id,
           branchId: parsed.branchId,
-          status: "IN_STOCK",
+          status: soldFrom,
           quantity: { gte: line.quantity },
         },
         data: { quantity: { decrement: line.quantity } },
@@ -441,15 +462,19 @@ async function recordSale(formData: FormData): Promise<string> {
       }
       const updated = await tx.inventoryItem.findUniqueOrThrow({ where: { id: inv.id } });
       // Nothing left in the shop: SOLD — unless pieces of this line are still out on a memo.
-      if (updated.quantity <= 0) await syncItemStatusAfterMemo(tx, inv.id);
+      if (updated.quantity <= 0) {
+        await syncItemStatusAfterMemo(tx, inv.id);
+        if (booth) await markSoldAtBooth(tx, booth.id, inv.id);
+      }
       finalQuantities[inv.id] = updated.quantity;
       await recordMovement(tx, {
         itemId: inv.id,
         type: "SOLD",
-        holder: { type: "CUSTOMER", name: customerName ?? "Walk-in customer", customerId: parsed.customerId || null },
+        holder: { type: "CUSTOMER", name: customerName ?? "Walk-in customer", customerId },
         quantity: line.quantity,
         amount: round2(money.linePricesInBooks[index] * line.quantity),
         source: { type: "SALE", id: created.id, ref: created.invoiceNumber },
+        note: booth ? `Sold at the booth ${booth.name}` : null,
         staffId: session.staffId,
       });
     }
@@ -472,7 +497,7 @@ async function recordSale(formData: FormData): Promise<string> {
       tx,
     );
 
-    await earnRewardsForSale(parsed.customerId || null, created.id, total, tx);
+    await earnRewardsForSale(customerId, created.id, total, tx);
 
     return { created, finalQuantities };
   });
@@ -518,14 +543,50 @@ async function recordSale(formData: FormData): Promise<string> {
   }
 
   if (whatsappOrderId) revalidatePath("/whatsapp-orders");
-  return sale.created.id;
+  return { id: sale.created.id, invoiceNumber: sale.created.invoiceNumber, charged: formatMoney(money.charged.total, parsed.currency) };
+}
+
+/** Name and phone typed for a buyer who isn't in the customer list yet; null when no name was typed. */
+function newBuyerFrom(formData: FormData): { name: string; phone: string | null } | null {
+  const name = String(formData.get("newCustomerName") ?? "").trim().slice(0, 120);
+  const phone = String(formData.get("newCustomerPhone") ?? "").trim().slice(0, 40);
+  if (!name) {
+    if (phone) throw new SaleRefused("Type the buyer's name, or clear the phone number.");
+    return null;
+  }
+  if (name.length < 2) throw new SaleRefused("Type the buyer's full name.");
+  return { name, phone: phone || null };
+}
+
+/** The same name and phone typed twice is the same person, not a second customer. */
+async function saveBuyer(tx: TxClient, buyer: { name: string; phone: string | null }, branchId: string, businessId: string): Promise<string> {
+  if (buyer.phone) {
+    const sameName = await tx.customer.findMany({ where: { branchId, name: { equals: buyer.name, mode: "insensitive" }, phone: { not: null } }, select: { id: true, phone: true } });
+    const known = sameName.find((c) => normalizePhone(c.phone!) === normalizePhone(buyer.phone!));
+    if (known) return known.id;
+  }
+  return (await tx.customer.create({ data: { ...buyer, branchId, businessId } })).id;
+}
+
+export type BoothSaleResult = { ok: true; saleId: string; invoiceNumber: string; charged: string } | { error: string };
+
+/** A sale at a show booth: same records as any sale, but the screen stays open for the next customer. */
+export async function createBoothSale(boothId: string, formData: FormData): Promise<BoothSaleResult> {
+  try {
+    const sale = await recordSale(formData, boothId);
+    revalidatePath(`/inventory/booths/${boothId}`);
+    return { ok: true, saleId: sale.id, invoiceNumber: sale.invoiceNumber, charged: sale.charged };
+  } catch (err) {
+    if (err instanceof SaleRefused) return { error: err.message };
+    throw err;
+  }
 }
 
 /** Opens the new invoice, or says why the sale can't be recorded as typed. */
 export async function createSale(formData: FormData): Promise<{ error: string }> {
   let saleId: string;
   try {
-    saleId = await recordSale(formData);
+    saleId = (await recordSale(formData)).id;
   } catch (err) {
     if (err instanceof SaleRefused) return { error: err.message };
     throw err;

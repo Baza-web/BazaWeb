@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Storefront, Scissors, Flask, Handshake, HandHeart } from "@phosphor-icons/react/ssr";
+import { Storefront, Tent, Scissors, Flask, Handshake, HandHeart } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import type { ActiveSession } from "@/lib/auth";
 import { branchScope, canViewCost } from "@/lib/rbac";
@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/utils";
 
 const TILES: { tab: CustodyTab; label: string; icon: Icon }[] = [
   { tab: "shop", label: "In shop", icon: Storefront },
+  { tab: "booths", label: "At booths", icon: Tent },
   { tab: "cutters", label: "With cutters", icon: Scissors },
   { tab: "labs", label: "At labs", icon: Flask },
   { tab: "consignment", label: "On consignment", icon: Handshake },
@@ -36,7 +37,7 @@ export async function CustodyTiles({ session }: { session: ActiveSession }) {
           See every stone →
         </Link>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {TILES.map(({ tab, label, icon: Glyph }) => {
           const t = totals[tab];
           return (

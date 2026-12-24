@@ -58,9 +58,9 @@ export default async function StatementsPage({
     db.expense.findMany({ where: { ...scope, ...directBrandFilter, date: { gte: fromDate, lte: toDate } } }),
     db.ledgerEntry.findMany({ where: scope, select: { type: true, amount: true } }),
     db.inventoryItem.findMany({
-      // A stone out with a cutter or at a lab is still ours — it stays in stock value.
+      // A stone out with a cutter, at a lab or at a show booth is still ours — it stays in stock value.
       // A stone held on consignment from a supplier never was ours — it is left out.
-      where: { ...scope, status: { in: ["IN_STOCK", "RESERVED", "WITH_CUTTER", "AT_LAB"] }, consignmentIn: null },
+      where: { ...scope, status: { in: ["IN_STOCK", "RESERVED", "WITH_CUTTER", "AT_LAB", "AT_BOOTH"] }, consignmentIn: null },
       select: { costPrice: true, quantity: true },
     }),
     db.purchaseOrder.findMany({ where: { ...scope, status: { in: ["ORDERED", "RECEIVED"] } } }),

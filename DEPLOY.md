@@ -2021,3 +2021,22 @@ Nothing to configure. The `20261224090000_gem_details` migration adds the column
   A lab's findings stay on the linked certificate; "Copy to this item" only fills boxes that are still empty.
 - Sticker templates have a new "Colour, origin, treatment" tick, off by default, so existing stickers print as before.
 - Receiving a stone back from the cutter clears its old measurements unless new ones are typed in.
+
+## Booths: taking stones to a gem or jewellery show
+
+Nothing to configure. The `20261224120000_booths` migration adds the `Booth` and `BoothStone` tables and is applied by
+the normal `prisma migrate deploy` step. The page is **Booths** in the menu (`/inventory/booths`).
+
+- **Camera scanning needs HTTPS.** Phones refuse the camera on plain `http://` addresses. If a reverse proxy in front of
+  the app sends a `Permissions-Policy` header, it must not forbid `camera`. Android uses the browser's own QR reader;
+  iPhones use the bundled `jsqr` library, so no outside service is involved.
+- Print the stock labels (Inventory, Print labels) before the show: the camera reads the same QR codes.
+- A stone at a booth has the status "At a booth". The office can't sell, transfer or send it, and it is off the shop,
+  marketplace and trade pages until it is counted back in. Its label's own page keeps working.
+- Every stock number goes with all its pieces. A stone with pieces out on a memo, or with an edit waiting for approval,
+  has to be settled first.
+- Selling needs an internet connection; there is no offline mode.
+- Who may do what: packing, counting back and closing need the same roles as managing inventory; selling needs the same
+  roles as recording a sale. A booth is limited to the staff of its branch, plus Owner and Admin.
+- A voided booth sale puts the stone back on the booth while the booth is open, and into the shop once it is closed.
+- A booth can only be closed when every stone is sold or back, so a missing stone stays on the list.

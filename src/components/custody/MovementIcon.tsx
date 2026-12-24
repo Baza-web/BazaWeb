@@ -6,6 +6,7 @@ import {
   Handshake,
   Truck,
   Storefront,
+  Tent,
   Wrench,
   ArrowsLeftRight,
   Scissors,
@@ -33,6 +34,7 @@ const ICONS: Record<string, Icon> = {
   swap: ArrowsLeftRight,
   cut: Scissors,
   lab: Flask,
+  booth: Tent,
 };
 
 /** Decorative: always rendered next to the movement's text label, never instead of it. */
@@ -50,6 +52,7 @@ const STATUS_ICONS: Record<ItemStatus, Icon> = {
   IN_TRANSIT: Truck,
   WITH_CUTTER: Scissors,
   AT_LAB: Flask,
+  AT_BOOTH: Tent,
   RETURNED_TO_OWNER: ArrowCounterClockwise,
 };
 

@@ -31,6 +31,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
     include: {
       customer: true,
       branch: true,
+      booth: { select: { id: true, name: true } },
       staff: true,
       items: { include: { inventoryItem: true } },
       payments: { include: { recordedBy: true }, orderBy: { paidAt: "desc" } },
@@ -97,6 +98,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
           <div className="text-right text-sm text-stone-500">
             <p>{formatDateTime(sale.createdAt)}</p>
             <p>Sold by {sale.staff.name}</p>
+            {sale.booth && <p>At {sale.booth.name}</p>}
           </div>
         </div>
 

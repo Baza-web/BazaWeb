@@ -30,6 +30,7 @@ const STATUS_WORDS: Record<ItemStatus, string> = {
   IN_TRANSIT: "In transit",
   WITH_CUTTER: "With cutter",
   AT_LAB: "At lab",
+  AT_BOOTH: "At a booth",
   RETURNED_TO_OWNER: "Returned to owner",
 };
 

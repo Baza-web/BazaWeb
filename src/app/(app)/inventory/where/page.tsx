@@ -1,3 +1,4 @@
+import { ScanToFind } from "@/components/custody/ScanToFind";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Barcode, MagnifyingGlass, Info } from "@phosphor-icons/react/ssr";
@@ -71,7 +72,7 @@ export default async function WhereIsMyStockPage({
 
       <form action="/inventory/where" className="card" role="search">
         <input type="hidden" name="tab" value={tab} />
-        <label htmlFor="scan-box" className="label flex items-center gap-1.5">
+        <label htmlFor="scan-box" className="label !flex items-center gap-1.5">
           <Barcode size={15} aria-hidden="true" />
           Scan a label, or type a stock number
         </label>
@@ -93,6 +94,7 @@ export default async function WhereIsMyStockPage({
             Find
           </button>
         </div>
+        <ScanToFind className="btn-secondary mt-2 min-h-[44px] w-full sm:w-auto" />
         <p className="mt-1.5 text-xs text-stone-500">
           An exact stock number or a scanned label opens that stone. Anything else filters the list below.
         </p>
@@ -260,6 +262,11 @@ function EmptyState({ tab, filtered, canAdd, canMemo }: { tab: CustodyTab; filte
       title: "Nothing in the shop yet",
       body: "Stones and pieces you add to inventory appear here while they are on the premises.",
       action: canAdd ? { href: "/inventory/new", label: "Add an item" } : undefined,
+    },
+    booths: {
+      title: "No stones are at a booth",
+      body: "Stones you take to a gem or jewellery show are listed here until they are sold or brought back.",
+      action: canAdd ? { href: "/inventory/booths", label: "Open booths" } : undefined,
     },
     cutters: {
       title: "No stones are with a cutter",

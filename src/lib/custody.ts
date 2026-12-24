@@ -14,11 +14,12 @@ import { memoOutstanding, OPEN_MEMO_STATUSES } from "./memoMath";
  * Nothing here reads StockMovement to decide state — that table is history.
  */
 
-export const CUSTODY_TABS = ["shop", "cutters", "labs", "consignment", "transit", "held"] as const;
+export const CUSTODY_TABS = ["shop", "booths", "cutters", "labs", "consignment", "transit", "held"] as const;
 export type CustodyTab = (typeof CUSTODY_TABS)[number];
 
 export const CUSTODY_TAB_LABELS: Record<CustodyTab, string> = {
   shop: "In shop",
+  booths: "At booths",
   cutters: "With cutters",
   labs: "At labs",
   consignment: "On consignment",
@@ -27,13 +28,13 @@ export const CUSTODY_TAB_LABELS: Record<CustodyTab, string> = {
 };
 
 /**
- * Ownership is a second question next to location. The first five tabs say
+ * Ownership is a second question next to location. The other tabs say
  * WHERE every stone physically is, whoever owns it. "Held for others" lists
  * the stones in our care that belong to a supplier (consignment in) — they
  * also appear under wherever they physically are, but their cost is never
  * part of our own stock value (see getCustodyTotals).
  */
-export const HELD_STATUSES: ItemStatus[] = ["IN_STOCK", "RESERVED", "IN_REPAIR", "AT_LAB", "IN_TRANSIT", "WITH_CUTTER", "CONSIGNMENT"];
+export const HELD_STATUSES: ItemStatus[] = ["IN_STOCK", "RESERVED", "IN_REPAIR", "AT_LAB", "AT_BOOTH", "IN_TRANSIT", "WITH_CUTTER", "CONSIGNMENT"];
 
 /** Statuses that count as physically in the shop (a reserved or in-repair piece is still on the premises). */
 export const IN_SHOP_STATUSES: ItemStatus[] = ["IN_STOCK", "RESERVED", "IN_REPAIR"];
@@ -196,6 +197,16 @@ export async function getCustodyRows(tab: CustodyTab, opts: { q?: string; branch
       );
   }
 
+  if (tab === "booths") {
+    const stones = await db.boothStone.findMany({
+      where: { status: "OUT", inventoryItem: { ...branch, ...search } },
+      include: { inventoryItem: { select: ITEM_LITE }, booth: { select: { name: true, place: true, endsOn: true } } },
+      orderBy: { takenAt: "asc" },
+      take: CUSTODY_PAGE_SIZE,
+    });
+    return stones.map((s) => row(s.inventoryItem, { key: s.id, name: s.booth.name, reference: s.booth.place, sentAt: s.takenAt, expectedBackAt: s.booth.endsOn }));
+  }
+
   if (tab === "cutters") {
     // The open recut job says which cutter has the stone and since when.
     const jobs = await db.recutJob.findMany({
@@ -272,7 +283,7 @@ export async function getCustodyTotals(scope: { branchId?: string } = {}): Promi
   const valued = { quantity: true, caratWeight: true, costPrice: true, status: true, consignmentIn } as const;
   const [items, memoLines] = await Promise.all([
     db.inventoryItem.findMany({
-      where: { ...scope, status: { in: [...IN_SHOP_STATUSES, "WITH_CUTTER", "AT_LAB", "IN_TRANSIT"] }, quantity: { gt: 0 } },
+      where: { ...scope, status: { in: [...IN_SHOP_STATUSES, "AT_BOOTH", "WITH_CUTTER", "AT_LAB", "IN_TRANSIT"] }, quantity: { gt: 0 } },
       select: valued,
     }),
     db.brokerMemoItem.findMany({
@@ -285,6 +296,7 @@ export async function getCustodyTotals(scope: { branchId?: string } = {}): Promi
   const onMemo = memoLines.map((l) => ({ ...l.inventoryItem, quantity: memoOutstanding(l) })).filter((l) => l.quantity > 0);
   return {
     shop: total(by(IN_SHOP_STATUSES)),
+    booths: total(by(["AT_BOOTH"])),
     cutters: total(by(["WITH_CUTTER"])),
     labs: total(by(["AT_LAB"])),
     transit: total(by(["IN_TRANSIT"])),
@@ -352,6 +364,11 @@ export async function getItemCustody(item: { id: string; status: ItemStatus; qua
         return { ...out(first.holderName, `On consignment with ${first.holderName}`, first.sentAt, first.expectedBackAt, first.reference), alsoOut: outstanding.slice(1) };
       }
       return { summary: "Out on consignment", holderName: null, ...none };
+    }
+    case "AT_BOOTH": {
+      const at = await db.boothStone.findFirst({ where: { inventoryItemId: item.id, status: "OUT" }, include: { booth: { select: { name: true, place: true, endsOn: true } } }, orderBy: { takenAt: "desc" } });
+      if (at) return out(at.booth.name, `At the booth ${at.booth.name}`, at.takenAt, at.booth.endsOn, at.booth.place);
+      return { summary: "At a show booth", holderName: null, ...none };
     }
     case "WITH_CUTTER": {
       const job = await db.recutJob.findFirst({
