@@ -2093,9 +2093,17 @@ only) lists every client of the group's systems and has a tick per system.
 2. **Connect a system**: on the Clients page, under **Which systems obey this
    list**, open the system and press **Make a connection key**. It is shown once and
    kept here only as a hash. Put it in that system's own `.env`. For GemLab OS see
-   "Connecting to the list of clients in the ERP" in its `DEPLOY.md`.
+   "Connecting to the list of clients in the ERP" in its `DEPLOY.md`. The same two
+   settings, `PLATFORM_ACCESS_URL` and `PLATFORM_ACCESS_KEY`, connect Content
+   Engine and Ceylon Tea (in their Vercel projects, then redeploy; see
+   `docs/client-list.md` in each). Prime OS takes `primeos_access_url` and
+   `primeos_access_key` in its platform site's `site_config.json` (see "Platform
+   console" in its `docs/DEPLOYMENT.md`), and suspends or brings back a business
+   by itself.
 3. Accounts the system already has appear under **Not on the list yet** as they are
    used. When all have a client, **Only let in clients on this list** can be ticked.
+   Put your own businesses on the list first (your tea factory, Prime and Baza
+   Realty on Prime OS): with that box ticked, one that is missing is shut out.
 
 What a system sends, at sign-in and every few minutes while someone works:
 
