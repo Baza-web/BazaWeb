@@ -78,14 +78,15 @@ test("buyers read them on the shop, the sticker page, the marketplace and the tr
   const line = "Cornflower blue · Sri Lanka · Unheated";
   const buyer = await (await browser.newContext({ deviceScaleFactor: scale })).newPage();
   await buyer.goto(publicUrl(baseURL, trader.slug, "/shop"));
-  await expect(buyer.getByText(line)).toBeVisible();
+  const label = async () => { for (const text of ["2.1 ct", "Cornflower blue", "8.1×6.5×4.2 mm", "Unheated", "Sri Lanka"]) await expect(buyer.locator("article", { hasText: NAME }).getByText(text, { exact: true })).toBeVisible(); };
+  await label();
   await expect(buyer.getByText(`Plain stone ${run}`)).toHaveCount(0);
   await buyer.goto(publicUrl(baseURL, trader.slug, `/shop/GDT-${run}-1`));
   for (const text of ["Cornflower blue", "Sri Lanka", "Unheated", "8.1 × 6.5 × 4.2 mm"]) await expect(buyer.getByText(text, { exact: true })).toBeVisible();
   await expect(buyer.getByText("Details are stated by the seller.", { exact: false })).toBeVisible();
   await shot(buyer, "2-shop-phone", 390, 844);
-  await buyer.goto(publicUrl(baseURL, "gemlog", "/"));
-  await expect(buyer.getByText(`Sapphire · 2.1 ct · ${line}`)).toBeVisible();
+  await buyer.goto(publicUrl(baseURL, "gemlog", "/?all=1"));
+  await label();
 
   const qr = await prisma.qRCode.findFirstOrThrow({ where: { inventoryItemId: stoneId } });
   await buyer.goto(`/q/${qr.code}`);

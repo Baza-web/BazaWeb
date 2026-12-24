@@ -8,7 +8,7 @@ export function PublicPrice({ price, viewer }: { price: Price; viewer: ViewerMon
   return (
     <>
       {formatMoney(price.amount, price.currency)}
-      {approx && <span className="block text-xs font-normal opacity-80">approx. {formatApprox(approx.amount, approx.currency)}</span>}
+      {approx && <span className="block text-[13px] font-normal opacity-80">approx. {formatApprox(approx.amount, approx.currency)}</span>}
     </>
   );
 }

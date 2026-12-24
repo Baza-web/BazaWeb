@@ -266,6 +266,6 @@ test("the partners' website: a message becomes a ticket for a person, from that 
 
   // One visitor can't fill the desk.
   const codes = [];
-  for (let i = 0; i < 7; i++) codes.push((await send({ email: mail(`flood${i}`) }, {}, "203.0.113.250")).status());
+  for (let i = 0; i < 7; i++) codes.push((await send({ email: mail(`flood${i}`) }, {}, "203.0.113.251")).status());
   expect(codes).toEqual([200, 200, 200, 200, 200, 429, 429]);
 });

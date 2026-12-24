@@ -1,5 +1,6 @@
 import { ListingCard, ListingGrid } from "@/components/market/ListingCard";
 import { ShopLogo } from "@/components/market/ShopLogo";
+import { MARKET_PAGE } from "@/components/market/look";
 import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
 import { listMarketplaceListings, resolveStorefrontBusiness } from "@/lib/storefront";
 import { viewerMoney } from "@/lib/viewerCurrency";
@@ -20,20 +21,20 @@ export default async function StorefrontPage() {
   const [listings, viewer] = await Promise.all([listMarketplaceListings({ businessId: business.id }), viewerMoney()]);
 
   return (
-    <div className="min-h-screen bg-white text-ink-900">
+    <div className={MARKET_PAGE}>
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <header className="flex min-w-0 items-center gap-4">
             <ShopLogo src={business.logoUrl} size={72} />
             <div className="min-w-0">
-              <h1 className="font-display text-2xl font-semibold [overflow-wrap:anywhere] sm:text-3xl">{business.name}</h1>
-              <p className="text-sm text-stone-600">Browse our collection</p>
+              <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{business.name}</h1>
+              <p className="text-paper-muted">Browse our collection</p>
             </div>
           </header>
           <ViewerCurrencySwitch current={viewer.currency} />
         </div>
         {listings.length === 0 ? (
-          <p className="rounded-2xl bg-stone-50 px-4 py-12 text-center text-sm text-stone-600">Nothing here right now. Please check back soon.</p>
+          <p className="border border-paper-ink px-4 py-12 text-center text-paper-muted">Nothing here right now. Please check back soon.</p>
         ) : (
           <ListingGrid>
             {listings.map((l) => (

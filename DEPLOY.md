@@ -388,17 +388,20 @@ redeploy. Its pages exist on that address only (404 on every other):
 
 | Page | What a buyer sees |
 | --- | --- |
-| `/` | search, categories, newest pieces, shops; `?q=`, `category=`, `min=`, `max=`, `certified=1`, `sort=` filter it |
+| `/` | search sentence, newest pieces, colour chart, kinds of piece, shops; `?q=`, `category=`, `colour=blue-deep`, `weight=2-3`, `untreated=1`, `certified=1`, `min=`, `max=`, `sort=` filter it, `all=1` lists everything |
 | `/listing/<id>` | one piece: photos, price, details, certificate, WhatsApp button |
 | `/shops/<slug>` | one shop and its pieces |
-| `/favourites` | what the buyer hearted, kept in a cookie on their device |
+| `/favourites` | what the buyer kept aside, in a cookie on their device |
 
 To fill it, each business needs all of: **Settings > Public storefront** on,
 a WhatsApp number in the same card, photos on the items, and the items set to
 **Public** under **Inventory > Marketplace**. A signed-in trader who opens the
 address sees the marketplace too, with **My shop** leading to their own
 dashboard. "Price on request" items are left out of a price range and sorted
-last by price, so their position never gives the price away. GemLog OS takes no
+last by price, so their position never gives the price away. The colour chart uses
+the **Colour** the shop wrote (else the gemstone type or name), and a loose
+stone's label says "Not stated" where weight, treatment or origin is empty, so
+ask shops to fill those in. GemLog OS takes no
 payments: buyers agree everything with the shop. The marketing pitch is at
 `/about`, linked from the footer.
 

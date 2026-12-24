@@ -11,8 +11,8 @@ export function ViewerCurrencySwitch({ current }: { current: CurrencyCode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-2 text-sm">
-      <label htmlFor={id} className="shrink-0 whitespace-nowrap text-stone-600">
+    <div className="flex min-w-0 max-w-full items-center gap-2 text-[15px]">
+      <label htmlFor={id} className="shrink-0 whitespace-nowrap text-paper-muted">
         Show prices in
       </label>
       <select
@@ -27,7 +27,7 @@ export function ViewerCurrencySwitch({ current }: { current: CurrencyCode }) {
             router.refresh();
           });
         }}
-        className="min-h-[44px] min-w-0 rounded-lg border border-stone-300 bg-white px-3 text-base text-ink-900 sm:text-sm"
+        className="min-h-[44px] min-w-0 border border-paper-ink bg-white px-2 text-base text-paper-ink"
       >
         {CURRENCY_CODES.map((c) => (
           <option key={c} value={c}>

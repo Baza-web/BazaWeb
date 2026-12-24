@@ -4,7 +4,7 @@ import { throwaway } from "./support/throwaway";
 
 /**
  * The marketplace as a buyer uses it: search, filters, one piece, one shop,
- * favourites. And what must never be reachable through any of them: a private,
+ * pieces kept aside. And what must never be reachable through any of them: a private,
  * trade or sold piece, a shop that is switched off, a hidden price.
  *
  * Needs TENANT_SUBDOMAIN_SUFFIX=.localhost and GEMFLOW_HOME_HOST=gemlog.localhost.
@@ -34,9 +34,9 @@ test.beforeAll(async () => {
     });
     id[key] = item.id;
   };
-  await add("cheap", shop, { sellingPrice: 100000, caratWeight: 1, origin: "Sri Lanka", onlineDescription: `Told by the shop ${run}` });
+  await add("cheap", shop, { sellingPrice: 100000, caratWeight: 1, color: "Royal blue", treatment: "Unheated", origin: "Sri Lanka", onlineDescription: `Told by the shop ${run}` });
   await add("dear", shop, { sellingPrice: 900000, caratWeight: 3, category: "RING" });
-  await add("asked", shop, { sellingPrice: HIDDEN_PRICE, publicShowPrice: false, caratWeight: 2 });
+  await add("asked", shop, { sellingPrice: HIDDEN_PRICE, publicShowPrice: false, caratWeight: 2, color: "Teal", treatment: "Heated" });
   await add("private", shop, { visibility: "SHOP" });
   await add("trade", shop, { visibility: "TRADE" });
   await add("sold", shop, { status: "SOLD", quantity: 0 });
@@ -72,7 +72,7 @@ test("search, category, price range and order", async ({ browser, baseURL }) => 
   // By hand, the way a buyer does it.
   await page.goto(at(baseURL, "/"), { waitUntil: "networkidle" });
   await page.getByRole("searchbox").fill(word);
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: "Show the stones" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Results for “${word}”`);
   await page.getByText("Filter and sort").click();
   await page.getByLabel("Sort by").selectOption("price-high");
@@ -81,6 +81,35 @@ test("search, category, price range and order", async ({ browser, baseURL }) => 
   await expect(page.locator("article")).toHaveCount(2);
   await page.getByRole("list", { name: "Filters in use" }).getByRole("link", { name: /^From/ }).click();
   await expect(page.locator("article")).toHaveCount(3);
+  await page.context().close();
+});
+
+test("the colour chart, weight and treatment, and a label that says what is missing", async ({ browser, baseURL }) => {
+  const page = await stranger(browser, { width: 390, height: 844 });
+  const names = async (query: string) => {
+    await page.goto(at(baseURL, `/?q=${word}${query}`), { waitUntil: "networkidle" });
+    return (await page.locator("article h3").allTextContents()).map((n) => n.replace(`${word} `, ""));
+  };
+  expect(await names("&colour=blue-deep"), "the colour itself first, then its neighbour").toEqual(["cheap", "asked"]);
+  expect(await names("&colour=red")).toEqual([]);
+  expect(await names("&weight=3-5")).toEqual(["dear"]);
+  expect(await names("&untreated=1")).toEqual(["cheap"]);
+
+  // A loose stone always shows the four things buyers ask; a gap is written, never left out.
+  await names("");
+  const label = page.locator("article", { hasText: `${word} asked` });
+  for (const text of ["Heated", "2 ct", "Not stated", "None shown"]) await expect(label.getByText(text, { exact: true })).toBeVisible();
+
+  // By hand: the front page's sentence, then a tap on the chart, which opens at the chosen colour.
+  await page.goto(at(baseURL, "/"), { waitUntil: "networkidle" });
+  await page.getByRole("searchbox").fill(word);
+  await page.getByLabel("Treatment", { exact: true }).selectOption({ label: "not treated" });
+  await page.getByRole("button", { name: "Show the stones" }).click();
+  await expect(page.locator("article")).toHaveCount(1);
+  await page.goto(at(baseURL, "/"), { waitUntil: "networkidle" });
+  await page.getByRole("link", { name: /^Deep blue,/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Deep blue and its neighbours");
+  await expect(page.getByRole("link", { name: /^Deep blue,/ })).toBeInViewport();
   await page.context().close();
 });
 
@@ -136,19 +165,19 @@ test("these pages exist on the marketplace's address only, whatever a visitor cl
   }
 });
 
-test("favourites stay on the device, and a piece made private leaves them", async ({ browser, baseURL }) => {
+test("pieces kept aside stay on the device, and a piece made private leaves them", async ({ browser, baseURL }) => {
   const page = await stranger(browser, { width: 390, height: 844 });
   await page.goto(at(baseURL, "/favourites"));
   await expect(page.getByText("Nothing here yet")).toBeVisible();
   await page.goto(at(baseURL, `/?q=${word}`), { waitUntil: "networkidle" });
   for (const key of ["cheap", "dear"]) {
-    const heart = page.getByRole("button", { name: `Favourite: ${word} ${key}` });
-    await heart.click();
-    await expect(heart).toHaveAttribute("aria-pressed", "true");
+    const keep = page.getByRole("button", { name: `Keep aside: ${word} ${key}` });
+    await keep.click();
+    await expect(keep).toHaveAttribute("aria-pressed", "true");
   }
   await page.goto(at(baseURL, "/favourites"), { waitUntil: "networkidle" });
   expect(await page.locator("article h3").allTextContents()).toEqual([`${word} dear`, `${word} cheap`]);
-  await page.getByRole("button", { name: `Favourite: ${word} dear` }).click();
+  await page.getByRole("button", { name: `Keep aside: ${word} dear` }).click();
   await expect(page.locator("article")).toHaveCount(1);
 
   await prisma.inventoryItem.update({ where: { id: id.cheap }, data: { visibility: "SHOP" } });

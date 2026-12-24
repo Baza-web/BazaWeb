@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
-import { GEM_DETAIL_SELECT, gemDetailLine } from "@/lib/gemDetails";
+import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
 import { SAVED_COOKIE, categoriesForWord, parseSaved, searchWords, type MarketCategory } from "./marketSearch";
 
 export type StorefrontBusiness = {
@@ -84,6 +84,9 @@ const LISTING_SELECT = {
   images: true,
   gemstoneType: true,
   caratWeight: true,
+  metalType: true,
+  metalPurity: true,
+  certification: true,
   createdAt: true,
   ...GEM_DETAIL_SELECT,
   businessId: true,
@@ -100,9 +103,15 @@ export type MarketplaceListing = {
   /** null = the owner chose "Price on request"; the amount never leaves the server. */
   price: Price | null;
   image: string | null;
-  /** "Blue Sapphire · 2.1 ct · Royal blue · Sri Lanka · Unheated", whatever of it the owner stated. */
-  stone: string | null;
+  /** What the owner stated about the stone and the metal; null where they said nothing. */
+  gemstoneType: string | null;
   caratWeight: number | null;
+  color: string | null;
+  origin: string | null;
+  treatment: string | null;
+  dimensionsMm: string | null;
+  metal: string | null;
+  certification: string | null;
   createdAt: Date;
   business: { name: string; slug: string };
   /** Valid, recently confirmed lab certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
@@ -119,8 +128,14 @@ async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
     category: item.category,
     price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null,
     image: item.images[0] ?? null,
-    stone: [item.gemstoneType, item.caratWeight ? `${item.caratWeight} ct` : null, gemDetailLine(item)].filter(Boolean).join(" · ") || null,
+    gemstoneType: item.gemstoneType,
     caratWeight: item.caratWeight,
+    color: item.color,
+    origin: item.origin,
+    treatment: item.treatment,
+    dimensionsMm: item.dimensionsMm,
+    metal: [item.metalType, item.metalPurity].filter(Boolean).join(" ") || null,
+    certification: item.certification,
     createdAt: item.createdAt,
     business: { name: item.business.name, slug: item.business.slug },
     certificates: certificates.get(item.id) ?? [],
@@ -200,12 +215,9 @@ export async function marketplaceShops(slug?: string): Promise<MarketplaceShop[]
 const DETAIL_SELECT = {
   ...LISTING_SELECT,
   quantity: true,
-  metalType: true,
-  metalPurity: true,
   grossWeightG: true,
   clarity: true,
   cut: true,
-  certification: true,
   onlineDescription: true,
   business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true } },
 } as const satisfies Prisma.InventoryItemSelect;

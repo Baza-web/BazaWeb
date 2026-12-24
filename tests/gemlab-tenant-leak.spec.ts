@@ -41,7 +41,7 @@ test.describe.configure({ mode: "serial", timeout: 240_000 });
 test.skip(!GEMLAB_SUITE_ENABLED, SKIP_REASON);
 
 const shopUrl = (slug: string, sku = "") => `http://${slug}.localhost:${APP_PORT}/shop${sku ? `/${sku}` : ""}`;
-const MARKET_URL = `http://market.localhost:${APP_PORT}/`;
+const MARKET_URL = `http://market.localhost:${APP_PORT}/?all=1`;
 
 let fx: GemLabFixtures;
 let ownerA: Page;

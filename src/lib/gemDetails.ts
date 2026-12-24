@@ -68,6 +68,35 @@ export function tradeGemDetailRows(stone: GemDetails & { category: string }) {
   return gemDetailRows(stone).map((r) => (r.label === "Treatment" && !r.value && stone.category === "LOOSE_STONE" ? { ...r, value: "Not stated, ask the seller" } : r));
 }
 
+export const NOT_STATED = "Not stated";
+
+/**
+ * The label of a stone on the marketplace. For a loose stone, weight,
+ * treatment, origin and report are always there: what the seller left out says
+ * so, because a buyer must not take silence for "untreated". `look` marks what
+ * a buyer should notice: a treatment, or none stated.
+ */
+export function stonePaperRows(
+  piece: GemDetails & { category: string; gemstoneType: string | null; caratWeight: number | null; metal: string | null; certification: string | null; certificates: unknown[] },
+): { label: string; value: string; look?: boolean }[] {
+  const loose = piece.category === "LOOSE_STONE";
+  const rows = [
+    { label: "Metal", value: piece.metal },
+    { label: "Stone", value: loose ? null : piece.gemstoneType },
+    { label: "Weight", value: piece.caratWeight ? `${piece.caratWeight} ct` : loose ? NOT_STATED : null },
+    { label: "Colour", value: piece.color },
+    { label: "Size", value: piece.dimensionsMm ? `${piece.dimensionsMm.replace(/ × /g, "×")}\u00a0mm` : null },
+    { label: "Treatment", value: piece.treatment ?? (loose || piece.gemstoneType ? NOT_STATED : null), look: !statedUntreated(piece.treatment) },
+    { label: "Origin", value: piece.origin ?? (loose ? NOT_STATED : null) },
+    { label: "Report", value: piece.certificates.length > 0 ? "Yes" : piece.certification ? "Stated by seller" : loose ? "None shown" : null },
+  ];
+  return rows.filter((r): r is { label: string; value: string; look?: boolean } => Boolean(r.value));
+}
+
+/** Only the whole statement counts: "Unheated, glass filled" is not an untreated stone. */
+const UNTREATED = /^(unheated|not heated|no heat(ing|ed)?|untreated|not treated|no treatment|no oil|no indications? of (heating|heat|treatment|clarity enhancement|oil)|natural,? unheated)\.?$/i;
+export const statedUntreated = (treatment: string | null) => UNTREATED.test(treatment?.trim() ?? "");
+
 /** Lab wording for "we didn't look", which must never end up on a shop page as if it were the answer. */
 const NO_FINDING = /^(not (requested|tested|determined|applicable|specified|stated|available|reported|given)|n\/?a|unknown|undetermined|undeterminable|[-–—.]+)\.?$/i;
 

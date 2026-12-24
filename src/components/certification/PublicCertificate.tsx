@@ -18,20 +18,20 @@ export function PublicCertificateList({ certificates }: { certificates: PublicCe
   return (
     <ul className="mt-4 space-y-2" aria-label="Laboratory certificates">
       {certificates.map((certificate) => (
-        <li key={certificate.certificateNumber} className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-            <SealCheck size={18} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
+        <li key={certificate.certificateNumber} className="border border-paper-blue bg-paper-pale p-4">
+          <p className="flex items-center gap-2 font-bold text-paper-ink">
+            <SealCheck size={18} weight="fill" className="shrink-0 text-paper-blue" aria-hidden="true" />
             Certified by {certificate.laboratoryName}
           </p>
-          <p className="mt-1 text-sm text-stone-700">
+          <p className="mt-1 text-[15px] text-paper-muted">
             {certificate.typeLabel} · Certificate{" "}
-            <span className="font-mono font-medium [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
+            <span className="font-label font-medium [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
           </p>
           <a
             href={certificate.verificationUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-medium text-brand-700 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-600"
+            className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-[15px] font-semibold text-paper-blue underline underline-offset-4 hover:no-underline"
           >
             <ArrowSquareOut size={16} aria-hidden="true" />
             Verify this certificate with the lab
@@ -50,18 +50,18 @@ export function PublicCertificateList({ certificates }: { certificates: PublicCe
  */
 export function PublicCertificateLine({ certificate }: { certificate: PublicCertificate }) {
   return (
-    <div className="mt-1.5 text-xs text-stone-700">
+    <div className="border-t border-paper-ink px-3 pt-2 text-[14px] sm:px-3.5">
       <p className="flex items-start gap-1">
-        <SealCheck size={14} weight="fill" className="mt-px shrink-0 text-brand-600" aria-hidden="true" />
+        <SealCheck size={14} weight="fill" className="mt-px shrink-0 text-paper-blue" aria-hidden="true" />
         <span className="[overflow-wrap:anywhere]">Certified by {certificate.laboratoryName}</span>
       </p>
       <a
         href={certificate.verificationUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-[44px] flex-wrap items-center gap-x-1 font-medium text-brand-700 underline underline-offset-2 hover:no-underline"
+        className="inline-flex min-h-[44px] flex-wrap items-center gap-x-1 font-medium text-paper-blue underline underline-offset-2 hover:no-underline"
       >
-        Verify <span className="font-mono [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
+        Verify <span className="font-label [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
         <ArrowSquareOut size={12} aria-hidden="true" />
         <span className="sr-only"> with the lab (opens in a new tab)</span>
       </a>

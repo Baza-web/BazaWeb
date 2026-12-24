@@ -7,8 +7,13 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         display: ["var(--font-display)", "ui-serif", "Georgia", "serif"],
+        // The public marketplace only (src/components/market/look.ts).
+        market: ["var(--font-market)", "Helvetica Neue", "Arial", "sans-serif"],
+        label: ["var(--font-label)", "Courier New", "monospace"],
       },
       colors: {
+        // The marketplace: a gem trader's folded stone paper, white outside and blue inside.
+        paper: { ink: "#14213d", muted: "#51607a", line: "#c9d3e0", pale: "#eef3fb", liner: "#b9d0ef", blue: "#1c4fa3", deep: "#123a7c", red: "#a3262a" },
         brand: {
           50: "#fdf7ed",
           100: "#faecd2",

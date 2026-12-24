@@ -77,7 +77,7 @@ async function lookUp(number: string) {
 }
 
 const shopUrl = (slug: string, sku = "") => `http://${slug}.localhost:${APP_PORT}/shop${sku ? `/${sku}` : ""}`;
-const MARKET_URL = `http://market.localhost:${APP_PORT}/`;
+const MARKET_URL = `http://market.localhost:${APP_PORT}/?all=1`;
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(240_000); // first login on a dev server compiles the app
@@ -336,7 +336,9 @@ test("the certificate is on the invoice, the storefront item page and the market
   await expect(verify).toHaveAttribute("rel", "noopener noreferrer");
   // Number, lab, type and link — and none of the gemmological detail the staff card shows.
   await expect(visitor.getByText("Last checked with the lab")).toHaveCount(0);
-  await expect(visitor.getByText("Treatment")).toHaveCount(0);
+  // The label's own "Treatment" is the seller's statement, here none: never filled in from the lab's.
+  await expect(visitor.getByText("Not stated")).toBeVisible();
+  await expect(visitor.getByText(/indication of heating/i)).toHaveCount(0);
   await shot("15-storefront-item", visitor);
 
   await visitor.goto(MARKET_URL, { waitUntil: "networkidle" });

@@ -35,13 +35,13 @@ export default async function ListingPage({ params }: Props) {
     marketplaceCategories(),
     viewerMoney(),
     savedItemIds(),
-    listMarketplaceListings({ businessId: item.businessId, notId: item.id, take: 5 }),
-    listMarketplaceListings({ category, notBusinessId: item.businessId, take: 5 }),
+    listMarketplaceListings({ businessId: item.businessId, notId: item.id, take: 3 }),
+    listMarketplaceListings({ category, notBusinessId: item.businessId, take: 3 }),
   ]);
   const row = (title: string, listings: MarketplaceListing[], showShop: boolean) =>
     listings.length > 0 && (
       <section className="mt-14">
-        <h2 className="mb-4 font-display text-2xl font-semibold">{title}</h2>
+        <h2 className="mb-5 text-2xl font-bold tracking-tight sm:text-3xl">{title}</h2>
         <ListingGrid>
           {listings.map((l) => (
             <ListingCard key={l.itemId} listing={l} viewer={viewer} href={`/listing/${l.itemId}`} saved={saved.includes(l.itemId)} showShop={showShop} />
@@ -54,7 +54,7 @@ export default async function ListingPage({ params }: Props) {
     <MarketShell stocked={stocked}>
       <div className="mx-auto max-w-7xl px-4 pt-3 sm:px-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
-          <nav aria-label="Where you are" className="flex items-center gap-1 text-sm text-stone-600">
+          <nav aria-label="Where you are" className="flex items-center gap-1 text-[15px] text-paper-muted">
             <Link href="/" className="inline-flex min-h-[44px] items-center hover:underline">Marketplace</Link>
             {category && (
               <>
@@ -67,7 +67,7 @@ export default async function ListingPage({ params }: Props) {
         </div>
         <ListingDetail item={item} viewer={viewer} shopHref={`/shops/${item.business.slug}`} saved={saved.includes(item.id)} seenOn="GemLog OS" />
         {row(`More from ${item.business.name}`, fromShop, false)}
-        {row("You may also like", similar, true)}
+        {row("From other shops", similar, true)}
       </div>
     </MarketShell>
   );

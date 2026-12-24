@@ -142,7 +142,7 @@ test("the public shop and the marketplace show those 5 and nothing private", asy
     expect(detail).not.toContain(digits(RETAIL));
   }
 
-  await stranger.goto(publicUrl(baseURL, "gemlog", "/"));
+  await stranger.goto(publicUrl(baseURL, "gemlog", "/?all=1"));
   for (const [i, name] of names.entries()) await expect(stranger.getByText(name, { exact: true })).toHaveCount(i < 5 ? 1 : 0);
   for (const page of [stranger, staffElsewhere, carrying]) await page.context().close();
 });

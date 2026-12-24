@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ListingDetail } from "@/components/market/ListingDetail";
+import { MARKET_PAGE } from "@/components/market/look";
 import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
 import { ArrowLeft } from "@/components/icons";
 import { publicItem, resolveStorefrontBusiness } from "@/lib/storefront";
@@ -16,10 +17,10 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
   const viewer = await viewerMoney();
 
   return (
-    <div className="min-h-screen bg-white text-ink-900">
+    <div className={MARKET_PAGE}>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <Link href="/shop" className="flex min-h-[44px] items-center gap-1.5 text-sm text-stone-700 hover:text-ink-900 hover:underline">
+          <Link href="/shop" className="flex min-h-[44px] items-center gap-1.5 text-[15px] text-paper-muted hover:text-paper-ink hover:underline">
             <ArrowLeft size={16} aria-hidden="true" />
             Back to {business.name}
           </Link>

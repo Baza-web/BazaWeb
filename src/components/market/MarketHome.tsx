@@ -1,111 +1,148 @@
 import Link from "next/link";
-import { ChatCircle, Diamond, Globe, SealCheck } from "@/components/icons";
-import { MARKET_CATEGORIES, type MarketQuery } from "@/lib/marketSearch";
-import { listMarketplaceListings, marketplaceCategories, marketplaceShops } from "@/lib/storefront";
-import { viewerMoney } from "@/lib/viewerCurrency";
+import { colourLabel, hueLabel } from "@/lib/gemColour";
+import { MARKET_CATEGORIES, arrangeListings, isSearching, type MarketQuery } from "@/lib/marketSearch";
+import { listMarketplaceListings, marketplaceCategories, marketplaceShops, savedItemIds } from "@/lib/storefront";
+import { amountInViewerCurrency, viewerMoney } from "@/lib/viewerCurrency";
+import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
+import { ColourChart } from "./ColourChart";
+import { ListingCard, ListingGrid } from "./ListingCard";
 import { MarketResults } from "./MarketResults";
 import { MarketShell } from "./MarketShell";
+import { OpenPaper } from "./OpenPaper";
 import { ShopLogo } from "./ShopLogo";
+import { StoneRequest } from "./StoneRequest";
+import { HEADING, PRIMARY, SECONDARY } from "./look";
 
-const PROMISES = [
-  { icon: ChatCircle, title: "Talk to the seller", text: "Every piece belongs to a shop. You message them directly and buy from them." },
-  { icon: SealCheck, title: "Check the certificate", text: "When a piece shows a lab certificate, you can verify it on the lab's own page." },
-  { icon: Globe, title: "Prices you can read", text: "See the seller's own price, with a close figure in your currency beside it." },
+const NEWEST = 9;
+const count = (n: number) => (n === 1 ? "1 piece" : `${n.toLocaleString("en-US")} pieces`);
+
+const HOW = [
+  { title: "Read the label", text: "Weight, treatment, origin and report are written on every loose stone. If the seller left something out, the label says so." },
+  { title: "Ask the seller", text: "Every piece belongs to a shop. You message them, agree the price and buy from them directly." },
+  { title: "Check the report", text: "When a piece shows a lab certificate, you can open it on the lab's own page before you pay." },
 ];
+
+function titleOf(q: MarketQuery): string {
+  if (q.q) return `Results for “${q.q}”${q.category ? ` in ${q.category.label}` : ""}`;
+  if (q.colour) return `${colourLabel(q.colour)} and its neighbours`;
+  return q.category?.label ?? (q.weight || q.untreated || q.certified || q.min || q.max ? "What matches" : "Everything");
+}
 
 /**
  * The platform's own marketplace at the bare GEMFLOW_HOME_HOST root: every
  * public piece of every shop that switched its public shop on. With a search,
- * category or filter in the address it is the results page instead.
+ * colour or filter in the address it is the results page instead.
  */
 export async function MarketHome({ query }: { query: MarketQuery }) {
-  const searching = Boolean(query.q || query.category);
-  const [listings, stocked, viewer, shops] = await Promise.all([
+  const searching = isSearching(query);
+  const [listings, stocked, viewer, shops, saved] = await Promise.all([
     listMarketplaceListings({ q: query.q, category: query.category }),
     marketplaceCategories(),
     viewerMoney(),
     searching ? [] : marketplaceShops(),
+    savedItemIds(),
   ]);
-  const empty = stocked.size === 0;
 
   if (searching) {
-    const title = query.q ? `Results for “${query.q}”${query.category ? ` in ${query.category.label}` : ""}` : query.category!.label;
+    // The chart keeps showing the other colours this search could have.
+    const anyColour = query.colour ? arrangeListings(listings, { ...query, colour: null }, (price) => amountInViewerCurrency(price, viewer)) : [];
     return (
       <MarketShell q={query.q} category={query.category} stocked={stocked}>
         <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
-          <MarketResults as="h1" title={title} base="/" query={query} listings={listings} viewer={viewer} />
+          {query.colour && (
+            <section aria-label={`Colours near ${hueLabel(query.colour.hue)}`} className="mb-10">
+              <ColourChart listings={anyColour} query={query} chosen={query.colour} />
+            </section>
+          )}
+          <MarketResults as="h1" title={titleOf(query)} base="/" query={query} listings={listings} viewer={viewer} />
         </div>
       </MarketShell>
     );
   }
 
-  const tile = "flex w-[5.5rem] flex-col items-center gap-2 text-center text-sm font-medium sm:w-32";
-  const circle = "flex h-[5.5rem] w-[5.5rem] items-center justify-center overflow-hidden rounded-full border-4 border-white bg-stone-100 text-brand-700 shadow-card sm:h-32 sm:w-32";
+  const empty = listings.length === 0;
+  const kinds = MARKET_CATEGORIES.map((c) => ({ ...c, pieces: listings.filter((l) => l.category === c.category).length })).filter((c) => c.pieces > 0);
   return (
-    <MarketShell stocked={stocked}>
-      <section className="bg-brand-100 px-4 pb-20 pt-9 text-center sm:pb-24 sm:pt-12">
-        <h1 className="mx-auto max-w-3xl [text-wrap:balance] font-display text-3xl font-semibold leading-tight sm:text-5xl">Gems and jewellery, straight from the people who trade them</h1>
+    <MarketShell stocked={stocked} front>
+      <section className="bg-paper-blue text-white">
+        <div className="mx-auto grid max-w-7xl items-center gap-x-12 gap-y-6 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:py-14">
+          <div className="min-w-0">
+            <h1 className="max-w-2xl text-[2.15rem] font-bold leading-[1.02] tracking-tight [text-wrap:balance] sm:text-6xl">Every stone comes in its own paper. Open it.</h1>
+            <p className="mb-6 mt-4 max-w-xl text-[17px] leading-relaxed text-[#dbe6f7]">Gems and jewellery straight from the people who trade them, with weight, treatment, origin and report written on the outside.</p>
+            <StoneRequest />
+          </div>
+          <OpenPaper className="mx-auto w-[82%] max-w-md lg:w-full lg:max-w-none" />
+        </div>
       </section>
-      <div className="-mt-14 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mt-16 [&::-webkit-scrollbar]:hidden">
-        <ul className="mx-auto flex w-max gap-4 sm:gap-7" aria-label={empty ? "What you will find here" : "Shop by category"}>
-          {MARKET_CATEGORIES.filter((c) => (empty ? c.slug !== "other" : stocked.has(c.category))).map((c) => {
-            const photo = stocked.get(c.category);
-            const inside = (
-              <>
-                <span className={circle}>
-                  {photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                  ) : (
-                    <Diamond size={36} weight="light" aria-hidden="true" />
-                  )}
-                </span>
-                {c.label}
-              </>
-            );
-            return <li key={c.slug}>{empty ? <span className={tile}>{inside}</span> : <Link href={`/?category=${c.slug}`} className={`group ${tile} rounded-xl hover:underline`}>{inside}</Link>}</li>;
-          })}
-        </ul>
-      </div>
 
-      <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
         {empty ? (
-          <section className="mx-auto max-w-xl py-8 text-center">
-            <h2 className="font-display text-2xl font-semibold sm:text-3xl">The first pieces are on their way</h2>
-            <p className="mt-2 text-stone-700">Shops are choosing what to show here. Have gems or jewellery to sell? Yours could be first.</p>
-            <Link href="/pricing" className="mt-5 inline-flex min-h-[48px] items-center rounded-full bg-ink-900 px-7 text-sm font-semibold text-white hover:bg-ink-800">Open your shop</Link>
+          <section className="mt-12 max-w-2xl">
+            <h2 className={HEADING}>The first stones are on their way</h2>
+            <p className="mt-2 text-lg leading-relaxed text-paper-muted">Shops are choosing what to show here. Have gems or jewellery to sell? Yours could be first.</p>
+            <Link href="/pricing" className={`${PRIMARY} mt-5`}>Open your shop</Link>
           </section>
         ) : (
-          <MarketResults title="New in the marketplace" base="/" query={query} listings={listings} viewer={viewer} />
-        )}
-
-        {shops.length > 0 && (
-          <section className="mt-14">
-            <h2 className="font-display text-2xl font-semibold sm:text-3xl">Shops to explore</h2>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {shops.map((shop) => (
-                <li key={shop.id}>
-                  <Link href={`/shops/${shop.slug}`} prefetch={false} className="flex items-center gap-4 rounded-2xl border border-stone-200 p-4 transition-shadow hover:shadow-card">
-                    <ShopLogo src={shop.logoUrl} size={64} />
-                    <span className="min-w-0">
-                      <span className="block font-semibold [overflow-wrap:anywhere]">{shop.name}</span>
-                      <span className="text-sm text-stone-600">{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`}</span>
-                    </span>
-                  </Link>
-                </li>
+          <section aria-label="Newest pieces" className="mt-12">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <h2 className={HEADING}>Newest papers</h2>
+              <ViewerCurrencySwitch current={viewer.currency} />
+            </div>
+            <ListingGrid>
+              {listings.slice(0, NEWEST).map((l) => (
+                <ListingCard key={l.itemId} listing={l} viewer={viewer} href={`/listing/${l.itemId}`} saved={saved.includes(l.itemId)} />
               ))}
-            </ul>
+            </ListingGrid>
+            <Link href="/?all=1" className={`${SECONDARY} mt-6 min-h-[48px] w-full sm:w-auto`}>See everything, {count(listings.length)}</Link>
           </section>
         )}
 
-        <section className="mt-14 rounded-2xl bg-brand-50 px-5 py-9 sm:px-10">
-          <h2 className="text-center font-display text-2xl font-semibold sm:text-3xl">How buying here works</h2>
-          <ul className="mt-6 grid gap-7 sm:grid-cols-3">
-            {PROMISES.map(({ icon: Icon, title, text }) => (
+        <section id="colours" className="mt-16 scroll-mt-4">
+          <h2 className={`${HEADING} mb-5`}>Point at the colour you want</h2>
+          <ColourChart listings={listings} preview={empty} />
+        </section>
+
+        {!empty && (
+          <div className="mt-16 grid gap-x-14 gap-y-12 lg:grid-cols-2">
+            <section>
+              <h2 className={HEADING}>By kind of piece</h2>
+              <ul className="mt-4 border-t border-paper-ink">
+                {kinds.map((c) => (
+                  <li key={c.slug} className="border-b border-paper-line">
+                    <Link href={`/?category=${c.slug}`} className="flex min-h-[56px] items-center justify-between gap-4 text-lg font-semibold hover:bg-paper-pale">
+                      {c.label}
+                      <span className="font-label text-[15px] font-normal text-paper-muted">{count(c.pieces)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            {shops.length > 0 && (
+              <section id="shops" className="scroll-mt-4">
+                <h2 className={HEADING}>Shops</h2>
+                <ul className="mt-4 border-t border-paper-ink">
+                  {shops.map((shop) => (
+                    <li key={shop.id} className="border-b border-paper-line">
+                      <Link href={`/shops/${shop.slug}`} prefetch={false} className="flex min-h-[56px] items-center gap-4 py-2 hover:bg-paper-pale">
+                        <ShopLogo src={shop.logoUrl} size={44} />
+                        <span className="min-w-0 flex-1 text-lg font-semibold [overflow-wrap:anywhere]">{shop.name}</span>
+                        <span className="shrink-0 font-label text-[15px] text-paper-muted">{count(shop.pieces)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
+
+        <section className="mt-16">
+          <h2 className={HEADING}>How buying here works</h2>
+          <ul className="mt-5 grid gap-x-10 gap-y-7 border-t border-paper-ink pt-6 sm:grid-cols-3">
+            {HOW.map(({ title, text }) => (
               <li key={title}>
-                <Icon size={28} className="text-brand-700" aria-hidden="true" />
-                <h3 className="mt-2 font-semibold">{title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-stone-700">{text}</p>
+                <h3 className="text-lg font-bold">{title}</h3>
+                <p className="mt-1.5 leading-relaxed text-paper-muted">{text}</p>
               </li>
             ))}
           </ul>

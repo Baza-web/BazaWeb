@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Heart } from "@/components/icons";
-import { MAX_SAVED, SAVED_COOKIE, parseSaved } from "@/lib/marketSearch";
+import { Check } from "@/components/icons";
+import { KEPT_EVENT, MAX_SAVED, SAVED_COOKIE, parseSaved } from "@/lib/marketSearch";
 
 function readSaved(): string[] {
   const found = document.cookie.split("; ").find((c) => c.startsWith(`${SAVED_COOKIE}=`));
   return parseSaved(found?.slice(SAVED_COOKIE.length + 1));
 }
 
-/** The heart: remembered in a cookie on this device, no account needed, and nobody else is told. */
+/** "Keep aside", as at a dealer's table: remembered in a cookie on this device, no account needed, and nobody else is told. */
 export function SaveButton({ itemId, name, initial, wide = false, refresh = false }: { itemId: string; name: string; initial: boolean; wide?: boolean; refresh?: boolean }) {
   const [saved, setSaved] = useState(initial);
   const router = useRouter();
@@ -22,24 +22,22 @@ export function SaveButton({ itemId, name, initial, wide = false, refresh = fals
     const next = saved ? others : [itemId, ...others].slice(0, MAX_SAVED);
     document.cookie = `${SAVED_COOKIE}=${next.join(".")}; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
     setSaved(!saved);
+    window.dispatchEvent(new CustomEvent(KEPT_EVENT, { detail: next.length }));
     if (refresh) router.refresh();
   }
 
-  const icon = <Heart size={wide ? 20 : 18} weight={saved ? "fill" : "regular"} className={saved ? "text-red-700" : ""} aria-hidden="true" />;
-  return wide ? (
-    <button type="button" onClick={toggle} aria-pressed={saved} className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-ink-900 hover:bg-stone-100">
-      {icon}
-      {saved ? "In your favourites" : "Add to favourites"}
-    </button>
-  ) : (
+  return (
     <button
       type="button"
       onClick={toggle}
       aria-pressed={saved}
-      aria-label={`Favourite: ${name}`}
-      className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink-900 shadow-card transition hover:scale-105"
+      aria-label={`Keep aside: ${name}`}
+      className={`flex w-full items-center justify-center gap-1.5 whitespace-nowrap font-semibold transition-colors ${
+        wide ? "min-h-[48px] border border-paper-ink px-6 text-base" : "min-h-[46px] px-2 text-[15px]"
+      } ${saved ? "bg-paper-ink text-white" : "bg-white text-paper-ink hover:bg-paper-pale"}`}
     >
-      {icon}
+      {saved && <Check size={16} weight="bold" aria-hidden="true" />}
+      {saved ? "Kept aside" : "Keep aside"}
     </button>
   );
 }
