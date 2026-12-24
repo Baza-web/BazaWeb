@@ -88,7 +88,10 @@ export async function GET(request: Request) {
   // Unscoped on purpose — there's no session cookie in this cron context, so
   // the Prisma client's tenant-scoping extension is a no-op here anyway (see
   // src/lib/db.ts); this genuinely needs every connected business.
-  const connections = await db.googleDriveConnection.findMany({ where: { driveFolderId: { not: null } } });
+  const rows = await db.googleDriveConnection.findMany({ where: { driveFolderId: { not: null } } });
+  // A row left from before multi-tenancy (id "singleton") belongs to a business that has its own
+  // row since it connected again. Settings never shows it, so it must not run a second backup.
+  const connections = rows.filter((row) => row.id === row.businessId);
   if (connections.length === 0) {
     return NextResponse.json({ ok: true, skipped: "Google Drive is not connected yet." });
   }

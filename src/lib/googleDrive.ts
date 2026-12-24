@@ -183,7 +183,8 @@ export async function disconnectDrive() {
   await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(refreshToken)}`, { method: "POST" }).catch(
     () => {},
   );
-  await db.googleDriveConnection.delete({ where: { id: await requireCurrentBusinessId() } });
+  // Every row of this business, so no old saved sign-in stays behind unseen.
+  await db.googleDriveConnection.deleteMany({ where: { businessId: await requireCurrentBusinessId() } });
 }
 
 /** Deletes backup files in the folder older than `retentionDays`, based on each file's Drive-recorded creation time. */

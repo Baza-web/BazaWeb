@@ -137,3 +137,21 @@ test("a full Drive, a lost line, a job that never ran, and recovery each read co
   await owner.goto("/settings", { waitUntil: "networkidle" });
   await expect(card.getByText("The first backup runs tonight.")).toBeVisible();
 });
+
+test("a connection left from before multi-tenancy runs no second backup, and Disconnect removes it too", async ({ browser, request }) => {
+  await connect(a, "good");
+  const old = `${a.id}-old`;
+  const { id: _id, ...copy } = await record(a);
+  await db.googleDriveConnection.create({ data: { ...copy, id: old, driveFolderId: "old-folder", lastBackupAttemptAt: null } });
+
+  const answer = await (await request.get(`/api/cron/drive-backup?token=${CRON_TOKEN}`)).json();
+  expect(answer.businesses.filter((row: { businessId: string }) => row.businessId === a.id)).toHaveLength(1);
+  expect((await db.googleDriveConnection.findUniqueOrThrow({ where: { id: old } })).lastBackupAttemptAt).toBeNull();
+
+  const owner = await tw.signIn(browser, "a");
+  await owner.goto("/settings", { waitUntil: "networkidle" });
+  await owner.locator("#drive-backup").getByRole("button", { name: "Disconnect" }).click();
+  await expect(owner.locator("#drive-backup").getByText("Not connected yet")).toBeVisible();
+  expect(await db.googleDriveConnection.count({ where: { businessId: a.id } })).toBe(0);
+  expect(await db.googleDriveConnection.count({ where: { businessId: b.id } })).toBe(1);
+});
