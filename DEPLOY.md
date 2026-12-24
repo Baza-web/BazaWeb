@@ -514,7 +514,11 @@ its first good night.
 **If it stops working about once a week** ("Google ended the connection"), the
 Google Cloud project is still in **Testing**, where Google ends each connection
 after 7 days. In Google Cloud: **Google Auth Platform → Audience → Publish app**,
-then press **Reconnect Google Drive** in Settings once.
+then connect once more in Settings (**Reconnect Google Drive**, or **Disconnect**
+and **Connect** if that button isn't there): a connection made while in Testing
+still ends after 7 days. If **Publish app** is grey, fill in the home page, privacy
+policy and terms links on the **Branding** page first, and leave the logo empty.
+Don't choose **Make internal**: other businesses could then no longer connect.
 
 Every day's backups are kept **forever** in that folder by default — nothing
 is ever deleted automatically. If you'd rather only keep a rolling window,
