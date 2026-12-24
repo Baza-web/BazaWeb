@@ -6,8 +6,9 @@ installs the lab system for Gem Research Lab (GRL) on the same server.
 
 - Do the parts in order. After each block, compare with **You should see**.
   If it is different, stop there and use **If it goes wrong**.
-- Commands are pasted into the server's terminal: Hostinger → **VPS** →
-  your server → **Browser terminal**, or SSH.
+- Commands are pasted into the terminal of the ERP's server (`162.35.16.168`),
+  over SSH. That server is **not** the VPS in the Hostinger account; Hostinger
+  only looks after the web addresses.
 - Pick a quiet hour. The ERP is offline for about a minute in part 2; the rest
   does not interrupt it.
 - Never send passwords, keys or the `.env` files by chat or e-mail.
@@ -24,6 +25,8 @@ installs the lab system for Gem Research Lab (GRL) on the same server.
 ---
 
 ## Part 1 — Web addresses (Hostinger, no server needed)
+
+**Done on 24 December 2026.** Kept here for reference.
 
 Hostinger → **Domains** → `baza-boutique.com` → **DNS / Nameservers** → add five
 records. Change nothing that is already there.
