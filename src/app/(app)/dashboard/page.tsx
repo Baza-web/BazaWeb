@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { DriveBackupNotice } from "@/components/DriveBackupNotice";
+import { TodaysPrices } from "@/components/TodaysPrices";
 import { CustodyTiles } from "@/components/custody/CustodyTiles";
 import {
   branchScope,
@@ -344,6 +345,8 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
         </Link>
       </div>
 
+      <TodaysPrices session={session} />
+
       <ProjectsTasksWidget session={session} />
 
       <div className="card">
@@ -630,6 +633,8 @@ export default async function DashboardPage() {
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={avgSaleThisMonth} currency={session.currency} /></p>
         </div>
       </div>
+
+      <TodaysPrices session={session} />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile">

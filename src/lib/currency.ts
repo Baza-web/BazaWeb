@@ -63,11 +63,17 @@ export function fromBook(amount: number, rate: number, other: CurrencyCode): num
   return roundMoney(amount / rate, other);
 }
 
-/** Units of each currency that one US dollar buys, as published for one day. */
-export type UsdRates = Partial<Record<CurrencyCode, number>>;
+/** Gold and silver are published in the same daily file, as troy ounces per US dollar. Never a currency anyone can price or pay in. */
+export const METAL_CODES = ["XAU", "XAG"] as const;
+export type MetalCode = (typeof METAL_CODES)[number];
+export type RateCode = CurrencyCode | MetalCode;
+export const RATE_CODES: readonly RateCode[] = [...CURRENCY_CODES, ...METAL_CODES];
+
+/** Units of each currency (ounces of each metal) that one US dollar buys, as published for one day. */
+export type UsdRates = Partial<Record<RateCode, number>>;
 
 /** How much `to` one unit of `from` is worth, or null when either rate is missing. */
-export function crossRate(from: CurrencyCode, to: CurrencyCode, usd: UsdRates): number | null {
+export function crossRate(from: RateCode, to: CurrencyCode, usd: UsdRates): number | null {
   if (from === to) return 1;
   const a = from === "USD" ? 1 : usd[from];
   const b = to === "USD" ? 1 : usd[to];

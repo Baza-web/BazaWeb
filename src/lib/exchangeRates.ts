@@ -2,8 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
-import { asCurrency, crossRate, CURRENCY_CODES, isUsableRate, tidyRate, type CurrencyCode } from "./currency";
-import { parseRateFile, readHeld, readUsdRates, withoutJumps, type LatestRates, type PublishedRates, type RateTable } from "./rateMath";
+import { asCurrency, crossRate, CURRENCY_CODES, isUsableRate, METAL_CODES, tidyRate, type CurrencyCode, type RateCode } from "./currency";
+import { metalPrices, parseRateFile, readHeld, readUsdRates, withoutJumps, type LatestRates, type PublishedRates, type RateTable } from "./rateMath";
 
 /**
  * Exchange rates. One set of published rates a day for everyone
@@ -48,6 +48,12 @@ export async function ratesForBusiness(businessId: string, book: CurrencyCode): 
     }
   }
   return { book, day: published?.day ?? null, fetchedAt: published?.fetchedAt ?? null, previousDay: published?.previous?.day ?? null, rates };
+}
+
+/** Everything on the "Today's prices" card. */
+export async function todaysPrices(businessId: string, book: CurrencyCode) {
+  const [published, table] = await Promise.all([publishedRates(), ratesForBusiness(businessId, book)]);
+  return { table, metals: metalPrices(published, table) };
 }
 
 /**
@@ -100,7 +106,7 @@ function sources(): string[] {
   return own ? [own] : DEFAULT_SOURCES;
 }
 
-export type RefreshResult = { ok: true; day: string; held: CurrencyCode[]; businesses: number; itemsRepriced: number } | { ok: false; reason: string };
+export type RefreshResult = { ok: true; day: string; held: RateCode[]; businesses: number; itemsRepriced: number } | { ok: false; reason: string };
 
 export async function refreshPublishedRates(): Promise<RefreshResult> {
   let fresh: PublishedRates | null = null;
@@ -138,12 +144,17 @@ export async function refreshPublishedRates(): Promise<RefreshResult> {
   });
   let itemsRepriced = 0;
   for (const b of businesses) itemsRepriced += await repriceItems(b.id, await ratesForBusiness(b.id, asCurrency(b.currency)));
-  return { ok: true, day: fresh.day.toISOString().slice(0, 10), held: Object.keys(held) as CurrencyCode[], businesses: businesses.length, itemsRepriced };
+  return { ok: true, day: fresh.day.toISOString().slice(0, 10), held: Object.keys(held) as RateCode[], businesses: businesses.length, itemsRepriced };
 }
 
 /** Fetches new rates unless the ones we have were fetched less than `minutes` ago. */
 export async function refreshRatesOlderThan(minutes: number): Promise<RefreshResult | "fresh"> {
-  const last = await unscopedDb.exchangeRateDay.findFirst({ orderBy: { fetchedAt: "desc" }, select: { fetchedAt: true } });
-  if (last && Date.now() - last.fetchedAt.getTime() < minutes * 60_000) return "fresh";
+  const last = await unscopedDb.exchangeRateDay.findFirst({ orderBy: { fetchedAt: "desc" }, select: { fetchedAt: true, perUsd: true } });
+  if (last) {
+    // Rates saved before gold and silver were kept: don't make them wait half a day.
+    const have = readUsdRates(last.perUsd);
+    const wait = METAL_CODES.every((metal) => have[metal]) ? minutes : Math.min(minutes, 10);
+    if (Date.now() - last.fetchedAt.getTime() < wait * 60_000) return "fresh";
+  }
   return refreshPublishedRates();
 }

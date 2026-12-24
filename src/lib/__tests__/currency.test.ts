@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { askingPrice, crossRate, CURRENCY_CODES, dealerPrice, fromBook, isUsableRate, toBook } from "../currency";
 import { lookupIp, parseTable } from "../ipLookup";
-import { parseRateFile, pricedIn, withoutJumps, type RateTable } from "../rateMath";
+import { metalPrices, parseRateFile, pricedIn, withoutJumps, type RateTable } from "../rateMath";
 import { outstandingOf, paymentEffect, rateLooksWrong, saleMoney, type OpenSale } from "../saleMoney";
 
 const USD_RATES = { THB: 34.15, LKR: 333.56, EUR: 0.86 };
@@ -42,6 +42,20 @@ test("pricedIn: stores both prices, clears them for the books' currency, refuses
     data: { sellingPrice: 5, tradePrice: null, priceCurrency: null, sellingPriceCurrency: null, tradePriceCurrency: null },
   });
   assert.ok("error" in pricedIn("THB", { selling: 5, trade: null }, table));
+});
+
+test("metalPrices: a gram in the shop's currency, through the shop's own dollar rate, and nothing without a dollar rate", () => {
+  const day = new Date("2026-12-23T00:00:00Z");
+  const before = { day, perUsd: { ...USD_RATES, XAU: 1 / 3000 } };
+  const published = { day, fetchedAt: day, previous: before, perUsd: { ...USD_RATES, XAU: 1 / 3110.34768 } };
+  const gold = metalPrices(published, table).XAU!;
+  assert.ok(Math.abs(gold.usdPerOunce - 3110.34768) < 1e-6);
+  assert.ok(Math.abs(gold.perGram - 100 * 333.56) < 1e-6);
+  assert.ok(Math.abs(gold.change! - 0.0367826) < 1e-6);
+  assert.equal(metalPrices(published, table).XAG, undefined);
+  assert.ok(Math.abs(metalPrices(published, { book: "USD", day, rates: {} }).XAU!.perGram - 100) < 1e-6);
+  assert.deepEqual(metalPrices(published, { book: "LKR", day, rates: {} }), {});
+  assert.deepEqual(metalPrices(null, table), {});
 });
 
 test("parseRateFile: reads the published file and rejects anything else", () => {

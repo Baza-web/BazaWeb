@@ -1,4 +1,4 @@
-import { CURRENCY_CODES, isUsableRate, roundMoney, type CurrencyCode, type UsdRates } from "./currency";
+import { crossRate, isUsableRate, METAL_CODES, RATE_CODES, roundMoney, type CurrencyCode, type MetalCode, type UsdRates } from "./currency";
 
 /** The arithmetic behind exchangeRates.ts, free of database and network so the unit tests can run it. */
 
@@ -9,7 +9,7 @@ export type LatestRates = PublishedRates & { fetchedAt: Date; previous: Publishe
 export function readUsdRates(value: unknown): UsdRates {
   const out: UsdRates = {};
   if (!value || typeof value !== "object") return out;
-  for (const code of CURRENCY_CODES) {
+  for (const code of RATE_CODES) {
     const rate = (value as Record<string, unknown>)[code];
     if (isUsableRate(rate)) out[code] = rate;
   }
@@ -38,6 +38,34 @@ export function rateNumbers(table: RateTable): Partial<Record<CurrencyCode, numb
   return Object.fromEntries(Object.entries(table.rates).map(([code, r]) => [code, r!.rate]));
 }
 
+export const GRAMS_PER_OUNCE = 31.1034768;
+
+export type MetalPrice = {
+  usdPerOunce: number;
+  /** One gram of the pure metal, in the business's own currency. Not rounded: purities and weights are worked out from it. */
+  perGram: number;
+  /** How much the dollar price moved since the day before, 0.01 = up 1%. */
+  change?: number;
+};
+
+/**
+ * Gold and silver in the business's currency. Goes through the business's own
+ * dollar rate when it has typed one, so the card never shows gold worked out
+ * from a different dollar than the one beside it.
+ */
+export function metalPrices(published: LatestRates | null, table: RateTable): Partial<Record<MetalCode, MetalPrice>> {
+  const out: Partial<Record<MetalCode, MetalPrice>> = {};
+  const dollar = table.book === "USD" ? 1 : table.rates.USD?.rate;
+  if (!published || !dollar) return out;
+  for (const metal of METAL_CODES) {
+    const usdPerOunce = crossRate(metal, "USD", published.perUsd);
+    if (!usdPerOunce) continue;
+    const before = published.previous ? crossRate(metal, "USD", published.previous.perUsd) : null;
+    out[metal] = { usdPerOunce, perGram: (usdPerOunce * dollar) / GRAMS_PER_OUNCE, ...(before ? { change: usdPerOunce / before - 1 } : {}) };
+  }
+  return out;
+}
+
 /** The source's JSON is { "date": "2026-12-23", "usd": { "thb": 34.15, … } }. */
 export function parseRateFile(body: unknown): PublishedRates | null {
   if (!body || typeof body !== "object") return null;
@@ -56,7 +84,7 @@ export function readHeld(value: unknown): UsdRates {
   return readUsdRates((value as { held?: unknown } | null)?.held);
 }
 
-/** A currency that seems to have moved more than this in one day is not believed at once. */
+/** A currency or metal that seems to have moved more than this in one day is not believed at once. */
 const MAX_JUMP = 0.25;
 const moved = (before: number, now: number) => Math.abs(now / before - 1) > MAX_JUMP;
 
@@ -68,7 +96,7 @@ const moved = (before: number, now: number) => Math.abs(now / before - 1) > MAX_
 export function withoutJumps(next: UsdRates, previous: UsdRates | null, heldBefore: UsdRates = {}): { perUsd: UsdRates; held: UsdRates } {
   const perUsd: UsdRates = { ...previous, ...next };
   const held: UsdRates = {};
-  for (const code of CURRENCY_CODES) {
+  for (const code of RATE_CODES) {
     const before = previous?.[code];
     const now = next[code];
     if (!before || !now || !moved(before, now)) continue;

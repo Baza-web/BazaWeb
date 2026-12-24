@@ -1,8 +1,10 @@
-import { ArrowDown, ArrowUp, CurrencyDollar } from "@phosphor-icons/react/dist/ssr";
+import Link from "next/link";
+import { CurrencyDollar } from "@phosphor-icons/react/dist/ssr";
 import { removeOwnRate, saveOwnRate, updateBookCurrency, updateRatesNow } from "@/app/(app)/settings/actions";
 import { CURRENCY_CODES, CURRENCY_NAMES, formatRate, type CurrencyCode } from "@/lib/currency";
 import type { RateTable } from "@/lib/rateMath";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { RateChange } from "./RateChange";
 import { SubmitButton } from "./SubmitButton";
 
 const EVERYDAY: CurrencyCode[] = ["USD", "THB", "LKR", "EUR"];
@@ -66,6 +68,13 @@ export function CurrencySettings({ table, locked }: { table: RateTable; locked: 
               {table.previousDay && ` Arrows show the change since ${formatDate(table.previousDay)}.`}
             </p>
           )}
+          <p className="mt-1 text-sm text-stone-500">
+            Gold and silver prices arrive with them. See{" "}
+            <Link href="/dashboard#prices" className="font-medium text-brand-700 hover:underline">
+              today&apos;s prices
+            </Link>{" "}
+            on the Dashboard.
+          </p>
         </div>
         <form action={updateRatesNow}>
           <SubmitButton className="btn-secondary min-h-[44px]" pending="Updating…">
@@ -102,7 +111,7 @@ function RateRow({ currency: c, table }: { currency: CurrencyCode; table: RateTa
         <p className="text-sm font-medium text-ink-900">{CURRENCY_NAMES[c]}</p>
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
           {known ? `1 ${c} = ${formatRate(known.rate)} ${table.book}${known.source === "own" ? " (your own rate)" : ""}` : "No rate yet"}
-          {known?.change !== undefined && <Change value={known.change} />}
+          {known?.change !== undefined && <RateChange value={known.change} />}
         </p>
       </div>
       <form action={saveOwnRate} className="flex items-center gap-2">
@@ -132,19 +141,5 @@ function RateRow({ currency: c, table }: { currency: CurrencyCode; table: RateTa
         </form>
       )}
     </li>
-  );
-}
-
-/** One colour for both directions: whether a dearer dollar is good news depends on the shop. */
-function Change({ value }: { value: number }) {
-  const percent = Math.abs(value * 100).toFixed(2);
-  if (percent === "0.00") return <span>no change</span>;
-  const Arrow = value > 0 ? ArrowUp : ArrowDown;
-  return (
-    <span className="inline-flex items-center gap-0.5 font-medium text-stone-700">
-      <Arrow size={12} aria-hidden="true" />
-      <span className="sr-only">{value > 0 ? "up" : "down"}</span>
-      {percent}%
-    </span>
   );
 }

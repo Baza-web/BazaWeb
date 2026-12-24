@@ -33,7 +33,7 @@ const source = http.createServer((_req, res) => {
 
 const today = new Date(new Date().toISOString().slice(0, 10));
 const yesterday = new Date(today.getTime() - 86_400_000);
-const file = (lkr: number) => ({ status: 200, body: { date: today.toISOString().slice(0, 10), usd: { thb: 34, lkr, eur: 0.86 } } });
+const file = (lkr: number) => ({ status: 200, body: { date: today.toISOString().slice(0, 10), usd: { thb: 34, lkr, eur: 0.86, xau: 1 / 3110.34768, xag: 1 / 31.1034768 } } });
 
 test.beforeAll(async () => {
   await tw.removeAll();
@@ -56,7 +56,7 @@ test("Update now brings the rates in, shows the change, and moves a stone priced
   await owner.goto("/settings", { waitUntil: "networkidle" });
   await expect(card.getByText("No rates have arrived yet.")).toBeVisible();
 
-  await db.exchangeRateDay.create({ data: { day: yesterday, perUsd: { THB: 34, LKR: 300, EUR: 0.86 }, fetchedAt: yesterday } });
+  await db.exchangeRateDay.create({ data: { day: yesterday, perUsd: { THB: 34, LKR: 300, EUR: 0.86, XAU: 1 / 3079.5522574 }, fetchedAt: yesterday } });
   const stone = await db.inventoryItem.create({
     data: { sku: "RATE-1", name: "Sapphire", category: "LOOSE_STONE", costPrice: 1, sellingPrice: 30_000, priceCurrency: "USD", sellingPriceCurrency: 100, businessId: shop.id, branchId: shop.branchId },
   });
@@ -74,6 +74,42 @@ test("Update now brings the rates in, shows the change, and moves a stone priced
   await update.click();
   await expect(owner.getByText("You already have the latest exchange rates.")).toBeVisible();
   expect(asked, "a second press does not ask the source again").toBe(before);
+});
+
+test("the dashboard shows gold, silver and currencies in the shop's currency, to the owner and to sales staff", async ({ browser }) => {
+  const owner = await tw.signIn(browser, "a");
+  await owner.goto("/dashboard", { waitUntil: "networkidle" });
+  const prices = owner.getByRole("region", { name: "Today's prices" });
+  const row = (label: string, where = prices) => where.getByRole("row", { name: label });
+  // 100 US dollars a gram, at 303 rupees to the dollar.
+  await expect(row("24K")).toContainText("30,300.00");
+  await expect(row("24K")).toContainText("242,400.00");
+  await expect(row("22K")).toContainText("27,775.00");
+  await expect(row("18K")).toContainText("22,725.00");
+  await expect(row("Pure")).toContainText("303.00");
+  await expect(row("925")).toContainText("280.28");
+  await expect(prices.getByText("USD 3,110.35 an ounce")).toBeVisible();
+  await expect(prices.getByText("1 USD = 303 LKR")).toBeVisible();
+  await prices.scrollIntoViewIfNeeded();
+  await tw.shot(owner, "prices");
+  await tw.shot(owner, "prices-phone", 390, 844);
+  expect(await owner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling on a phone").toBe(true);
+
+  // The owner's own dollar rate moves the gold beside it too.
+  await db.businessExchangeRate.create({ data: { businessId: shop.id, currency: "USD", rate: 310 } });
+  const sales = await tw.signIn(browser, "a", "SALES");
+  await sales.goto("/dashboard", { waitUntil: "networkidle" });
+  const theirs = sales.getByRole("region", { name: "Today's prices" });
+  await expect(row("24K", theirs)).toContainText("31,000.00");
+  await expect(theirs.getByText("Worked out with your own dollar rate.")).toBeVisible();
+  await db.businessExchangeRate.deleteMany({ where: { businessId: shop.id } });
+
+  // Prices that stopped arriving say so.
+  const days = await db.exchangeRateDay.findMany({ orderBy: { day: "asc" } });
+  for (const d of days) await db.exchangeRateDay.update({ where: { day: d.day }, data: { day: new Date(d.day.getTime() - 6 * 86_400_000) } });
+  await sales.reload({ waitUntil: "networkidle" });
+  await expect(theirs.getByRole("status")).toContainText("These prices are 6 days old");
+  for (const d of [...days].reverse()) await db.exchangeRateDay.update({ where: { day: new Date(d.day.getTime() - 6 * 86_400_000) }, data: { day: d.day } });
 });
 
 test("when the source is down the last rates stay, and the owner is told", async ({ browser }) => {
