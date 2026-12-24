@@ -27,7 +27,7 @@ export async function switchBusiness(targetStaffId: string) {
   const target = session.linkedAccounts?.find((a) => a.staffId === targetStaffId);
   if (!target) throw new Error("That business isn't one you're currently signed into.");
 
-  await createSessionCookie({ ...target, linkedAccounts: session.linkedAccounts });
+  await createSessionCookie({ ...target, linkedAccounts: session.linkedAccounts, phoneCode: session.phoneCode });
   redirect("/dashboard");
 }
 

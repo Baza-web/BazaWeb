@@ -30,13 +30,18 @@ export const firstBusinessId = cache(async (): Promise<string | null> => {
 });
 
 export async function isPlatformSuperadmin(session: SessionPayload): Promise<boolean> {
+  return (await platformSuperadminAccount(session)) !== null;
+}
+
+/** This login's own account in the first business, the one that makes it the platform owner. Null for everybody else. */
+export async function platformSuperadminAccount(session: SessionPayload): Promise<string | null> {
   const emails = platformSuperadminEmails();
-  if (!emails.includes(session.email.toLowerCase())) return false;
+  if (!emails.includes(session.email.toLowerCase())) return null;
   const businessId = await firstBusinessId();
-  if (!businessId) return false;
+  if (!businessId) return null;
   const proven = [session.staffId, ...(session.linkedAccounts ?? []).map((a) => a.staffId)];
-  const accounts = await unscopedDb.staff.findMany({ where: { id: { in: proven }, businessId, active: true }, select: { email: true } });
-  return accounts.some((a) => emails.includes(a.email.toLowerCase()));
+  const accounts = await unscopedDb.staff.findMany({ where: { id: { in: proven }, businessId, active: true }, select: { id: true, email: true } });
+  return accounts.find((a) => emails.includes(a.email.toLowerCase()))?.id ?? null;
 }
 
 /** The accounts to tell when something needs the platform owner: the admin addresses' own accounts in the first business. */

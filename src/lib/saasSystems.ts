@@ -1,6 +1,9 @@
 import { externalAppUrl, gemLogUrl } from "./externalApp";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "./gemlab";
 
+/** Where a system with one login starts it (docs/one-login.md). */
+export const OWNER_SIGN_IN = "/owner-sign-in";
+
 export type SystemLink = { label: string; href: string };
 export type SaasSystem = { key: string; label: string; iconKey: string; preview?: string; links: SystemLink[] };
 
@@ -12,8 +15,12 @@ export type SaasSystem = { key: string; label: string; iconKey: string; preview?
  * server doesn't know gives no link, and a system without links isn't shown,
  * unless it has a `preview`: its screens saved with sample data, served from
  * public/preview by this app until the system has an address of its own.
+ *
+ * `oneLogin`: the systems this person goes into without a password there
+ * (src/lib/oneLogin.ts). Their "Sign in" starts at that system's own
+ * /owner-sign-in, which comes back here for a pass.
  */
-export function saasSystems(): SaasSystem[] {
+export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSystem[] {
   const page = (address: string | null, path: string) => address && new URL(path, address).toString();
   const gemLog = gemLogUrl();
   const contentEngine = externalAppUrl(process.env.CONTENT_ENGINE_URL);
@@ -53,7 +60,7 @@ export function saasSystems(): SaasSystem[] {
       iconKey: "contentEngine",
       links: [
         { label: "Open", href: contentEngine },
-        { label: "Sign in", href: page(contentEngine, "/admin/login") },
+        { label: "Sign in", href: page(contentEngine, oneLogin.has("content-engine") ? OWNER_SIGN_IN : "/admin/login") },
       ],
     },
     {
@@ -64,8 +71,15 @@ export function saasSystems(): SaasSystem[] {
       iconKey: "ceylonTea",
       links: [
         { label: "Front page", href: externalAppUrl(process.env.TEA_SHOP_URL) },
-        { label: "Sign in", href: page(teaErp, "/login") },
-        { label: "Manage factories", href: page(teaErp, "/platform") },
+        ...(oneLogin.has("ceylon-tea")
+          ? [
+              { label: "Sign in", href: page(teaErp, OWNER_SIGN_IN) },
+              { label: "Factory sign in", href: page(teaErp, "/login") },
+            ]
+          : [
+              { label: "Sign in", href: page(teaErp, "/login") },
+              { label: "Manage factories", href: page(teaErp, "/platform") },
+            ]),
       ],
     },
     {

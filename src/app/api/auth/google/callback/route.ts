@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { createSessionCookie, createPendingLoginCookie, switchedOffMessage, toLinkedAccount } from "@/lib/auth";
+import { continueSignIn, switchedOffMessage, toLinkedAccount } from "@/lib/auth";
 import { exchangeGoogleCode, verifyGoogleIdToken } from "@/lib/google-auth";
 import { absoluteUrl } from "@/lib/requestOrigin";
 
@@ -46,12 +46,5 @@ export async function GET(request: Request) {
 
   const open = activeCandidates.filter((c) => c.business.active);
   if (open.length === 0) return redirectToLogin(request, switchedOffMessage(activeCandidates.map((c) => c.business.name)));
-  const accounts = open.map(toLinkedAccount);
-  if (accounts.length === 1) {
-    await createSessionCookie(accounts[0]);
-    return NextResponse.redirect(absoluteUrl(request, "/dashboard"));
-  }
-
-  await createPendingLoginCookie(accounts);
-  return NextResponse.redirect(absoluteUrl(request, "/login/choose-business"));
+  return NextResponse.redirect(absoluteUrl(request, await continueSignIn(open.map(toLinkedAccount))));
 }

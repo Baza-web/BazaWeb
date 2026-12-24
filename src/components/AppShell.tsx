@@ -210,11 +210,11 @@ export function AppShell({
             </Link>
             <Link
               href="/account"
-              className="hidden cursor-pointer items-center gap-2 rounded-lg border-l border-stone-200 py-1 pl-3 pr-2 transition-colors hover:bg-stone-100 sm:flex"
+              className="flex cursor-pointer items-center gap-2 rounded-lg py-1 transition-colors hover:bg-stone-100 sm:border-l sm:border-stone-200 sm:pl-3 sm:pr-2"
               title="Your account"
             >
               <span className="avatar h-8 w-8">{initials(staffName)}</span>
-              <span className="text-sm font-medium text-ink-800">{staffName}</span>
+              <span className="sr-only text-sm font-medium text-ink-800 sm:not-sr-only">{staffName}</span>
             </Link>
             <LogoutButton logoutAction={logoutAction} />
           </div>

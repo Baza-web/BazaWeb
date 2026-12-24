@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { attachAccount, createClient, newConnectionKey, removeClient, saveAccess, setOnlyListed, updateClient, type AccessChange } from "@/lib/clientAccess";
 import { CLIENT_SYSTEMS, clientSystem } from "@/lib/clientSystems";
+import { setOneLogin } from "@/lib/oneLogin";
 import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
 
 type Result = { error?: string };
@@ -74,4 +75,11 @@ export async function saveOnlyListed(system: string, data: FormData): Promise<Re
   await setOnlyListed(system, data.get("onlyListed") === "on");
   refresh();
   return {};
+}
+
+export async function saveOneLogin(system: string, data: FormData): Promise<Result> {
+  const session = await requirePlatformSuperadmin();
+  const result = await setOneLogin(session, system, data.get("oneLogin") === "on");
+  refresh();
+  return result;
 }

@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { getPendingLoginAccounts } from "@/lib/auth";
+import { getPendingLogin } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/rbac";
 import { chooseBusinessAtLogin } from "../actions";
 import { GemflowLogo } from "@/components/GemflowLogo";
 
 export default async function ChooseBusinessPage() {
-  const accounts = await getPendingLoginAccounts();
+  const accounts = (await getPendingLogin())?.accounts;
   if (!accounts) {
     redirect("/login");
   }

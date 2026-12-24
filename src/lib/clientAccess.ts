@@ -18,7 +18,7 @@ import { cleanAccount, clientSystem, mayUse } from "./clientSystems";
 const MAX_UNLISTED = 500;
 const CHECKED_EVERY_MS = 5 * 60 * 1000;
 
-const hash = (key: string) => crypto.createHash("sha256").update(key).digest("hex");
+export const hash = (key: string) => crypto.createHash("sha256").update(key).digest("hex");
 
 const withDetails = {
   business: { select: { id: true, name: true, slug: true, active: true, plan: true, grantedFree: true } },

@@ -4,10 +4,12 @@ import { SupportForm } from "@/components/support/SupportForm";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { clientName, connections, listClients, unlistedAccounts } from "@/lib/clientAccess";
 import { CLIENT_SYSTEMS, clientSystem, connectionState } from "@/lib/clientSystems";
-import { isPlatformSuperadmin } from "@/lib/platformAdmin";
+import { hasOneLogin, oneLoginSystems } from "@/lib/oneLogin";
+import { phoneCodeState } from "@/lib/phoneCode";
+import { platformSuperadminAccount } from "@/lib/platformAdmin";
 import { formatDateTime } from "@/lib/utils";
 import { NoAccess, PlatformFrame } from "../PlatformFrame";
-import { addClient, putOnList, saveOnlyListed } from "./actions";
+import { addClient, putOnList, saveOneLogin, saveOnlyListed } from "./actions";
 import { ClientFields } from "./ClientFields";
 import { ConnectionKey } from "./ConnectionKey";
 
@@ -21,10 +23,18 @@ const Chip = ({ label, on }: { label: string; on: boolean }) => (
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const session = await requireSessionOrRedirect();
-  if (!(await isPlatformSuperadmin(session))) return <NoAccess />;
+  const me = await platformSuperadminAccount(session);
+  if (!me) return <NoAccess />;
 
   const q = String((await searchParams).q ?? "").trim().slice(0, 100);
-  const [clients, unlisted, connected, everyone] = await Promise.all([listClients(q), unlistedAccounts(), connections(), listClients()]);
+  const [clients, unlisted, connected, everyone, phoneCode, oneLogin] = await Promise.all([
+    listClients(q),
+    unlistedAccounts(),
+    connections(),
+    listClients(),
+    phoneCodeState(me),
+    oneLoginSystems(session),
+  ]);
 
   return (
     <PlatformFrame title="Platform Admin: clients">
@@ -156,6 +166,29 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                         )}
                       </span>
                     </label>
+                  </SupportForm>
+                )}
+                {connection && hasOneLogin(s.key) && (
+                  <SupportForm action={saveOneLogin.bind(null, s.key)} submit="Save one login" pending="Checking…" done="Saved." secondary>
+                    <label className="flex min-h-[44px] items-center gap-3 text-sm text-stone-700">
+                      <input type="checkbox" name="oneLogin" defaultChecked={oneLogin.has(s.key)} disabled={!phoneCode.on} className="h-5 w-5 shrink-0 rounded border-stone-300 disabled:opacity-60" />
+                      <span>
+                        One login for me
+                        <span className="block text-stone-600">
+                          Sign in from the SaaS Business menu opens {s.label} without its password. Only for {session.email}.
+                          {connection.ownerLastAt && ` Last used: ${formatDateTime(connection.ownerLastAt)}.`}
+                        </span>
+                      </span>
+                    </label>
+                    {!phoneCode.on && (
+                      <p className="text-sm text-amber-800">
+                        First switch on your phone code in{" "}
+                        <Link href="/account#phone-code" className="font-medium underline">
+                          Your account
+                        </Link>
+                        .
+                      </p>
+                    )}
                   </SupportForm>
                 )}
               </div>

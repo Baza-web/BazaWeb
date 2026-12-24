@@ -6,13 +6,16 @@ import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import {
   createSessionCookie,
-  createPendingLoginCookie,
-  getPendingLoginAccounts,
+  continueSignIn,
+  getPendingLogin,
+  getAccountsWaitingForCode,
   clearPendingLoginCookie,
+  letIn,
   verifyPassword,
   switchedOffMessage,
   toLinkedAccount,
 } from "@/lib/auth";
+import { WRONG_CODE, checkPhoneCode, tooManyCodes } from "@/lib/phoneCode";
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
@@ -125,24 +128,33 @@ export async function login(formData: FormData) {
   if (open.length === 0) {
     redirect("/login?error=" + encodeURIComponent(switchedOffMessage(verified.map((c) => c.business.name))));
   }
-  const accounts = open.map(toLinkedAccount);
-  if (accounts.length === 1) {
-    await createSessionCookie(accounts[0]);
-    redirect("/dashboard");
-  }
+  redirect(await continueSignIn(open.map(toLinkedAccount)));
+}
 
-  // The same password verified for more than one business — let them pick
-  // which one to continue into, rather than guessing.
-  await createPendingLoginCookie(accounts);
-  redirect("/login/choose-business");
+/** The second step, for an account with a phone code. */
+export async function enterCode(formData: FormData) {
+  const accounts = await getAccountsWaitingForCode();
+  if (!accounts) {
+    redirect("/login?error=" + encodeURIComponent("That took too long. Please sign in again."));
+  }
+  const result = await checkPhoneCode(accounts.map((a) => a.staffId), String(formData.get("code") ?? ""));
+  if (result.waitMinutes) {
+    redirect("/login/code?error=" + encodeURIComponent(tooManyCodes(result.waitMinutes)));
+  }
+  if (Object.keys(result.passed).length === 0) {
+    redirect("/login/code?error=" + encodeURIComponent(WRONG_CODE));
+  }
+  // An account whose own code this wasn't stays shut, even though its password was right.
+  redirect(await letIn(accounts.filter((a) => result.passed[a.staffId] || !result.needed.includes(a.staffId)), result.passed));
 }
 
 /** Finalizes a /login/choose-business pick into the real session. */
 export async function chooseBusinessAtLogin(staffId: string) {
-  const accounts = await getPendingLoginAccounts();
-  if (!accounts) {
+  const pending = await getPendingLogin();
+  if (!pending) {
     redirect("/login?error=" + encodeURIComponent("That choice expired — please sign in again."));
   }
+  const { accounts, phoneCode } = pending;
 
   const chosen = accounts.find((a) => a.staffId === staffId);
   if (!chosen) {
@@ -150,6 +162,6 @@ export async function chooseBusinessAtLogin(staffId: string) {
   }
 
   await clearPendingLoginCookie();
-  await createSessionCookie({ ...chosen, linkedAccounts: accounts.length > 1 ? accounts : undefined });
+  await createSessionCookie({ ...chosen, linkedAccounts: accounts.length > 1 ? accounts : undefined, phoneCode });
   redirect("/dashboard");
 }

@@ -2126,6 +2126,41 @@ keep the last answer for five minutes; if this server doesn't answer, keep the l
 answer (and let in an account never asked about), so that a restart here never
 closes a client's business; leave public pages alone.
 
+## Phone code and one login
+
+**Phone code**: anyone can switch on a second step for their own sign-in under
+**Your account** (the round initials at the top right): after the password, or
+Google, a 6-digit code from an authenticator app. It covers every business that
+person signed in to with that password. Switching it on ends their sessions on
+all other devices. No setting is needed; migration
+`20261226090000_one_login_phone_code` is applied when the app starts.
+
+- They get 8 recovery codes, each good once. Five wrong codes lock the step for
+  15 minutes.
+- The secret is encrypted with a key made from `AUTH_SECRET`. If that is ever
+  changed, the app's codes stop working and only recovery codes do.
+- **Locked out** (phone and recovery codes both lost): on the server, with the
+  person's address in place of the example,
+
+```
+docker compose exec db psql -U baza -d baza -c "DELETE FROM \"StaffPhoneCode\" WHERE \"staffId\" IN (SELECT id FROM \"Staff\" WHERE email = 'you@example.com')"
+```
+
+  The password alone works again; set the code up anew straight away.
+
+**One login**: the platform owner opens Content Engine and Ceylon Tea from the SaaS
+Business menu without their passwords (`docs/one-login.md`). In this order:
+
+1. The system has its version with one login, and its connection key is in its
+   settings (see Clients, above). There is no new setting.
+2. Switch on your phone code. The menu keeps the ordinary sign-in until step 3.
+3. **SaaS Business → Clients → Which systems obey this list** → the system → tick
+   **One login for me** → **Save one login**. It asks the system first, and says so if
+   it isn't ready.
+
+Untick it to stop it at once. Replacing the connection key stops it until the new
+key is in the system. Every use is in the activity log.
+
 ## Customer support (the help desk for all systems)
 
 Customers of any of the group's systems ask at

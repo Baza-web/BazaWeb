@@ -648,6 +648,10 @@ model Staff {
 
   branch Branch? @relation(fields: [branchId], references: [id])
 
+  phoneCode       StaffPhoneCode?
+  oneLoginSystems PlatformConnection[]
+  oneLoginPasses  OneLoginPass[]
+
   assignedTasks               Task[]                  @relation("AssignedTo")
   createdTasks                Task[]                  @relation("AssignedBy")
   taskComments                TaskComment[]
@@ -3925,4 +3929,42 @@ model PlatformConnection {
   createdByEmail String
   createdAt      DateTime  @default(now())
   lastUsedAt     DateTime?
+  // The one person who goes into this system from here without its password
+  // (src/lib/oneLogin.ts): the platform owner who switched it on. Null: off.
+  ownerStaffId   String?
+  ownerLastAt    DateTime?
+
+  owner Staff? @relation(fields: [ownerStaffId], references: [id], onDelete: SetNull)
+
+  @@index([ownerStaffId])
+}
+
+// A pass into another system, good for one use within a minute. Deleted when used.
+model OneLoginPass {
+  codeHash  String   @id
+  system    String
+  staffId   String
+  challenge String // SHA-256 of a secret that only the asking browser and that system hold
+  expiresAt DateTime
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId])
+  @@index([expiresAt])
+}
+
+// The second step of someone's sign-in: a code from an app on their phone
+// (src/lib/phoneCode.ts). No businessId: read it only with unscopedDb, by the
+// staff ids a sign-in has proved. enabledAt is null until the first right code.
+model StaffPhoneCode {
+  staffId         String    @id
+  encryptedSecret String
+  enabledAt       DateTime?
+  lastStep        Int       @default(0) // the last code used, so none works twice
+  recoveryHashes  String[]  @default([])
+  failedAttempts  Int       @default(0)
+  lockedUntil     DateTime?
+  createdAt       DateTime  @default(now())
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
 }

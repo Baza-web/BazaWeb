@@ -3,13 +3,14 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
-import { db } from "./db";
+import { db, unscopedDb } from "./db";
 import type { Role } from "@prisma/client";
 import { asCurrency, type CurrencyCode } from "./currency";
 
 const COOKIE_NAME = "baza_session";
 const SESSION_DAYS = 14;
 const PENDING_LOGIN_COOKIE_NAME = "baza_pending_login";
+const PENDING_CODE_COOKIE_NAME = "baza_pending_code";
 const PENDING_LOGIN_MINUTES = 5;
 
 function secretKey() {
@@ -46,7 +47,12 @@ export type SessionPayload = LinkedAccount & {
    * "just the one account," which is the overwhelming common case.
    */
   linkedAccounts?: LinkedAccount[];
+  /** Accounts whose phone code this login has passed, and when that code was set up (see getSession). */
+  phoneCode?: PhoneCodeProof;
 };
+
+/** Staff id → the moment its phone code was switched on, in milliseconds. */
+export type PhoneCodeProof = Record<string, number>;
 
 /** A session checked against the database on this very request — what every signed-in page and action works with. */
 export type ActiveSession = SessionPayload & {
@@ -116,7 +122,27 @@ export async function clearSessionCookie() {
   cookieStore.delete(COOKIE_NAME);
 }
 
+/**
+ * Everyone signed in goes through here, so this is where the phone code is
+ * enforced: an account that has one is only signed in if this very login
+ * passed it. Switching it on (or setting it up again) therefore signs out
+ * every session from before, on every device.
+ */
 export async function getSession(): Promise<SessionPayload | null> {
+  const session = await readSessionCookie();
+  if (!session) return null;
+  const ids = [session.staffId, ...(session.linkedAccounts ?? []).map((a) => a.staffId)];
+  const needed = await phoneCodesOn(ids);
+  const passed = (staffId: string) => !needed[staffId] || needed[staffId] === session.phoneCode?.[staffId];
+  if (!passed(session.staffId)) return null;
+  return { ...session, linkedAccounts: session.linkedAccounts?.filter((a) => passed(a.staffId)) };
+}
+
+/** Which of these accounts have a phone code switched on. */
+export const phoneCodesOn = async (staffIds: string[]): Promise<PhoneCodeProof> =>
+  Object.fromEntries((await unscopedDb.staffPhoneCode.findMany({ where: { staffId: { in: staffIds }, enabledAt: { not: null } }, select: { staffId: true, enabledAt: true } })).map((r) => [r.staffId, r.enabledAt!.getTime()]));
+
+async function readSessionCookie(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
@@ -136,6 +162,7 @@ export async function getSession(): Promise<SessionPayload | null> {
       businessId,
       businessName: (payload.businessName as string | undefined) ?? "",
       linkedAccounts: payload.linkedAccounts as LinkedAccount[] | undefined,
+      phoneCode: payload.phoneCode as PhoneCodeProof | undefined,
     };
   } catch {
     return null;
@@ -149,15 +176,27 @@ export async function getSession(): Promise<SessionPayload | null> {
  * authority on its own beyond "this email's password was just verified for
  * these specific accounts."
  */
-export async function createPendingLoginCookie(accounts: LinkedAccount[]) {
-  const token = await new SignJWT({ accounts })
+export async function createPendingLoginCookie(accounts: LinkedAccount[], phoneCode: PhoneCodeProof = {}) {
+  await setPendingCookie(PENDING_LOGIN_COOKIE_NAME, { accounts, phoneCode });
+}
+
+/**
+ * The same, one step earlier: the password was right and the phone code is
+ * still to come. Its contents have another name on purpose. Both are signed
+ * with the same key, so a browser that renames one cookie to the other must
+ * find nothing in it.
+ */
+export const createPendingCodeCookie = (accounts: LinkedAccount[]) => setPendingCookie(PENDING_CODE_COOKIE_NAME, { waitingForCode: accounts });
+
+async function setPendingCookie(name: string, contents: Record<string, unknown>) {
+  const token = await new SignJWT(contents)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${PENDING_LOGIN_MINUTES}m`)
     .sign(secretKey());
 
   const cookieStore = await cookies();
-  cookieStore.set(PENDING_LOGIN_COOKIE_NAME, token, {
+  cookieStore.set(name, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -166,21 +205,50 @@ export async function createPendingLoginCookie(accounts: LinkedAccount[]) {
   });
 }
 
-export async function getPendingLoginAccounts(): Promise<LinkedAccount[] | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(PENDING_LOGIN_COOKIE_NAME)?.value;
+async function readPendingCookie(name: string) {
+  const token = (await cookies()).get(name)?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secretKey());
-    return (payload.accounts as LinkedAccount[] | undefined) ?? null;
+    return (await jwtVerify(token, secretKey())).payload;
   } catch {
     return null;
   }
 }
 
+export async function getPendingLogin(): Promise<{ accounts: LinkedAccount[]; phoneCode: PhoneCodeProof } | null> {
+  const payload = await readPendingCookie(PENDING_LOGIN_COOKIE_NAME);
+  if (!payload?.accounts) return null;
+  return { accounts: payload.accounts as LinkedAccount[], phoneCode: (payload.phoneCode as PhoneCodeProof | undefined) ?? {} };
+}
+
+export async function getAccountsWaitingForCode(): Promise<LinkedAccount[] | null> {
+  return ((await readPendingCookie(PENDING_CODE_COOKIE_NAME))?.waitingForCode as LinkedAccount[] | undefined) ?? null;
+}
+
 export async function clearPendingLoginCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(PENDING_LOGIN_COOKIE_NAME);
+  cookieStore.delete(PENDING_CODE_COOKIE_NAME);
+}
+
+/** After a right password (or Google): where the person goes next. The phone code comes first if any of the accounts has one. */
+export async function continueSignIn(accounts: LinkedAccount[]): Promise<string> {
+  if (Object.keys(await phoneCodesOn(accounts.map((a) => a.staffId))).length > 0) {
+    await createPendingCodeCookie(accounts);
+    return "/login/code";
+  }
+  return letIn(accounts);
+}
+
+/** Straight in with one account; with more, they choose the business first. */
+export async function letIn(accounts: LinkedAccount[], phoneCode: PhoneCodeProof = {}): Promise<string> {
+  await clearPendingLoginCookie();
+  if (accounts.length === 1) {
+    await createSessionCookie({ ...accounts[0], phoneCode });
+    return "/dashboard";
+  }
+  await createPendingLoginCookie(accounts, phoneCode);
+  return "/login/choose-business";
 }
 
 /** For API routes: throws instead of redirecting so the caller can return 401. */

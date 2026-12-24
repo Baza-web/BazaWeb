@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { gemLogUrl } from "@/lib/externalApp";
+import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
@@ -160,7 +161,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav: NavEntry[] = platformAdmin
     ? [
         ...roleFilteredNav,
-        ...saasSystems().map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
+        ...saasSystems(await oneLoginSystems(session)).map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
         { href: "/platform-admin/clients", label: "Clients", iconKey: "clients" },
         { href: "/platform-admin/support", label: "Customer support", iconKey: "support" },
         { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" },
