@@ -54,6 +54,11 @@ export type ActiveSession = SessionPayload & {
   currency: CurrencyCode;
 };
 
+/** Said only to someone who has proved who they are. The platform owner switches a business off in Platform Admin → Clients. */
+export function switchedOffMessage(businessNames: string[]): string {
+  return `${businessNames.filter(Boolean).join(" and ") || "Your business"} can't use GemLog OS at the moment. Nothing has been deleted. Please contact us on the Help page.`;
+}
+
 function effectiveRoles(staff: { role: Role; additionalRoles: Role[] }): Role[] {
   return Array.from(new Set([staff.role, ...staff.additionalRoles]));
 }
@@ -188,8 +193,8 @@ export async function requireSession(): Promise<ActiveSession> {
   // extension in db.ts reads the businessId straight from this same session cookie (see
   // src/lib/tenantContext.ts), so this lookup — and everything after it — is already
   // scoped to the business the JWT claims, with no separate "set it first" step needed.
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true } } } });
-  if (!staff || !staff.active) {
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true } } } });
+  if (!staff || !staff.active || !staff.business.active) {
     throw new Error("UNAUTHENTICATED");
   }
   // Refresh role/roles/branch from the row we already fetched, so a role grant or branch
@@ -203,9 +208,12 @@ export async function requireSessionOrRedirect(): Promise<ActiveSession> {
   if (!session) {
     redirect("/login");
   }
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true } } } });
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true } } } });
   if (!staff || !staff.active) {
     redirect("/login");
+  }
+  if (!staff.business.active) {
+    redirect("/login?error=" + encodeURIComponent(switchedOffMessage([session.businessName])));
   }
   return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency) };
 }

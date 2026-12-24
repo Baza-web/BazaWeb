@@ -223,6 +223,9 @@ model Business {
   // GEMFLOW mark instead" (see src/components/GemflowLogo.tsx), used both in
   // AppShell's sidebar and on this business's own subdomain login page.
   logoUrl   String?
+  // The client's switch for GemLog OS (Platform Admin → Clients). Off: nobody
+  // of this business can sign in or stay signed in (src/lib/auth.ts), and its
+  // storefront and trade listings are hidden. Nothing is deleted.
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
@@ -451,6 +454,7 @@ model Business {
   exchangeRates          BusinessExchangeRate[]
 
   supportTickets SupportTicket[]
+  platformClient PlatformClient?
 }
 
 model Branch {
@@ -3869,4 +3873,56 @@ model SupportGuide {
   system    String   @id
   notes     String
   updatedAt DateTime @updatedAt
+}
+
+// The platform owner's one list of clients over all of the group's systems
+// (/platform-admin/clients). Like the support desk it belongs to the platform,
+// not to a tenant: read and write it only through src/lib/clientAccess.ts.
+model PlatformClient {
+  id          String   @id @default(cuid())
+  name        String
+  contactName String?
+  email       String?
+  phone       String?
+  notes       String?
+  // Their business in GemLog OS, when they have one. Whether they may use
+  // GemLog OS is Business.active; there is no second copy of it here.
+  businessId  String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business?      @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  access   ClientAccess[]
+}
+
+// One account in one of the other systems. clientId is null for an account a
+// system asked about that isn't on the list yet. Never deleted while it says
+// "off": a removed row would let them back in.
+model ClientAccess {
+  id             String    @id @default(cuid())
+  system         String // a key of CLIENT_SYSTEMS in src/lib/clientSystems.ts
+  account        String // how that system names the client, lower case
+  accountName    String? // as the system reported it
+  clientId       String?
+  active         Boolean   @default(true)
+  changedByEmail String?
+  changedAt      DateTime?
+  lastCheckedAt  DateTime?
+  createdAt      DateTime  @default(now())
+
+  client PlatformClient? @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@unique([system, account])
+  @@unique([clientId, system])
+}
+
+// What another system shows when it asks. Only a hash is kept.
+model PlatformConnection {
+  system         String    @id
+  keyHash        String    @unique
+  // Off: accounts that aren't on the list yet may still sign in.
+  onlyListed     Boolean   @default(false)
+  createdByEmail String
+  createdAt      DateTime  @default(now())
+  lastUsedAt     DateTime?
 }

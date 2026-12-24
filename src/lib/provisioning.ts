@@ -87,6 +87,8 @@ async function createBusinessRecord(params: {
       ...(params.currency ? { currency: params.currency } : {}),
       subdomainEnabled: params.subdomainEnabled ?? false,
       simpleMenu: params.simpleMenu ?? false,
+      // On the platform owner's list of clients from the first day.
+      platformClient: { create: { name: businessName, contactName: ownerName, email: ownerEmail } },
       ...(params.plan ? { plan: params.plan } : {}),
       ...(params.stripeCustomerId ? { stripeCustomerId: params.stripeCustomerId } : {}),
       ...(params.stripeSubscriptionId ? { stripeSubscriptionId: params.stripeSubscriptionId } : {}),
@@ -174,6 +176,8 @@ export async function deleteBusinessPermanently(businessId: string) {
     await rawDb.$transaction(async (tx) => {
       await tx.staff.deleteMany({ where: { businessId } });
       await tx.branch.deleteMany({ where: { businessId } });
+      // A client who still uses another system stays on the list.
+      await tx.platformClient.deleteMany({ where: { businessId, access: { none: {} } } });
       await tx.business.delete({ where: { id: businessId } });
     });
   } catch (err) {

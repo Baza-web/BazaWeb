@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { createSessionCookie, createPendingLoginCookie, toLinkedAccount } from "@/lib/auth";
+import { createSessionCookie, createPendingLoginCookie, switchedOffMessage, toLinkedAccount } from "@/lib/auth";
 import { exchangeGoogleCode, verifyGoogleIdToken } from "@/lib/google-auth";
 import { absoluteUrl } from "@/lib/requestOrigin";
 
@@ -44,7 +44,9 @@ export async function GET(request: Request) {
     );
   }
 
-  const accounts = activeCandidates.map(toLinkedAccount);
+  const open = activeCandidates.filter((c) => c.business.active);
+  if (open.length === 0) return redirectToLogin(request, switchedOffMessage(activeCandidates.map((c) => c.business.name)));
+  const accounts = open.map(toLinkedAccount);
   if (accounts.length === 1) {
     await createSessionCookie(accounts[0]);
     return NextResponse.redirect(absoluteUrl(request, "/dashboard"));

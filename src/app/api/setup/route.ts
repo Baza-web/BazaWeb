@@ -48,7 +48,7 @@ export async function GET(request: Request) {
   let business = await db.business.findFirst();
   if (!business) {
     const businessName = process.env.SEED_BUSINESS_NAME ?? "Baza Boutique";
-    business = await db.business.create({ data: { name: businessName, slug: slugify(businessName), currency: asCurrency(process.env.SEED_CURRENCY) } });
+    business = await db.business.create({ data: { name: businessName, slug: slugify(businessName), currency: asCurrency(process.env.SEED_CURRENCY), platformClient: { create: { name: businessName } } } });
   }
 
   const branch = await db.branch.create({ data: { name: branchName, businessId: business.id } });

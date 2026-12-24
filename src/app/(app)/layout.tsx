@@ -161,6 +161,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? [
         ...roleFilteredNav,
         ...saasSystems().map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
+        { href: "/platform-admin/clients", label: "Clients", iconKey: "clients" },
         { href: "/platform-admin/support", label: "Customer support", iconKey: "support" },
         { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" },
       ]

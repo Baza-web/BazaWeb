@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -114,6 +115,15 @@ export default async function PlatformAdminPage({
                   <p className="mt-1 text-xs text-stone-400">
                     Slug (fixed once created, used in subdomain links): {b.slug}
                   </p>
+                  {!b.active && (
+                    <p className="mt-1 text-xs font-medium text-red-700">
+                      Switched off: nobody can sign in. Change it in{" "}
+                      <Link href="/platform-admin/clients" className="underline">
+                        Clients
+                      </Link>
+                      .
+                    </p>
+                  )}
                   {b.grantedFree && b.grantedByEmail && (
                     <p className="mt-1 text-xs text-green-700">
                       Lifetime free access on the {PLAN_DETAILS[b.plan].label} tier, granted by {b.grantedByEmail}

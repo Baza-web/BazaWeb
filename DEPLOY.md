@@ -2076,6 +2076,40 @@ The country guess comes from a table inside the app (`src/data/ip-currency.bin`)
 so no visitor's address is sent anywhere. The steps to rebuild it (about once a
 year) are at the top of `scripts/build-ip-currency.mjs`.
 
+## Clients (one list over all systems)
+
+**SaaS Business → Clients** (`/platform-admin/clients`, `PLATFORM_SUPERADMIN_EMAILS`
+only) lists every client of the group's systems and has a tick per system.
+
+- **GemLog OS** is this app and always obeys: without the tick nobody of that
+  business can sign in, and people already signed in are stopped at their next
+  click. Their storefront and trade listings are hidden. Nothing is deleted, and
+  their nightly backup goes on. The first business can't be switched off.
+- **Every other system** obeys once it is connected. Until then the page says
+  "Not connected yet" and the tick is only a note.
+
+1. **Database**: migration `20261225090000_platform_clients` adds three tables and
+   puts every existing business on the list. The app applies it when it starts.
+2. **Connect a system**: on the Clients page, under **Which systems obey this
+   list**, open the system and press **Make a connection key**. It is shown once and
+   kept here only as a hash. Put it in that system's own `.env`. For GemLab OS see
+   "Connecting to the list of clients in the ERP" in its `DEPLOY.md`.
+3. Accounts the system already has appear under **Not on the list yet** as they are
+   used. When all have a client, **Only let in clients on this list** can be ticked.
+
+What a system sends, at sign-in and every few minutes while someone works:
+
+```
+POST https://operation.baza-boutique.com/api/platform/access
+Authorization: Bearer <its connection key>
+{ "account": "<its own name for the client>", "name": "<name to show>" }   →   { "allowed": true }
+```
+
+Rules for a system that connects: refuse only when the answer is `allowed: false`;
+keep the last answer for five minutes; if this server doesn't answer, keep the last
+answer (and let in an account never asked about), so that a restart here never
+closes a client's business; leave public pages alone.
+
 ## Customer support (the help desk for all systems)
 
 Customers of any of the group's systems ask at

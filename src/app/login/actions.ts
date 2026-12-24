@@ -10,6 +10,7 @@ import {
   getPendingLoginAccounts,
   clearPendingLoginCookie,
   verifyPassword,
+  switchedOffMessage,
   toLinkedAccount,
 } from "@/lib/auth";
 
@@ -120,7 +121,11 @@ export async function login(formData: FormData) {
       .map((c) => db.staff.update({ where: { id: c.id }, data: { failedLoginAttempts: 0, lockedUntil: null } })),
   );
 
-  const accounts = verified.map(toLinkedAccount);
+  const open = verified.filter((c) => c.business.active);
+  if (open.length === 0) {
+    redirect("/login?error=" + encodeURIComponent(switchedOffMessage(verified.map((c) => c.business.name))));
+  }
+  const accounts = open.map(toLinkedAccount);
   if (accounts.length === 1) {
     await createSessionCookie(accounts[0]);
     redirect("/dashboard");

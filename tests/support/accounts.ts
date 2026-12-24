@@ -35,7 +35,12 @@ export async function loginAs(page: Page, role: DemoRole) {
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="password"]', password);
   await page.click('button[type="submit"]');
-  await page.waitForURL((u) => !u.pathname.includes("/login"), { timeout: 15_000 });
+  await page.waitForURL((u) => u.pathname !== "/login", { timeout: 15_000 });
+  // A test running next to this one may have given the same address a second business for a moment.
+  if (page.url().includes("/login/choose-business")) {
+    await page.getByRole("button", { name: new RegExp(`^${process.env.SEED_BUSINESS_NAME ?? "Baza Boutique"}`) }).click();
+    await page.waitForURL((u) => !u.pathname.includes("/login"), { timeout: 15_000 });
+  }
   await page.waitForLoadState("networkidle");
 }
 
