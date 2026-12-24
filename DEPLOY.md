@@ -171,8 +171,9 @@ Owner account, since no single business's Owner should be able to see or
 change another business's subscription.
 
 1. In your `.env` on the server, list the email(s) allowed to open it
-   (must be an email you actually log into a Staff account with, on any
-   business — this doesn't create a new kind of account):
+   (must be the email of your Staff account in the **first** business of this
+   deployment — this doesn't create a new kind of account, and the same address
+   used by a staff member of another business gives that person nothing):
    ```
    PLATFORM_SUPERADMIN_EMAILS=you@example.com
    ```

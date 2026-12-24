@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { requireSessionOrRedirect, type SessionPayload } from "./auth";
+import { unscopedDb } from "./db";
 
 /**
  * The person who runs this whole deployment, not any one business's Owner —
@@ -7,9 +9,13 @@ import { requireSessionOrRedirect, type SessionPayload } from "./auth";
  * who gets a free subscription. Deliberately NOT a Role on a Staff row: a
  * Role is tenant-scoped data (one business's own staff), and this check has
  * to work the same regardless of which business the person is currently
- * logged into. Backed by an env var instead, checked against whichever
- * business's session they're logged into right now — they still need an
- * ordinary Staff login somewhere, this just additionally trusts that email.
+ * logged into. Backed by an env var instead.
+ *
+ * The e-mail address alone proves nothing: every business can create staff
+ * with any address and choose the password. So the login must also have proved
+ * the password of that address's account in the deployment's FIRST business,
+ * the platform owner's own. Someone with accounts in several businesses proves
+ * them together at sign-in (linkedAccounts), so it works from any of them.
  */
 function platformSuperadminEmails(): string[] {
   return (process.env.PLATFORM_SUPERADMIN_EMAILS ?? "")
@@ -18,14 +24,25 @@ function platformSuperadminEmails(): string[] {
     .filter(Boolean);
 }
 
-export function isPlatformSuperadmin(email: string): boolean {
-  return platformSuperadminEmails().includes(email.toLowerCase());
+/** The business this deployment started with. */
+export const firstBusinessId = cache(async (): Promise<string | null> => {
+  return (await unscopedDb.business.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true } }))?.id ?? null;
+});
+
+export async function isPlatformSuperadmin(session: SessionPayload): Promise<boolean> {
+  const emails = platformSuperadminEmails();
+  if (!emails.includes(session.email.toLowerCase())) return false;
+  const businessId = await firstBusinessId();
+  if (!businessId) return false;
+  const proven = [session.staffId, ...(session.linkedAccounts ?? []).map((a) => a.staffId)];
+  const accounts = await unscopedDb.staff.findMany({ where: { id: { in: proven }, businessId, active: true }, select: { email: true } });
+  return accounts.some((a) => emails.includes(a.email.toLowerCase()));
 }
 
 /** Throws/redirects the same way other auth helpers do — never trust a page-level check alone. */
 export async function requirePlatformSuperadmin(): Promise<SessionPayload> {
   const session = await requireSessionOrRedirect();
-  if (!isPlatformSuperadmin(session.email)) {
+  if (!(await isPlatformSuperadmin(session))) {
     throw new Error("Forbidden");
   }
   return session;

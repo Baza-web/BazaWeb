@@ -5,7 +5,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
+import { firstBusinessId, requirePlatformSuperadmin } from "@/lib/platformAdmin";
 import { BusinessHasDataError, BusinessSlugTakenError, deleteBusinessPermanently, provisionBusiness } from "@/lib/provisioning";
 
 const planSchema = z.enum(["FREE", "BASIC", "PRO"]);
@@ -110,6 +110,11 @@ export async function deleteBusiness(businessId: string, formData: FormData) {
   const business = await db.business.findUnique({ where: { id: businessId } });
   if (!business) {
     redirect("/platform-admin?error=" + encodeURIComponent("That business no longer exists."));
+  }
+
+  // Platform admins are recognised by their account in it (see platformAdmin.ts).
+  if (business.id === (await firstBusinessId())) {
+    redirect("/platform-admin?error=" + encodeURIComponent(`"${business.name}" is the platform's own first business and can't be deleted.`));
   }
 
   const confirmSlug = String(formData.get("confirmSlug") ?? "").trim();

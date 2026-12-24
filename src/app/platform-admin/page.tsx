@@ -15,7 +15,7 @@ export default async function PlatformAdminPage({
 }) {
   const { error, message } = await searchParams;
   const session = await requireSessionOrRedirect();
-  if (!isPlatformSuperadmin(session.email)) {
+  if (!(await isPlatformSuperadmin(session))) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-ink-950 px-4">
         <p className="text-sm text-ink-300">You don&apos;t have access to this page.</p>
