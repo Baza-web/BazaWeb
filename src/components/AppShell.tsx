@@ -107,7 +107,7 @@ export function AppShell({
       )}
 
       <aside
-        className={`bg-sidebar-sheen fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 transform flex-col bg-ink-950 py-6 transition-transform duration-200 print:hidden md:static md:z-auto md:w-60 md:translate-x-0 ${
+        className={`bg-sidebar-sheen fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 transform flex-col bg-ink-950 py-6 transition-transform duration-200 print:hidden md:sticky md:bottom-auto md:z-auto md:h-screen md:w-60 md:translate-x-0 ${
           menuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >

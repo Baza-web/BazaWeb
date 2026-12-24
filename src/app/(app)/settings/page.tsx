@@ -454,7 +454,7 @@ export default async function SettingsPage({
           <fieldset>
             <legend className="text-sm text-stone-500">For everyone in this business.</legend>
             {[
-              { value: "FULL", label: "Full menu", help: "Every page is listed. For shops with staff, orders and a workshop." },
+              { value: "FULL", label: "Full menu", help: "Every page, in groups that open when tapped. For shops with staff, orders and a workshop." },
               { value: "SHORT", label: "Short menu", help: "Stock, booths, certificates, sales, customers and memos. The rest is one tap away under “More”. For gem traders." },
             ].map((option) => (
               <label key={option.value} className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2 text-sm text-ink-800">

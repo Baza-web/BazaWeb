@@ -1,5 +1,6 @@
 import { expect as baseExpect, test, type Browser, type Page } from "@playwright/test";
 import { DEMO_ACCOUNTS } from "./support/accounts";
+import { openMenuSection } from "./support/menu";
 import { TEST_ACCOUNTS, callAction, recordServerActions, setupGemLabFixtures, signedInPage, testDb, type GemLabFixtures } from "./support/gemlab";
 
 /**
@@ -15,7 +16,7 @@ test.skip(!ADDRESS, "start the app and this suite with GEMLOG_OS_URL set");
 let fx: GemLabFixtures;
 const set = (id: string, on: boolean) => testDb().business.update({ where: { id }, data: { showGemLogLink: on } });
 const shown = async (id: string) => (await testDb().business.findUniqueOrThrow({ where: { id } })).showGemLogLink;
-const link = (page: Page) => page.locator("aside, nav").getByRole("link", { name: /^GemLog OS/ });
+const link = (page: Page) => page.locator("aside, nav").getByRole("link", { name: /^GemLog OS/, includeHidden: true });
 const as = (browser: Browser, account: { email: string; password: string }) => signedInPage(browser, account, {});
 const reset = async () => {
   await set(fx.businessA.id, false);
@@ -38,6 +39,7 @@ test("an Owner switches it on; only Owner or Admin can, and only for their own b
   await box.check();
   await owner.locator("form", { has: box }).getByRole("button", { name: "Save" }).click();
   await expect(owner.getByText("GemLog OS is now in the menu.")).toBeVisible();
+  await openMenuSection(owner, "Certificates & labs");
   await expect(link(owner)).toHaveAttribute("href", new URL(ADDRESS).toString());
   await expect(link(owner)).toHaveAttribute("target", "_blank");
   await expect(link(owner)).toHaveAttribute("rel", "noopener noreferrer");

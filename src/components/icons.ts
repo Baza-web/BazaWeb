@@ -103,6 +103,11 @@ import {
   LinkBreak,
   CircleNotch,
   Info,
+  ShoppingBag,
+  Hammer,
+  Users,
+  Megaphone,
+  SlidersHorizontal,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -149,6 +154,15 @@ export const NAV_ICONS: Record<string, Icon> = {
   gemLog: Globe,
   trade: Diamond,
   marketplace: Storefront,
+  // The headings of the grouped menu (src/lib/navSections.ts).
+  sectionStock: Package,
+  sectionCertificates: Certificate,
+  sectionSales: ShoppingBag,
+  sectionWorkshop: Hammer,
+  sectionMoney: Wallet,
+  sectionTeam: Users,
+  sectionMarketing: Megaphone,
+  sectionSetup: SlidersHorizontal,
 };
 
 export {

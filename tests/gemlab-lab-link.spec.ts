@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect as baseExpect, test, type Browser, type Page } from "@playwright/test";
 import { DEMO_ACCOUNTS } from "./support/accounts";
+import { openMenuSection } from "./support/menu";
 import { TEST_ACCOUNTS, callAction, recordServerActions, setupGemLabFixtures, signedInPage, testDb, type GemLabFixtures } from "./support/gemlab";
 
 /**
@@ -38,7 +39,8 @@ const switchOf = async (businessId: string) =>
 const signedIn = (browser: Browser, account: { email: string; password: string }, options: { deviceScaleFactor?: number } = {}) =>
   signedInPage(browser, account, options);
 
-const sidebarLink = (page: Page) => page.locator("aside, nav").getByRole("link", { name: LINK_NAME });
+// Closed sections count too: "no link" must mean none, not one that is folded away.
+const sidebarLink = (page: Page) => page.locator("aside, nav").getByRole("link", { name: LINK_NAME, includeHidden: true });
 
 test.beforeAll(async () => {
   fx = await setupGemLabFixtures();
@@ -151,7 +153,8 @@ test.describe("with the lab system's address configured", () => {
       // …and an order that puts it first is honoured.
       await db.navSettings.update({ where: { id: fx.businessA.id }, data: { order: ["external:gem-research-lab", "/dashboard"] } });
       await page.reload({ waitUntil: "networkidle" });
-      await expect(page.locator("aside nav a, nav a").first()).toHaveAccessibleName("Gem Research Lab (opens in a new tab)");
+      await openMenuSection(page, "Certificates & labs");
+      await expect(page.locator("#sidebar-certificates a").first()).toHaveAccessibleName("Gem Research Lab (opens in a new tab)");
       await page.context().close();
     } finally {
       if (before) await db.navSettings.update({ where: { id: fx.businessA.id }, data: { order: before.order } });

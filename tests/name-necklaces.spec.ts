@@ -1,6 +1,7 @@
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { loginAs } from "./support/accounts";
+import { openMenuSection } from "./support/menu";
 
 /** Name Necklace fonts: type a name, send the client one picture, print the number they answer with. */
 const SHOTS = process.env.SHOTS_DIR;
@@ -18,6 +19,7 @@ test("a name becomes 12 numbered designs, one picture for the client, and a real
   page.on("console", (m) => m.type() === "error" && problems.push(`${m.text()} ${m.location().url}`));
 
   await loginAs(page, "SALES");
+  await openMenuSection(page, "Orders & workshop");
   await page.getByRole("link", { name: "Name Necklace fonts", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "Name Necklace fonts" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Download for client" })).toBeDisabled();
@@ -119,7 +121,7 @@ test("letters the designs do not have are explained, and typed code stays plain 
 
 test("roles that neither sell nor make necklaces are refused at the address itself", async ({ page }) => {
   await loginAs(page, "ACCOUNTANT");
-  await expect(page.getByRole("link", { name: "Name Necklace fonts" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Name Necklace fonts", includeHidden: true })).toHaveCount(0);
   await page.goto("/name-necklaces?name=Basith&design=5");
   await expect(page.getByText("You don't have access to this page.")).toBeVisible();
   await expect(page.getByLabel("Name on the necklace")).toHaveCount(0);

@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname } from "next/navigation";
+import { groupMenu } from "@/lib/navSections";
 import { splitMenu } from "@/lib/simpleMenu";
 import { NavLink } from "./NavLink";
 import { NAV_ICONS } from "./icons";
@@ -10,6 +11,18 @@ import { PencilSimple, Check, X, DotsSixVertical, CaretDown } from "./icons";
 /** `more`: shown under "More" (the short menu, src/lib/simpleMenu.ts). `key` identifies an entry whose address isn't fixed (a link that leaves the app); everything else is identified by its href. */
 type NavItem = { href: string; label: string; iconKey: string; key?: string; external?: boolean; more?: boolean };
 const idOf = (item: NavItem) => item.key ?? item.href;
+
+/** The menu as headed lists, for rearranging: what is dragged is what is seen. */
+function headedLists(nav: NavItem[]): { heading: string | null; items: NavItem[] }[] {
+  const { main, more } = splitMenu(nav);
+  if (more.length > 0) return [{ heading: null, items: main }, { heading: "More", items: more }];
+  const { top, sections, loose } = groupMenu(nav);
+  return [
+    { heading: null, items: top },
+    ...sections.map((s) => ({ heading: s.label, items: s.items })),
+    { heading: "Other", items: loose },
+  ];
+}
 
 export function SidebarNav({
   nav,
@@ -28,6 +41,14 @@ export function SidebarNav({
   const [pending, startTransition] = useTransition();
   const pathname = usePathname();
   const [moreToggled, setMoreToggled] = useState<boolean | null>(null);
+  // The section opened or closed by hand on this page. Moving to another page
+  // forgets it, so the menu always shows where you are.
+  const [picked, setPicked] = useState<{ on: string; id: string | null } | null>(null);
+  const pickedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Closing the section above can move the one just opened out of sight.
+    if (picked?.id) pickedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [picked]);
   // Follow the server's menu when it changes (an entry switched on in
   // Settings, say), but never while someone is rearranging it.
   const [shownNav, setShownNav] = useState(nav);
@@ -36,10 +57,8 @@ export function SidebarNav({
     setItems(nav);
   }
 
-  // Grouped as the menu shows them, so what is dragged is what is seen.
   function startEditing() {
-    const { main, more } = splitMenu(nav);
-    setItems([...main, ...more]);
+    setItems(headedLists(nav).flatMap((list) => list.items));
     setEditMode(true);
   }
 
@@ -83,10 +102,58 @@ export function SidebarNav({
         siblingHrefs={hrefs}
       />
     );
+    const { top, sections, loose } = groupMenu(items);
+    const currentSection = sections.find((s) => current && s.items.includes(current))?.id ?? null;
+    const openSection = picked?.on === pathname ? picked.id : currentSection;
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4">
-          {main.map(link)}
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
+          {more.length > 0 ? (
+            main.map(link)
+          ) : (
+            <>
+              {top.map(link)}
+              {sections.map((section) => {
+                // One page is no group: show the page itself.
+                if (section.items.length === 1) return link(section.items[0]);
+                const open = openSection === section.id;
+                const here = currentSection === section.id;
+                const Icon = NAV_ICONS[section.iconKey];
+                return (
+                  <div key={section.id} ref={open ? pickedRef : undefined}>
+                    <button
+                      type="button"
+                      onClick={() => setPicked({ on: pathname, id: open ? null : section.id })}
+                      aria-expanded={open}
+                      aria-controls={`sidebar-${section.id}`}
+                      className={`flex min-h-[44px] w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-white/5 hover:text-white ${
+                        here ? "text-brand-200" : open ? "text-white" : "text-ink-200"
+                      }`}
+                    >
+                      {Icon && (
+                        <Icon size={20} className={`shrink-0 ${here ? "text-brand-300" : "text-ink-400"}`} aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 flex-1">{section.label}</span>
+                      {here && !open && <span className="sr-only">(the page you are on is in here)</span>}
+                      <CaretDown
+                        size={14}
+                        className={`-mr-1 shrink-0 text-ink-400 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <div
+                      id={`sidebar-${section.id}`}
+                      hidden={!open}
+                      className="mb-2 ml-5 mt-1 space-y-1 border-l border-white/10 pl-1"
+                    >
+                      {section.items.map(link)}
+                    </div>
+                  </div>
+                );
+              })}
+              {loose.map(link)}
+            </>
+          )}
           {more.length > 0 && (
             <>
               <button
@@ -123,10 +190,13 @@ export function SidebarNav({
     );
   }
 
+  const headings = new Map(headedLists(nav).flatMap((list) => list.items.map((item) => [idOf(item), list.heading])));
+  const headingOf = (item: NavItem) => headings.get(idOf(item)) ?? null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mb-2 shrink-0 px-4">
-        <p className="mb-2 text-xs text-ink-400">Drag to reorder, then Save.</p>
+        <p className="mb-2 text-xs text-ink-400">Drag to reorder within a group, then Save.</p>
         <div className="flex gap-2">
           <button
             type="button"
@@ -151,18 +221,19 @@ export function SidebarNav({
       <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4">
         {items.map((item, i) => {
           const Icon = NAV_ICONS[item.iconKey];
-          const startsMore = item.more && !items[i - 1]?.more;
+          const heading = headingOf(item);
+          const startsGroup = heading !== null && (i === 0 || headingOf(items[i - 1]) !== heading);
           return (
             <Fragment key={idOf(item)}>
-              {startsMore && <li className="px-3 pb-1 pt-3 text-xs font-medium text-ink-400">Under &ldquo;More&rdquo;</li>}
+              {startsGroup && <li className="px-3 pb-1 pt-3 text-xs font-medium text-ink-400">{heading}</li>}
               <li
                 draggable
                 onDragStart={() => setDragIndex(i)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
-                  // The two groups are fixed; order is changed within one.
-                  if (dragIndex !== null && dragIndex !== i && Boolean(items[dragIndex].more) === Boolean(item.more)) moveItem(dragIndex, i);
+                  // The groups are fixed; order is changed within one.
+                  if (dragIndex !== null && dragIndex !== i && headingOf(items[dragIndex]) === heading) moveItem(dragIndex, i);
                   setDragIndex(null);
                 }}
                 onDragEnd={() => setDragIndex(null)}

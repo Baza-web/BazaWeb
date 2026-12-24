@@ -1897,6 +1897,14 @@ Certification. It opens in a new tab and has its own sign-in; nothing about
 the user is added to the address. The migration
 `20261223200000_business_gemlog_link` adds the switch.
 
+### The side menu
+
+The full menu is grouped into sections (Stock, Sales & customers, …) that open
+when tapped, one at a time; the section of the page on screen opens by itself.
+Nothing to switch on. A new page goes in `src/lib/navSections.ts` as well as in
+the menu list in `src/app/(app)/layout.tsx`; a unit test fails if it is missing.
+An order saved earlier with "Edit sidebar order" still counts, inside each section.
+
 ### Short menu for gem traders (optional)
 
 **Settings → Menu** (Owner or Admin) switches a business between the full menu

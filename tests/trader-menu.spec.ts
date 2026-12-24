@@ -38,7 +38,7 @@ test.afterAll(reset);
 
 test("an Owner chooses the short menu; nobody else can, and only for their own business", async ({ browser }) => {
   const owner = await as(browser, DEMO_ACCOUNTS.OWNER);
-  const fullMenu = await menu(owner).getByRole("link").allTextContents();
+  const fullMenu = await menu(owner).getByRole("link", { includeHidden: true }).allTextContents();
   await expect(menu(owner).getByRole("button", { name: "More" })).toHaveCount(0);
 
   const calls = recordServerActions(owner);
