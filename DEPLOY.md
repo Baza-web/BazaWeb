@@ -1911,7 +1911,7 @@ is no switch in Settings:
 | In the menu | Buttons | Shown when `.env` has |
 |---|---|---|
 | GemLog OS | Front page (the marketplace), Sign in (traders and shops) | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
-| GemLab OS | Front page (public certificate check). Shows one button, Preview, until one of its two addresses is set | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
+| GemLab OS | Front page (public certificate check). Shows Front page (preview) and Sign in (preview) until one of its two addresses is set | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
 | YouTube Automation (Content Engine) | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
 | Ceylon Tea | Front page (the shop), Sign in (staff), Manage factories (the tea system's own owner sign-in) | `TEA_SHOP_URL=https://tea.baza-boutique.com`, `TEA_ERP_URL=https://managetea.baza-boutique.com` |
@@ -1932,7 +1932,7 @@ server: `/preview/gemlab-os`, `/preview/dineflow` and `/preview/slaps` show thei
 real screens, saved with made-up data. Nothing to switch on, and nothing in them
 runs or is saved. They open without signing in, so the address can be sent to a
 possible client; search engines are told not to list them. Setting a system's
-address swaps its Preview button for the real ones. To save them again:
+address swaps its preview buttons for the real ones. To save them again:
 `scripts/previews/README.md`.
 
 ### The side menu

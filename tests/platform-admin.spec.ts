@@ -100,12 +100,17 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   }
   // Built but not hosted: its saved screens instead, which open without signing in.
-  for (const [name, address] of [["GemLab OS", labFront || labStaff], ["DineFlow", dineFlow], ["SLAPS", slaps]] as const) {
-    const link = section.getByRole("link", { name: `${name}: Preview (opens in a new tab)`, exact: true });
+  for (const [name, address, heading] of [
+    ["GemLab OS: Front page (preview)", labFront || labStaff, "Test the stone."],
+    ["GemLab OS: Sign in (preview)", labFront || labStaff, "Welcome back"],
+    ["DineFlow: Preview", dineFlow, "DineFlow"],
+    ["SLAPS: Preview", slaps, "SLAPS"],
+  ] as const) {
+    const link = section.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true });
     await expect(link, name).toHaveCount(address ? 0 : 1);
     if (address) continue;
     const [tab] = await Promise.all([owner.waitForEvent("popup"), link.click()]);
-    await expect(tab.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(tab.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     await tab.close();
   }
   if (process.env.SHOTS_DIR) await owner.screenshot({ path: `${process.env.SHOTS_DIR}/menu-saas.png` });

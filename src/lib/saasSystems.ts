@@ -5,7 +5,7 @@ import { gemLabPublicUrl, gemLabStaffAppUrl } from "./gemlab";
 export const OWNER_SIGN_IN = "/owner-sign-in";
 
 export type SystemLink = { label: string; href: string };
-export type SaasSystem = { key: string; label: string; iconKey: string; preview?: string; links: SystemLink[] };
+export type SaasSystem = { key: string; label: string; iconKey: string; preview?: SystemLink[]; links: SystemLink[] };
 
 /**
  * The group's own systems, for the platform owner's "SaaS Business" menu
@@ -46,7 +46,10 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       key: "platform:gemlab-os",
       label: "GemLab OS",
       iconKey: "labSystem",
-      preview: "/preview/gemlab-os",
+      preview: [
+        { label: "Front page (preview)", href: "/preview/gemlab-os/home.html" },
+        { label: "Sign in (preview)", href: "/preview/gemlab-os/sign-in.html" },
+      ],
       links: [
         { label: "Front page", href: gemLabPublicUrl() },
         { label: "Sign in", href: page(gemLabStaffAppUrl(), "/login") },
@@ -101,7 +104,7 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       key: "platform:dineflow",
       label: "DineFlow",
       iconKey: "dineFlow",
-      preview: "/preview/dineflow",
+      preview: [{ label: "Preview", href: "/preview/dineflow" }],
       links: [
         { label: "Front page", href: page(dineFlow, "/restaurants") },
         { label: "Sign in", href: dineFlow },
@@ -113,7 +116,7 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       key: "platform:slaps",
       label: "SLAPS",
       iconKey: "slaps",
-      preview: "/preview/slaps",
+      preview: [{ label: "Preview", href: "/preview/slaps" }],
       links: [
         { label: "Sign in", href: page(slaps, "/login") },
         { label: "Member sign in", href: page(slaps, "/member-login") },
@@ -131,6 +134,6 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
   ];
   return systems
     .map((system) => ({ ...system, links: system.links.flatMap(({ label, href }) => (href ? [{ label, href }] : [])) }))
-    .map((system) => (system.links.length === 0 && system.preview ? { ...system, links: [{ label: "Preview", href: system.preview }] } : system))
+    .map((system) => (system.links.length === 0 && system.preview ? { ...system, links: system.preview } : system))
     .filter((system) => system.links.length > 0);
 }
