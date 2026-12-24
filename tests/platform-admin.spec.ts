@@ -68,7 +68,7 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
   const section = owner.locator("#sidebar-saas");
   await expect(section.getByRole("link", { name: "Platform Admin" })).toBeVisible();
   // Only systems whose address the server knows.
-  const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content, TRADING_LAB_URL: trading, TEA_SHOP_URL: teaShop, TEA_ERP_URL: teaErp } = process.env;
+  const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content, TRADING_LAB_URL: trading, TEA_SHOP_URL: teaShop, TEA_ERP_URL: teaErp, DINEFLOW_URL: dineFlow } = process.env;
   for (const [name, address, path] of [
     ["GemLog OS: Front page", gemLog, "/"],
     ["GemLog OS: Sign in", gemLog, "/login"],
@@ -79,6 +79,8 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     ["Ceylon Tea: Front page", teaShop, "/"],
     ["Ceylon Tea: Sign in", teaErp, "/login"],
     ["Ceylon Tea: Manage factories", teaErp, "/platform"],
+    ["DineFlow: Front page", dineFlow, "/restaurants"],
+    ["DineFlow: Sign in", dineFlow, "/"],
     ["Aura Trading Lab: Open", trading, "/"],
   ] as const) {
     const link = section.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true });
@@ -89,6 +91,9 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   }
+  // Built but not hosted: named, with nothing to press.
+  await expect(section.getByRole("group", { name: "DineFlow" })).toBeVisible();
+  await expect(section.getByText("Not online yet")).toHaveCount(dineFlow ? 0 : 1);
   if (process.env.SHOTS_DIR) await owner.screenshot({ path: `${process.env.SHOTS_DIR}/menu-saas.png` });
 
   const admin = await (await browser.newContext()).newPage();

@@ -160,7 +160,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav: NavEntry[] = platformAdmin
     ? [
         ...roleFilteredNav,
-        ...saasSystems().map((system) => ({ ...system, href: system.links[0].href, external: true })),
+        ...saasSystems().map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
         { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" },
       ]
     : roleFilteredNav;

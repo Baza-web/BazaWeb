@@ -1,6 +1,7 @@
 import {
   House,
   Leaf,
+  ForkKnife,
   Diamond,
   UsersThree,
   Receipt,
@@ -156,6 +157,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   contentEngine: VideoCamera,
   tradingLab: ChartLineUp,
   ceylonTea: Leaf,
+  dineFlow: ForkKnife,
   trade: Diamond,
   marketplace: Storefront,
   // The headings of the grouped menu (src/lib/navSections.ts).
