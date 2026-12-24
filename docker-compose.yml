@@ -76,6 +76,8 @@ services:
       GEMLOG_OS_URL: ${GEMLOG_OS_URL:-}
       CONTENT_ENGINE_URL: ${CONTENT_ENGINE_URL:-}
       TRADING_LAB_URL: ${TRADING_LAB_URL:-}
+      TEA_SHOP_URL: ${TEA_SHOP_URL:-}
+      TEA_ERP_URL: ${TEA_ERP_URL:-}
     volumes:
       - uploads_data:/app/public/uploads
 

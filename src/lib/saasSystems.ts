@@ -15,6 +15,7 @@ export function saasSystems(): SaasSystem[] {
   const page = (address: string | null, path: string) => address && new URL(path, address).toString();
   const gemLog = gemLogUrl();
   const contentEngine = externalAppUrl(process.env.CONTENT_ENGINE_URL);
+  const teaErp = externalAppUrl(process.env.TEA_ERP_URL);
   const systems = [
     {
       // Traders and shops: their stock, and the marketplace.
@@ -45,6 +46,18 @@ export function saasSystems(): SaasSystem[] {
       links: [
         { label: "Open", href: contentEngine },
         { label: "Sign in", href: page(contentEngine, "/admin/login") },
+      ],
+    },
+    {
+      // The front page is the public tea shop. Factories are the tea system's
+      // clients; its owner page has a separate sign-in from the staff one.
+      key: "platform:ceylon-tea",
+      label: "Ceylon Tea",
+      iconKey: "ceylonTea",
+      links: [
+        { label: "Front page", href: externalAppUrl(process.env.TEA_SHOP_URL) },
+        { label: "Sign in", href: page(teaErp, "/login") },
+        { label: "Manage factories", href: page(teaErp, "/platform") },
       ],
     },
     {

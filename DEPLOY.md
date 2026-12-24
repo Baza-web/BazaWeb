@@ -1914,6 +1914,7 @@ is no switch in Settings:
 | GemLab OS | Front page (public certificate check) | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
 | Content Engine | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
+| Ceylon Tea | Front page (the shop), Sign in (staff), Manage factories (the tea system's own owner sign-in) | `TEA_SHOP_URL=https://tea.baza-boutique.com`, `TEA_ERP_URL=https://managetea.baza-boutique.com` |
 | Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |
 | Platform Admin | | always |
 

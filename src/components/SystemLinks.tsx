@@ -19,7 +19,7 @@ export function SystemLinks({
         {Icon && <Icon size={20} className="shrink-0 text-ink-400" aria-hidden="true" />}
         {label}
       </p>
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex flex-wrap gap-2">
         {links.map((link) => (
           <a
             key={link.label}
@@ -27,7 +27,7 @@ export function SystemLinks({
             target="_blank"
             rel="noopener noreferrer"
             onClick={onNavigate}
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-white/5 px-2 text-xs font-medium text-ink-100 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-white/5 px-1.5 text-xs font-medium text-ink-100 transition-colors hover:bg-white/10 hover:text-white"
           >
             <span className="sr-only">{label}: </span>
             {link.label}

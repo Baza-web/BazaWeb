@@ -1,5 +1,6 @@
 import {
   House,
+  Leaf,
   Diamond,
   UsersThree,
   Receipt,
@@ -154,6 +155,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   gemLog: Globe,
   contentEngine: VideoCamera,
   tradingLab: ChartLineUp,
+  ceylonTea: Leaf,
   trade: Diamond,
   marketplace: Storefront,
   // The headings of the grouped menu (src/lib/navSections.ts).
