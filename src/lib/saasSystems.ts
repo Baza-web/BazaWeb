@@ -17,6 +17,9 @@ export function saasSystems(): SaasSystem[] {
   const gemLog = gemLogUrl();
   const contentEngine = externalAppUrl(process.env.CONTENT_ENGINE_URL);
   const teaErp = externalAppUrl(process.env.TEA_ERP_URL);
+  const realtySite = externalAppUrl(process.env.REALTY_SITE_URL);
+  const primeOs = externalAppUrl(process.env.PRIME_OS_URL);
+  const realtyPlatform = externalAppUrl(process.env.REALTY_PLATFORM_URL);
   const dineFlow = externalAppUrl(process.env.DINEFLOW_URL);
   const slaps = externalAppUrl(process.env.SLAPS_URL);
   const systems: (Omit<SaasSystem, "links"> & { links: { label: string; href: string | null }[] })[] = [
@@ -61,6 +64,19 @@ export function saasSystems(): SaasSystem[] {
         { label: "Front page", href: externalAppUrl(process.env.TEA_SHOP_URL) },
         { label: "Sign in", href: page(teaErp, "/login") },
         { label: "Manage factories", href: page(teaErp, "/platform") },
+      ],
+    },
+    {
+      // Property companies. Sold as RealtyOS; Prime OS is its first client's own
+      // system, and each client has an address and database of its own. The owner
+      // opens and looks after clients on a separate address with its own sign-in.
+      key: "platform:realty-os",
+      label: "Prime OS (RealtyOS)",
+      iconKey: "realtyOs",
+      links: [
+        { label: "Front page", href: realtySite },
+        { label: "Sign in", href: page(primeOs, "/prime-os/login") },
+        { label: "Manage clients", href: page(realtyPlatform, "/prime-os/platform") },
       ],
     },
     {

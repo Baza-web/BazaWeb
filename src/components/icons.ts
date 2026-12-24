@@ -53,6 +53,7 @@ import {
   TextAa,
   Target,
   UsersFour,
+  Buildings,
   Crown,
   ChartLineDown,
   Wallet,
@@ -161,6 +162,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   ceylonTea: Leaf,
   dineFlow: ForkKnife,
   slaps: UsersFour,
+  realtyOs: Buildings,
   trade: Diamond,
   marketplace: Storefront,
   // The headings of the grouped menu (src/lib/navSections.ts).
@@ -224,6 +226,7 @@ export {
   MapPin,
   Target,
   UsersFour,
+  Buildings,
   Crown,
   ChartLineDown,
   Wallet,

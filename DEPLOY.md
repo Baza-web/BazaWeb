@@ -1915,6 +1915,7 @@ is no switch in Settings:
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
 | Content Engine | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
 | Ceylon Tea | Front page (the shop), Sign in (staff), Manage factories (the tea system's own owner sign-in) | `TEA_SHOP_URL=https://tea.baza-boutique.com`, `TEA_ERP_URL=https://managetea.baza-boutique.com` |
+| Prime OS (RealtyOS) | Front page (the RealtyOS website), Sign in (Prime Group's system), Manage clients (the owner's console) | `REALTY_SITE_URL=https://realtysaas.baza-boutique.com`, `PRIME_OS_URL=https://primeos.baza-boutique.com`, `REALTY_PLATFORM_URL=https://platform.baza-boutique.com` |
 | DineFlow | Front page, Sign in. Says "Not online yet" until its address is set | `DINEFLOW_URL=https://dineflow.baza-boutique.com`, only once that site is hosted |
 | SLAPS | Sign in, Member sign in, Manage associations. Says "Not online yet" until its address is set | `SLAPS_URL=…`, only once it is hosted |
 | Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |

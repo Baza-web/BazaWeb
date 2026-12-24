@@ -9,7 +9,7 @@ export const NAV_SECTIONS = [
     id: "saas",
     label: "SaaS Business",
     iconKey: "sectionSaas",
-    items: ["platform:gemlog-os", "platform:gemlab-os", "platform:content-engine", "platform:ceylon-tea", "platform:dineflow", "platform:slaps", "platform:trading-lab", "/platform-admin/support", "/platform-admin"],
+    items: ["platform:gemlog-os", "platform:gemlab-os", "platform:content-engine", "platform:ceylon-tea", "platform:realty-os", "platform:dineflow", "platform:slaps", "platform:trading-lab", "/platform-admin/support", "/platform-admin"],
   },
   {
     id: "stock",

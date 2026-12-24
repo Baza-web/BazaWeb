@@ -61,6 +61,15 @@ export const SUPPORT_SYSTEMS: SupportSystem[] = [
 - Factory staff sign in at the management system's address, not at the shop.
 - Orders, deliveries and refunds of tea bought in the shop are always handled by a person.`,
   },
+  {
+    key: "realty-os",
+    label: "RealtyOS (property companies)",
+    notes: `RealtyOS is the system property companies use, from developers and builders to agencies and landlords. Prime OS is the same system under one client's own name.
+- Each business has its own web address, and signs in there with email and password. The sign-in page shows the business's name: if it shows another one, the address is wrong.
+- A page that says it isn't in the plan is not part of that business's subscription. Changing the plan is done by our team.
+- Opening a new business, and set-password links for its owners, are done by our team.
+- Questions from buyers about a home, a price, a contract or a payment are for the property company itself, not for our support.`,
+  },
   { key: "other", label: "Something else", notes: "The customer didn't choose a system. Ask which one they use if it isn't clear from their message." },
 ];
 

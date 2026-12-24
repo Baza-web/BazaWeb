@@ -69,7 +69,7 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
   await expect(section.getByRole("link", { name: "Platform Admin" })).toBeVisible();
   await expect(section.getByRole("link", { name: "Customer support" })).toBeVisible();
   // Only systems whose address the server knows.
-  const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content, TRADING_LAB_URL: trading, TEA_SHOP_URL: teaShop, TEA_ERP_URL: teaErp, DINEFLOW_URL: dineFlow, SLAPS_URL: slaps } = process.env;
+  const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content, TRADING_LAB_URL: trading, TEA_SHOP_URL: teaShop, TEA_ERP_URL: teaErp, DINEFLOW_URL: dineFlow, SLAPS_URL: slaps, REALTY_SITE_URL: realtySite, PRIME_OS_URL: primeOs, REALTY_PLATFORM_URL: realtyPlatform } = process.env;
   for (const [name, address, path] of [
     ["GemLog OS: Front page", gemLog, "/"],
     ["GemLog OS: Sign in", gemLog, "/login"],
@@ -80,6 +80,9 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     ["Ceylon Tea: Front page", teaShop, "/"],
     ["Ceylon Tea: Sign in", teaErp, "/login"],
     ["Ceylon Tea: Manage factories", teaErp, "/platform"],
+    ["Prime OS (RealtyOS): Front page", realtySite, "/"],
+    ["Prime OS (RealtyOS): Sign in", primeOs, "/prime-os/login"],
+    ["Prime OS (RealtyOS): Manage clients", realtyPlatform, "/prime-os/platform"],
     ["DineFlow: Front page", dineFlow, "/restaurants"],
     ["DineFlow: Sign in", dineFlow, "/"],
     ["SLAPS: Sign in", slaps, "/login"],
