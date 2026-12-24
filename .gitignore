@@ -22,3 +22,6 @@ backups/
 # src/app/(app)/reports/, the actual Reports page route.
 /research_notes/
 /reports/
+
+# Copies the nano editor leaves beside .env; they hold the same secrets.
+.env.save*
