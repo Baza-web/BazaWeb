@@ -44,40 +44,27 @@ export function PublicCertificateList({ certificates }: { certificates: PublicCe
 }
 
 /**
- * The one-line version for a grid card (the marketplace, a shop's listing).
- * It contains a link, so the caller places it OUTSIDE the card's own link —
+ * The short version for a grid card (the marketplace, a shop's listing).
+ * It is a link, so the caller places it OUTSIDE the card's own link —
  * a link inside a link is invalid and unpredictable to click.
  */
-export function PublicCertificateLine({
-  certificate,
-  tone = "light",
-}: {
-  certificate: PublicCertificate;
-  tone?: "light" | "dark";
-}) {
-  const dark = tone === "dark";
+export function PublicCertificateLine({ certificate }: { certificate: PublicCertificate }) {
   return (
-    <p className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs ${dark ? "text-ink-200" : "text-stone-600"}`}>
-      <SealCheck size={14} weight="fill" className={`shrink-0 ${dark ? "text-brand-300" : "text-brand-600"}`} aria-hidden="true" />
-      <span>
-        {certificate.laboratoryName} · {certificate.typeLabel} ·{" "}
-        <span className="font-mono [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
-      </span>
+    <div className="mt-1.5 text-xs text-stone-700">
+      <p className="flex items-start gap-1">
+        <SealCheck size={14} weight="fill" className="mt-px shrink-0 text-brand-600" aria-hidden="true" />
+        <span className="[overflow-wrap:anywhere]">Certified by {certificate.laboratoryName}</span>
+      </p>
       <a
         href={certificate.verificationUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className={`inline-flex min-h-[44px] items-center gap-1 font-medium underline underline-offset-2 hover:no-underline ${
-          dark ? "text-brand-300" : "text-brand-700"
-        }`}
+        className="inline-flex min-h-[44px] flex-wrap items-center gap-x-1 font-medium text-brand-700 underline underline-offset-2 hover:no-underline"
       >
-        Verify
+        Verify <span className="font-mono [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
         <ArrowSquareOut size={12} aria-hidden="true" />
-        <span className="sr-only">
-          {" "}
-          certificate {certificate.certificateNumber} with the lab (opens in a new tab)
-        </span>
+        <span className="sr-only"> with the lab (opens in a new tab)</span>
       </a>
-    </p>
+    </div>
   );
 }

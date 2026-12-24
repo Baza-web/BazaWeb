@@ -35,3 +35,10 @@ export function approxPrice(price: Price, viewer: ViewerMoney): Price | null {
   return { amount: amount >= 100 ? Number(amount.toPrecision(3)) : amount, currency: viewer.currency };
 }
 
+
+/** For sorting and price ranges: any price in the visitor's currency, or null when no rate is known. */
+export function amountInViewerCurrency(price: Price, viewer: ViewerMoney): number | null {
+  if (price.currency === viewer.currency) return price.amount;
+  const rate = viewer.rates ? crossRate(price.currency, viewer.currency, viewer.rates.perUsd) : null;
+  return rate ? price.amount * rate : null;
+}

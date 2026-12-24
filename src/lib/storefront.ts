@@ -1,9 +1,11 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import type { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 import { GEM_DETAIL_SELECT, gemDetailLine } from "@/lib/gemDetails";
+import { SAVED_COOKIE, categoriesForWord, parseSaved, searchWords, type MarketCategory } from "./marketSearch";
 
 export type StorefrontBusiness = {
   id: string;
@@ -43,6 +45,53 @@ export function buildWhatsAppLink(whatsappContactNumber: string | null, itemName
   return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(text)}`;
 }
 
+/** A wa.me link to a shop, not about one piece. */
+export function buildShopWhatsAppLink(whatsappContactNumber: string | null, shopName: string): string | null {
+  if (!whatsappContactNumber) return null;
+  return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(`Hi ${shopName}, I found your shop on GemLog OS.`)}`;
+}
+
+/**
+ * The one rule for what a stranger may see, used by every public page: the
+ * owner made it Public, it is in stock, and the business is active with its
+ * public shop switched on. Never build a public query without it.
+ */
+export const PUBLIC_ITEM = {
+  visibility: "PUBLIC",
+  status: "IN_STOCK",
+  quantity: { gt: 0 },
+  business: { active: true, storefrontEnabled: true },
+} as const satisfies Prisma.InventoryItemWhereInput;
+
+/** The marketplace's own address only (GEMFLOW_HOME_HOST, see src/middleware.ts): its pages show every shop, so they don't exist on one shop's address. */
+export async function isMarketplaceHost(): Promise<boolean> {
+  return (await headers()).get("x-gemflow-home") === "1";
+}
+
+export async function savedItemIds(): Promise<string[]> {
+  return parseSaved((await cookies()).get(SAVED_COOKIE)?.value);
+}
+
+const LISTING_SELECT = {
+  id: true,
+  sku: true,
+  name: true,
+  category: true,
+  sellingPrice: true,
+  priceCurrency: true,
+  sellingPriceCurrency: true,
+  publicShowPrice: true,
+  images: true,
+  gemstoneType: true,
+  caratWeight: true,
+  createdAt: true,
+  ...GEM_DETAIL_SELECT,
+  businessId: true,
+  business: { select: { name: true, slug: true, currency: true } },
+} as const satisfies Prisma.InventoryItemSelect;
+
+type ListingRow = Prisma.InventoryItemGetPayload<{ select: typeof LISTING_SELECT }>;
+
 export type MarketplaceListing = {
   itemId: string;
   sku: string;
@@ -50,76 +99,131 @@ export type MarketplaceListing = {
   category: string;
   /** null = the owner chose "Price on request"; the amount never leaves the server. */
   price: Price | null;
-  images: string[];
+  image: string | null;
   /** "Blue Sapphire · 2.1 ct · Royal blue · Sri Lanka · Unheated", whatever of it the owner stated. */
   stone: string | null;
+  caratWeight: number | null;
+  createdAt: Date;
   business: { name: string; slug: string };
-  /** Valid, recently confirmed GRL certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
+  /** Valid, recently confirmed lab certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
   certificates: PublicCertificate[];
 };
 
-/**
- * Builds this business's absolute storefront URL on its own subdomain — the
- * marketplace lives on the platform's bare GEMFLOW_HOME_HOST, a different
- * host than any one tenant's own, so every link out of it must be absolute.
- * Returns null if TENANT_SUBDOMAIN_SUFFIX isn't configured (a single-tenant
- * deployment has no tenant subdomains to link to, so the marketplace page
- * itself just doesn't render a link in that case).
- */
-export function buildTenantShopUrl(slug: string, path = ""): string | null {
-  const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX;
-  if (!suffix) return null;
-  return `https://${slug}${suffix}/shop${path}`;
-}
-
-/**
- * Every PUBLIC, in-stock item across every business that has turned its
- * storefront on — read for the platform's own marketplace homepage (see
- * src/app/page.tsx), never for a tenant's own /shop (that one stays scoped
- * to resolveStorefrontBusiness's single business). Unscoped by design: this
- * is the one place in the app meant to cross tenant boundaries, deliberately
- * and only for these two public, non-sensitive fields (name, price).
- */
-export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
-  const items = await unscopedDb.inventoryItem.findMany({
-    where: {
-      visibility: "PUBLIC",
-      status: "IN_STOCK",
-      quantity: { gt: 0 },
-      business: { active: true, storefrontEnabled: true },
-    },
-    select: {
-      id: true,
-      sku: true,
-      name: true,
-      category: true,
-      sellingPrice: true,
-      priceCurrency: true,
-      sellingPriceCurrency: true,
-      publicShowPrice: true,
-      images: true,
-      gemstoneType: true,
-      caratWeight: true,
-      ...GEM_DETAIL_SELECT,
-      businessId: true,
-      business: { select: { name: true, slug: true, currency: true } },
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 200,
-  });
-
-  // From the ERP's stored copy only — a marketplace page view never calls the lab.
+/** From the ERP's stored copy of certificates only — a public page view never calls the lab. */
+async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
   const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId })));
-
   return items.map((item) => ({
     itemId: item.id,
     sku: item.sku,
     name: item.name,
     category: item.category,
     price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null,
-    images: item.images,
+    image: item.images[0] ?? null,
     stone: [item.gemstoneType, item.caratWeight ? `${item.caratWeight} ct` : null, gemDetailLine(item)].filter(Boolean).join(" · ") || null,
+    caratWeight: item.caratWeight,
+    createdAt: item.createdAt,
     business: { name: item.business.name, slug: item.business.slug },
     certificates: certificates.get(item.id) ?? [],
   }));
+}
+
+/** One page view never reads more rows than this, however large the marketplace gets. */
+const MAX_LISTINGS = 1000;
+
+/**
+ * Public pieces across every business (or one, or a list of ids). Unscoped by
+ * design: this is the one place in the app meant to cross business boundaries,
+ * and only through PUBLIC_ITEM and the public columns in LISTING_SELECT.
+ * Search covers what the page itself shows, never notes, costs or hidden prices.
+ */
+export async function listMarketplaceListings({
+  q = "",
+  category = null,
+  businessId,
+  notBusinessId,
+  ids,
+  notId,
+  take = MAX_LISTINGS,
+}: { q?: string; category?: MarketCategory | null; businessId?: string; notBusinessId?: string; ids?: string[]; notId?: string; take?: number } = {}): Promise<MarketplaceListing[]> {
+  // % and _ mean "anything" to the database; a buyer typing them means the character.
+  const has = (word: string) => ({ contains: word.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const });
+  const AND: Prisma.InventoryItemWhereInput[] = searchWords(q).map((word) => ({
+    OR: [
+      { name: has(word) }, { sku: has(word) }, { gemstoneType: has(word) }, { color: has(word) }, { origin: has(word) },
+      { treatment: has(word) }, { cut: has(word) }, { metalType: has(word) }, { business: { name: has(word) } },
+      { category: { in: categoriesForWord(word) } },
+    ],
+  }));
+  if (businessId) AND.push({ businessId });
+  if (notBusinessId) AND.push({ businessId: { not: notBusinessId } });
+  if (ids) AND.push({ id: { in: ids } });
+  if (notId) AND.push({ id: { not: notId } });
+  if (category) AND.push({ category: category.category });
+  const items = await unscopedDb.inventoryItem.findMany({
+    where: { ...PUBLIC_ITEM, AND },
+    select: LISTING_SELECT,
+    orderBy: { createdAt: "desc" },
+    take: Math.min(take, MAX_LISTINGS),
+  });
+  return toListings(items);
+}
+
+/** Which categories have something in them, each with the photo of its newest piece. */
+export async function marketplaceCategories(): Promise<Map<string, string | null>> {
+  const [stocked, photos] = await Promise.all([
+    unscopedDb.inventoryItem.findMany({ where: PUBLIC_ITEM, distinct: ["category"], select: { category: true } }),
+    unscopedDb.inventoryItem.findMany({
+      where: { ...PUBLIC_ITEM, images: { isEmpty: false } },
+      distinct: ["category"],
+      orderBy: { createdAt: "desc" },
+      select: { category: true, images: true },
+    }),
+  ]);
+  const photo = new Map(photos.map((p) => [p.category as string, p.images[0]]));
+  return new Map(stocked.map((s) => [s.category, photo.get(s.category) ?? null]));
+}
+
+export type MarketplaceShop = { id: string; name: string; slug: string; logoUrl: string | null; whatsappContactNumber: string | null; pieces: number };
+
+/** Shops with at least one public piece. A shop with none is not listed, and has no page. */
+export async function marketplaceShops(slug?: string): Promise<MarketplaceShop[]> {
+  const { business, ...item } = PUBLIC_ITEM;
+  const shops = await unscopedDb.business.findMany({
+    where: { ...business, slug, inventoryItems: { some: item } },
+    select: { id: true, name: true, slug: true, logoUrl: true, whatsappContactNumber: true, _count: { select: { inventoryItems: { where: item } } } },
+    orderBy: { name: "asc" },
+    take: 12,
+  });
+  return shops.map(({ _count, ...shop }) => ({ ...shop, pieces: _count.inventoryItems }));
+}
+
+const DETAIL_SELECT = {
+  ...LISTING_SELECT,
+  quantity: true,
+  metalType: true,
+  metalPurity: true,
+  grossWeightG: true,
+  clarity: true,
+  cut: true,
+  certification: true,
+  onlineDescription: true,
+  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true } },
+} as const satisfies Prisma.InventoryItemSelect;
+
+export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency"> & {
+  price: Price | null;
+  certificates: PublicCertificate[];
+};
+
+/** One public piece, by its id or by a shop and its SKU. Null when it isn't public (any more): the page answers "not found". */
+export async function publicItem(which: { id: string } | { businessId: string; sku: string }): Promise<PublicItem | null> {
+  const row = await unscopedDb.inventoryItem.findFirst({ where: { ...PUBLIC_ITEM, ...which }, select: DETAIL_SELECT });
+  if (!row) return null;
+  const { sellingPrice, sellingPriceCurrency, priceCurrency, ...item } = row;
+  const certificates = await publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]);
+  return {
+    ...item,
+    price: item.publicShowPrice ? askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency)) : null,
+    certificates: certificates.get(item.id) ?? [],
+  };
 }

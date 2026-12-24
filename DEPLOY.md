@@ -373,23 +373,34 @@ Admin ticks the items to show and presses **Public** (or sets one item on its
 own page), sets a WhatsApp number in that same Settings card, and the page
 lists every public item that is in stock with quantity above zero. New items
 are always private until someone changes them. An item can say "Price on
-request" instead of its price. There's no checkout: a visitor taps "Enquire on
-WhatsApp" and it opens a chat pre-filled with that item's name and SKU.
+request" instead of its price. There's no checkout: a visitor taps "Message the
+seller on WhatsApp" and it opens a chat pre-filled with that item's name and SKU.
 Nothing here affects a business that hasn't turned it on — `/shop` 404s
 cleanly for any subdomain that hasn't enabled it.
 
 ### The GEMFLOW Marketplace (bare GEMFLOW_HOME_HOST, cross-tenant)
 
 If `GEMFLOW_HOME_HOST` is set (see "Making the subdomain actually sign a
-tenant in" above), visiting that bare host's root now shows a live
-marketplace aggregating every business's storefront-enabled, public
-items — not the old static marketing page. Each card links out to that
-item's own business's `<subdomain>/shop/<sku>` (needs
-`TENANT_SUBDOMAIN_SUFFIX` set too, same as the per-tenant storefront
-above — without it, a card simply doesn't render a link). The marketing
-pitch that used to live at the root moved to `/about`, still linked from
-the marketplace's own nav. No new env var beyond the two already covered
-in this section.
+tenant in" above), that address is the marketplace: every public item of
+every business that turned its public storefront on. No new env var, no
+migration, and no subdomain per shop is needed. An update is a normal
+redeploy. Its pages exist on that address only (404 on every other):
+
+| Page | What a buyer sees |
+| --- | --- |
+| `/` | search, categories, newest pieces, shops; `?q=`, `category=`, `min=`, `max=`, `certified=1`, `sort=` filter it |
+| `/listing/<id>` | one piece: photos, price, details, certificate, WhatsApp button |
+| `/shops/<slug>` | one shop and its pieces |
+| `/favourites` | what the buyer hearted, kept in a cookie on their device |
+
+To fill it, each business needs all of: **Settings > Public storefront** on,
+a WhatsApp number in the same card, photos on the items, and the items set to
+**Public** under **Inventory > Marketplace**. A signed-in trader who opens the
+address sees the marketplace too, with **My shop** leading to their own
+dashboard. "Price on request" items are left out of a price range and sorted
+last by price, so their position never gives the price away. GemLog OS takes no
+payments: buyers agree everything with the shop. The marketing pitch is at
+`/about`, linked from the footer.
 
 ### The trade room (approved gem dealers only)
 

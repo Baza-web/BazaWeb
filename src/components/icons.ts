@@ -72,6 +72,7 @@ import {
   Play,
   Star,
   Gift,
+  Heart,
   Airplane,
   MapTrifold,
   ClipboardText,
@@ -247,6 +248,7 @@ export {
   Play,
   Star,
   Gift,
+  Heart,
   Airplane,
   MapTrifold,
   ClipboardText,
@@ -283,4 +285,6 @@ export {
   LinkBreak,
   CircleNotch,
   Info,
+  Globe,
+  SlidersHorizontal,
 };

@@ -216,6 +216,9 @@ the end (lab updates, customer support, and the renewal of the security certific
    days to change, or remove the icon and add it again.
 4. **Inventory → Marketplace** button: everything is private unless it was already
    shown online. Check that list before you share the GemLog OS address.
+   The marketplace stays empty until you do three things: **Settings → Public
+   storefront** on (with your WhatsApp number), photos on the stones, and the stones
+   you choose set to **Public**.
 5. Open a stock item, print one sticker on plain paper and scan it with a phone.
    Only then print on the real roll: a printed code can't be changed.
 

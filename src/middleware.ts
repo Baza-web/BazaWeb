@@ -24,8 +24,9 @@ function tenantSlugFromHost(host: string | null): string | null {
 /**
  * The platform's own marketing home — e.g. GEMFLOW_HOME_HOST=gemflow.baza-boutique.com,
  * an exact hostname (not a wildcard under TENANT_SUBDOMAIN_SUFFIX — no tenant
- * is named "gemflow" itself). Visiting "/" there shows a real landing page
- * (src/app/page.tsx) instead of the usual redirect to /login or /dashboard.
+ * is named "gemflow" itself). Visiting "/" there shows the marketplace
+ * (src/app/page.tsx) instead of the usual redirect to /login or /dashboard;
+ * /listing, /shops and /favourites exist only there.
  * Unset in deployments that don't run a separate platform marketing site.
  */
 function isGemflowHome(host: string | null): boolean {
@@ -37,22 +38,17 @@ function isGemflowHome(host: string | null): boolean {
 export function middleware(request: NextRequest) {
   const host = request.headers.get("host");
   const requestHeaders = new Headers(request.headers);
-  let changed = false;
+  // Only this file may say which address was visited; a visitor sending these themselves is ignored.
+  requestHeaders.delete("x-tenant-slug");
+  requestHeaders.delete("x-gemflow-home");
 
   const tenantSlug = tenantSlugFromHost(host);
-  if (tenantSlug) {
-    requestHeaders.set("x-tenant-slug", tenantSlug);
-    changed = true;
-  }
+  if (tenantSlug) requestHeaders.set("x-tenant-slug", tenantSlug);
+  if (isGemflowHome(host)) requestHeaders.set("x-gemflow-home", "1");
 
-  if (isGemflowHome(host)) {
-    requestHeaders.set("x-gemflow-home", "1");
-    changed = true;
-  }
-
-  return changed ? NextResponse.next({ request: { headers: requestHeaders } }) : NextResponse.next();
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 export const config = {
-  matcher: ["/", "/login", "/login/:path*", "/shop", "/shop/:path*"],
+  matcher: ["/", "/login", "/login/:path*", "/shop", "/shop/:path*", "/listing/:path*", "/shops/:path*", "/favourites"],
 };

@@ -170,7 +170,7 @@ test("sending a stone: the lab has to be chosen, and the stone goes to that one"
 test("one lab withdrawing a certificate takes only that badge off the shop", async ({ browser, request }) => {
   const visitor = await browser.newPage();
   const shop = `http://${fx.businessA.slug}.localhost:${APP_PORT}/shop`;
-  const tile = (name: string) => visitor.locator("a.card", { hasText: name });
+  const tile = (name: string) => visitor.locator("article", { hasText: name });
   await visitor.goto(shop, { waitUntil: "networkidle" });
   await expect(tile(fx.items.link.name).getByText(`Certified by ${GRL}`)).toBeVisible();
   await expect(tile(fx.items.request.name).getByText(`Certified by ${OTHER}`)).toBeVisible();
