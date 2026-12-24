@@ -4,6 +4,9 @@ This stack is self-contained: the app, its database, and an Nginx reverse
 proxy with automatic HTTPS, all run via Docker Compose on a single server.
 No third-party platform account is required.
 
+> **Upgrading the running server and adding GemLog OS and GRL?** Follow
+> [`GO-LIVE.md`](GO-LIVE.md) instead: it puts the steps from this guide in order.
+
 ## 1. Get a server and point your domain at it
 
 - Any VPS works (DigitalOcean, Hetzner, Linode, a cheap AWS/GCP instance,
@@ -176,8 +179,8 @@ change another business's subscription.
    Redeploy (`docker compose up -d --build app`) so it takes effect.
 2. Visit `https://operation.baza-boutique.com/platform-admin` and sign in
    as usual. You'll see every business on the deployment, each with a Plan
-   (Free / Basic $29/mo / Pro), a Status (Active / Canceled), and a "Free
-   (comped)" checkbox — check it and save to give that business free access
+   (Free / Basic $29/mo / Pro), a Status (Active / Canceled), and a "Lifetime
+   free (any tier)" checkbox — check it and save to give that business free access
    regardless of its listed plan.
 3. This page's Plan/Status fields are also updated automatically once real
    billing is wired in (below) — editing them by hand here is for
@@ -621,7 +624,9 @@ You should see `Backup complete.` and two files appear under
 Check it's there with `crontab -l`.
 
 **To restore a backup** (e.g. after moving to a new server, or undoing a
-mistake):
+mistake). The backup is loaded and checked separately first and only then
+swapped in, so a damaged file changes nothing. The data from before the restore
+is kept, and the script prints where:
 
 ```bash
 cd ~/bazaweb
