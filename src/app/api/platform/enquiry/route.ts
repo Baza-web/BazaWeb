@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { z } from "zod";
+import { GROUP_SITE } from "@/lib/saasSystems";
 import { afterOpened, openTicket, ticketPath, ticketsToday } from "@/lib/support";
 import { MAX_MESSAGE, TICKETS_AN_HOUR, TICKETS_A_DAY } from "@/lib/supportRules";
 import { tooMany, visitor } from "@/lib/visitorLimit";
@@ -15,9 +16,8 @@ export const dynamic = "force-dynamic";
  * instead while this app is being updated. Only that website may read the
  * answers from a browser; nothing about anybody else is ever in them.
  */
-const SITE = "https://aura.baza-boutique.com";
 const reply = (body: object, status = 200) =>
-  NextResponse.json(body, { status, headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": SITE, Vary: "Origin" } });
+  NextResponse.json(body, { status, headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": GROUP_SITE, Vary: "Origin" } });
 
 const WANTS = ["Sell a system with you", "Offer it in my country", "Buy a system", "Use a system in my business"] as const;
 
@@ -36,7 +36,7 @@ export function GET() {
 /** Sent as a plain form, so a browser needs no extra permission request first. */
 export async function POST(request: NextRequest) {
   // A browser always says which site a form came from; another site's form is not ours to accept.
-  if (request.headers.get("origin") !== SITE) return reply({ error: "This form only works on our own website." }, 403);
+  if (request.headers.get("origin") !== GROUP_SITE) return reply({ error: "This form only works on our own website." }, 403);
   if (Number(request.headers.get("content-length") ?? 0) > 20_000) return reply({ error: "That message is too long." }, 413);
   const form = await request.formData().catch(() => null);
   if (!form) return reply({ error: "Something went wrong. Please try again." }, 400);

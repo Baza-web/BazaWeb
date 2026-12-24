@@ -4,6 +4,9 @@ import { gemLabPublicUrl, gemLabStaffAppUrl } from "./gemlab";
 /** Where a system with one login starts it (docs/one-login.md). */
 export const OWNER_SIGN_IN = "/owner-sign-in";
 
+/** The group's own website for partners and buyers (sites/aura). Its form posts to /api/platform/enquiry. */
+export const GROUP_SITE = "https://aura.baza-boutique.com";
+
 export type SystemLink = { label: string; href: string };
 export type SaasSystem = { key: string; label: string; iconKey: string; preview?: SystemLink[]; links: SystemLink[] };
 
@@ -130,6 +133,14 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       label: "Aura Trading Lab",
       iconKey: "tradingLab",
       links: [{ label: "Open", href: externalAppUrl(process.env.TRADING_LAB_URL) }],
+    },
+    {
+      // Every system on one website, for partners and buyers. Nobody signs in
+      // there: what it sends arrives under Customer support.
+      key: "platform:aura",
+      label: "Aura website",
+      iconKey: "groupSite",
+      links: [{ label: "Front page", href: page(GROUP_SITE, "/") }],
     },
   ];
   return systems

@@ -166,6 +166,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   dineFlow: ForkKnife,
   slaps: UsersFour,
   realtyOs: Buildings,
+  groupSite: Handshake,
   trade: Diamond,
   marketplace: Storefront,
   // The headings of the grouped menu (src/lib/navSections.ts).
