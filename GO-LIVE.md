@@ -180,19 +180,17 @@ for u in gemlog.baza-boutique.com/ gemlog.baza-boutique.com/login verify.baza-bo
 not show the staff sign-in). A line saying `kept` means the server already had a
 value: that one is not changed, so check that it is right.
 
-**3.4 Daily exchange rates and lab updates**
+**3.4 Lab updates** (exchange rates need nothing: the ERP fetches them itself)
 
 ```bash
 cd ~/bazaweb; T=$(grep ^CRON_TOKEN= .env | cut -d= -f2- | tr -d '"'); B=https://operation.baza-boutique.com/api/cron
-curl -s "$B/exchange-rates?token=$T"; echo
-(crontab -l 2>/dev/null | grep -v -e cron/exchange-rates -e cron/gemlab-refresh
- echo "20 4 * * * curl -s '$B/exchange-rates?token=$T' > /dev/null"
+(crontab -l 2>/dev/null | grep -v cron/gemlab-refresh
  echo "*/15 * * * * curl -s '$B/gemlab-refresh?token=$T' > /dev/null") | crontab -
-crontab -l | cut -c1-90
+crontab -l | cut -c1-90; docker compose logs app | grep "Exchange rates" | tail -2
 ```
 
-**You should see** an answer with `"ok":true`, and your older lines still in the list
-with the two new ones at the end.
+**You should see** your older lines still in the list with the new one at the
+end, and `Exchange rates: updated`.
 
 **3.5 In the browser**
 

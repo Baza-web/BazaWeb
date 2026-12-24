@@ -1,8 +1,9 @@
-import { CurrencyDollar } from "@phosphor-icons/react/dist/ssr";
-import { removeOwnRate, saveOwnRate, updateBookCurrency } from "@/app/(app)/settings/actions";
+import { ArrowDown, ArrowUp, CurrencyDollar } from "@phosphor-icons/react/dist/ssr";
+import { removeOwnRate, saveOwnRate, updateBookCurrency, updateRatesNow } from "@/app/(app)/settings/actions";
 import { CURRENCY_CODES, CURRENCY_NAMES, formatRate, type CurrencyCode } from "@/lib/currency";
 import type { RateTable } from "@/lib/rateMath";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
+import { SubmitButton } from "./SubmitButton";
 
 const EVERYDAY: CurrencyCode[] = ["USD", "THB", "LKR", "EUR"];
 
@@ -50,12 +51,28 @@ export function CurrencySettings({ table, locked }: { table: RateTable; locked: 
         </form>
       )}
 
-      <h3 className="text-sm font-medium text-ink-900">Exchange rates</h3>
-      <p className="mb-3 mt-1 text-sm text-stone-500">
-        {table.day
-          ? `Published rates from ${formatDate(table.day)}, updated daily. Type your own to use it instead.`
-          : "No published rates have arrived yet. Type the ones you need."}
-      </p>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-[14rem] flex-1">
+          <h3 className="text-sm font-medium text-ink-900">Exchange rates</h3>
+          <p className="mt-1 text-sm text-stone-500">
+            {table.day
+              ? "New rates arrive by themselves every day, and stones priced in another currency follow them. Type your own rate to use it instead."
+              : "No rates have arrived yet. Press Update now, or type the ones you need."}
+          </p>
+          {table.day && (
+            <p className="mt-1 text-xs text-stone-500">
+              Published {formatDate(table.day)}
+              {table.fetchedAt && `, last checked ${formatDateTime(table.fetchedAt)}`}.
+              {table.previousDay && ` Arrows show the change since ${formatDate(table.previousDay)}.`}
+            </p>
+          )}
+        </div>
+        <form action={updateRatesNow}>
+          <SubmitButton className="btn-secondary min-h-[44px]" pending="Updating…">
+            Update now
+          </SubmitButton>
+        </form>
+      </div>
       <ul className="divide-y divide-stone-100 border-y border-stone-100">
         {shown.map((c) => (
           <RateRow key={c} currency={c} table={table} />
@@ -83,8 +100,9 @@ function RateRow({ currency: c, table }: { currency: CurrencyCode; table: RateTa
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
       <div className="min-w-[9rem] flex-1">
         <p className="text-sm font-medium text-ink-900">{CURRENCY_NAMES[c]}</p>
-        <p className="text-xs text-stone-500">
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-stone-500">
           {known ? `1 ${c} = ${formatRate(known.rate)} ${table.book}${known.source === "own" ? " (your own rate)" : ""}` : "No rate yet"}
+          {known?.change !== undefined && <Change value={known.change} />}
         </p>
       </div>
       <form action={saveOwnRate} className="flex items-center gap-2">
@@ -114,5 +132,19 @@ function RateRow({ currency: c, table }: { currency: CurrencyCode; table: RateTa
         </form>
       )}
     </li>
+  );
+}
+
+/** One colour for both directions: whether a dearer dollar is good news depends on the shop. */
+function Change({ value }: { value: number }) {
+  const percent = Math.abs(value * 100).toFixed(2);
+  if (percent === "0.00") return <span>no change</span>;
+  const Arrow = value > 0 ? ArrowUp : ArrowDown;
+  return (
+    <span className="inline-flex items-center gap-0.5 font-medium text-stone-700">
+      <Arrow size={12} aria-hidden="true" />
+      <span className="sr-only">{value > 0 ? "up" : "down"}</span>
+      {percent}%
+    </span>
   );
 }

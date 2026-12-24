@@ -1,7 +1,7 @@
 "use server";
 
 import { formatRate, isCurrencyCode, isUsableRate } from "@/lib/currency";
-import { bookCurrencyLocked, ratesForBusiness, repriceItems } from "@/lib/exchangeRates";
+import { bookCurrencyLocked, ratesForBusiness, refreshRatesOlderThan, repriceItems } from "@/lib/exchangeRates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -299,6 +299,26 @@ export async function saveOwnRate(formData: FormData) {
     summary: `1 ${currency} = ${formatRate(rate)} ${session.currency}`,
   });
   currencyResult("success", `1 ${currency} = ${formatRate(rate)} ${session.currency} is now used everywhere.`);
+}
+
+/** "Update now". The published rates are shared by every business, so a press within ten minutes of the last fetch does not fetch again. */
+export async function updateRatesNow() {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+  const result = await refreshRatesOlderThan(10);
+  if (result === "fresh") currencyResult("success", "You already have the latest exchange rates.");
+  if (!result.ok) {
+    console.error("Exchange rates:", result.reason);
+    currencyResult("error", "New exchange rates could not be fetched. The last ones stay in use. Try again in a few minutes.");
+  }
+  await logActivity(session, {
+    action: "Updated the exchange rates",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "Currency",
+    summary: `Published rates of ${result.day}`,
+  });
+  currencyResult("success", "Exchange rates updated.");
 }
 
 export async function removeOwnRate(formData: FormData) {

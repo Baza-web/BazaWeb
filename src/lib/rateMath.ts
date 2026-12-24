@@ -3,6 +3,8 @@ import { CURRENCY_CODES, isUsableRate, roundMoney, type CurrencyCode, type UsdRa
 /** The arithmetic behind exchangeRates.ts, free of database and network so the unit tests can run it. */
 
 export type PublishedRates = { day: Date; perUsd: UsdRates };
+/** The newest day's rates, when they were fetched, and the day before to compare with. */
+export type LatestRates = PublishedRates & { fetchedAt: Date; previous: PublishedRates | null };
 
 export function readUsdRates(value: unknown): UsdRates {
   const out: UsdRates = {};
@@ -19,11 +21,15 @@ export type BusinessRate = {
   rate: number;
   /** "own" = typed by the owner; "published" = the day's published rate. */
   source: "own" | "published";
+  /** Published rates only: how much it moved since `previousDay`, 0.01 = up 1%. */
+  change?: number;
 };
 export type RateTable = {
   book: CurrencyCode;
   /** The day the published rates are from; null when none were ever fetched. */
   day: Date | null;
+  fetchedAt?: Date | null;
+  previousDay?: Date | null;
   rates: Partial<Record<CurrencyCode, BusinessRate>>;
 };
 

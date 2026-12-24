@@ -3,15 +3,16 @@ import { cache } from "react";
 import { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import { asCurrency, crossRate, CURRENCY_CODES, isUsableRate, tidyRate, type CurrencyCode } from "./currency";
-import { parseRateFile, readHeld, readUsdRates, withoutJumps, type PublishedRates, type RateTable } from "./rateMath";
+import { parseRateFile, readHeld, readUsdRates, withoutJumps, type LatestRates, type PublishedRates, type RateTable } from "./rateMath";
 
 /**
  * Exchange rates. One set of published rates a day for everyone
  * (ExchangeRateDay), plus each business's own typed rates, which win
  * (BusinessExchangeRate). Nothing here calls the internet except
- * refreshPublishedRates, run by the daily cron: a page never waits for a
- * rate, and if the source is down the last good day stays in use, always
- * shown with its date.
+ * refreshPublishedRates, run by the app itself through the day
+ * (src/instrumentation.ts), by the Owner's "Update now" and by the cron route:
+ * no other page waits for a rate, and if the source is down the last good day
+ * stays in use, always shown with its date.
  *
  * Every function that touches a business's data names the business itself, so
  * it behaves the same from a page, a public page and the cron.
@@ -23,9 +24,11 @@ const DEFAULT_SOURCES = [
   "https://latest.currency-api.pages.dev/v1/currencies/usd.json",
 ];
 
-export const publishedRates = cache(async (): Promise<PublishedRates | null> => {
-  const row = await unscopedDb.exchangeRateDay.findFirst({ orderBy: { day: "desc" } });
-  return row ? { day: row.day, perUsd: readUsdRates(row.perUsd) } : null;
+export const publishedRates = cache(async (): Promise<LatestRates | null> => {
+  const [row, before] = await unscopedDb.exchangeRateDay.findMany({ orderBy: { day: "desc" }, take: 2 });
+  if (!row) return null;
+  const previous = before ? { day: before.day, perUsd: readUsdRates(before.perUsd) } : null;
+  return { day: row.day, perUsd: readUsdRates(row.perUsd), fetchedAt: row.fetchedAt, previous };
 });
 
 export async function ratesForBusiness(businessId: string, book: CurrencyCode): Promise<RateTable> {
@@ -40,10 +43,11 @@ export async function ratesForBusiness(businessId: string, book: CurrencyCode): 
     if (typed && isUsableRate(typed.rate)) rates[code] = { rate: typed.rate, source: "own" };
     else {
       const cross = published ? crossRate(code, book, published.perUsd) : null;
-      if (cross) rates[code] = { rate: tidyRate(cross), source: "published" };
+      const before = published?.previous ? crossRate(code, book, published.previous.perUsd) : null;
+      if (cross) rates[code] = { rate: tidyRate(cross), source: "published", ...(before ? { change: cross / before - 1 } : {}) };
     }
   }
-  return { book, day: published?.day ?? null, rates };
+  return { book, day: published?.day ?? null, fetchedAt: published?.fetchedAt ?? null, previousDay: published?.previous?.day ?? null, rates };
 }
 
 /**
@@ -135,4 +139,11 @@ export async function refreshPublishedRates(): Promise<RefreshResult> {
   let itemsRepriced = 0;
   for (const b of businesses) itemsRepriced += await repriceItems(b.id, await ratesForBusiness(b.id, asCurrency(b.currency)));
   return { ok: true, day: fresh.day.toISOString().slice(0, 10), held: Object.keys(held) as CurrencyCode[], businesses: businesses.length, itemsRepriced };
+}
+
+/** Fetches new rates unless the ones we have were fetched less than `minutes` ago. */
+export async function refreshRatesOlderThan(minutes: number): Promise<RefreshResult | "fresh"> {
+  const last = await unscopedDb.exchangeRateDay.findFirst({ orderBy: { fetchedAt: "desc" }, select: { fetchedAt: true } });
+  if (last && Date.now() - last.fetchedAt.getTime() < minutes * 60_000) return "fresh";
+  return refreshPublishedRates();
 }

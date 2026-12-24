@@ -2027,12 +2027,15 @@ another currency; the rate used is saved with the sale.
 2. In `.env`, `CURRENCY` is now used once only: for the very first business,
    when `/api/setup` creates it. `EXCHANGE_RATE_URL` is optional; leave it
    empty to use the default free daily source (no key needed).
-3. Get the first rates, then refresh them every day (reuses the same
-   `CRON_TOKEN` as the other cron jobs on this page):
+3. The app fetches the rates itself: a few seconds after it starts, then
+   whenever the last ones are half a day old (`src/instrumentation.ts`). No cron
+   job is needed; an existing `exchange-rates` line in the crontab does no harm.
+   An Owner can press **Update now** in Settings. The server must be able to
+   reach `cdn.jsdelivr.net` or `latest.currency-api.pages.dev`; to see how the
+   last attempt went:
 
    ```bash
-   curl -s 'https://operation.baza-boutique.com/api/cron/exchange-rates?token=YOUR_CRON_TOKEN'
-   (crontab -l 2>/dev/null; echo "20 4 * * * curl -s 'https://operation.baza-boutique.com/api/cron/exchange-rates?token=YOUR_CRON_TOKEN'") | crontab -
+   docker compose logs app | grep "Exchange rates"
    ```
 
    If the source can't be reached, the last rates stay in use and their date is
