@@ -181,11 +181,11 @@ export default async function ToursPage({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="label">Price — adult (LKR)</label>
+              <label className="label">Price — adult ({session.currency})</label>
               <input className="input" type="number" min="0" step="0.01" name="priceAdult" />
             </div>
             <div>
-              <label className="label">Price — child (LKR)</label>
+              <label className="label">Price — child ({session.currency})</label>
               <input className="input" type="number" min="0" step="0.01" name="priceChild" />
             </div>
             {isCompanyWide(session.roles) && (
@@ -258,7 +258,7 @@ export default async function ToursPage({
                       <span className="badge bg-amber-50 text-amber-700">Dev sample</span>
                     )}
                     {tour.priceAdult != null && (
-                      <span className="text-sm font-medium text-ink-900">{formatMoney(tour.priceAdult)}</span>
+                      <span className="text-sm font-medium text-ink-900">{formatMoney(tour.priceAdult, session.currency)}</span>
                     )}
                     <span className={`badge ${STATUS_STYLES[tour.status]}`}>{STATUS_LABELS[tour.status]}</span>
                   </div>

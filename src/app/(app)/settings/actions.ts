@@ -1,5 +1,7 @@
 "use server";
 
+import { formatRate, isCurrencyCode, isUsableRate } from "@/lib/currency";
+import { bookCurrencyLocked, ratesForBusiness, repriceItems } from "@/lib/exchangeRates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -243,4 +245,75 @@ export async function updateGemLogLink(formData: FormData) {
   });
   revalidatePath("/", "layout");
   redirect("/settings?success=" + encodeURIComponent(show ? "GemLog OS is now in the menu." : "GemLog OS has been removed from the menu."));
+}
+
+function currencyResult(kind: "error" | "success", message: string): never {
+  revalidatePath("/settings");
+  redirect(`/settings?${kind}=${encodeURIComponent(message)}`);
+}
+
+/** The currency of the accounts. Possible only while nothing has been recorded in the present one — checked here, not just hidden in the form. */
+export async function updateBookCurrency(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+  const currency = formData.get("currency");
+  if (!isCurrencyCode(currency)) currencyResult("error", "Choose a currency from the list.");
+  if (currency === session.currency) currencyResult("success", `Your accounts are in ${currency}.`);
+  if (await bookCurrencyLocked(session.businessId)) {
+    currencyResult("error", `Your accounts stay in ${session.currency}: amounts are already recorded in it.`);
+  }
+  await db.$transaction([
+    db.business.update({ where: { id: session.businessId }, data: { currency } }),
+    // Typed rates were "in the old currency"; kept, they would be wrong.
+    db.businessExchangeRate.deleteMany({ where: { businessId: session.businessId } }),
+  ]);
+  await logActivity(session, {
+    action: "Changed the accounts' currency",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "Currency",
+    summary: `${session.currency} → ${currency}`,
+  });
+  currencyResult("success", `Your accounts are now in ${currency}.`);
+}
+
+/** The owner's own rate, used instead of the published one until removed. */
+export async function saveOwnRate(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+  const currency = formData.get("currency");
+  const rate = Number(formData.get("rate"));
+  if (!isCurrencyCode(currency) || currency === session.currency) currencyResult("error", "Choose a currency from the list.");
+  if (!isUsableRate(rate)) currencyResult("error", `Type how many ${session.currency} one ${currency} is worth, as a number above 0.`);
+  await db.businessExchangeRate.upsert({
+    where: { businessId_currency: { businessId: session.businessId, currency } },
+    create: { businessId: session.businessId, currency, rate, setById: session.staffId },
+    update: { rate, setById: session.staffId },
+  });
+  await repriceItems(session.businessId, await ratesForBusiness(session.businessId, session.currency));
+  await logActivity(session, {
+    action: "Set an exchange rate",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "Currency",
+    summary: `1 ${currency} = ${formatRate(rate)} ${session.currency}`,
+  });
+  currencyResult("success", `1 ${currency} = ${formatRate(rate)} ${session.currency} is now used everywhere.`);
+}
+
+export async function removeOwnRate(formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
+  const currency = formData.get("currency");
+  if (!isCurrencyCode(currency)) currencyResult("error", "Choose a currency from the list.");
+  await db.businessExchangeRate.deleteMany({ where: { businessId: session.businessId, currency } });
+  await repriceItems(session.businessId, await ratesForBusiness(session.businessId, session.currency));
+  await logActivity(session, {
+    action: "Removed an exchange rate",
+    entityType: "SETTINGS",
+    entityId: session.businessId,
+    entityLabel: "Currency",
+    summary: `${currency}: back to the published rate`,
+  });
+  currencyResult("success", `The published rate is used for ${currency} again.`);
 }

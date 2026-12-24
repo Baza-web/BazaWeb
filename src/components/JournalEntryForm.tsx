@@ -1,5 +1,7 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
+import { formatMoney } from "@/lib/utils";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createJournalEntry } from "@/app/(app)/accounting/journal-entries/actions";
@@ -20,6 +22,7 @@ export function JournalEntryForm({
   showBranchSelect: boolean;
   defaultBranchId: string;
 }) {
+  const currency = useCurrency();
   const formRef = useRef<HTMLFormElement>(null);
   const [lines, setLines] = useState<Line[]>([emptyLine(), emptyLine()]);
   const [isPending, startTransition] = useTransition();
@@ -144,8 +147,8 @@ export function JournalEntryForm({
       </div>
 
       <div className="flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-sm">
-        <span>Total debit: <span className="font-medium">{totalDebit.toFixed(2)}</span></span>
-        <span>Total credit: <span className="font-medium">{totalCredit.toFixed(2)}</span></span>
+        <span>Total debit: <span className="font-medium">{formatMoney(totalDebit, currency)}</span></span>
+        <span>Total credit: <span className="font-medium">{formatMoney(totalCredit, currency)}</span></span>
         <span className={balanced ? "font-medium text-green-700" : "font-medium text-red-600"}>
           {balanced ? "Balanced" : "Not balanced"}
         </span>

@@ -1,3 +1,4 @@
+import { CurrencySelect } from "@/components/CurrencySelect";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -80,6 +81,12 @@ export default async function PlatformAdminPage({
             <div>
               <label className="label">First branch name</label>
               <input className="input" name="branchName" placeholder="Main Branch (default)" />
+            </div>
+            <div>
+              <label className="label" htmlFor="new-business-currency">
+                Currency of their accounts
+              </label>
+              <CurrencySelect id="new-business-currency" suggested={null} />
             </div>
             <div className="flex items-end">
               <label className="flex items-center gap-1.5 text-sm text-stone-600">

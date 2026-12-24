@@ -20,6 +20,8 @@ import { buildQRSymbol, qrScanUrl } from "@/lib/qr";
 import { QrCode } from "@/components/icons";
 import { ItemVisibilityFields } from "@/components/ItemVisibilityFields";
 import { ItemCustodyPanel } from "@/components/custody/ItemCustodyPanel";
+import { askingPrice, dealerPrice } from "@/lib/currency";
+import { itemPriceRates } from "@/lib/itemPriceForm";
 import { ItemPricing } from "@/components/custody/ItemPricing";
 import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 
@@ -64,7 +66,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
   // belong to their own branch, even though they can now *view* any branch's stock.
   const canEditThisItem = canManageInventory(session.roles) && (isCompanyWide(session.roles) || item.branchId === session.branchId);
 
-  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications, otherBranches, certification] = await Promise.all([
+  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications, otherBranches, certification, rates] = await Promise.all([
     canEditThisItem
       ? db.editRequest.findFirst({ where: { entityType: "INVENTORY", entityId: item.id, status: "PENDING" } })
       : Promise.resolve(null),
@@ -78,7 +80,9 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
       : Promise.resolve([]),
     // GRL certificates/requests for this item — the ERP's stored copy only; rendering this page never calls the lab.
     getItemCertificationView(session, item),
+    itemPriceRates(session),
   ]);
+  const asking = askingPrice(item, session.currency);
 
   // The item's own QR label (see src/lib/itemQr.ts) — created here on first
   // view for items that predate the feature. Shown to every role that can
@@ -173,13 +177,16 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
         {canViewCost(session.roles) && (
           <div>
             <p className="text-xs text-stone-500">Cost price</p>
-            <p className="font-medium">{formatMoney(item.costPrice)}</p>
+            <p className="font-medium">{formatMoney(item.costPrice, session.currency)}</p>
           </div>
         )}
         {canViewSellingPrice(session.roles) && (
           <div>
             <p className="text-xs text-stone-500">Selling price</p>
-            <p className="font-medium">{formatMoney(item.sellingPrice)}</p>
+            <p className="font-medium">{formatMoney(asking.amount, asking.currency)}</p>
+            {asking.currency !== session.currency && (
+              <p className="text-xs text-stone-500">{formatMoney(item.sellingPrice, session.currency)} in your books</p>
+            )}
           </div>
         )}
         <div>
@@ -392,9 +399,9 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               </div>
             )}
             {canViewSellingPrice(session.roles) ? (
-              <SellingPriceFields defaultValue={item.sellingPrice} defaultCarat={item.caratWeight} disabled={!!pendingEdit} hideWithoutCarat />
+              <SellingPriceFields defaultValue={asking.amount} defaultCurrency={asking.currency} rates={rates} defaultCarat={item.caratWeight} disabled={!!pendingEdit} hideWithoutCarat />
             ) : (
-              <input type="hidden" name="sellingPrice" value={item.sellingPrice} />
+              <input type="hidden" name="sellingPrice" value={asking.amount} />
             )}
             <div>
               <label className="label">Low stock at</label>
@@ -414,7 +421,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               </div>
             )}
             <div className="sm:col-span-2 rounded-lg border border-dashed border-brand-300 bg-brand-50/40 p-3">
-              <ItemVisibilityFields item={item} showPrices={canViewSellingPrice(session.roles)} disabled={!!pendingEdit} />
+              <ItemVisibilityFields item={{ ...item, tradePrice: dealerPrice(item, session.currency)?.amount ?? null }} showPrices={canViewSellingPrice(session.roles)} disabled={!!pendingEdit} />
               <div className="mt-2">
                 <label className="label">Online description (optional)</label>
                 <textarea
@@ -523,7 +530,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
           <ul className="space-y-1 text-sm">
             {item.saleItems.map((si) => (
               <li key={si.id}>
-                {si.sale.invoiceNumber} — {formatMoney(si.priceEach)} on {formatDateTime(si.sale.createdAt)}
+                {si.sale.invoiceNumber} — {formatMoney(si.priceEach, session.currency)} on {formatDateTime(si.sale.createdAt)}
               </li>
             ))}
           </ul>

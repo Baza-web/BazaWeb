@@ -50,6 +50,6 @@ export async function GET() {
   const staff = await getStaff(session);
   const showSalary = canViewSalary(session.roles);
 
-  const buffer = await buildExportSheet("Staff", buildColumns(showSalary), staff, (r) => r.id);
+  const buffer = await buildExportSheet("Staff", buildColumns(showSalary), staff, session.currency, (r) => r.id);
   return xlsxResponse(buffer, timestampedFilename("staff"));
 }

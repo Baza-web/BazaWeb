@@ -40,7 +40,7 @@ export default async function InventoryLabelsPage({
     ids.length
       ? db.inventoryItem.findMany({
           where: { id: { in: ids } },
-          select: { id: true, sku: true, name: true, gemstoneType: true, caratWeight: true, metalType: true, metalPurity: true, sellingPrice: true },
+          select: { id: true, sku: true, name: true, gemstoneType: true, caratWeight: true, metalType: true, metalPurity: true, sellingPrice: true, priceCurrency: true, sellingPriceCurrency: true },
         })
       : Promise.resolve([]),
     getLabelTemplates(),
@@ -53,7 +53,7 @@ export default async function InventoryLabelsPage({
     const row = byId.get(id);
     return row ? [row] : [];
   });
-  const items = await buildLabelItems(ordered, session.staffId, includePrice);
+  const items = await buildLabelItems(ordered, session.staffId, includePrice, session.currency);
 
   // A stand-in for designing a size with nothing selected. Its QR encodes a
   // made-up code of the real length, so it has the same number of squares
@@ -65,7 +65,7 @@ export default async function InventoryLabelsPage({
     gemstoneType: "Blue Sapphire",
     caratText: "2.35 ct",
     metalText: "Gold 18K",
-    priceText: includePrice ? formatMoney(125000) : null,
+    priceText: includePrice ? formatMoney(125000, session.currency) : null,
     url: sampleUrl,
     qr: buildQRSymbol(sampleUrl),
   };

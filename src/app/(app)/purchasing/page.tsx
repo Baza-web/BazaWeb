@@ -192,10 +192,10 @@ export default async function PurchasingPage() {
                     </td>
                     <td>{order.items.length}</td>
                     <td>{order.expectedDate ? formatDate(order.expectedDate) : "—"}</td>
-                    <td>{formatMoney(order.totalAmount)}</td>
+                    <td>{formatMoney(order.totalAmount, session.currency)}</td>
                     <td>
-                      {formatMoney(order.amountPaid)}
-                      {balance > 0 && <span className="text-xs text-stone-400"> ({formatMoney(balance)} due)</span>}
+                      {formatMoney(order.amountPaid, session.currency)}
+                      {balance > 0 && <span className="text-xs text-stone-400"> ({formatMoney(balance, session.currency)} due)</span>}
                     </td>
                     <td>
                       <span className={`badge ${STATUS_STYLES[order.status]}`}>{order.status}</span>

@@ -138,9 +138,9 @@ export default async function GeneralLedgerPage({
                 <td className="text-xs">
                   {l.account.code} — {l.account.name}
                 </td>
-                <td>{l.debit > 0 ? formatMoney(l.debit) : ""}</td>
-                <td>{l.credit > 0 ? formatMoney(l.credit) : ""}</td>
-                <td className="font-medium">{formatMoney(l.runningBalance)}</td>
+                <td>{l.debit > 0 ? formatMoney(l.debit, session.currency) : ""}</td>
+                <td>{l.credit > 0 ? formatMoney(l.credit, session.currency) : ""}</td>
+                <td className="font-medium">{formatMoney(l.runningBalance, session.currency)}</td>
               </tr>
             ))}
             {rows.length === 0 && (

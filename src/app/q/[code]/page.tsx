@@ -219,7 +219,7 @@ export default async function QRScanPage({ params }: { params: Promise<{ code: s
         <p className="mt-1 text-sm text-stone-600">
           SKU <span className="font-medium text-ink-900">{target.sku}</span>
         </p>
-        {target.price !== null && <p className="mt-3 text-2xl font-semibold text-ink-900">{formatMoney(target.price)}</p>}
+        {target.price !== null && <p className="mt-3 text-2xl font-semibold text-ink-900">{formatMoney(target.price.amount, target.price.currency)}</p>}
 
         <div className="mt-5">
           <SpecList

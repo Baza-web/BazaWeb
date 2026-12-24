@@ -4,7 +4,10 @@ import crypto from "node:crypto";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireSessionOrRedirect } from "@/lib/auth";
+import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
+import { asCurrency, CURRENCY_CODES, formatRate, isUsableRate, type CurrencyCode } from "@/lib/currency";
+import { ratesForBusiness } from "@/lib/exchangeRates";
+import { outstandingOf, paymentEffect, rateLooksWrong, saleMoney } from "@/lib/saleMoney";
 import { revalidatePath } from "next/cache";
 import { canRecordSale, isCompanyWide, COMPANY_WIDE_ROLES, branchScope, canDeleteOrRequest } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
@@ -216,14 +219,36 @@ const saleSchema = z.object({
   paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER", "MOBILE_MONEY", "OTHER"]),
   notes: z.string().optional(),
   items: z.array(lineSchema).min(1),
+  // Prices, discount, tax and payment above are all in this currency.
+  currency: z.enum(CURRENCY_CODES),
+  exchangeRate: z.coerce.number().default(1),
+  rateConfirmed: z.boolean(),
 });
+
+/** An expected refusal, shown to the person at the form (any other error is hidden in production). */
+class SaleRefused extends Error {}
+
+/**
+ * The rate to use for `currency`, checked on the server: a real number, and
+ * close to the rate we know unless the person ticked that it is right. A
+ * slipped decimal here would put a wrong amount into the books for good.
+ */
+async function checkedRate(session: ActiveSession, currency: CurrencyCode, typed: number, confirmed: boolean): Promise<number> {
+  if (currency === session.currency) return 1;
+  if (!isUsableRate(typed)) throw new SaleRefused(`Type the exchange rate: how many ${session.currency} is 1 ${currency}?`);
+  const known = (await ratesForBusiness(session.businessId, session.currency)).rates[currency]?.rate;
+  if (!confirmed && rateLooksWrong(typed, known)) {
+    throw new SaleRefused(`1 ${currency} is about ${formatRate(known!)} ${session.currency} today, and you typed ${formatRate(typed)}. Correct it, or tick that the rate is right.`);
+  }
+  return typed;
+}
 
 function invoiceNumber() {
   const random = crypto.randomBytes(4).toString("hex").toUpperCase();
   return `INV-${Date.now().toString(36).toUpperCase()}-${random}`;
 }
 
-export async function createSale(formData: FormData) {
+async function recordSale(formData: FormData): Promise<string> {
   const session = await requireSessionOrRedirect();
   if (!canRecordSale(session.roles)) throw new Error("Forbidden");
 
@@ -245,11 +270,14 @@ export async function createSale(formData: FormData) {
     paymentMethod: formData.get("paymentMethod"),
     notes: formData.get("notes") || undefined,
     items: rawItems,
+    currency: formData.get("currency") || session.currency,
+    exchangeRate: formData.get("exchangeRate") || 1,
+    rateConfirmed: formData.get("rateConfirmed") === "on",
   });
 
   const itemIds = parsed.items.map((i) => i.inventoryItemId);
   if (new Set(itemIds).size !== itemIds.length) {
-    throw new Error("The same item appears more than once in this sale — combine it into a single line.");
+    throw new SaleRefused("The same item appears more than once in this sale — combine it into a single line.");
   }
 
   let customerName: string | null = null;
@@ -257,7 +285,7 @@ export async function createSale(formData: FormData) {
     const customer = await db.customer.findFirst({
       where: { id: parsed.customerId, branchId: parsed.branchId },
     });
-    if (!customer) throw new Error("That customer does not belong to this branch.");
+    if (!customer) throw new SaleRefused("That customer does not belong to this branch.");
     customerName = customer.name;
   }
 
@@ -269,25 +297,22 @@ export async function createSale(formData: FormData) {
     include: { consignmentIn: { select: { agreedPrice: true } } },
   });
 
-  let subtotal = 0;
   // A stone held on consignment from a supplier is not our stock: its cost of
   // sale is the agreed price, fixed on the sale line and owed to the supplier.
   const consignedCostEach = new Map<string, number>();
   for (const line of parsed.items) {
     const inv = inventoryItems.find((i) => i.id === line.inventoryItemId);
-    if (!inv) throw new Error("One of the selected items is no longer available in this branch.");
-    if (inv.quantity < line.quantity) throw new Error(`Not enough stock for ${inv.name}`);
+    if (!inv) throw new SaleRefused("One of the selected items is no longer available in this branch.");
+    if (inv.quantity < line.quantity) throw new SaleRefused(`Not enough stock for ${inv.name}`);
     if (inv.consignmentIn) {
       if (inv.consignmentIn.agreedPrice === null) {
-        throw new Error(
+        throw new SaleRefused(
           `${inv.sku} is held on consignment and has no agreed price yet. Ask the Owner, an Admin or the Accountant to enter it on the item page, then record the sale.`,
         );
       }
       consignedCostEach.set(inv.id, inv.consignmentIn.agreedPrice);
     }
-    subtotal += round2(line.priceEach * line.quantity);
   }
-  subtotal = round2(subtotal);
   const costOfGoodsSold = saleCostSplit(
     parsed.items.map((line) => ({
       quantity: line.quantity,
@@ -296,23 +321,35 @@ export async function createSale(formData: FormData) {
     })),
   );
 
-  const discount = round2(parsed.discount);
-
   // A selected tax rate is always the source of truth for the amount — never
   // trust a client-submitted `tax` number once a rate is picked, or a staff
   // member could alter it via devtools even though the form auto-computes it.
-  let tax = round2(parsed.tax);
+  let taxPercent: number | null = null;
   let taxAccountId: string | null = null;
   if (parsed.taxRateId) {
-    const rate = await db.taxRate.findFirst({ where: { id: parsed.taxRateId, enabled: true } });
-    if (!rate) throw new Error("That tax rate isn't available.");
-    tax = round2((subtotal - discount) * (rate.rate / 100));
-    taxAccountId = rate.accountId;
+    const taxRate = await db.taxRate.findFirst({ where: { id: parsed.taxRateId, enabled: true } });
+    if (!taxRate) throw new SaleRefused("That tax rate isn't available.");
+    taxPercent = taxRate.rate;
+    taxAccountId = taxRate.accountId;
   }
 
-  const amountPaid = round2(parsed.amountPaid);
-  const total = round2(Math.max(subtotal - discount + tax, 0));
-  const paymentStatus = amountPaid >= total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
+  const foreign = parsed.currency !== session.currency;
+  const exchangeRate = await checkedRate(session, parsed.currency, parsed.exchangeRate, parsed.rateConfirmed);
+  const money = saleMoney({
+    lines: parsed.items,
+    discount: parsed.discount,
+    taxPercent,
+    tax: parsed.tax,
+    paid: parsed.amountPaid,
+    currency: parsed.currency,
+    book: session.currency,
+    rate: exchangeRate,
+  });
+  if (foreign && money.charged.paid > money.charged.total) {
+    throw new SaleRefused(`The amount paid is more than the total (${formatMoney(money.charged.total, parsed.currency)}).`);
+  }
+  const { subtotal, discount, tax, total, paid: amountPaid } = money.books;
+  const paymentStatus = money.status;
 
   const saleBusinessId = await requireCurrentBusinessId();
   const sale = await db.$transaction(async (tx) => {
@@ -333,11 +370,22 @@ export async function createSale(formData: FormData) {
         paymentMethod: parsed.paymentMethod,
         notes: parsed.notes,
         businessId: saleBusinessId,
+        ...(foreign
+          ? {
+              currency: parsed.currency,
+              exchangeRate,
+              discountInCurrency: money.charged.discount,
+              taxInCurrency: money.charged.tax,
+              totalInCurrency: money.charged.total,
+              paidInCurrency: money.charged.paid,
+            }
+          : {}),
         items: {
-          create: parsed.items.map((line) => ({
+          create: parsed.items.map((line, i) => ({
             inventoryItemId: line.inventoryItemId,
             quantity: line.quantity,
-            priceEach: line.priceEach,
+            priceEach: money.linePricesInBooks[i],
+            priceInCurrency: foreign ? line.priceEach : null,
             consignedCostEach: consignedCostEach.get(line.inventoryItemId) ?? null,
             businessId: saleBusinessId,
           })),
@@ -349,6 +397,7 @@ export async function createSale(formData: FormData) {
           ? {
               create: {
                 amount: amountPaid,
+                ...(foreign ? { currency: parsed.currency, amountInCurrency: money.charged.paid, exchangeRate } : {}),
                 method: parsed.paymentMethod,
                 recordedById: session.staffId,
                 businessId: saleBusinessId,
@@ -368,12 +417,12 @@ export async function createSale(formData: FormData) {
         data: { status: "CONVERTED", saleId: created.id, reviewedById: session.staffId, reviewedAt: new Date() },
       });
       if (linked.count !== 1) {
-        throw new Error("This WhatsApp order was already recorded as a sale — check Sales before recording it again.");
+        throw new SaleRefused("This WhatsApp order was already recorded as a sale — check Sales before recording it again.");
       }
     }
 
     const finalQuantities: Record<string, number> = {};
-    for (const line of parsed.items) {
+    for (const [index, line] of parsed.items.entries()) {
       const inv = inventoryItems.find((i) => i.id === line.inventoryItemId)!;
       // Atomic, guarded decrement: only succeeds if the row still has enough
       // stock *at the moment of this update*, so two concurrent sales can
@@ -388,7 +437,7 @@ export async function createSale(formData: FormData) {
         data: { quantity: { decrement: line.quantity } },
       });
       if (result.count !== 1) {
-        throw new Error(`Not enough stock for ${inv.name} — someone else may have just sold it.`);
+        throw new SaleRefused(`Not enough stock for ${inv.name} — someone else may have just sold it.`);
       }
       const updated = await tx.inventoryItem.findUniqueOrThrow({ where: { id: inv.id } });
       // Nothing left in the shop: SOLD — unless pieces of this line are still out on a memo.
@@ -399,7 +448,7 @@ export async function createSale(formData: FormData) {
         type: "SOLD",
         holder: { type: "CUSTOMER", name: customerName ?? "Walk-in customer", customerId: parsed.customerId || null },
         quantity: line.quantity,
-        amount: round2(line.priceEach * line.quantity),
+        amount: round2(money.linePricesInBooks[index] * line.quantity),
         source: { type: "SALE", id: created.id, ref: created.invoiceNumber },
         staffId: session.staffId,
       });
@@ -442,7 +491,7 @@ export async function createSale(formData: FormData) {
           a.id,
           "SALE_CREATED",
           "New sale recorded",
-          `${session.name} recorded ${sale.created.invoiceNumber} for a total of ${total.toFixed(2)}.`,
+          `${session.name} recorded ${sale.created.invoiceNumber} for a total of ${formatMoney(money.charged.total, parsed.currency)}.`,
           `/sales/${sale.created.id}`,
         ),
       ),
@@ -469,7 +518,19 @@ export async function createSale(formData: FormData) {
   }
 
   if (whatsappOrderId) revalidatePath("/whatsapp-orders");
-  redirect(`/sales/${sale.created.id}`);
+  return sale.created.id;
+}
+
+/** Opens the new invoice, or says why the sale can't be recorded as typed. */
+export async function createSale(formData: FormData): Promise<{ error: string }> {
+  let saleId: string;
+  try {
+    saleId = await recordSale(formData);
+  } catch (err) {
+    if (err instanceof SaleRefused) return { error: err.message };
+    throw err;
+  }
+  redirect(`/sales/${saleId}`);
 }
 
 /**
@@ -522,17 +583,20 @@ export async function updateSale(saleId: string, formData: FormData) {
     notes: formData.get("notes") || undefined,
   });
 
+  // The form shows, and sends, the figures on the invoice — in the invoice's own currency.
+  const foreign = sale.currency !== null;
+  const shown = foreign ? asCurrency(sale.currency) : session.currency;
+  const before = foreign ? { discount: sale.discountInCurrency ?? 0, paid: sale.paidInCurrency ?? 0 } : { discount: sale.discount, paid: sale.amountPaid };
   const changeNotes: string[] = [];
-  if (parsed.discount !== sale.discount) changeNotes.push(`Discount: ${formatMoney(sale.discount)} → ${formatMoney(parsed.discount)}`);
-  if (parsed.amountPaid !== sale.amountPaid) changeNotes.push(`Amount paid: ${formatMoney(sale.amountPaid)} → ${formatMoney(parsed.amountPaid)}`);
+  if (parsed.discount !== before.discount) changeNotes.push(`Discount: ${formatMoney(before.discount, shown)} → ${formatMoney(parsed.discount, shown)}`);
+  if (parsed.amountPaid !== before.paid) changeNotes.push(`Amount paid: ${formatMoney(before.paid, shown)} → ${formatMoney(parsed.amountPaid, shown)}`);
   if (parsed.paymentMethod !== sale.paymentMethod) changeNotes.push(`Payment method: ${sale.paymentMethod} → ${parsed.paymentMethod}`);
   const fieldSummary = changeNotes.length > 0 ? changeNotes.join("; ") : "Updated sale details";
 
   await initiateEdit(session, "SALE", saleId, sale.invoiceNumber, fieldSummary, {
     customerId: parsed.customerId ?? null,
     brandId: parsed.brandId ?? null,
-    discount: parsed.discount,
-    amountPaid: parsed.amountPaid,
+    ...(foreign ? { discountInCurrency: parsed.discount, paidInCurrency: parsed.amountPaid } : { discount: parsed.discount, amountPaid: parsed.amountPaid }),
     paymentMethod: parsed.paymentMethod,
     notes: parsed.notes ?? null,
   });
@@ -545,6 +609,9 @@ const recordPaymentSchema = z.object({
   amount: z.coerce.number().positive(),
   method: z.enum(["CASH", "CARD", "BANK_TRANSFER", "MOBILE_MONEY", "OTHER"]),
   reference: z.string().optional(),
+  /** Which money came in. Left out = the invoice's currency. */
+  currency: z.enum(CURRENCY_CODES).optional(),
+  exchangeRate: z.coerce.number().optional(),
 });
 
 /**
@@ -555,56 +622,90 @@ const recordPaymentSchema = z.object({
  * log one immediately, and it always adds to the running total rather than
  * overwriting it, with a full history underneath (see SalePayment).
  */
-export async function recordSalePayment(saleId: string, formData: FormData) {
+export async function recordSalePayment(saleId: string, formData: FormData): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
   if (!canRecordSale(session.roles)) throw new Error("Forbidden");
 
-  const sale = await db.sale.findFirst({
-    where: { id: saleId, ...branchScope(session) },
-    include: { items: { include: { inventoryItem: true } } },
-  });
-  if (!sale) throw new Error("Forbidden");
-
-  const parsed = recordPaymentSchema.parse({
+  const parsed = recordPaymentSchema.safeParse({
     amount: formData.get("amount"),
     method: formData.get("method"),
     reference: formData.get("reference") || undefined,
+    currency: formData.get("currency") || undefined,
+    exchangeRate: formData.get("exchangeRate") || undefined,
   });
+  if (!parsed.success) return { error: "Type the amount received." };
+  const input = parsed.data;
 
-  const amount = round2(parsed.amount);
-  const outstanding = round2(Math.max(sale.total - sale.amountPaid, 0));
-  if (amount > outstanding + 0.01) {
-    throw new Error(`That's more than the outstanding balance (${formatMoney(outstanding)}).`);
+  try {
+    await db.$transaction(async (tx) => {
+      // Locked first: two people logging a payment at once must not both start from the same balance.
+      await tx.$queryRaw`SELECT "id" FROM "Sale" WHERE "id" = ${saleId} FOR UPDATE`;
+      const sale = await tx.sale.findFirst({
+        where: { id: saleId, ...branchScope(session) },
+        include: { items: { include: { inventoryItem: true } } },
+      });
+      if (!sale) throw new Error("Forbidden");
+
+      const book = session.currency;
+      const open = { ...sale, currency: sale.currency ? asCurrency(sale.currency) : null };
+      const owed = outstandingOf(open, book);
+      const currency = input.currency ?? owed.currency;
+      // The one foreign currency in this payment — the money's own, or the invoice's when the money is in the books' currency.
+      const foreign = currency !== book ? currency : open.currency;
+      const rate = foreign ? await checkedRate(session, foreign, input.exchangeRate ?? 0, formData.get("rateConfirmed") === "on") : 1;
+      const effect = paymentEffect(open, book, { currency, amount: input.amount, rate });
+      if (!effect) throw new SaleRefused(`This invoice is in ${owed.currency}. Record the payment in ${owed.currency} or ${book}.`);
+
+      const settles = effect.settledInCurrency ?? effect.settledInBooks;
+      // Cash in another currency rarely comes out to the cent, so a hair over clears the balance.
+      const allowance = currency === owed.currency ? 0.01 : owed.amount * 0.01;
+      if (settles > owed.amount + allowance) {
+        throw new SaleRefused(`That's more than the outstanding balance (${formatMoney(owed.amount, owed.currency)}).`);
+      }
+
+      const amountPaid = effect.clears ? sale.total : round2(sale.amountPaid + effect.settledInBooks);
+      // A sale in the books' currency cleared with a little too much foreign cash: the extra is exchange, not sale.
+      const extra = effect.settledInCurrency === null && effect.clears && currency !== book ? round2(effect.settledInBooks - (sale.total - sale.amountPaid)) : 0;
+      const exchangeDifference = round2(sale.exchangeDifference + effect.exchangeDifference + extra);
+      const paymentStatus = effect.clears ? "PAID" : "PARTIAL";
+      const taxAccountId = sale.taxRateId ? ((await tx.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null) : null;
+
+      await tx.salePayment.create({
+        data: {
+          saleId: sale.id,
+          amount: round2(effect.settledInBooks - extra),
+          ...(effect.received ? { currency: effect.received.currency, amountInCurrency: effect.received.amount, exchangeRate: effect.received.rate } : {}),
+          method: input.method,
+          reference: input.reference,
+          recordedById: session.staffId,
+          businessId: sale.businessId,
+        },
+      });
+      await tx.sale.update({
+        where: { id: sale.id },
+        data: {
+          amountPaid,
+          paymentStatus,
+          exchangeDifference,
+          ...(effect.settledInCurrency !== null
+            ? { paidInCurrency: effect.clears ? sale.totalInCurrency : round2((sale.paidInCurrency ?? 0) + effect.settledInCurrency) }
+            : {}),
+        },
+      });
+      await repostSaleJournalEntry(
+        session,
+        { id: sale.id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total: sale.total, amountPaid, tax: sale.tax, taxAccountId, exchangeDifference },
+        saleCostSplit(sale.items),
+        tx,
+      );
+    });
+  } catch (err) {
+    if (err instanceof SaleRefused) return { error: err.message };
+    throw err;
   }
 
-  const amountPaid = round2(Math.min(sale.amountPaid + amount, sale.total));
-  const paymentStatus = amountPaid >= sale.total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID";
-  const costOfGoodsSold = saleCostSplit(sale.items);
-  const taxAccountId = sale.taxRateId
-    ? (await db.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null
-    : null;
-
-  await db.$transaction(async (tx) => {
-    await tx.salePayment.create({
-      data: {
-        saleId: sale.id,
-        amount,
-        method: parsed.method,
-        reference: parsed.reference,
-        recordedById: session.staffId,
-        businessId: sale.businessId,
-      },
-    });
-    await tx.sale.update({ where: { id: sale.id }, data: { amountPaid, paymentStatus } });
-    await repostSaleJournalEntry(
-      session,
-      { id: sale.id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total: sale.total, amountPaid, tax: sale.tax, taxAccountId },
-      costOfGoodsSold,
-      tx,
-    );
-  });
-
   revalidatePath(`/sales/${saleId}`);
+  return { ok: true };
 }
 
 const installmentSchema = z.object({

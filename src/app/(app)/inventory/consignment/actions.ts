@@ -251,7 +251,7 @@ export async function payConsignmentSupplier(itemId: string, formData: FormData)
       const fresh = await tx.consignmentIn.findUniqueOrThrow({ where: { id: held.id }, select: { paidAmount: true } });
       const stillOwed = round2((await consignmentOwedForItem(tx, item.id)) - fresh.paidAmount);
       if (stillOwed <= 0) throw new CustodyError("Nothing is owed to the supplier for this stone right now.");
-      if (amount > stillOwed + 0.005) throw new CustodyError(`That's more than is owed (${formatMoney(stillOwed)}).`);
+      if (amount > stillOwed + 0.005) throw new CustodyError(`That's more than is owed (${formatMoney(stillOwed, session.currency)}).`);
       // Guarded on the amount we just read: two people paying at once can't both go through.
       const paid = await tx.consignmentIn.updateMany({
         where: { id: held.id, paidAmount: fresh.paidAmount },

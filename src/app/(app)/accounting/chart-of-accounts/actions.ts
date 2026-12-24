@@ -31,7 +31,7 @@ export async function createAccount(formData: FormData) {
     type: formData.get("type"),
   });
 
-  const existing = await db.account.findUnique({ where: { code: parsed.code } });
+  const existing = await db.account.findFirst({ where: { code: parsed.code } });
   if (existing) throw new Error(`An account with code ${parsed.code} already exists.`);
 
   await db.account.create({ data: { ...parsed, isSystem: false, businessId: await requireCurrentBusinessId() } });

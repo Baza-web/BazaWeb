@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Scales, Tag, TrendUp, TrendDown } from "@phosphor-icons/react/ssr";
 import { db } from "@/lib/db";
-import type { SessionPayload } from "@/lib/auth";
+import type { ActiveSession } from "@/lib/auth";
 import { canManagePriceCode, canViewCost, canViewSellingPrice } from "@/lib/rbac";
+import { askingPrice } from "@/lib/currency";
 import { formatMoney } from "@/lib/utils";
 import { encodePriceCode, marginPercent, pricePerCarat } from "@/lib/priceCode";
 
@@ -21,8 +22,8 @@ export async function ItemPricing({
   item,
   session,
 }: {
-  item: { id: string; costPrice: number; sellingPrice: number; caratWeight: number | null };
-  session: SessionPayload;
+  item: { id: string; costPrice: number; sellingPrice: number; priceCurrency: string | null; sellingPriceCurrency: number | null; caratWeight: number | null };
+  session: ActiveSession;
 }) {
   const [business, consignment] = await Promise.all([
     db.business.findUnique({ where: { id: session.businessId }, select: { priceCodeWord: true } }),
@@ -35,7 +36,8 @@ export async function ItemPricing({
   const manageCode = canManagePriceCode(session.roles);
 
   const costPerCt = seeCost && costKnown ? pricePerCarat(item.costPrice, item.caratWeight) : null;
-  const sellPerCt = seeSelling ? pricePerCarat(item.sellingPrice, item.caratWeight) : null;
+  const asking = askingPrice(item, session.currency);
+  const sellPerCt = seeSelling ? pricePerCarat(asking.amount, item.caratWeight) : null;
   const margin = seeCost && seeSelling && costKnown ? marginPercent(item.costPrice, item.sellingPrice) : null;
   const code = costKnown ? encodePriceCode(item.costPrice, business?.priceCodeWord) : null;
 
@@ -52,13 +54,13 @@ export async function ItemPricing({
         {costPerCt !== null && (
           <div>
             <dt className="text-xs text-stone-500">Cost per carat</dt>
-            <dd className="font-medium tabular-nums">{formatMoney(costPerCt)}</dd>
+            <dd className="font-medium tabular-nums">{formatMoney(costPerCt, session.currency)}</dd>
           </div>
         )}
         {sellPerCt !== null && (
           <div>
             <dt className="text-xs text-stone-500">Selling price per carat</dt>
-            <dd className="font-medium tabular-nums">{formatMoney(sellPerCt)}</dd>
+            <dd className="font-medium tabular-nums">{formatMoney(sellPerCt, asking.currency)}</dd>
           </div>
         )}
         {margin !== null && (

@@ -1,3 +1,4 @@
+import { CURRENCY_CODES, isCurrencyCode } from "@/lib/currency";
 import { NextResponse } from "next/server";
 import { BusinessSlugTakenError, provisionBusiness } from "@/lib/provisioning";
 
@@ -29,6 +30,11 @@ export async function GET(request: Request) {
   const ownerName = searchParams.get("ownerName")?.trim() || undefined;
   const branchName = searchParams.get("branchName")?.trim() || undefined;
 
+  const currency = searchParams.get("currency")?.trim().toUpperCase();
+  if (currency && !isCurrencyCode(currency)) {
+    return NextResponse.json({ error: `currency must be one of ${CURRENCY_CODES.join(", ")}.` }, { status: 400 });
+  }
+
   if (!businessName || !ownerEmail || !ownerPassword) {
     return NextResponse.json(
       { error: "businessName, ownerEmail, and ownerPassword are required query parameters." },
@@ -43,6 +49,7 @@ export async function GET(request: Request) {
       ownerPassword,
       ownerName,
       branchName,
+      currency: isCurrencyCode(currency) ? currency : undefined,
     });
     return NextResponse.json({
       message: `Business "${business.name}" created. Sign in with the owner email/password below; change the password after first login.`,

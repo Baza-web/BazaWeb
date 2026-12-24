@@ -54,7 +54,7 @@ export default async function TradeRoomPage({ searchParams }: { searchParams: Pr
                   <span className="block text-sm text-stone-600">
                     {[stone.gemstoneType, stone.caratWeight ? `${stone.caratWeight} ct` : null].filter(Boolean).join(" · ")}
                   </span>
-                  <span className="mt-1 block text-sm font-semibold text-brand-700">{stone.price ? formatMoney(stone.price.amount) : PRICE_ON_REQUEST}</span>
+                  <span className="mt-1 block text-sm font-semibold text-brand-700">{stone.price ? formatMoney(stone.price.amount, stone.price.currency) : PRICE_ON_REQUEST}</span>
                   <span className="mt-1 block text-sm text-stone-600">{stone.business.name}</span>
                   {stone.certificates.length > 0 && (
                     <span className="mt-1 flex items-center gap-1 text-sm font-medium text-stone-700">

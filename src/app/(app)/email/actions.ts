@@ -29,7 +29,7 @@ export async function sendCustomerEmail(customerId: string, formData: FormData) 
   const accessToken = await getValidMailAccessToken();
   if (!accessToken) throw new Error("Couldn't refresh the Gmail connection — try reconnecting it in Settings.");
 
-  const gmailMsgId = await sendMail(accessToken, connection.googleEmail, "Baza Boutique", customer.email, subject, body);
+  const gmailMsgId = await sendMail(accessToken, connection.googleEmail, session.businessName, customer.email, subject, body);
 
   await db.emailLog.create({
     data: { customerId, toEmail: customer.email, subject, body, sentById: session.staffId, gmailMsgId, businessId: await requireCurrentBusinessId() },

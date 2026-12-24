@@ -1,3 +1,5 @@
+import type { CurrencyCode } from "@/lib/currency";
+import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 import { createInventoryItem } from "@/app/(app)/inventory/actions";
 
 const SHAPES = ["RING", "NECKLACE", "EARRING", "BRACELET", "BANGLE", "PENDANT", "OTHER"];
@@ -18,12 +20,14 @@ export function JewelryIntakeForm({
   showCost,
   branches,
   brands,
+  rates,
 }: {
   metal: "Gold" | "Silver";
   showBranchSelect: boolean;
   showCost: boolean;
   branches: { id: string; name: string }[];
   brands: { id: string; name: string }[];
+  rates: Partial<Record<CurrencyCode, number>>;
 }) {
   return (
     <form action={createInventoryItem} encType="multipart/form-data" className="card space-y-5">
@@ -107,10 +111,7 @@ export function JewelryIntakeForm({
         ) : (
           <input type="hidden" name="costPrice" value="0" />
         )}
-        <div>
-          <label className="label">Selling price</label>
-          <input className="input" name="sellingPrice" type="number" step="0.01" required />
-        </div>
+        <SellingPriceFields hideWithoutCarat rates={rates} />
         <div>
           <label className="label">Quantity</label>
           <input className="input" name="quantity" type="number" defaultValue={1} min={1} />

@@ -98,10 +98,10 @@ export default async function ArAgingPage({
                 </td>
                 {AGING_BUCKETS.map((b) => (
                   <td key={b} className={r.buckets[b] > 0 && b !== "Current (0-30)" ? "text-red-700" : ""}>
-                    {r.buckets[b] > 0 ? formatMoney(r.buckets[b]) : ""}
+                    {r.buckets[b] > 0 ? formatMoney(r.buckets[b], session.currency) : ""}
                   </td>
                 ))}
-                <td className="font-semibold">{formatMoney(r.total)}</td>
+                <td className="font-semibold">{formatMoney(r.total, session.currency)}</td>
               </tr>
             ))}
             {customerRows.length === 0 && (
@@ -117,9 +117,9 @@ export default async function ArAgingPage({
               <tr className="font-semibold">
                 <td>Total</td>
                 {AGING_BUCKETS.map((b) => (
-                  <td key={b}>{formatMoney(bucketTotals[b])}</td>
+                  <td key={b}>{formatMoney(bucketTotals[b], session.currency)}</td>
                 ))}
-                <td>{formatMoney(grandTotal)}</td>
+                <td>{formatMoney(grandTotal, session.currency)}</td>
               </tr>
             </tfoot>
           )}

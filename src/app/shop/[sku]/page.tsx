@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { unscopedDb } from "@/lib/db";
-import { formatMoney } from "@/lib/utils";
+import { askingPrice } from "@/lib/currency";
+import { viewerMoney } from "@/lib/viewerCurrency";
+import { PublicPrice } from "@/components/PublicPrice";
+import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { resolveStorefrontBusiness, buildWhatsAppLink } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
@@ -40,14 +43,18 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
   const certificates =
     (await publicCertificatesForItems([{ id: item.id, businessId: business.id }])).get(item.id) ?? [];
 
+  const viewer = await viewerMoney();
   const whatsappLink = buildWhatsAppLink(business.whatsappContactNumber, item.name, item.sku);
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
-      <Link href="/shop" className="mb-6 flex items-center gap-1.5 text-sm text-stone-500 hover:text-ink-900">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <Link href="/shop" className="flex min-h-[44px] items-center gap-1.5 text-sm text-stone-500 hover:text-ink-900">
         <ArrowLeft size={16} aria-hidden="true" />
         Back to {business.name}
       </Link>
+      {item.publicShowPrice && <ViewerCurrencySwitch current={viewer.currency} />}
+      </div>
 
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
         <div>
@@ -72,7 +79,7 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-stone-400">{titleCase(item.category)}</p>
           <h1 className="mt-1 text-2xl font-semibold text-ink-900">{item.name}</h1>
-          <p className="mt-2 text-xl font-semibold text-brand-700">{item.publicShowPrice ? formatMoney(item.sellingPrice) : PRICE_ON_REQUEST}</p>
+          <div className="mt-2 text-xl font-semibold text-brand-700">{item.publicShowPrice ? <PublicPrice price={askingPrice(item, business.currency)} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
 
           {item.onlineDescription && <p className="mt-4 text-sm leading-relaxed text-stone-700">{item.onlineDescription}</p>}
 

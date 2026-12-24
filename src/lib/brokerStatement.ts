@@ -1,6 +1,10 @@
 import "server-only";
 import ExcelJS from "exceljs";
-import { formatMoney, formatDate } from "./utils";
+import { escapeHtml, formatMoney, formatDate } from "./utils";
+import { moneyFormat } from "./xlsxExport";
+import type { CurrencyCode } from "./currency";
+
+type Issuer = { name: string; currency: CurrencyCode };
 
 type StatementRow = {
   memoNumber: string;
@@ -20,9 +24,9 @@ type StatementRow = {
  * to them — every memo item, with quantity taken, quantity returned, and
  * what's still outstanding. Emailed to the broker after every memo change.
  */
-export async function generateBrokerStatementXlsx(brokerName: string, rows: StatementRow[]): Promise<Buffer> {
+export async function generateBrokerStatementXlsx(issuer: Issuer, brokerName: string, rows: StatementRow[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Baza Boutique";
+  workbook.creator = issuer.name;
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet("Statement", { views: [{ state: "frozen", ySplit: 4 }] });
@@ -76,15 +80,15 @@ export async function generateBrokerStatementXlsx(brokerName: string, rows: Stat
     r.eachCell((cell) => {
       cell.font = font;
     });
-    r.getCell(9).numFmt = '"LKR" #,##0.00';
-    r.getCell(10).numFmt = '"LKR" #,##0.00';
+    r.getCell(9).numFmt = moneyFormat(issuer.currency);
+    r.getCell(10).numFmt = moneyFormat(issuer.currency);
   });
 
   const totalRow = sheet.getRow(5 + rows.length + 1);
   totalRow.getCell(9).value = "Total outstanding:";
   totalRow.getCell(9).font = { ...font, bold: true };
   totalRow.getCell(10).value = totalOutstandingValue;
-  totalRow.getCell(10).numFmt = '"LKR" #,##0.00';
+  totalRow.getCell(10).numFmt = moneyFormat(issuer.currency);
   totalRow.getCell(10).font = { ...font, bold: true };
 
   sheet.columns = [
@@ -104,14 +108,14 @@ export async function generateBrokerStatementXlsx(brokerName: string, rows: Stat
   return Buffer.from(buffer);
 }
 
-export function brokerStatementEmailHtml(brokerName: string, totalOutstandingValue: number) {
+export function brokerStatementEmailHtml(issuer: Issuer, brokerName: string, totalOutstandingValue: number) {
   return `
     <div style="font-family: Arial, sans-serif; color: #1c1917;">
-      <h2 style="color: #a66316;">Baza Boutique — Memo statement</h2>
-      <p>Dear ${brokerName},</p>
+      <h2 style="color: #a66316;">${escapeHtml(issuer.name)} — Memo statement</h2>
+      <p>Dear ${escapeHtml(brokerName)},</p>
       <p>Attached is your updated memo statement listing the gemstones and jewelry currently with you,
       along with your full memo history.</p>
-      <p><strong>Current outstanding value: ${formatMoney(totalOutstandingValue)}</strong></p>
+      <p><strong>Current outstanding value: ${formatMoney(totalOutstandingValue, issuer.currency)}</strong></p>
       <p style="color: #78716c; font-size: 13px;">This statement reflects our records as of today. Please
       contact us if anything doesn't match what you're holding.</p>
     </div>

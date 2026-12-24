@@ -4,6 +4,7 @@ import { canManageInventory, canViewCost, isCompanyWide } from "@/lib/rbac";
 import { createInventoryItem } from "../../actions";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
 import { Diamond } from "@/components/icons";
+import { itemPriceRates } from "@/lib/itemPriceForm";
 import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 
 async function attributeOptions(kind: "GEMSTONE_TYPE" | "CLARITY" | "CUT" | "CERTIFICATION") {
@@ -20,13 +21,14 @@ export default async function NewGemstonePage() {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
 
-  const [branches, brands, gemstoneTypes, clarities, cuts, certifications] = await Promise.all([
+  const [branches, brands, gemstoneTypes, clarities, cuts, certifications, rates] = await Promise.all([
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     attributeOptions("GEMSTONE_TYPE"),
     attributeOptions("CLARITY"),
     attributeOptions("CUT"),
     attributeOptions("CERTIFICATION"),
+    itemPriceRates(session),
   ]);
 
   return (
@@ -120,7 +122,7 @@ export default async function NewGemstonePage() {
           ) : (
             <input type="hidden" name="costPrice" value="0" />
           )}
-          <SellingPriceFields />
+          <SellingPriceFields rates={rates} />
           <div>
             <label className="label">Quantity</label>
             <input className="input" name="quantity" type="number" defaultValue={1} min={1} />

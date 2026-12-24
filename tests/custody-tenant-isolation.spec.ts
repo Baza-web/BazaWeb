@@ -81,7 +81,7 @@ test.describe("tenant isolation — stone custody", () => {
         },
       });
     }
-    let item = await db.inventoryItem.findUnique({ where: { sku: OTHER.sku } });
+    let item = await db.inventoryItem.findFirst({ where: { sku: OTHER.sku } });
     if (!item) {
       item = await db.inventoryItem.create({
         data: {
@@ -112,7 +112,7 @@ test.describe("tenant isolation — stone custody", () => {
     otherItemId = item.id;
 
     // A stone of the other business that is out with ITS cutter on job RC-001.
-    if (!(await db.inventoryItem.findUnique({ where: { sku: OTHER.cutSku } }))) {
+    if (!(await db.inventoryItem.findFirst({ where: { sku: OTHER.cutSku } }))) {
       const owner = await db.staff.findFirstOrThrow({ where: { businessId: business.id, email: OTHER.email } });
       const cutter = await db.serviceParty.create({ data: { businessId: business.id, kind: "CUTTER", name: OTHER.cutterName } });
       const cutItem = await db.inventoryItem.create({
@@ -135,7 +135,7 @@ test.describe("tenant isolation — stone custody", () => {
     }
 
     // A stone of the other business that is at ITS lab on trip LB-001, plus a closed trip with a certificate number.
-    if (!(await db.inventoryItem.findUnique({ where: { sku: OTHER.labSku } }))) {
+    if (!(await db.inventoryItem.findFirst({ where: { sku: OTHER.labSku } }))) {
       const owner = await db.staff.findFirstOrThrow({ where: { businessId: business.id, email: OTHER.email } });
       const lab = await db.serviceParty.create({ data: { businessId: business.id, kind: "LAB", name: OTHER.labName } });
       const labItem = await db.inventoryItem.create({
@@ -171,7 +171,7 @@ test.describe("tenant isolation — stone custody", () => {
     }
 
     // A stone the other business holds on consignment from ITS supplier, and one out on a memo with ITS buyer.
-    if (!(await db.inventoryItem.findUnique({ where: { sku: OTHER.heldSku } }))) {
+    if (!(await db.inventoryItem.findFirst({ where: { sku: OTHER.heldSku } }))) {
       const owner = await db.staff.findFirstOrThrow({ where: { businessId: business.id, email: OTHER.email } });
       const supplier = await db.supplier.create({ data: { businessId: business.id, name: OTHER.supplierName } });
       const heldItem = await db.inventoryItem.create({

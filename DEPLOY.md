@@ -1972,14 +1972,42 @@ hand, rather than guessed at and auto-deleted.
 | TLS certificates | Docker volume `certbot_conf` |
 | App logs | `docker compose logs -f app` |
 
+## Currencies and exchange rates
+
+Each business keeps its accounts in one currency, chosen at sign-up (the form
+suggests one from the visitor's country; the person confirms it) or in
+**Settings → Currency and exchange rates**. It can be changed only until the
+first amount is recorded. Any stone can be priced, and any sale made, in
+another currency; the rate used is saved with the sale.
+
+1. The migration `20261224090000_currency_and_per_business_numbers` is applied
+   automatically on deploy. **Every business that already exists starts in LKR.**
+2. In `.env`, `CURRENCY` is now used once only: for the very first business,
+   when `/api/setup` creates it. `EXCHANGE_RATE_URL` is optional; leave it
+   empty to use the default free daily source (no key needed).
+3. Get the first rates, then refresh them every day (reuses the same
+   `CRON_TOKEN` as the other cron jobs on this page):
+
+   ```bash
+   curl -s 'https://operation.baza-boutique.com/api/cron/exchange-rates?token=YOUR_CRON_TOKEN'
+   (crontab -l 2>/dev/null; echo "20 4 * * * curl -s 'https://operation.baza-boutique.com/api/cron/exchange-rates?token=YOUR_CRON_TOKEN'") | crontab -
+   ```
+
+   If the source can't be reached, the last rates stay in use and their date is
+   shown. An Owner can always type their own rate in Settings.
+
+The country guess comes from a table inside the app (`src/data/ip-currency.bin`),
+so no visitor's address is sent anywhere. The steps to rebuild it (about once a
+year) are at the top of `scripts/build-ip-currency.mjs`.
+
 ## Limitations to know about (v1)
 
 - No self-service "forgot password" — an Owner/Admin resets a teammate by
   creating a fresh account for now, or you can add a reset flow later.
 - Email isn't wired up (no SMTP) — all notifications are in-app or push,
   not email. Add an email provider later if you want that too.
-- Currency is a single ISO code (`CURRENCY` in `.env`) for the whole
-  business, not per-branch.
+- Each business keeps its accounts in one currency, not one per branch.
+  Purchase orders, broker memos and Shopify imports are in that currency too.
 
 None of these are hard to add — they just weren't needed for a first
 working version. Ask for any of them whenever your team needs it.

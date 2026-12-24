@@ -51,7 +51,7 @@ export default async function PriceCodePage() {
             </p>
             <PriceCodeKey word={word} />
             <p className="text-sm text-stone-600">
-              Example: a cost of {formatMoney(EXAMPLE_AMOUNT)} is written as{" "}
+              Example: a cost of {formatMoney(EXAMPLE_AMOUNT, session.currency)} is written as{" "}
               <span className="font-mono font-semibold text-ink-900">{encodePriceCode(EXAMPLE_AMOUNT, word)}</span>. Cents are left out — the cost
               is rounded to the nearest whole amount.
             </p>
@@ -75,7 +75,7 @@ export default async function PriceCodePage() {
         <h2 id="pc-set" className="section-title">
           {word ? "Change the code word" : "Set a code word"}
         </h2>
-        <PriceCodeForm action={savePriceCodeWord} removeAction={removePriceCodeWord} currentWord={word} exampleLabel={formatMoney(EXAMPLE_AMOUNT)} />
+        <PriceCodeForm action={savePriceCodeWord} removeAction={removePriceCodeWord} currentWord={word} exampleLabel={formatMoney(EXAMPLE_AMOUNT, session.currency)} />
       </section>
 
       <section className="flex items-start gap-2 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">

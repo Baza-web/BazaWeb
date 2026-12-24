@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ItemStatus } from "@prisma/client";
 import { HandHeart, ArrowUDownLeft, PencilSimple, Money, WarningCircle, CheckCircle } from "@phosphor-icons/react/ssr";
 import { db } from "@/lib/db";
-import type { SessionPayload } from "@/lib/auth";
+import type { ActiveSession } from "@/lib/auth";
 import { canManageInventory, canViewCost, isCompanyWide } from "@/lib/rbac";
 import { dayInputValue } from "@/lib/custodyLabels";
 import { consignmentOwedForItem } from "@/lib/consignmentIn";
@@ -19,7 +19,7 @@ type Item = { id: string; sku: string; status: ItemStatus; quantity: number; bra
  * supplier; the agreed price and what is owed are shown to canViewCost only.
  * The buttons are a convenience — each action re-checks role and branch.
  */
-export async function ItemConsignmentIn({ item, session }: { item: Item; session: SessionPayload }) {
+export async function ItemConsignmentIn({ item, session }: { item: Item; session: ActiveSession }) {
   const canManage = canManageInventory(session.roles) && (isCompanyWide(session.roles) || item.branchId === session.branchId);
   const showCost = canViewCost(session.roles);
   const held = await db.consignmentIn.findUnique({ where: { itemId: item.id }, include: { supplier: { select: { name: true } } } });
@@ -87,20 +87,20 @@ export async function ItemConsignmentIn({ item, session }: { item: Item; session
         <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
           <div>
             <dt className="text-xs text-stone-500">Agreed price{item.quantity > 1 ? " (each)" : ""}</dt>
-            <dd className="font-medium text-ink-900">{held.agreedPrice !== null ? formatMoney(held.agreedPrice) : "Not entered"}</dd>
+            <dd className="font-medium text-ink-900">{held.agreedPrice !== null ? formatMoney(held.agreedPrice, session.currency) : "Not entered"}</dd>
           </div>
           <div>
             <dt className="text-xs text-stone-500">Owed for sold pieces</dt>
-            <dd className="font-medium text-ink-900">{formatMoney(owed)}</dd>
+            <dd className="font-medium text-ink-900">{formatMoney(owed, session.currency)}</dd>
           </div>
           <div>
             <dt className="text-xs text-stone-500">Paid to supplier</dt>
-            <dd className="font-medium text-ink-900">{formatMoney(held.paidAmount)}</dd>
+            <dd className="font-medium text-ink-900">{formatMoney(held.paidAmount, session.currency)}</dd>
           </div>
           <div>
             <dt className="text-xs text-stone-500">{stillOwed < 0 ? "Overpaid" : "Still to pay"}</dt>
             <dd className="flex items-center gap-1 font-medium text-ink-900">
-              {formatMoney(Math.abs(stillOwed))}
+              {formatMoney(Math.abs(stillOwed), session.currency)}
               {owed > 0 && stillOwed === 0 && (
                 <span className="inline-flex items-center gap-0.5 text-xs font-normal text-emerald-700">
                   <CheckCircle size={13} weight="bold" aria-hidden="true" />

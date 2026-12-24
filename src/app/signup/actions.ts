@@ -1,5 +1,6 @@
 "use server";
 
+import { CURRENCY_CODES } from "@/lib/currency";
 import { z } from "zod";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -16,6 +17,7 @@ const schema = z.object({
   ownerName: z.string().trim().optional(),
   ownerEmail: z.string().trim().email(),
   ownerPassword: z.string().min(1),
+  currency: z.enum(CURRENCY_CODES),
 });
 
 /** Same fallback qr.ts uses — kept local to avoid a cross-file refactor for one helper. */
@@ -36,13 +38,14 @@ export async function signup(formData: FormData) {
     ownerName: formData.get("ownerName"),
     ownerEmail: formData.get("ownerEmail"),
     ownerPassword: formData.get("ownerPassword"),
+    currency: formData.get("currency"),
   });
 
   if (!parsed.success) {
     redirect(`/signup?plan=${formData.get("plan")}&error=` + encodeURIComponent("Fill in every field with a valid email."));
   }
 
-  const { plan, businessName, ownerName, ownerEmail, ownerPassword } = parsed.data;
+  const { plan, businessName, ownerName, ownerEmail, ownerPassword, currency } = parsed.data;
 
   try {
     assertStrongOwnerPassword(ownerPassword);
@@ -83,6 +86,7 @@ export async function signup(formData: FormData) {
         ownerName: ownerName ?? "",
         passwordHash,
         plan,
+        currency,
       },
     });
     checkoutUrl = session.url;

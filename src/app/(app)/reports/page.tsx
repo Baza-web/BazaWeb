@@ -151,14 +151,14 @@ export default async function ReportsPage({
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Revenue (range)</p>
             <ChartPieSlice size={18} className="text-brand-500" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold text-ink-900">{formatMoney(totalRevenue)}</p>
+          <p className="mt-1 text-xl sm:text-2xl font-semibold text-ink-900">{formatMoney(totalRevenue, session.currency)}</p>
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Gross profit</p>
             <Percent size={18} className="text-green-600" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold text-green-700">{formatMoney(totalProfit)}</p>
+          <p className="mt-1 text-xl sm:text-2xl font-semibold text-green-700">{formatMoney(totalProfit, session.currency)}</p>
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
@@ -175,7 +175,7 @@ export default async function ReportsPage({
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Owed to suppliers</p>
             <Truck size={18} className="text-red-600" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold text-red-700">{formatMoney(totalPODues)}</p>
+          <p className="mt-1 text-xl sm:text-2xl font-semibold text-red-700">{formatMoney(totalPODues, session.currency)}</p>
           <p className="mt-1 text-xs text-stone-500">
             {poDues.length} open purchase order{poDues.length === 1 ? "" : "s"} with a balance
           </p>
@@ -185,7 +185,7 @@ export default async function ReportsPage({
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Owed by customers</p>
             <Wallet size={18} className="text-amber-600" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-xl sm:text-2xl font-semibold text-amber-700">{formatMoney(totalSaleDues)}</p>
+          <p className="mt-1 text-xl sm:text-2xl font-semibold text-amber-700">{formatMoney(totalSaleDues, session.currency)}</p>
           <p className="mt-1 text-xs text-stone-500">
             {saleDues.length} unpaid or partially paid sale{saleDues.length === 1 ? "" : "s"}
           </p>
@@ -239,7 +239,7 @@ export default async function ReportsPage({
                     {overdue && <span className="badge ml-2 bg-red-100 text-red-700">Overdue</span>}
                   </td>
                   <td>{po.expectedDate ? formatDate(po.expectedDate) : "—"}</td>
-                  <td className="font-medium text-red-700">{formatMoney(po.balance)}</td>
+                  <td className="font-medium text-red-700">{formatMoney(po.balance, session.currency)}</td>
                 </tr>
               );
             })}
@@ -288,7 +288,7 @@ export default async function ReportsPage({
                   {sale.daysOutstanding}
                   {sale.daysOutstanding > 30 && <span className="badge ml-2 bg-red-100 text-red-700">30+ days</span>}
                 </td>
-                <td className="font-medium text-amber-700">{formatMoney(sale.balance)}</td>
+                <td className="font-medium text-amber-700">{formatMoney(sale.balance, session.currency)}</td>
               </tr>
             ))}
             {saleDues.length === 0 && (
@@ -323,8 +323,8 @@ export default async function ReportsPage({
                 <td>{item.sku}</td>
                 <td>{item.name}</td>
                 <td>{item.quantity}</td>
-                <td>{formatMoney(item.revenue)}</td>
-                <td>{formatMoney(item.revenue - item.cost)}</td>
+                <td>{formatMoney(item.revenue, session.currency)}</td>
+                <td>{formatMoney(item.revenue - item.cost, session.currency)}</td>
               </tr>
             ))}
             {bestSellers.length === 0 && (
@@ -356,7 +356,7 @@ export default async function ReportsPage({
               <tr key={s.staffId}>
                 <td>{staffById[s.staffId] ?? "—"}</td>
                 <td>{s._count}</td>
-                <td>{formatMoney(s._sum.total ?? 0)}</td>
+                <td>{formatMoney(s._sum.total ?? 0, session.currency)}</td>
               </tr>
             ))}
             {staffLeaderboard.length === 0 && (

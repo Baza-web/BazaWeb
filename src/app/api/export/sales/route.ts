@@ -42,6 +42,6 @@ export async function GET() {
   }
 
   const sales = await getSales(session);
-  const buffer = await buildExportSheet("Sales", columns, sales, (r) => r.id);
+  const buffer = await buildExportSheet("Sales", columns, sales, session.currency, (r) => r.id);
   return xlsxResponse(buffer, timestampedFilename("sales"));
 }

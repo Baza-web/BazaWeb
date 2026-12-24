@@ -30,6 +30,6 @@ export async function GET(request: Request) {
   asOfDate.setHours(23, 59, 59, 999);
 
   const aging = await getApAging(session, asOfDate, branchId);
-  const buffer = await buildExportSheet("AP Aging", columns, aging.supplierRows, (r) => r.key);
+  const buffer = await buildExportSheet("AP Aging", columns, aging.supplierRows, session.currency, (r) => r.key);
   return xlsxResponse(buffer, timestampedFilename("ap-aging"));
 }

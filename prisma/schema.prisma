@@ -223,6 +223,13 @@ model Business {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
+  // The one currency this business keeps its books in: every amount in every
+  // table is in it unless the row carries its own currency column. Chosen at
+  // sign-up, changeable in Settings only until the first record with money in
+  // it (see src/lib/exchangeRates.ts, bookCurrencyLocked). One of
+  // CURRENCY_CODES in src/lib/currency.ts.
+  currency String @default("LKR")
+
   // Public storefront (Phase 1 — read-only catalog, no checkout; see
   // src/app/shop/). Owner-gated the same as the rest of /settings.
   // whatsappContactNumber is E.164-ish digits only (e.g. "94771234567"), used
@@ -432,6 +439,7 @@ model Business {
   gemLabIntegrations     GemLabIntegration[]
   gemLabCertificateLinks GemLabCertificateLink[]
   gemLabSubmissions      GemLabSubmission[]
+  exchangeRates          BusinessExchangeRate[]
 }
 
 model Branch {
@@ -484,7 +492,7 @@ model Branch {
 model Brand {
   id                       String   @id @default(cuid())
   businessId               String
-  name                     String   @unique
+  name                     String
   active                   Boolean  @default(true)
   // Dispatch is blocked on this brand's orders until >=2 gold certificates
   // reach VERIFIED — configurable per brand (Maison D'or today) rather than
@@ -516,6 +524,8 @@ model Brand {
   project             Project?
   business            Business             @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, name])
   @@index([businessId])
 }
 
@@ -718,6 +728,8 @@ model Staff {
   gemLabSubmissionsRequested  GemLabSubmission[]
   business                    Business                @relation(fields: [businessId], references: [id])
 
+  exchangeRatesSet BusinessExchangeRate[]
+
   @@unique([businessId, email])
   @@index([branchId])
   @@index([businessId])
@@ -784,29 +796,29 @@ enum ItemVisibility {
 }
 
 model InventoryItem {
-  id                String         @id @default(cuid())
-  businessId        String
-  sku               String         @unique
-  name              String
-  category          ItemCategory
-  metalType         String?
-  metalPurity       String?
-  grossWeightG      Float?
-  netWeightG        Float?
-  gemstoneType      String?
-  caratWeight       Float?
-  clarity           String?
-  cut               String?
-  certification     String?
-  costPrice         Float
-  sellingPrice      Float
-  images            String[]       @default([])
-  documents         String[]       @default([])
-  driveLink         String?
-  status            ItemStatus     @default(IN_STOCK)
-  quantity          Int            @default(1)
-  lowStockAt        Int            @default(1)
-  notes             String?
+  id                   String         @id @default(cuid())
+  businessId           String
+  sku                  String
+  name                 String
+  category             ItemCategory
+  metalType            String?
+  metalPurity          String?
+  grossWeightG         Float?
+  netWeightG           Float?
+  gemstoneType         String?
+  caratWeight          Float?
+  clarity              String?
+  cut                  String?
+  certification        String?
+  costPrice            Float
+  sellingPrice         Float
+  images               String[]       @default([])
+  documents            String[]       @default([])
+  driveLink            String?
+  status               ItemStatus     @default(IN_STOCK)
+  quantity             Int            @default(1)
+  lowStockAt           Int            @default(1)
+  notes                String?
   // Who can see this item outside the business's own staff. Private until
   // someone decides otherwise. TRADE = approved gem dealers on the platform
   // (Business.tradeApprovedAt, see src/lib/trade.ts); PUBLIC = the shop's own
@@ -814,17 +826,26 @@ model InventoryItem {
   // PUBLIC includes TRADE. onlineDescription is separate from the internal
   // `notes` field deliberately — notes is internal-only shorthand, this is
   // customer-facing prose.
-  visibility        ItemVisibility @default(SHOP)
+  visibility           ItemVisibility @default(SHOP)
   // false = the public sees "Price on request" instead of sellingPrice.
-  publicShowPrice   Boolean        @default(true)
+  publicShowPrice      Boolean        @default(true)
   // What approved dealers are quoted. Null = "Price on request"; the retail
   // price is never shown to dealers in its place.
-  tradePrice        Float?
-  onlineDescription String?
-  branchId          String
-  brandId           String?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
+  tradePrice           Float?
+  // A stone priced in another currency than the books (USD, THB…): the
+  // owner's real asking price and dealer price in that currency. sellingPrice
+  // and tradePrice above then hold the same prices converted at the
+  // business's current rate, and are refreshed with the rates — so lists,
+  // totals and reports keep working in one currency. All null = priced in
+  // the business's own currency.
+  priceCurrency        String?
+  sellingPriceCurrency Float?
+  tradePriceCurrency   Float?
+  onlineDescription    String?
+  branchId             String
+  brandId              String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
 
   branch                 Branch                  @relation(fields: [branchId], references: [id])
   brand                  Brand?                  @relation(fields: [brandId], references: [id])
@@ -845,6 +866,8 @@ model InventoryItem {
   gemLabSubmissions      GemLabSubmission[]
   business               Business                @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, sku])
   @@index([branchId])
   @@index([status])
   @@index([visibility, status])
@@ -1002,28 +1025,44 @@ model CustomerActivity {
 }
 
 model Sale {
-  id            String        @id @default(cuid())
-  businessId    String
-  invoiceNumber String        @unique
-  customerId    String?
-  branchId      String
-  brandId       String?
-  staffId       String
-  subtotal      Float
-  discount      Float         @default(0)
-  tax           Float         @default(0)
+  id                 String        @id @default(cuid())
+  businessId         String
+  invoiceNumber      String
+  customerId         String?
+  branchId           String
+  brandId            String?
+  staffId            String
+  subtotal           Float
+  discount           Float         @default(0)
+  tax                Float         @default(0)
   // Which named TaxRate (if any) was picked when this sale was made — kept
   // only for reference/reporting; the `tax` amount above is what's actually
   // owed and never recomputed if this rate is later changed. Null means no
   // tax rate was selected (an untaxed sale, or one made before tax rates
   // existed).
-  taxRateId     String?
-  total         Float
-  amountPaid    Float         @default(0)
-  paymentStatus PaymentStatus @default(UNPAID)
-  paymentMethod PaymentMethod @default(CASH)
-  notes         String?
-  createdAt     DateTime      @default(now())
+  taxRateId          String?
+  total              Float
+  amountPaid         Float         @default(0)
+  // A sale made in another currency than the books. The amounts above are
+  // always in the business's own currency, converted at `exchangeRate` (how
+  // much of it one unit of `currency` was worth when the sale was recorded)
+  // and never re-converted later. The *InCurrency amounts are what the
+  // customer was actually charged and what the invoice prints. All null =
+  // an ordinary sale in the business's own currency.
+  currency           String?
+  exchangeRate       Float?
+  discountInCurrency Float?
+  taxInCurrency      Float?
+  totalInCurrency    Float?
+  paidInCurrency     Float?
+  // What later payments brought in above (or below) the sale's own rate, in
+  // the business's currency. amountPaid never includes it; the journal entry
+  // posts it to "Currency Exchange Gains and Losses".
+  exchangeDifference Float         @default(0)
+  paymentStatus      PaymentStatus @default(UNPAID)
+  paymentMethod      PaymentMethod @default(CASH)
+  notes              String?
+  createdAt          DateTime      @default(now())
 
   branch             Branch                @relation(fields: [branchId], references: [id])
   brand              Brand?                @relation(fields: [brandId], references: [id])
@@ -1040,6 +1079,8 @@ model Sale {
   whatsappOrder      WhatsAppInboundOrder?
   business           Business              @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, invoiceNumber])
   @@index([branchId])
   @@index([brandId])
   @@index([customerId])
@@ -1095,6 +1136,8 @@ model SaleItem {
   inventoryItemId   String
   quantity          Int     @default(1)
   priceEach         Float
+  // The price on the invoice when the sale was in another currency (Sale.currency).
+  priceInCurrency   Float?
   // Set when this line sold a stone held on consignment from a supplier: its
   // cost of sale is this agreed price, owed to the supplier (Accounts
   // Payable) — it was never part of our own inventory value.
@@ -1460,7 +1503,7 @@ model Supplier {
 model PurchaseOrder {
   id           String              @id @default(cuid())
   businessId   String
-  orderNumber  String              @unique
+  orderNumber  String
   supplierId   String
   branchId     String
   status       PurchaseOrderStatus @default(DRAFT)
@@ -1480,6 +1523,8 @@ model PurchaseOrder {
   expenses  Expense[]
   business  Business            @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, orderNumber])
   @@index([branchId])
   @@index([supplierId])
   @@index([businessId])
@@ -1764,7 +1809,7 @@ model Broker {
 model BrokerMemo {
   id               String     @id @default(cuid())
   businessId       String
-  memoNumber       String     @unique
+  memoNumber       String
   // Exactly one of brokerId / customerId is set: a memo goes either to a
   // broker or straight to a buyer (an existing customer).
   brokerId         String?
@@ -1787,6 +1832,8 @@ model BrokerMemo {
   editRequests BrokerMemoEditRequest[]
   business     Business                @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, memoNumber])
   @@index([customerId])
   @@index([brokerId])
   @@index([branchId])
@@ -2263,7 +2310,7 @@ enum AccountType {
 model Account {
   id         String      @id @default(cuid())
   businessId String
-  code       String      @unique
+  code       String
   name       String
   type       AccountType
   // Seeded defaults (see src/lib/ledger.ts DEFAULT_ACCOUNTS) are protected
@@ -2277,6 +2324,8 @@ model Account {
   business           Business            @relation(fields: [businessId], references: [id])
   TaxRate            TaxRate[]
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, code])
   @@index([businessId])
 }
 
@@ -2288,7 +2337,7 @@ model Account {
 model JournalEntry {
   id           String   @id @default(cuid())
   businessId   String
-  entryNumber  String   @unique
+  entryNumber  String
   date         DateTime @default(now())
   description  String
   reference    String?
@@ -2312,6 +2361,8 @@ model JournalEntry {
   expense    Expense?      @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   business   Business      @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, entryNumber])
   @@index([date])
   @@index([branchId])
   @@index([businessId])
@@ -2397,15 +2448,21 @@ model TaxRate {
 // high-value piece be paid off over several visits with a real history,
 // not just one editable number.
 model SalePayment {
-  id           String        @id @default(cuid())
-  businessId   String
-  saleId       String
-  amount       Float
-  method       PaymentMethod
-  reference    String?
-  recordedById String
-  paidAt       DateTime      @default(now())
-  createdAt    DateTime      @default(now())
+  id               String        @id @default(cuid())
+  businessId       String
+  saleId           String
+  amount           Float
+  // `amount` is how much of the sale this payment settled, in the business's
+  // own currency. When the money came in another one: which, how much of it,
+  // and the rate used that day.
+  currency         String?
+  amountInCurrency Float?
+  exchangeRate     Float?
+  method           PaymentMethod
+  reference        String?
+  recordedById     String
+  paidAt           DateTime      @default(now())
+  createdAt        DateTime      @default(now())
 
   sale       Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
   recordedBy Staff    @relation(fields: [recordedById], references: [id])
@@ -2584,7 +2641,7 @@ enum TourType {
 model Tour {
   id                 String     @id @default(cuid())
   businessId         String
-  internalCode       String     @unique
+  internalCode       String
   title              String
   category           String
   destination        String?
@@ -2624,6 +2681,8 @@ model Tour {
   approvedBy Staff?   @relation("TourApprovedBy", fields: [approvedById], references: [id])
   business   Business @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, internalCode])
   @@index([branchId])
   @@index([status])
   @@index([businessId])
@@ -2643,7 +2702,7 @@ model Tour {
 model Order {
   id                        String        @id @default(cuid())
   businessId                String
-  orderNumber               String        @unique
+  orderNumber               String
   brandId                   String?
   customerId                String?
   customerContact           String?
@@ -2699,6 +2758,8 @@ model Order {
   whatsappUpdateSuggestions WhatsAppInboundOrder[] @relation("WhatsAppTargetOrder")
   business                  Business               @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, orderNumber])
   @@index([branchId])
   @@index([brandId])
   @@index([primaryStaffId])
@@ -2927,7 +2988,7 @@ enum ToolCondition {
 model WorkshopTool {
   id                 String        @id @default(cuid())
   businessId         String
-  toolId             String        @unique
+  toolId             String
   name               String
   assignedStaffId    String?
   issueDate          DateTime?
@@ -2942,6 +3003,8 @@ model WorkshopTool {
   maintenanceLogs ToolMaintenanceLog[]
   business        Business             @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, toolId])
   @@index([assignedStaffId])
   @@index([businessId])
 }
@@ -2978,7 +3041,7 @@ enum SupplyCategory {
 model SupplyItem {
   id              String         @id @default(cuid())
   businessId      String
-  sku             String         @unique
+  sku             String
   name            String
   category        SupplyCategory
   unit            String?
@@ -2995,6 +3058,8 @@ model SupplyItem {
   issues   SupplyIssue[]
   business Business      @relation(fields: [businessId], references: [id])
 
+  // Per business: two shops may both use the same one.
+  @@unique([businessId, sku])
   @@index([branchId])
   @@index([category])
   @@index([businessId])
@@ -3608,4 +3673,31 @@ model ConsignmentIn {
 
   @@index([businessId, returnedAt])
   @@index([supplierId])
+}
+
+// One day's published exchange rates: how much of each currency one US dollar
+// buys. The same for everyone, so — like Business — not tenant-scoped (see
+// UNSCOPED_MODELS in src/lib/db.ts). Filled by /api/cron/exchange-rates.
+model ExchangeRateDay {
+  // The date the source published them for.
+  day       DateTime @id @db.Date
+  perUsd    Json
+  fetchedAt DateTime @default(now())
+}
+
+// A business's own rate, typed by its Owner in Settings. Used instead of the
+// published one until it is removed. `rate` = how much of the business's own
+// currency one unit of `currency` is worth.
+model BusinessExchangeRate {
+  id         String   @id @default(cuid())
+  businessId String
+  currency   String
+  rate       Float
+  updatedAt  DateTime @updatedAt
+  setById    String?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  setBy    Staff?   @relation(fields: [setById], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, currency])
 }

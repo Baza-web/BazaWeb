@@ -199,7 +199,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
         <div className="card grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <p className="text-xs text-stone-500">Base salary (monthly)</p>
-            <p className="font-medium">{staff.baseSalary != null ? formatMoney(staff.baseSalary) : "—"}</p>
+            <p className="font-medium">{staff.baseSalary != null ? formatMoney(staff.baseSalary, session.currency) : "—"}</p>
           </div>
           <div>
             <p className="text-xs text-stone-500">Bank</p>

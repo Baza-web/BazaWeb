@@ -3,6 +3,7 @@ import type { ItemVisibility } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canPublishItems } from "@/lib/rbac";
+import { askingPrice, dealerPrice, type Price } from "@/lib/currency";
 import { formatMoney } from "@/lib/utils";
 import { ITEM_VISIBILITIES, PRICE_ON_REQUEST, itemVisibility } from "@/lib/itemVisibility";
 import { GemflowMark } from "@/components/GemflowLogo";
@@ -17,6 +18,8 @@ const LIMIT = 300;
  * printing), and one slip would publish the whole stock. Here nothing is
  * ticked until someone ticks it.
  */
+const showPrice = (price: Price) => formatMoney(price.amount, price.currency);
+
 export default async function MarketplacePage({
   searchParams,
 }: {
@@ -49,6 +52,7 @@ export default async function MarketplacePage({
       select: {
         id: true, sku: true, name: true, images: true, status: true, quantity: true, caratWeight: true, gemstoneType: true,
         visibility: true, publicShowPrice: true, sellingPrice: true, tradePrice: true,
+        priceCurrency: true, sellingPriceCurrency: true, tradePriceCurrency: true,
       },
       orderBy: { createdAt: "desc" },
       take: LIMIT,
@@ -142,10 +146,10 @@ export default async function MarketplacePage({
                       </span>
                       {item.visibility !== "SHOP" && (
                         <span className="block text-sm text-stone-600">
-                          {item.visibility === "PUBLIC" && <>Public: {item.publicShowPrice ? formatMoney(item.sellingPrice) : PRICE_ON_REQUEST} · </>}
+                          {item.visibility === "PUBLIC" && <>Public: {item.publicShowPrice ? showPrice(askingPrice(item, session.currency)) : PRICE_ON_REQUEST} · </>}
                           Trade:{" "}
-                          {item.tradePrice !== null
-                            ? formatMoney(item.tradePrice)
+                          {dealerPrice(item, session.currency) !== null
+                            ? showPrice(dealerPrice(item, session.currency)!)
                             : item.visibility === "PUBLIC" && item.publicShowPrice
                               ? "same as public"
                               : PRICE_ON_REQUEST}

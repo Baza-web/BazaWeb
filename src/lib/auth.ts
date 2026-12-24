@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
+import { asCurrency, type CurrencyCode } from "./currency";
 
 const COOKIE_NAME = "baza_session";
 const SESSION_DAYS = 14;
@@ -45,6 +46,12 @@ export type SessionPayload = LinkedAccount & {
    * "just the one account," which is the overwhelming common case.
    */
   linkedAccounts?: LinkedAccount[];
+};
+
+/** A session checked against the database on this very request — what every signed-in page and action works with. */
+export type ActiveSession = SessionPayload & {
+  /** The currency this business keeps its books in (Business.currency), read fresh, never from the cookie. */
+  currency: CurrencyCode;
 };
 
 function effectiveRoles(staff: { role: Role; additionalRoles: Role[] }): Role[] {
@@ -172,7 +179,7 @@ export async function clearPendingLoginCookie() {
 }
 
 /** For API routes: throws instead of redirecting so the caller can return 401. */
-export async function requireSession(): Promise<SessionPayload> {
+export async function requireSession(): Promise<ActiveSession> {
   const session = await getSession();
   if (!session) {
     throw new Error("UNAUTHENTICATED");
@@ -181,24 +188,24 @@ export async function requireSession(): Promise<SessionPayload> {
   // extension in db.ts reads the businessId straight from this same session cookie (see
   // src/lib/tenantContext.ts), so this lookup — and everything after it — is already
   // scoped to the business the JWT claims, with no separate "set it first" step needed.
-  const staff = await db.staff.findUnique({ where: { id: session.staffId } });
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true } } } });
   if (!staff || !staff.active) {
     throw new Error("UNAUTHENTICATED");
   }
   // Refresh role/roles/branch from the row we already fetched, so a role grant or branch
   // move takes effect immediately instead of waiting for the next login.
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId };
+  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency) };
 }
 
 /** For pages/layouts: redirects to /login instead of throwing. */
-export async function requireSessionOrRedirect(): Promise<SessionPayload> {
+export async function requireSessionOrRedirect(): Promise<ActiveSession> {
   const session = await getSession();
   if (!session) {
     redirect("/login");
   }
-  const staff = await db.staff.findUnique({ where: { id: session.staffId } });
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true } } } });
   if (!staff || !staff.active) {
     redirect("/login");
   }
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId };
+  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency) };
 }

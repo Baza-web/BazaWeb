@@ -237,16 +237,16 @@ export default async function AccountingPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 print:hidden">
         <div className="card">
           <p className="text-xs text-stone-500">Income</p>
-          <p className="text-xl font-semibold text-green-700">{formatMoney(income)}</p>
+          <p className="text-xl font-semibold text-green-700">{formatMoney(income, session.currency)}</p>
         </div>
         <div className="card">
           <p className="text-xs text-stone-500">Expenses</p>
-          <p className="text-xl font-semibold text-red-700">{formatMoney(expenseTotal)}</p>
+          <p className="text-xl font-semibold text-red-700">{formatMoney(expenseTotal, session.currency)}</p>
         </div>
         <div className="card">
           <p className="text-xs text-stone-500">Net profit</p>
           <p className={`text-xl font-semibold ${profit >= 0 ? "text-green-700" : "text-red-700"}`}>
-            {formatMoney(profit)}
+            {formatMoney(profit, session.currency)}
           </p>
         </div>
       </div>
@@ -259,7 +259,7 @@ export default async function AccountingPage({
         <div className="card">
           <p className="text-xs text-stone-500">Sales this range</p>
           <p className="text-xl font-semibold text-ink-900">{salesCount}</p>
-          <p className="text-xs text-stone-500">avg {formatMoney(avgSaleValue)}</p>
+          <p className="text-xs text-stone-500">avg {formatMoney(avgSaleValue, session.currency)}</p>
         </div>
         <div className="card">
           <p className="text-xs text-stone-500">Income vs last month</p>
@@ -291,7 +291,7 @@ export default async function AccountingPage({
             <h2 className="mb-3 font-medium">Expense change vs last month</h2>
             <TrendBadge change={expenseChange} invertColors />
             <p className="mt-2 text-sm text-stone-500">
-              {formatMoney(lastMonthExpense)} last month → {formatMoney(thisMonthExpense)} this month so far.
+              {formatMoney(lastMonthExpense, session.currency)} last month → {formatMoney(thisMonthExpense, session.currency)} this month so far.
             </p>
           </div>
         )}
@@ -479,7 +479,7 @@ export default async function AccountingPage({
                     <span className="font-medium text-ink-800">{b.category}</span>
                     <div className="flex items-center gap-2">
                       <span className={b.overBudget ? "text-red-700" : "text-stone-500"}>
-                        {formatMoney(b.spent)} / {formatMoney(b.monthlyLimit)}
+                        {formatMoney(b.spent, session.currency)} / {formatMoney(b.monthlyLimit, session.currency)}
                       </span>
                       <form action={deleteBudget.bind(null, b.id)}>
                         <button type="submit" className="text-xs text-stone-400 hover:text-red-600">
@@ -613,7 +613,7 @@ export default async function AccountingPage({
                 </td>
                 <td className={entry.type === "INCOME" ? "text-green-700" : "text-red-700"}>
                   {entry.type === "INCOME" ? "+" : "-"}
-                  {formatMoney(entry.amount)}
+                  {formatMoney(entry.amount, session.currency)}
                 </td>
                 {canManageAccounting(session.roles) && (
                   <td className="print:hidden">

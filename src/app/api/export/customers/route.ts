@@ -50,6 +50,6 @@ export async function GET(request: Request) {
   const q = searchParams.get("q") ?? undefined;
   const customers = await getCustomers(session, q);
 
-  const buffer = await buildExportSheet("Customers", columns, customers, (r) => r.id);
+  const buffer = await buildExportSheet("Customers", columns, customers, session.currency, (r) => r.id);
   return xlsxResponse(buffer, timestampedFilename("customers"));
 }

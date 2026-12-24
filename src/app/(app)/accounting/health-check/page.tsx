@@ -44,7 +44,7 @@ export default async function HealthCheckPage() {
           <div>
             <p className="font-medium">Trial balance is balanced</p>
             <p className="text-sm text-stone-500">
-              Total debits {formatMoney(health.totalDebit)} vs. total credits {formatMoney(health.totalCredit)}.
+              Total debits {formatMoney(health.totalDebit, session.currency)} vs. total credits {formatMoney(health.totalCredit, session.currency)}.
             </p>
             {!health.trialBalanceOk && (
               <Link href="/accounting/trial-balance" className="text-sm text-brand-700 hover:underline">

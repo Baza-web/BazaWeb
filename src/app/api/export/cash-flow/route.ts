@@ -33,6 +33,6 @@ export async function GET(request: Request) {
   toDate.setHours(23, 59, 59, 999);
 
   const flow = await getCashFlow(session, fromDate, toDate, branchId);
-  const buffer = await buildExportSheet("Cash Flow", columns, flow.rows, (r) => r.line.id);
+  const buffer = await buildExportSheet("Cash Flow", columns, flow.rows, session.currency, (r) => r.line.id);
   return xlsxResponse(buffer, timestampedFilename("cash-flow"));
 }

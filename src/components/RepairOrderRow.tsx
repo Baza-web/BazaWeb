@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -51,6 +52,7 @@ export function RepairOrderRow({
   salesOptions: { id: string; name: string }[];
   productOptions: { id: string; name: string; sku: string }[];
 }) {
+  const currency = useCurrency();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -104,7 +106,7 @@ export function RepairOrderRow({
         <td className="max-w-xs truncate">{order.description}</td>
         <td>{order.promisedDate ? formatDate(order.promisedDate) : "—"}</td>
         <td>
-          {order.finalCost ? formatMoney(order.finalCost) : order.estimatedCost ? `~${formatMoney(order.estimatedCost)}` : "—"}
+          {order.finalCost ? formatMoney(order.finalCost, currency) : order.estimatedCost ? `~${formatMoney(order.estimatedCost, currency)}` : "—"}
         </td>
         <td>
           <span className="print:hidden">

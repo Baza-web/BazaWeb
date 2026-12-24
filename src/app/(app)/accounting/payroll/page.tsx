@@ -93,11 +93,11 @@ export default async function PayrollPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="card">
           <p className="text-xs text-stone-500">Draft (unpaid)</p>
-          <p className="text-xl font-semibold text-amber-700">{formatMoney(totalDraft)}</p>
+          <p className="text-xl font-semibold text-amber-700">{formatMoney(totalDraft, session.currency)}</p>
         </div>
         <div className="card">
           <p className="text-xs text-stone-500">Paid this period</p>
-          <p className="text-xl font-semibold text-green-700">{formatMoney(totalPaid)}</p>
+          <p className="text-xl font-semibold text-green-700">{formatMoney(totalPaid, session.currency)}</p>
         </div>
         <div className="card">
           <p className="text-xs text-stone-500">Staff awaiting generation</p>
@@ -169,7 +169,7 @@ export default async function PayrollPage({
                 <td className="text-xs text-stone-500">
                   {run.staff.brands.length > 0 ? run.staff.brands.map((b) => b.name).join(", ") : "—"}
                 </td>
-                <td>{formatMoney(run.baseSalary)}</td>
+                <td>{formatMoney(run.baseSalary, session.currency)}</td>
                 <td>{run.daysPresent}</td>
                 <td>{run.leaveDaysTaken}</td>
                 <td>
@@ -188,13 +188,13 @@ export default async function PayrollPage({
                           Save
                         </button>
                       </form>
-                      <span className="hidden print:inline">{formatMoney(run.adjustment)}</span>
+                      <span className="hidden print:inline">{formatMoney(run.adjustment, session.currency)}</span>
                     </>
                   ) : (
-                    <span>{formatMoney(run.adjustment)}</span>
+                    <span>{formatMoney(run.adjustment, session.currency)}</span>
                   )}
                 </td>
-                <td className="font-medium">{formatMoney(run.netPay)}</td>
+                <td className="font-medium">{formatMoney(run.netPay, session.currency)}</td>
                 <td>
                   <span
                     className={`badge ${

@@ -1,3 +1,5 @@
+import { CurrencySelect } from "@/components/CurrencySelect";
+import { suggestedCurrency } from "@/lib/viewerCurrency";
 import { signup } from "./actions";
 import { PLAN_DETAILS, TRIAL_DAYS, isPaidPlan, type PaidPlan } from "@/lib/stripe";
 import { GemflowLogo } from "@/components/GemflowLogo";
@@ -12,6 +14,7 @@ export default async function SignupPage({
   const { plan: planParam, error, canceled } = await searchParams;
   const plan: PaidPlan = isPaidPlan(planParam ?? "") ? (planParam as PaidPlan) : "STARTER";
   const details = PLAN_DETAILS[plan];
+  const suggested = await suggestedCurrency();
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
@@ -71,6 +74,16 @@ export default async function SignupPage({
                 autoComplete="new-password"
               />
               <p className="mt-1 text-xs text-stone-400">At least 10 characters.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="currency">
+                Currency for your accounts
+              </label>
+              <CurrencySelect id="currency" suggested={suggested} />
+              <p className="mt-1 text-xs text-stone-500">
+                {suggested ? "Suggested from your country. Change it if it isn't right. " : ""}You can still price stones and take payments in other
+                currencies.
+              </p>
             </div>
             <button type="submit" className="btn-primary w-full">
               Continue to payment

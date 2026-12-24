@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { matchBankLine, unmatchBankLine, deleteBankStatementLine } from "@/app/(app)/accounting/bank-reconciliation/actions";
@@ -24,6 +25,7 @@ export function BankLineRow({
   matchedEntryNumber?: string | null;
   candidates: Candidate[];
 }) {
+  const currency = useCurrency();
   const router = useRouter();
   const [selected, setSelected] = useState(candidates[0]?.id ?? "");
   const [isPending, startTransition] = useTransition();
@@ -71,7 +73,7 @@ export function BankLineRow({
     <tr>
       <td>{formatDate(new Date(date))}</td>
       <td className="max-w-xs text-xs">{description}</td>
-      <td className={amount >= 0 ? "text-green-700" : "text-red-700"}>{formatMoney(amount)}</td>
+      <td className={amount >= 0 ? "text-green-700" : "text-red-700"}>{formatMoney(amount, currency)}</td>
       <td>
         {reconciled ? (
           <div className="flex items-center gap-2">

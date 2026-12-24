@@ -39,6 +39,8 @@ export const DEFAULT_ACCOUNTS: { code: string; name: string; type: AccountType }
   { code: "4020", name: "Custom Orders", type: "INCOME" },
   { code: "4030", name: "Workshop Income", type: "INCOME" },
   { code: "4900", name: "Other Income", type: "INCOME" },
+  // Net: a gain is a credit, a loss a debit. See Sale.exchangeDifference.
+  { code: "4910", name: "Currency Exchange Gains and Losses", type: "INCOME" },
   // Expenses
   { code: "5000", name: "Salaries", type: "EXPENSE" },
   { code: "5005", name: "Cost of Goods Sold", type: "EXPENSE" },
@@ -88,10 +90,10 @@ async function nextEntryNumber(client: DbClient): Promise<string> {
 
 /** Looks an account up by its chart-of-accounts code, seeding the defaults once (idempotent) if it isn't there yet — covers an install that predates a newly-added default account code. Throws if the code is genuinely unknown. */
 export async function getAccountIdByCode(code: string, client: DbClient): Promise<string> {
-  const found = await client.account.findUnique({ where: { code } });
+  const found = await client.account.findFirst({ where: { code } });
   if (found) return found.id;
   await seedDefaultAccounts(client);
-  const retried = await client.account.findUniqueOrThrow({ where: { code } });
+  const retried = await client.account.findFirstOrThrow({ where: { code } });
   return retried.id;
 }
 
@@ -250,6 +252,10 @@ export async function reverseJournalEntry(session: SessionPayload, entryId: stri
  * what it actually is: a liability, not income. A sale with no tax (or
  * tax typed before TaxRate existed) behaves exactly as before: the whole
  * total credits revenue.
+ *
+ * All amounts are in the business's own currency, also for a sale made in
+ * another one: later payments at a different rate leave a difference, which
+ * goes to its own account so Accounts Receivable still clears exactly.
  */
 export async function postSaleJournalEntry(
   session: SessionPayload,
@@ -262,6 +268,8 @@ export async function postSaleJournalEntry(
     date?: Date;
     tax?: number;
     taxAccountId?: string | null;
+    /** Sale.exchangeDifference: money received above (+) or below (−) what it settled. */
+    exchangeDifference?: number;
   },
   costOfGoodsSold: number | SaleCost,
   client: DbClient = db,
@@ -279,8 +287,15 @@ export async function postSaleJournalEntry(
   const splitTax = Boolean(sale.taxAccountId) && tax > 0;
   const revenueAmount = round2(sale.total - (splitTax ? tax : 0));
 
+  const difference = round2(sale.exchangeDifference ?? 0);
+  const received = round2(amountPaid + difference);
+
   const lines: JournalLineInput[] = [];
-  if (amountPaid > 0) lines.push({ accountId: cashId, debit: amountPaid, credit: 0 });
+  if (received > 0) lines.push({ accountId: cashId, debit: received, credit: 0 });
+  if (difference !== 0) {
+    const exchangeId = await getAccountIdByCode("4910", client);
+    lines.push({ accountId: exchangeId, debit: Math.max(-difference, 0), credit: Math.max(difference, 0) });
+  }
   if (receivable > 0) lines.push({ accountId: arId, debit: receivable, credit: 0 });
   lines.push({ accountId: revenueId, debit: 0, credit: revenueAmount });
   if (splitTax) lines.push({ accountId: sale.taxAccountId!, debit: 0, credit: tax });
@@ -322,6 +337,8 @@ export async function repostSaleJournalEntry(
     amountPaid: number;
     tax?: number;
     taxAccountId?: string | null;
+    /** Sale.exchangeDifference: money received above (+) or below (−) what it settled. */
+    exchangeDifference?: number;
   },
   costOfGoodsSold: number | SaleCost,
   client: DbClient = db,

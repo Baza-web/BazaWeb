@@ -25,7 +25,7 @@ export async function setRewardRate(rewardPer100k: number, active: boolean) {
 /**
  * Called from inside createSale's own transaction (same pattern as
  * postSaleJournalEntry) right after a sale is created — awards
- * rewardPer100k LKR of reward balance per 100,000 LKR of that sale's
+ * rewardPer100k of reward balance per 100,000 (both in the business's own currency) of that sale's
  * total. No-op if the program is switched off or the sale has no
  * customer (walk-in sales can't earn).
  */

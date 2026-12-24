@@ -81,7 +81,7 @@ export default async function CompletedOrdersPage({
                     <td>{o.brand?.name ?? "—"}</td>
                     <td>{o.customer?.name ?? o.customerContact ?? "—"}</td>
                     <td>{o.primaryStaff.name}</td>
-                    <td>{o.orderValue != null ? formatMoney(o.orderValue) : "—"}</td>
+                    <td>{o.orderValue != null ? formatMoney(o.orderValue, session.currency) : "—"}</td>
                     <td>{formatDate(o.currentDeadline)}</td>
                     <td>{o.completedAt ? formatDate(o.completedAt) : "—"}</td>
                     <td>

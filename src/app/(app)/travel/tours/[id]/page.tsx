@@ -262,11 +262,11 @@ export default async function TourDetailPage({ params }: { params: Promise<{ id:
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="label">Price — adult (LKR)</label>
+              <label className="label">Price — adult ({session.currency})</label>
               <input className="input" type="number" min="0" step="0.01" name="priceAdult" defaultValue={tour.priceAdult ?? ""} />
             </div>
             <div>
-              <label className="label">Price — child (LKR)</label>
+              <label className="label">Price — child ({session.currency})</label>
               <input className="input" type="number" min="0" step="0.01" name="priceChild" defaultValue={tour.priceChild ?? ""} />
             </div>
             {isCompanyWide(session.roles) && (

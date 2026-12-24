@@ -174,7 +174,7 @@ export default async function BrokersPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium text-ink-900">{formatMoney(outstandingValue)}</p>
+                      <p className="font-medium text-ink-900">{formatMoney(outstandingValue, session.currency)}</p>
                       <p className="text-xs text-stone-500">
                         {outstandingCount} stone{outstandingCount === 1 ? "" : "s"} outstanding
                       </p>
@@ -203,7 +203,7 @@ export default async function BrokersPage() {
                     </td>
                     <td className="font-medium">{broker.name}</td>
                     <td>{[broker.company, broker.phone].filter(Boolean).join(" · ") || "—"}</td>
-                    <td>{formatMoney(outstandingValue)}</td>
+                    <td>{formatMoney(outstandingValue, session.currency)}</td>
                     <td>{outstandingCount}</td>
                   </tr>
                 ))}

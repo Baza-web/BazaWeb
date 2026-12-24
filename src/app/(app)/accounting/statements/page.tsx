@@ -117,7 +117,7 @@ export default async function StatementsPage({
   if (opexRows.length > 0) {
     const top = opexRows[0];
     const share = totalOpex > 0 ? round2((top.amount / totalOpex) * 100) : 0;
-    insights.push(`"${top.category}" is your biggest operating expense — ${formatMoney(top.amount)}, ${share}% of total spend in this range.`);
+    insights.push(`"${top.category}" is your biggest operating expense — ${formatMoney(top.amount, session.currency)}, ${share}% of total spend in this range.`);
   }
   const thisMonthByCategory = new Map<string, number>();
   for (const e of thisMonthExpensesByCategory) thisMonthByCategory.set(e.category, (thisMonthByCategory.get(e.category) ?? 0) + e.amount);
@@ -127,19 +127,19 @@ export default async function StatementsPage({
     const lastAmt = lastMonthByCategory.get(category) ?? 0;
     if (lastAmt > 0 && thisAmt > lastAmt * 1.2) {
       const growth = round2(((thisAmt - lastAmt) / lastAmt) * 100);
-      insights.push(`"${category}" spend is up ${growth}% this month vs last (${formatMoney(lastAmt)} → ${formatMoney(thisAmt)}) — worth a closer look.`);
+      insights.push(`"${category}" spend is up ${growth}% this month vs last (${formatMoney(lastAmt, session.currency)} → ${formatMoney(thisAmt, session.currency)}) — worth a closer look.`);
     }
   }
   const overBudget = budgets.filter((b) => (thisMonthByCategory.get(b.category) ?? 0) > b.monthlyLimit);
   for (const b of overBudget) {
-    insights.push(`"${b.category}" is over its ${formatMoney(b.monthlyLimit)} monthly budget (spent ${formatMoney(thisMonthByCategory.get(b.category) ?? 0)} so far).`);
+    insights.push(`"${b.category}" is over its ${formatMoney(b.monthlyLimit, session.currency)} monthly budget (spent ${formatMoney(thisMonthByCategory.get(b.category) ?? 0, session.currency)} so far).`);
   }
   if (revenue > 0) {
     const cogsRatio = round2((cogs / revenue) * 100);
     insights.push(`Cost of goods sold is ${cogsRatio}% of revenue in this range — a lower ratio means more margin per sale.`);
   }
   if (accountsReceivable > 0) {
-    insights.push(`${formatMoney(accountsReceivable)} is still owed by customers — collecting it would directly boost cash on hand.`);
+    insights.push(`${formatMoney(accountsReceivable, session.currency)} is still owed by customers — collecting it would directly boost cash on hand.`);
   }
 
   return (
@@ -209,16 +209,16 @@ export default async function StatementsPage({
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between">
             <dt>Revenue</dt>
-            <dd className="font-medium">{formatMoney(revenue)}</dd>
+            <dd className="font-medium">{formatMoney(revenue, session.currency)}</dd>
           </div>
           <div className="flex justify-between text-stone-500">
             <dt>Cost of goods sold</dt>
-            <dd>-{formatMoney(cogs)}</dd>
+            <dd>-{formatMoney(cogs, session.currency)}</dd>
           </div>
           <div className="flex justify-between border-t border-stone-100 pt-2 font-medium">
             <dt>Gross profit</dt>
             <dd>
-              {formatMoney(grossProfit)} <span className="text-xs text-stone-400">({grossMargin}%)</span>
+              {formatMoney(grossProfit, session.currency)} <span className="text-xs text-stone-400">({grossMargin}%)</span>
             </dd>
           </div>
           <div className="pt-2">
@@ -226,22 +226,22 @@ export default async function StatementsPage({
             {opexRows.map((r) => (
               <div key={r.category} className="flex justify-between pl-3 text-stone-500">
                 <dt>{r.category}</dt>
-                <dd>-{formatMoney(r.amount)}</dd>
+                <dd>-{formatMoney(r.amount, session.currency)}</dd>
               </div>
             ))}
             {opexRows.length === 0 && <p className="pl-3 text-stone-400">No expenses in this range.</p>}
           </div>
           <div className="flex justify-between border-t border-stone-100 pt-2 text-stone-500">
             <dt>Total operating expenses</dt>
-            <dd>-{formatMoney(totalOpex)}</dd>
+            <dd>-{formatMoney(totalOpex, session.currency)}</dd>
           </div>
           <div className="flex justify-between border-t-2 border-stone-200 pt-2 text-base font-semibold">
             <dt>Net income</dt>
-            <dd className={netIncome >= 0 ? "text-green-700" : "text-red-700"}>{formatMoney(netIncome)}</dd>
+            <dd className={netIncome >= 0 ? "text-green-700" : "text-red-700"}>{formatMoney(netIncome, session.currency)}</dd>
           </div>
           {inventoryPurchases > 0 && (
             <p className="border-t border-stone-100 pt-2 text-xs text-stone-400">
-              Not counted above: {formatMoney(inventoryPurchases)} paid to suppliers for new stock this range — that&apos;s
+              Not counted above: {formatMoney(inventoryPurchases, session.currency)} paid to suppliers for new stock this range — that&apos;s
               cash moving into inventory (an asset), not an expense. It becomes cost of goods sold once it sells.
             </p>
           )}
@@ -261,19 +261,19 @@ export default async function StatementsPage({
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <dt>Cash on hand</dt>
-                <dd>{formatMoney(cash)}</dd>
+                <dd>{formatMoney(cash, session.currency)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt>Inventory (at cost)</dt>
-                <dd>{formatMoney(inventoryValue)}</dd>
+                <dd>{formatMoney(inventoryValue, session.currency)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt>Accounts receivable</dt>
-                <dd>{formatMoney(accountsReceivable)}</dd>
+                <dd>{formatMoney(accountsReceivable, session.currency)}</dd>
               </div>
               <div className="flex justify-between border-t border-stone-100 pt-1.5 font-medium">
                 <dt>Total assets</dt>
-                <dd>{formatMoney(totalAssets)}</dd>
+                <dd>{formatMoney(totalAssets, session.currency)}</dd>
               </div>
             </dl>
           </div>
@@ -282,11 +282,11 @@ export default async function StatementsPage({
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <dt>Accounts payable</dt>
-                <dd>{formatMoney(totalLiabilities)}</dd>
+                <dd>{formatMoney(totalLiabilities, session.currency)}</dd>
               </div>
               <div className="flex justify-between border-t border-stone-100 pt-1.5 font-medium">
                 <dt>Owner&apos;s equity</dt>
-                <dd>{formatMoney(equity)}</dd>
+                <dd>{formatMoney(equity, session.currency)}</dd>
               </div>
             </dl>
           </div>

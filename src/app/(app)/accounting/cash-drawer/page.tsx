@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canRecordSale, isCompanyWide } from "@/lib/rbac";
 import { formatMoney, formatDateTime } from "@/lib/utils";
-import { computeExpectedCash } from "@/lib/cashDrawer";
+import { computeExpectedCash, foreignCash } from "@/lib/cashDrawer";
 import { openCashDrawer, closeCashDrawer } from "./actions";
 
 export default async function CashDrawerPage({
@@ -36,7 +36,7 @@ export default async function CashDrawerPage({
       ])
     : [null, []];
 
-  const runningExpected = openSession ? await computeExpectedCash(openSession) : null;
+  const [runningExpected, otherCash] = openSession ? await Promise.all([computeExpectedCash(openSession), foreignCash(openSession)]) : [null, []];
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -87,16 +87,22 @@ export default async function CashDrawerPage({
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <p className="text-stone-500">Opening float</p>
-              <p className="font-medium">{formatMoney(openSession.openingFloat)}</p>
+              <p className="font-medium">{formatMoney(openSession.openingFloat, session.currency)}</p>
             </div>
             <div>
               <p className="text-stone-500">Expected cash right now</p>
-              <p className="font-medium">{formatMoney(runningExpected ?? openSession.openingFloat)}</p>
+              <p className="font-medium">{formatMoney(runningExpected ?? openSession.openingFloat, session.currency)}</p>
             </div>
           </div>
+          {otherCash.length > 0 && (
+            <p className="rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-600">
+              Also taken in cash, to count separately: {otherCash.map((c) => formatMoney(c.amount, c.currency)).join(", ")}. Leave these out of the
+              counted cash below.
+            </p>
+          )}
           <form action={closeCashDrawer.bind(null, openSession.id)} className="space-y-3 border-t border-stone-100 pt-4">
             <div>
-              <label className="label">Counted cash</label>
+              <label className="label">Counted cash ({session.currency})</label>
               <input className="input" type="number" step="0.01" min="0" name="countedCash" required />
             </div>
             <div>
@@ -147,11 +153,11 @@ export default async function CashDrawerPage({
                   <td className="text-xs">
                     {h.closedAt ? formatDateTime(h.closedAt) : "—"} ({h.closedBy?.name ?? "—"})
                   </td>
-                  <td>{formatMoney(h.openingFloat)}</td>
-                  <td>{formatMoney(h.expectedCash ?? 0)}</td>
-                  <td>{formatMoney(h.countedCash ?? 0)}</td>
+                  <td>{formatMoney(h.openingFloat, session.currency)}</td>
+                  <td>{formatMoney(h.expectedCash ?? 0, session.currency)}</td>
+                  <td>{formatMoney(h.countedCash ?? 0, session.currency)}</td>
                   <td className={(h.variance ?? 0) === 0 ? "" : (h.variance ?? 0) > 0 ? "text-green-700" : "text-red-700"}>
-                    {formatMoney(h.variance ?? 0)}
+                    {formatMoney(h.variance ?? 0, session.currency)}
                   </td>
                 </tr>
               ))}

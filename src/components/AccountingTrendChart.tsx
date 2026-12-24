@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
 import { ComposedChart, Line, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
 import { formatCompact, formatMoney } from "@/lib/utils";
 
@@ -11,19 +12,20 @@ function monthLabel(key: string) {
 }
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: { payload: Point }[] }) {
+  const currency = useCurrency();
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
     <div className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs shadow-card">
       <p className="mb-1 text-stone-500">{monthLabel(p.month)}</p>
       <p>
-        Income <span className="font-semibold text-green-700">{formatMoney(p.income)}</span>
+        Income <span className="font-semibold text-green-700">{formatMoney(p.income, currency)}</span>
       </p>
       <p>
-        Expense <span className="font-semibold text-red-700">{formatMoney(p.expense)}</span>
+        Expense <span className="font-semibold text-red-700">{formatMoney(p.expense, currency)}</span>
       </p>
       <p>
-        Profit <span className="font-semibold text-ink-900">{formatMoney(p.profit)}</span>
+        Profit <span className="font-semibold text-ink-900">{formatMoney(p.profit, currency)}</span>
       </p>
     </div>
   );

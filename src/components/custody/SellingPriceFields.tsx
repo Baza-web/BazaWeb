@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useCurrency } from "@/components/CurrencyProvider";
+import { CURRENCY_CODES, CURRENCY_NAMES, toBook, type CurrencyCode } from "@/lib/currency";
 import { pricePerCarat, totalFromPerCarat } from "@/lib/priceCode";
+import { formatMoney } from "@/lib/utils";
 
 function toNumber(value: string): number | null {
   if (value.trim() === "") return null;
@@ -17,8 +20,9 @@ function show(n: number | null): string {
  * The item form's selling price, enterable two ways: as a total, or per
  * carat. Whichever the person types last is kept and the other is worked out
  * from the carat weight typed in the same form (the input named by
- * `caratInputName`). Only the total is submitted (`name="sellingPrice"`), so
- * the server action is unchanged.
+ * `caratInputName`). Submitted: the total (`name="sellingPrice"`) and the
+ * currency it is in (`name="priceCurrency"`); the server converts it for the
+ * books. Only currencies with a known rate are offered.
  */
 export function SellingPriceFields({
   defaultValue,
@@ -26,6 +30,8 @@ export function SellingPriceFields({
   disabled = false,
   caratInputName = "caratWeight",
   hideWithoutCarat = false,
+  defaultCurrency,
+  rates,
 }: {
   defaultValue?: number;
   defaultCarat?: number | null;
@@ -33,7 +39,15 @@ export function SellingPriceFields({
   caratInputName?: string;
   /** On the edit form of an item that has no carat weight (most jewellery), leave the per-carat box out. */
   hideWithoutCarat?: boolean;
+  /** The currency the item is priced in now; left out = the books' currency. */
+  defaultCurrency?: CurrencyCode;
+  /** Known rates: books per one unit of each other currency. */
+  rates: Partial<Record<CurrencyCode, number>>;
 }) {
+  const book = useCurrency();
+  const [currency, setCurrency] = useState<CurrencyCode>(defaultCurrency ?? book);
+  const offered = CURRENCY_CODES.filter((c) => c === book || c === defaultCurrency || rates[c]);
+  const rate = rates[currency];
   const id = useId();
   const totalRef = useRef<HTMLInputElement>(null);
   const [carat, setCarat] = useState<number | null>(defaultCarat && defaultCarat > 0 ? defaultCarat : null);
@@ -83,8 +97,35 @@ export function SellingPriceFields({
   return (
     <>
       <div>
+        <label className="label" htmlFor={`${id}-currency`}>
+          Price currency
+        </label>
+        <select
+          id={`${id}-currency`}
+          className="input"
+          name="priceCurrency"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+          disabled={disabled}
+          aria-describedby={`${id}-currency-help`}
+        >
+          {offered.map((c) => (
+            <option key={c} value={c}>
+              {c} — {CURRENCY_NAMES[c]}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-currency-help`} className="mt-1 text-xs text-stone-500">
+          {offered.length === 1
+            ? "To price in another currency, the Owner first adds an exchange rate in Settings."
+            : currency === book
+              ? "Pick another one to price this item in dollars, baht and so on."
+              : "The price stays fixed in this currency. Its value in your books follows the exchange rate."}
+        </p>
+      </div>
+      <div>
         <label className="label" htmlFor={`${id}-total`}>
-          Selling price
+          Selling price ({currency})
         </label>
         <input
           ref={totalRef}
@@ -100,11 +141,14 @@ export function SellingPriceFields({
           disabled={disabled}
           required
         />
+        {currency !== book && rate && toNumber(total) !== null && (
+          <p className="mt-1 text-xs text-stone-500">{formatMoney(toBook(toNumber(total)!, rate, book), book)} in your books at today&apos;s rate</p>
+        )}
       </div>
       {showPerCarat && (
         <div>
           <label className="label" htmlFor={`${id}-perct`}>
-            Selling price per carat
+            Selling price per carat ({currency})
           </label>
           <input
             id={`${id}-perct`}

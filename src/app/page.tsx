@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { getSession } from "@/lib/auth";
+import { viewerMoney } from "@/lib/viewerCurrency";
 import { GemflowMarketplace } from "@/components/GemflowMarketplace";
 import { listMarketplaceListings } from "@/lib/storefront";
 
@@ -24,7 +25,7 @@ export default async function Home() {
   const isGemflowHome = (await headers()).get("x-gemflow-home") === "1";
   if (isGemflowHome) {
     const listings = await listMarketplaceListings();
-    return <GemflowMarketplace listings={listings} />;
+    return <GemflowMarketplace listings={listings} viewer={await viewerMoney()} />;
   }
 
   redirect("/login");

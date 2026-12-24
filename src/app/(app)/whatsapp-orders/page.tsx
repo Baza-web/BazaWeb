@@ -180,7 +180,7 @@ export default async function WhatsAppOrdersPage({
                       <td className="max-w-xs">
                         <p className="text-sm">
                           {itemCount > 0 ? `${itemCount} item${itemCount === 1 ? "" : "s"}` : "No items detected"}
-                          {extracted.amountPaid ? ` · Paid ${formatMoney(extracted.amountPaid)}` : ""}
+                          {extracted.amountPaid ? ` · Paid ${formatMoney(extracted.amountPaid, session.currency)}` : ""}
                         </p>
                         {order.rawText && <p className="text-xs text-stone-400 truncate">{order.rawText}</p>}
                       </td>

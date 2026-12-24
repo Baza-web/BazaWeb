@@ -2,12 +2,20 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { createSale, scanOrder, reviewWhatsAppOrder, type ScanOrderResult } from "@/app/(app)/sales/actions";
+import { useCurrency } from "@/components/CurrencyProvider";
+import { RateField, type KnownRates } from "@/components/RateField";
+import { CURRENCY_CODES, CURRENCY_NAMES, fromBook, isUsableRate, roundMoney, type CurrencyCode, type Price } from "@/lib/currency";
+import { saleMoney } from "@/lib/saleMoney";
+import { formatMoney } from "@/lib/utils";
 
 type InventoryOption = {
   id: string;
   sku: string;
   name: string;
+  /** In the books' currency. */
   sellingPrice: number;
+  /** What the owner asks, in the currency they set it in. */
+  price: Price;
   quantity: number;
   branchId: string;
 };
@@ -17,7 +25,8 @@ type BranchOption = { id: string; name: string };
 type BrandOption = { id: string; name: string };
 type TaxRateOption = { id: string; name: string; rate: number };
 
-type Line = { inventoryItemId: string; quantity: number; priceEach: number };
+/** priceEach null = follow the stone's own price; a number = typed for this sale. */
+type Line = { inventoryItemId: string; quantity: number; priceEach: number | null };
 
 export function SaleForm({
   inventory,
@@ -28,6 +37,8 @@ export function SaleForm({
   brands,
   taxRates,
   whatsappOrderId,
+  rates,
+  ratesFrom,
 }: {
   inventory: InventoryOption[];
   customers: CustomerOption[];
@@ -37,7 +48,16 @@ export function SaleForm({
   brands: BrandOption[];
   taxRates: TaxRateOption[];
   whatsappOrderId?: string;
+  rates: KnownRates;
+  ratesFrom: string | null;
 }) {
+  const book = useCurrency();
+  const [currency, setCurrency] = useState<CurrencyCode>(book);
+  const [rateText, setRateText] = useState("");
+  const [saving, startSaving] = useTransition();
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const foreign = currency !== book;
+  const rate = foreign ? Number(rateText) : 1;
   const [branchId, setBranchId] = useState(defaultBranchId);
   const [lines, setLines] = useState<Line[]>([]);
   const [customerId, setCustomerId] = useState("");
@@ -68,7 +88,7 @@ export function SaleForm({
       setLines(
         result.lines
           .filter((l) => l.inventoryItemId)
-          .map((l) => ({ inventoryItemId: l.inventoryItemId!, quantity: l.quantity, priceEach: l.priceEach ?? 0 })),
+          .map((l) => ({ inventoryItemId: l.inventoryItemId!, quantity: l.quantity, priceEach: l.priceEach ?? null })),
       );
     }
     if (result.discount != null) setDiscount(result.discount);
@@ -133,15 +153,52 @@ export function SaleForm({
     });
   }
 
-  const subtotal = useMemo(
-    () => lines.reduce((sum, l) => sum + l.priceEach * l.quantity, 0),
-    [lines],
-  );
+  /** The stone's own price in the currency of this sale: exact when it was priced in that currency, converted otherwise. */
+  function ownPrice(inventoryItemId: string, inCurrency: CurrencyCode, atRate: number): number {
+    const item = inventory.find((i) => i.id === inventoryItemId);
+    if (!item) return 0;
+    if (item.price.currency === inCurrency) return item.price.amount;
+    if (inCurrency === book) return item.sellingPrice;
+    return isUsableRate(atRate) ? fromBook(item.sellingPrice, atRate, inCurrency) : 0;
+  }
+  const pricedLines = lines.map((l) => ({ ...l, priceEach: l.priceEach ?? ownPrice(l.inventoryItemId, currency, rate) }));
+
+  /** Switching currency carries every typed amount over at the two rates; prices nobody typed follow by themselves. */
+  function onCurrencyChange(next: CurrencyCode) {
+    const nextRate = next === book ? 1 : (rates[next] ?? NaN);
+    const factor = rate / nextRate;
+    const convert = (n: number) => (Number.isFinite(factor) ? roundMoney(n * factor, next) : 0);
+    setLines((prev) => prev.map((l) => (l.priceEach === null ? l : { ...l, priceEach: Number.isFinite(factor) ? convert(l.priceEach) : null })));
+    setDiscount(convert(discount));
+    setManualTax(convert(manualTax));
+    setAmountPaid(convert(amountPaid));
+    setCurrency(next);
+    setRateText(next === book || !rates[next] ? "" : String(rates[next]));
+  }
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setSaveError(null);
+    startSaving(async () => {
+      const result = await createSale(data);
+      if (result?.error) setSaveError(result.error);
+    });
+  }
+
   const selectedTaxRate = taxRates.find((r) => r.id === taxRateId);
   // A picked rate always wins (and is what the server recomputes from —
   // see createSale); the free-typed field only applies when none is picked.
-  const tax = selectedTaxRate ? Math.max(subtotal - discount, 0) * (selectedTaxRate.rate / 100) : manualTax;
-  const total = Math.max(subtotal - discount + tax, 0);
+  const { charged, books } = saleMoney({
+    lines: pricedLines,
+    discount,
+    taxPercent: selectedTaxRate ? selectedTaxRate.rate : null,
+    tax: manualTax,
+    paid: amountPaid,
+    currency,
+    book,
+    rate: isUsableRate(rate) ? rate : 0,
+  });
 
   function onBranchChange(nextBranchId: string) {
     setBranchId(nextBranchId);
@@ -154,7 +211,7 @@ export function SaleForm({
   function addLine() {
     const first = branchInventory.find((i) => !lines.some((l) => l.inventoryItemId === i.id));
     if (!first) return;
-    setLines((prev) => [...prev, { inventoryItemId: first.id, quantity: 1, priceEach: first.sellingPrice }]);
+    setLines((prev) => [...prev, { inventoryItemId: first.id, quantity: 1, priceEach: null }]);
   }
 
   function updateLine(index: number, patch: Partial<Line>) {
@@ -166,13 +223,12 @@ export function SaleForm({
   }
 
   function onItemChange(index: number, inventoryItemId: string) {
-    const item = branchInventory.find((i) => i.id === inventoryItemId);
-    updateLine(index, { inventoryItemId, priceEach: item?.sellingPrice ?? 0 });
+    updateLine(index, { inventoryItemId, priceEach: null });
   }
 
   return (
-    <form action={createSale} className="card space-y-5">
-      <input type="hidden" name="itemsJson" value={JSON.stringify(lines)} />
+    <form onSubmit={onSubmit} className="card space-y-5">
+      <input type="hidden" name="itemsJson" value={JSON.stringify(pricedLines)} />
       {whatsappOrderId && <input type="hidden" name="whatsappOrderId" value={whatsappOrderId} />}
 
       {whatsappOrderId ? (
@@ -273,6 +329,31 @@ export function SaleForm({
         </select>
       </div>
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="sale-currency">
+            Currency the customer pays in
+          </label>
+          <select
+            id="sale-currency"
+            className="input"
+            name="currency"
+            value={currency}
+            onChange={(e) => onCurrencyChange(e.target.value as CurrencyCode)}
+          >
+            {[book, ...CURRENCY_CODES.filter((c) => c !== book)].map((c) => (
+              <option key={c} value={c}>
+                {c} — {CURRENCY_NAMES[c]}
+              </option>
+            ))}
+          </select>
+          {foreign && <p className="mt-1 text-xs text-stone-500">Every amount below is in {currency}.</p>}
+        </div>
+        {foreign && (
+          <RateField currency={currency} book={book} known={rates[currency]} ratesFrom={ratesFrom} value={rateText} onChange={setRateText} />
+        )}
+      </div>
+
       <div>
         <div className="mb-2 flex items-center justify-between">
           <label className="label mb-0">Items</label>
@@ -282,7 +363,7 @@ export function SaleForm({
         </div>
 
         <div className="space-y-2">
-          {lines.map((line, index) => {
+          {pricedLines.map((line, index) => {
             const item = branchInventory.find((i) => i.id === line.inventoryItemId);
             return (
               <div key={index} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
@@ -300,6 +381,7 @@ export function SaleForm({
                 <input
                   className="input w-20 shrink-0"
                   type="number"
+                  aria-label="Quantity"
                   min={1}
                   max={item?.quantity ?? 1}
                   value={line.quantity}
@@ -308,6 +390,7 @@ export function SaleForm({
                 <input
                   className="input w-24 shrink-0 sm:w-28"
                   type="number"
+                  aria-label={`Price each in ${currency}`}
                   step="0.01"
                   value={line.priceEach}
                   onChange={(e) => updateLine(index, { priceEach: Number(e.target.value) })}
@@ -350,7 +433,7 @@ export function SaleForm({
                   </option>
                 ))}
               </select>
-              {selectedTaxRate && <p className="mt-1 text-xs text-stone-500">{tax.toFixed(2)}</p>}
+              {selectedTaxRate && <p className="mt-1 text-xs text-stone-500">{formatMoney(charged.tax, currency)}</p>}
             </>
           ) : (
             <input
@@ -373,6 +456,11 @@ export function SaleForm({
             value={amountPaid}
             onChange={(e) => setAmountPaid(Number(e.target.value))}
           />
+          {charged.total > 0 && charged.paid !== charged.total && (
+            <button type="button" onClick={() => setAmountPaid(charged.total)} className="min-h-[44px] text-xs font-medium text-brand-700 hover:underline">
+              Paid in full ({formatMoney(charged.total, currency)})
+            </button>
+          )}
         </div>
         <div>
           <label className="label">Payment method</label>
@@ -396,15 +484,23 @@ export function SaleForm({
         <textarea className="input" name="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
 
-      <div className="flex items-center justify-between border-t border-stone-100 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-4">
         <div className="text-sm text-stone-500">
-          Subtotal: {subtotal.toFixed(2)} · Discount: {discount.toFixed(2)} · Tax: {tax.toFixed(2)}
+          Subtotal: {formatMoney(charged.subtotal, currency)} · Discount: {formatMoney(charged.discount, currency)} · Tax: {formatMoney(charged.tax, currency)}
         </div>
-        <div className="text-lg font-semibold">Total: {total.toFixed(2)}</div>
+        <div className="text-right">
+          <p className="text-lg font-semibold">Total: {formatMoney(charged.total, currency)}</p>
+          {foreign && isUsableRate(rate) && <p className="text-xs text-stone-500">{formatMoney(books.total, book)} in your books</p>}
+        </div>
       </div>
 
-      <button type="submit" className="btn-primary" disabled={lines.length === 0}>
-        Record sale
+      {saveError && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {saveError}
+        </p>
+      )}
+      <button type="submit" className="btn-primary" disabled={lines.length === 0 || saving}>
+        {saving ? "Saving…" : "Record sale"}
       </button>
     </form>
   );

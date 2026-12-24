@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageInventory, canViewCost, isCompanyWide } from "@/lib/rbac";
+import { itemPriceRates } from "@/lib/itemPriceForm";
 import { JewelryIntakeForm } from "@/components/JewelryIntakeForm";
 import { Sparkle } from "@/components/icons";
 
@@ -26,6 +27,7 @@ export default async function NewSilverJewelryPage() {
       </div>
 
       <JewelryIntakeForm
+        rates={await itemPriceRates(session)}
         metal="Silver"
         showBranchSelect={isCompanyWide(session.roles)}
         showCost={canViewCost(session.roles)}

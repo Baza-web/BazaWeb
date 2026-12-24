@@ -2,6 +2,10 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, canRecordSale, isCompanyWide } from "@/lib/rbac";
 import { SaleForm } from "@/components/SaleForm";
+import { askingPrice } from "@/lib/currency";
+import { ratesForBusiness } from "@/lib/exchangeRates";
+import { rateNumbers } from "@/lib/rateMath";
+import { formatDate } from "@/lib/utils";
 
 export default async function NewSalePage({
   searchParams,
@@ -17,7 +21,7 @@ export default async function NewSalePage({
   const scope = branchScope(session);
   const defaultBranchId = session.branchId ?? "";
 
-  const [inventory, customers, branches, brands, taxRates] = await Promise.all([
+  const [inventory, customers, branches, brands, taxRates, rateTable] = await Promise.all([
     db.inventoryItem.findMany({
       where: { ...scope, status: "IN_STOCK", quantity: { gt: 0 } },
       orderBy: { name: "asc" },
@@ -26,6 +30,7 @@ export default async function NewSalePage({
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     db.taxRate.findMany({ where: { enabled: true }, orderBy: { name: "asc" }, select: { id: true, name: true, rate: true } }),
+    ratesForBusiness(session.businessId, session.currency),
   ]);
 
   return (
@@ -37,6 +42,7 @@ export default async function NewSalePage({
           sku: i.sku,
           name: i.name,
           sellingPrice: i.sellingPrice,
+          price: askingPrice(i, session.currency),
           quantity: i.quantity,
           branchId: i.branchId,
         }))}
@@ -47,6 +53,8 @@ export default async function NewSalePage({
         brands={brands}
         taxRates={taxRates}
         whatsappOrderId={whatsappOrderId}
+        rates={rateNumbers(rateTable)}
+        ratesFrom={rateTable.day ? formatDate(rateTable.day) : null}
       />
     </div>
   );

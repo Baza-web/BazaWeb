@@ -100,8 +100,8 @@ export default async function JournalEntriesPage() {
                     <td className="text-xs">
                       {line.account.code} — {line.account.name}
                     </td>
-                    <td>{line.debit > 0 ? formatMoney(line.debit) : ""}</td>
-                    <td>{line.credit > 0 ? formatMoney(line.credit) : ""}</td>
+                    <td>{line.debit > 0 ? formatMoney(line.debit, session.currency) : ""}</td>
+                    <td>{line.credit > 0 ? formatMoney(line.credit, session.currency) : ""}</td>
                     {i === 0 && (
                       <td rowSpan={entry.lines.length} className="print:hidden">
                         {!entry.reversalOfId && !entry.reversedBy && (

@@ -56,7 +56,7 @@ export default async function TradeStonePage({ params }: { params: Promise<{ id:
           <p className="text-sm text-stone-600">{stone.business.name}</p>
           <h1 className="page-title [overflow-wrap:anywhere]">{stone.name}</h1>
           <p className="mt-2 text-xl font-semibold text-brand-700">
-            {stone.price ? formatMoney(stone.price.amount) : PRICE_ON_REQUEST}
+            {stone.price ? formatMoney(stone.price.amount, stone.price.currency) : PRICE_ON_REQUEST}
             {stone.price?.kind === "trade" && <span className="ml-2 text-sm font-medium text-stone-600">trade price</span>}
           </p>
           {stone.onlineDescription && <p className="mt-3 text-base text-stone-700">{stone.onlineDescription}</p>}

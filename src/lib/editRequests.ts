@@ -4,6 +4,9 @@ import { db } from "./db";
 import type { SessionPayload } from "./auth";
 import type { Prisma } from "@prisma/client";
 import { round2 } from "./utils";
+import { asCurrency } from "./currency";
+import { ratesForBusiness, repriceItems } from "./exchangeRates";
+import { saleMoney } from "./saleMoney";
 import { notifyStaff } from "./notifications";
 import { repostSaleJournalEntry, repostExpenseJournalEntry } from "./ledger";
 import { requireCurrentBusinessId } from "./tenantContext";
@@ -45,7 +48,10 @@ async function notifyReviewers(entityType: EditableEntityType, title: string, bo
  */
 async function applySaleEdit(id: string, data: Prisma.JsonObject, session: SessionPayload) {
   const sale = await db.sale.findUniqueOrThrow({ where: { id }, include: { items: { include: { inventoryItem: true } } } });
-  const { discount: rawDiscount, amountPaid: rawAmountPaid, ...rest } = data;
+  const { discount: rawDiscount, amountPaid: rawAmountPaid, discountInCurrency: rawDiscountIn, paidInCurrency: rawPaidIn, ...rest } = data;
+  if (sale.currency && sale.exchangeRate !== null && sale.totalInCurrency !== null) {
+    return applyForeignSaleEdit(sale, rest, { discount: rawDiscountIn, paid: rawPaidIn }, session);
+  }
   const discount = typeof rawDiscount === "number" ? rawDiscount : sale.discount;
   const amountPaid = typeof rawAmountPaid === "number" ? rawAmountPaid : sale.amountPaid;
   const total = Math.max(round2(sale.subtotal - discount + sale.tax), 0);
@@ -64,6 +70,63 @@ async function applySaleEdit(id: string, data: Prisma.JsonObject, session: Sessi
     await repostSaleJournalEntry(
       session,
       { id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total, amountPaid, tax: sale.tax, taxAccountId },
+      costOfGoodsSold,
+      tx,
+    );
+  });
+}
+
+/**
+ * The same edit for a sale made in another currency: discount and amount paid
+ * are what the invoice says, in the invoice's currency, and are converted at
+ * the rate saved with the sale — never today's. Correcting the amount paid by
+ * hand restates it at that rate, so any exchange difference is cleared.
+ */
+async function applyForeignSaleEdit(
+  sale: Prisma.SaleGetPayload<{ include: { items: { include: { inventoryItem: true } } } }>,
+  rest: Prisma.JsonObject,
+  raw: { discount: unknown; paid: unknown },
+  session: SessionPayload,
+) {
+  const business = await db.business.findUniqueOrThrow({ where: { id: sale.businessId }, select: { currency: true } });
+  const discount = typeof raw.discount === "number" ? raw.discount : (sale.discountInCurrency ?? 0);
+  const paid = typeof raw.paid === "number" ? raw.paid : (sale.paidInCurrency ?? 0);
+  const money = saleMoney({
+    lines: sale.items.map((i) => ({ quantity: i.quantity, priceEach: i.priceInCurrency ?? 0 })),
+    discount,
+    taxPercent: null,
+    tax: sale.taxInCurrency ?? 0,
+    paid,
+    currency: asCurrency(sale.currency),
+    book: asCurrency(business.currency),
+    rate: sale.exchangeRate!,
+  });
+  const paidChanged = paid !== (sale.paidInCurrency ?? 0);
+  const amountPaid = paidChanged ? money.books.paid : Math.min(sale.amountPaid, money.books.total);
+  const exchangeDifference = paidChanged ? 0 : sale.exchangeDifference;
+  const costOfGoodsSold = saleCostSplit(sale.items);
+  const taxAccountId = sale.taxRateId ? ((await db.taxRate.findUnique({ where: { id: sale.taxRateId } }))?.accountId ?? null) : null;
+
+  await db.$transaction(async (tx) => {
+    await tx.sale.update({
+      where: { id: sale.id },
+      data: {
+        ...(rest as Prisma.SaleUpdateInput),
+        subtotal: money.books.subtotal,
+        discount: money.books.discount,
+        total: money.books.total,
+        amountPaid,
+        paymentStatus: money.status,
+        discountInCurrency: money.charged.discount,
+        totalInCurrency: money.charged.total,
+        paidInCurrency: money.charged.paid,
+        exchangeDifference,
+      },
+    });
+    await tx.ledgerEntry.updateMany({ where: { saleId: sale.id }, data: { amount: money.books.total } });
+    await repostSaleJournalEntry(
+      session,
+      { id: sale.id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total: money.books.total, amountPaid, tax: sale.tax, taxAccountId, exchangeDifference },
       costOfGoodsSold,
       tx,
     );
@@ -149,6 +212,11 @@ async function applyInventoryEdit(id: string, data: Prisma.JsonObject, session: 
       });
     }
   });
+  // Approved days after it was asked for: the converted book value follows today's rate, not that day's.
+  if (typeof data.priceCurrency === "string") {
+    const business = await db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { currency: true } });
+    await repriceItems(session.businessId, await ratesForBusiness(session.businessId, asCurrency(business.currency)));
+  }
 }
 
 const PERFORMERS: Record<EditableEntityType, (id: string, data: Prisma.JsonObject, session: SessionPayload) => Promise<void>> = {

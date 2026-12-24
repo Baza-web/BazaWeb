@@ -1,6 +1,7 @@
 import "server-only";
 import { PrismaClient, type Plan } from "@prisma/client";
 import { hashPassword } from "./auth";
+import type { CurrencyCode } from "./currency";
 
 /**
  * A deliberately UNEXTENDED Prisma client, used only in this file. The
@@ -63,6 +64,8 @@ async function createBusinessRecord(params: {
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   subdomainEnabled?: boolean;
+  /** Currency of the accounts; left out = the platform's default. The owner can change it in Settings until the first record. */
+  currency?: CurrencyCode;
 }) {
   const businessName = params.businessName.trim();
   const ownerEmail = params.ownerEmail.trim().toLowerCase();
@@ -79,6 +82,7 @@ async function createBusinessRecord(params: {
     data: {
       name: businessName,
       slug,
+      ...(params.currency ? { currency: params.currency } : {}),
       subdomainEnabled: params.subdomainEnabled ?? false,
       ...(params.plan ? { plan: params.plan } : {}),
       ...(params.stripeCustomerId ? { stripeCustomerId: params.stripeCustomerId } : {}),
@@ -114,6 +118,7 @@ export async function provisionBusiness(params: {
   ownerName?: string;
   branchName?: string;
   subdomainEnabled?: boolean;
+  currency?: CurrencyCode;
 }) {
   assertStrongOwnerPassword(params.ownerPassword);
   const passwordHash = await hashPassword(params.ownerPassword);
@@ -138,6 +143,7 @@ export async function provisionBusinessFromCheckout(params: {
   plan: Plan;
   stripeCustomerId: string;
   stripeSubscriptionId: string;
+  currency?: CurrencyCode;
 }) {
   return createBusinessRecord(params);
 }

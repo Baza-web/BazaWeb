@@ -1,4 +1,5 @@
 import "server-only";
+import { askingPrice, type CurrencyCode } from "./currency";
 import { db } from "./db";
 import { buildQRSymbol, generateQRCodeSlug, qrScanUrl } from "./qr";
 import { hasPlanFeature } from "./planLimits";
@@ -92,6 +93,8 @@ type LabelSourceItem = {
   metalType: string | null;
   metalPurity: string | null;
   sellingPrice: number;
+  priceCurrency: string | null;
+  sellingPriceCurrency: number | null;
 };
 
 /**
@@ -100,13 +103,14 @@ type LabelSourceItem = {
  * can't see selling prices in the app (Creative) can't get them onto a
  * sticker either — the price simply isn't sent to their browser.
  */
-export async function buildLabelItems(items: LabelSourceItem[], createdById: string, includePrice: boolean): Promise<LabelItem[]> {
+export async function buildLabelItems(items: LabelSourceItem[], createdById: string, includePrice: boolean, book: CurrencyCode): Promise<LabelItem[]> {
   const codes = await ensureItemLabelCodes(
     items.map((i) => i.id),
     createdById,
   );
   const labels: LabelItem[] = [];
   for (const item of items) {
+    const price = askingPrice(item, book);
     const code = codes.get(item.id);
     if (!code) continue;
     const url = await qrScanUrl(code);
@@ -116,7 +120,7 @@ export async function buildLabelItems(items: LabelSourceItem[], createdById: str
       gemstoneType: item.gemstoneType,
       caratText: item.caratWeight ? `${item.caratWeight} ct` : null,
       metalText: [item.metalType, item.metalPurity].filter(Boolean).join(" ") || null,
-      priceText: includePrice && item.sellingPrice > 0 ? formatMoney(item.sellingPrice) : null,
+      priceText: includePrice && price.amount > 0 ? formatMoney(price.amount, price.currency) : null,
       url,
       qr: buildQRSymbol(url),
     });

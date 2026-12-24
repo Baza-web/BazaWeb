@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ItemStatus } from "@prisma/client";
 import { Scissors, ArrowUDownLeft, XCircle, Flask } from "@phosphor-icons/react/ssr";
 import { db } from "@/lib/db";
-import type { SessionPayload } from "@/lib/auth";
+import type { ActiveSession } from "@/lib/auth";
 import { canManageInventory, canViewCost, isCompanyWide } from "@/lib/rbac";
 import { dayInputValue, formatCarats } from "@/lib/custodyLabels";
 import { connectedLabHolding } from "@/lib/gemlabCustody";
@@ -39,7 +39,7 @@ type Item = {
  * on the server. Sending / receiving / cancelling: canManageInventory in the
  * item's branch. Anything about money (fee, cost): canViewCost.
  */
-export async function ItemCustodyActions({ item, session }: { item: Item; session: SessionPayload }) {
+export async function ItemCustodyActions({ item, session }: { item: Item; session: ActiveSession }) {
   const canManage = canManageInventory(session.roles) && (isCompanyWide(session.roles) || item.branchId === session.branchId);
   const showCost = canViewCost(session.roles);
 
@@ -188,11 +188,11 @@ export async function ItemCustodyActions({ item, session }: { item: Item; sessio
                 {job.weightOverrideReason && <p className="text-stone-500">Weight above weight sent accepted: {job.weightOverrideReason}</p>}
                 {showCost && job.fee !== null && job.fee > 0 && (
                   <p className="text-stone-600">
-                    Fee {formatMoney(job.fee)}
+                    Fee {formatMoney(job.fee, session.currency)}
                     {job.costBefore !== null && job.costAfter !== null && (
                       <>
                         {" "}
-                        · cost {formatMoney(job.costBefore)} → {formatMoney(job.costAfter)}
+                        · cost {formatMoney(job.costBefore, session.currency)} → {formatMoney(job.costAfter, session.currency)}
                       </>
                     )}
                   </p>
@@ -208,7 +208,7 @@ export async function ItemCustodyActions({ item, session }: { item: Item; sessio
                   <div className="mt-2">
                     <ConfirmButton
                       action={markRecutFeePaid.bind(null, job.id)}
-                      confirmMessage={`Mark the ${formatMoney(job.fee)} fee for ${job.jobNumber} as paid to ${job.cutter.name}?`}
+                      confirmMessage={`Mark the ${formatMoney(job.fee, session.currency)} fee for ${job.jobNumber} as paid to ${job.cutter.name}?`}
                       label="Mark fee as paid"
                       pendingLabel="Saving…"
                     />
@@ -241,7 +241,7 @@ export async function ItemCustodyActions({ item, session }: { item: Item; sessio
                     Certificate no. <span className="font-medium text-ink-900">{trip.certificateNumber}</span>
                   </p>
                 )}
-                {showCost && trip.fee !== null && trip.fee > 0 && <p className="text-stone-600">Lab&apos;s fee {formatMoney(trip.fee)} (for reference)</p>}
+                {showCost && trip.fee !== null && trip.fee > 0 && <p className="text-stone-600">Lab&apos;s fee {formatMoney(trip.fee, session.currency)} (for reference)</p>}
                 {showCost && trip.status === "RECEIVED" && trip.fee === null && (
                   <div className="mt-2">
                     <ActionDisclosure label="Enter the lab's fee">

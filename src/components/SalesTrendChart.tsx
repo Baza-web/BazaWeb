@@ -1,17 +1,19 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatCompact, formatMoney, formatDate } from "@/lib/utils";
 
 type Point = { date: string; total: number };
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: { payload: Point }[] }) {
+  const currency = useCurrency();
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
     <div className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs shadow-card">
       <p className="text-stone-500">{formatDate(point.date)}</p>
-      <p className="font-semibold text-ink-900">{formatMoney(point.total)}</p>
+      <p className="font-semibold text-ink-900">{formatMoney(point.total, currency)}</p>
     </div>
   );
 }

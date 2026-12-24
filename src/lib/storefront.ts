@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { unscopedDb } from "./db";
+import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 
 export type StorefrontBusiness = {
@@ -9,6 +10,7 @@ export type StorefrontBusiness = {
   slug: string;
   logoUrl: string | null;
   whatsappContactNumber: string | null;
+  currency: CurrencyCode;
 };
 
 /**
@@ -26,11 +28,11 @@ export async function resolveStorefrontBusiness(): Promise<StorefrontBusiness | 
 
   const business = await unscopedDb.business.findUnique({
     where: { slug: tenantSlug },
-    select: { id: true, name: true, slug: true, logoUrl: true, active: true, storefrontEnabled: true, whatsappContactNumber: true },
+    select: { id: true, name: true, slug: true, logoUrl: true, active: true, storefrontEnabled: true, whatsappContactNumber: true, currency: true },
   });
   if (!business || !business.active || !business.storefrontEnabled) return null;
 
-  return { id: business.id, name: business.name, slug: business.slug, logoUrl: business.logoUrl, whatsappContactNumber: business.whatsappContactNumber };
+  return { id: business.id, name: business.name, slug: business.slug, logoUrl: business.logoUrl, whatsappContactNumber: business.whatsappContactNumber, currency: asCurrency(business.currency) };
 }
 
 /** A wa.me link pre-filled with an enquiry about one item. Null if the business hasn't set a contact number. */
@@ -46,7 +48,7 @@ export type MarketplaceListing = {
   name: string;
   category: string;
   /** null = the owner chose "Price on request"; the amount never leaves the server. */
-  price: number | null;
+  price: Price | null;
   images: string[];
   business: { name: string; slug: string };
   /** Valid, recently confirmed GRL certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
@@ -89,10 +91,12 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
       name: true,
       category: true,
       sellingPrice: true,
+      priceCurrency: true,
+      sellingPriceCurrency: true,
       publicShowPrice: true,
       images: true,
       businessId: true,
-      business: { select: { name: true, slug: true } },
+      business: { select: { name: true, slug: true, currency: true } },
     },
     orderBy: { updatedAt: "desc" },
     take: 200,
@@ -106,9 +110,9 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
     sku: item.sku,
     name: item.name,
     category: item.category,
-    price: item.publicShowPrice ? item.sellingPrice : null,
+    price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null,
     images: item.images,
-    business: item.business,
+    business: { name: item.business.name, slug: item.business.slug },
     certificates: certificates.get(item.id) ?? [],
   }));
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { ROLE_LABELS } from "./rbac";
 import type { ExportColumn } from "./xlsxExport";
+import { asCurrency } from "./currency";
 import { buildExportSheet, buildExportWorkbook } from "./xlsxExport";
 
 // Company-wide, unredacted versions of the /api/export/* queries — this is
@@ -14,6 +15,11 @@ import { buildExportSheet, buildExportWorkbook } from "./xlsxExport";
 // (it's triggered by `curl` + CRON_TOKEN, not a logged-in request), so that
 // scoping never kicks in there and an unscoped query would silently mix
 // every business's data into one sheet.
+
+async function businessCurrency(businessId: string) {
+  const business = await db.business.findUnique({ where: { id: businessId }, select: { currency: true } });
+  return asCurrency(business?.currency);
+}
 
 export async function buildCustomersBackup(businessId: string) {
   const customers = await db.customer.findMany({
@@ -32,7 +38,7 @@ export async function buildCustomersBackup(businessId: string) {
     { header: "Purchases", value: (r) => r._count.sales, width: 12 },
     { header: "Customer since", value: (r) => r.createdAt, format: "date", width: 14 },
   ];
-  return buildExportSheet("Customers", columns, customers, (r) => r.id);
+  return buildExportSheet("Customers", columns, customers, await businessCurrency(businessId), (r) => r.id);
 }
 
 export async function buildSalesBackup(businessId: string) {
@@ -56,7 +62,7 @@ export async function buildSalesBackup(businessId: string) {
     { header: "Payment method", value: (r) => r.paymentMethod, width: 14 },
     { header: "Notes", value: (r) => r.notes, width: 30 },
   ];
-  return buildExportSheet("Sales", columns, sales, (r) => r.id);
+  return buildExportSheet("Sales", columns, sales, await businessCurrency(businessId), (r) => r.id);
 }
 
 export async function buildInventoryBackup(businessId: string) {
@@ -83,7 +89,7 @@ export async function buildInventoryBackup(businessId: string) {
     { header: "Low stock at", value: (r) => r.lowStockAt, width: 12 },
     { header: "Status", value: (r) => r.status, width: 14 },
   ];
-  return buildExportSheet("Inventory", columns, items, (r) => r.id);
+  return buildExportSheet("Inventory", columns, items, await businessCurrency(businessId), (r) => r.id);
 }
 
 export async function buildPurchasingBackup(businessId: string) {
@@ -118,7 +124,7 @@ export async function buildPurchasingBackup(businessId: string) {
   return buildExportWorkbook([
     { title: "Suppliers", columns: supplierColumns as ExportColumn<unknown>[], rows: suppliers, idOf: (r) => (r as (typeof suppliers)[number]).id },
     { title: "Purchase Orders", columns: orderColumns as ExportColumn<unknown>[], rows: orders, idOf: (r) => (r as (typeof orders)[number]).id },
-  ]);
+  ], await businessCurrency(businessId));
 }
 
 export async function buildAccountingBackup(businessId: string) {
@@ -135,7 +141,7 @@ export async function buildAccountingBackup(businessId: string) {
     { header: "Amount", value: (r) => r.amount, format: "money", width: 14 },
     { header: "Linked invoice", value: (r) => r.sale?.invoiceNumber, width: 20 },
   ];
-  return buildExportSheet("Ledger", columns, entries, (r) => r.id);
+  return buildExportSheet("Ledger", columns, entries, await businessCurrency(businessId), (r) => r.id);
 }
 
 export async function buildStaffBackup(businessId: string) {
@@ -159,7 +165,7 @@ export async function buildStaffBackup(businessId: string) {
     { header: "Account number", value: (r) => r.bankAccountNumber, width: 18 },
     { header: "Bank branch", value: (r) => r.bankBranch, width: 16 },
   ];
-  return buildExportSheet("Staff", columns, staff, (r) => r.id);
+  return buildExportSheet("Staff", columns, staff, await businessCurrency(businessId), (r) => r.id);
 }
 
 export const BACKUP_SHEETS: { name: string; build: (businessId: string) => Promise<Buffer> }[] = [

@@ -49,6 +49,6 @@ export async function GET() {
   const buffer = await buildExportWorkbook([
     { title: "Suppliers", columns: supplierColumns as ExportColumn<unknown>[], rows: suppliers, idOf: (r) => (r as (typeof suppliers)[number]).id },
     { title: "Purchase Orders", columns: orderColumns as ExportColumn<unknown>[], rows: orders, idOf: (r) => (r as (typeof orders)[number]).id },
-  ]);
+  ], session.currency);
   return xlsxResponse(buffer, timestampedFilename("purchasing"));
 }

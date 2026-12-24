@@ -58,7 +58,7 @@ export async function backfillMissingJournalEntries(session: SessionPayload) {
     const costOfGoodsSold = saleCostSplit(sale.items);
     await postSaleJournalEntry(
       session,
-      { id: sale.id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total: sale.total, amountPaid: sale.amountPaid, date: sale.createdAt },
+      { id: sale.id, invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, total: sale.total, amountPaid: sale.amountPaid, exchangeDifference: sale.exchangeDifference, date: sale.createdAt },
       costOfGoodsSold,
     );
     salesPosted += 1;

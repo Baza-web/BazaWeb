@@ -21,6 +21,7 @@ const EXAMPLE_ROW: Record<string, string> = {
   Certification: "",
   "Cost price": "45000",
   "Selling price": "62000",
+  "Price currency": "",
   Quantity: "1",
   "Low stock at": "1",
   Notes: "",
@@ -42,6 +43,6 @@ export async function GET() {
     value: (row) => row[h] ?? "",
   }));
 
-  const buffer = await buildExportSheet("New items", columns, [EXAMPLE_ROW]);
+  const buffer = await buildExportSheet("New items", columns, [EXAMPLE_ROW], session.currency);
   return xlsxResponse(buffer, "inventory-new-items-template.xlsx");
 }

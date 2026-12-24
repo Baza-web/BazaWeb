@@ -23,7 +23,10 @@ services:
     environment:
       DATABASE_URL: postgresql://baza:${POSTGRES_PASSWORD}@db:5432/baza
       AUTH_SECRET: ${AUTH_SECRET}
-      NEXT_PUBLIC_CURRENCY: ${CURRENCY:-LKR}
+      # Currency of the very first business's accounts (used once, by /api/setup). Others choose theirs at sign-up.
+      SEED_CURRENCY: ${CURRENCY:-LKR}
+      # Only to read exchange rates from somewhere else than the default free source.
+      EXCHANGE_RATE_URL: ${EXCHANGE_RATE_URL:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}

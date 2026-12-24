@@ -196,7 +196,7 @@ export async function setupGemLabFixtures(): Promise<GemLabFixtures> {
       branchId,
     };
     const item = await db.inventoryItem.upsert({
-      where: { sku: spec.sku },
+      where: { businessId_sku: { businessId, sku: spec.sku } },
       create: { sku: spec.sku, category: "LOOSE_STONE", costPrice: 1000, sellingPrice: 2500, ...data },
       update: data,
     });

@@ -7,6 +7,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, canViewCost } from "@/lib/rbac";
 import { initiateEdit } from "@/lib/editRequests";
 import { formatDate, formatMoney } from "@/lib/utils";
+import type { CurrencyCode } from "@/lib/currency";
 import {
   parseImportSheet,
   buildDiff,
@@ -26,7 +27,7 @@ export type ImportEntity = "CUSTOMER" | "INVENTORY";
 
 const displayText = (v: unknown) => (v == null || v === "" ? "—" : String(v));
 const displayDate = (v: unknown) => (v ? formatDate(v as Date) : "—");
-const displayMoney = (v: unknown) => (typeof v === "number" ? formatMoney(v) : "—");
+const displayMoney = (currency: CurrencyCode) => (v: unknown) => (typeof v === "number" ? formatMoney(v, currency) : "—");
 
 type CustomerRecord = {
   id: string;
@@ -60,6 +61,7 @@ type InventoryRecord = {
   caratWeight: number | null;
   costPrice: number;
   sellingPrice: number;
+  priceCurrency: string | null;
   quantity: number;
   lowStockAt: number;
   status: string;
@@ -68,7 +70,7 @@ type InventoryRecord = {
 const ITEM_CATEGORIES = ["RING", "NECKLACE", "EARRING", "BRACELET", "BANGLE", "PENDANT", "LOOSE_STONE", "OTHER"] as const;
 const ITEM_STATUSES = ["IN_STOCK", "RESERVED", "SOLD", "IN_REPAIR", "CONSIGNMENT"] as const;
 
-function inventoryFields(showCost: boolean): ImportFieldDef<InventoryRecord>[] {
+function inventoryFields(showCost: boolean, currency: CurrencyCode): ImportFieldDef<InventoryRecord>[] {
   const fields: ImportFieldDef<InventoryRecord>[] = [
     { header: "Category", dbField: "category", parse: (c) => parseEnumCell(c, ITEM_CATEGORIES), current: (r) => r.category, display: displayText },
     { header: "Metal type", dbField: "metalType", parse: parseTextCell, current: (r) => r.metalType, display: displayText },
@@ -84,12 +86,18 @@ function inventoryFields(showCost: boolean): ImportFieldDef<InventoryRecord>[] {
       dbField: "costPrice",
       parse: (c) => parseNumberCell(c, { min: 0 }),
       current: (r) => r.costPrice,
-      display: displayMoney,
+      display: displayMoney(currency),
       equal: numberEqual,
     });
   }
   fields.push(
-    { header: "Selling price", dbField: "sellingPrice", parse: (c) => parseNumberCell(c, { min: 0 }), current: (r) => r.sellingPrice, display: displayMoney, equal: numberEqual },
+    {
+      header: "Selling price",
+      dbField: "sellingPrice",
+      // An item priced in dollars or baht: this column is only that price converted on the day of the
+      // export, so a difference is yesterday's exchange rate, not an edit. Its price is changed on the item page.
+      skip: (r) => r.priceCurrency !== null,
+      parse: (c) => parseNumberCell(c, { min: 0 }), current: (r) => r.sellingPrice, display: displayMoney(currency), equal: numberEqual },
     { header: "Quantity", dbField: "quantity", parse: (c) => parseNumberCell(c, { min: 0, integer: true }), current: (r) => r.quantity, display: displayText, equal: numberEqual },
     { header: "Low stock at", dbField: "lowStockAt", parse: (c) => parseNumberCell(c, { min: 0, integer: true }), current: (r) => r.lowStockAt, display: displayText, equal: numberEqual },
     { header: "Status", dbField: "status", parse: (c) => parseEnumCell(c, ITEM_STATUSES), current: (r) => r.status, display: displayText },
@@ -114,7 +122,7 @@ export async function previewImport(entityType: ImportEntity, formData: FormData
     diffRows = buildDiff(parsedRows, new Map(records.map((r) => [r.id, r])), CUSTOMER_FIELDS, (r) => r.name);
   } else {
     const records = await db.inventoryItem.findMany({ where: { ...branchScope(session), id: { in: parsedRows.map((r) => r.id) } } });
-    diffRows = buildDiff(parsedRows, new Map(records.map((r) => [r.id, r])), inventoryFields(canViewCost(session.roles)), (r) => `${r.sku} — ${r.name}`);
+    diffRows = buildDiff(parsedRows, new Map(records.map((r) => [r.id, r])), inventoryFields(canViewCost(session.roles), session.currency), (r) => `${r.sku} — ${r.name}`);
   }
 
   if (diffRows.length === 0) {

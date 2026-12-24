@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
 import { useMemo, useState, useTransition } from "react";
 import { createOrder, reviewWhatsAppOrderAsCustomOrder, type CustomOrderPrefill } from "@/app/(app)/orders/actions";
 
@@ -29,6 +30,7 @@ export function OrderForm({
   defaultDeadline: string;
   whatsappOrderId?: string;
 }) {
+  const currency = useCurrency();
   const [branchId, setBranchId] = useState(defaultBranchId);
   const [customerId, setCustomerId] = useState("");
   const [customerContact, setCustomerContact] = useState("");
@@ -185,7 +187,7 @@ export function OrderForm({
           <input className="input" type="number" min="1" name="quantity" defaultValue={1} />
         </div>
         <div>
-          <label className="label">Order value (LKR, if applicable)</label>
+          <label className="label">Order value ({currency}, if applicable)</label>
           <input
             className="input"
             type="number"

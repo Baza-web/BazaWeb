@@ -1,3 +1,4 @@
+import { askingPrice } from "@/lib/currency";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -234,8 +235,8 @@ export default async function InventoryPage({
                     </span>
                   )}
                 </td>
-                {showCost && <td>{formatMoney(item.costPrice)}</td>}
-                {showSelling && <td>{formatMoney(item.sellingPrice)}</td>}
+                {showCost && <td>{formatMoney(item.costPrice, session.currency)}</td>}
+                {showSelling && <td className="whitespace-nowrap">{formatMoney(askingPrice(item, session.currency).amount, askingPrice(item, session.currency).currency)}</td>}
                 <td>
                   <ItemStatusBadge status={item.status} />
                 </td>

@@ -183,6 +183,8 @@ export type ImportFieldDef<T> = {
   parse: (cell: string | number | Date | null) => { value: unknown } | { error: string };
   /** Reads the current value off the live record, for comparison. */
   current: (record: T) => unknown;
+  /** True for a record this column must leave alone, whatever the sheet says. */
+  skip?: (record: T) => boolean;
   /** Formats a value (either side of the diff) for display. */
   display: (value: unknown) => string;
   /** True if two values should be treated as equal (default: loose equality after formatting). */
@@ -215,6 +217,7 @@ export function buildDiff<T>(
     const errors: string[] = [];
     const payload: Record<string, unknown> = {};
     for (const field of fields) {
+      if (field.skip?.(record)) continue;
       const cell = row.cells[field.header];
       if (cell === undefined || cell === null || cell === "") continue; // blank cell = no change requested
       const parsed = field.parse(cell);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
@@ -169,6 +170,7 @@ export function ReceiveFromCutterForm({
   /** Present only for people who may see costs — it switches the fee fields on. */
   costBefore: number | null;
 }) {
+  const currency = useCurrency();
   const id = useId();
   const { pending, error, done, run } = useCustodyAction(action);
   const [weight, setWeight] = useState("");
@@ -269,13 +271,13 @@ export function ReceiveFromCutterForm({
           {outcome && (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:col-span-2">
               <dt className="text-stone-500">Cost now</dt>
-              <dd className="text-right tabular-nums">{formatMoney(costBefore)}</dd>
+              <dd className="text-right tabular-nums">{formatMoney(costBefore, currency)}</dd>
               <dt className="text-stone-500">Cost after fee</dt>
-              <dd className="text-right font-medium tabular-nums text-ink-900">{formatMoney(outcome.costAfter)}</dd>
+              <dd className="text-right font-medium tabular-nums text-ink-900">{formatMoney(outcome.costAfter, currency)}</dd>
               <dt className="text-stone-500">Cost per carat</dt>
               <dd className="text-right tabular-nums">
-                {outcome.costPerCaratBefore !== null ? formatMoney(outcome.costPerCaratBefore) : "—"} →{" "}
-                <span className="font-medium text-ink-900">{outcome.costPerCaratAfter !== null ? formatMoney(outcome.costPerCaratAfter) : "—"}</span>
+                {outcome.costPerCaratBefore !== null ? formatMoney(outcome.costPerCaratBefore, currency) : "—"} →{" "}
+                <span className="font-medium text-ink-900">{outcome.costPerCaratAfter !== null ? formatMoney(outcome.costPerCaratAfter, currency) : "—"}</span>
               </dd>
             </dl>
           )}

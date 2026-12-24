@@ -202,7 +202,7 @@ export default async function LabTripsPage({
                       {t.status === "RECEIVED" && t.returnedAt && <p>Back {formatDate(t.returnedAt)}</p>}
                       {t.status === "RECEIVED" && <p>{t.certificateNumber ? `Certificate no. ${t.certificateNumber}` : "No certificate number recorded"}</p>}
                       {t.status === "CANCELLED" && t.cancelledAt && <p>Cancelled {formatDate(t.cancelledAt)}</p>}
-                      {showCost && t.status === "RECEIVED" && <p>{t.fee === null ? "Lab's fee not entered" : `Lab's fee ${formatMoney(t.fee)}`}</p>}
+                      {showCost && t.status === "RECEIVED" && <p>{t.fee === null ? "Lab's fee not entered" : `Lab's fee ${formatMoney(t.fee, session.currency)}`}</p>}
                     </div>
                     {flag && flag.level !== "ok" && (
                       <div className="mt-2">
@@ -269,7 +269,7 @@ export default async function LabTripsPage({
                         <>
                           <td className="whitespace-nowrap">{t.returnedAt ? formatDate(t.returnedAt) : "—"}</td>
                           <td>{t.certificateNumber ?? <span className="text-stone-500">Not recorded</span>}</td>
-                          {showCost && <td className="whitespace-nowrap text-right tabular-nums">{t.fee === null ? <span className="text-stone-500">Not entered</span> : formatMoney(t.fee)}</td>}
+                          {showCost && <td className="whitespace-nowrap text-right tabular-nums">{t.fee === null ? <span className="text-stone-500">Not entered</span> : formatMoney(t.fee, session.currency)}</td>}
                         </>
                       )}
                       {tab === "cancelled" && <td className="whitespace-nowrap">{t.cancelledAt ? formatDate(t.cancelledAt) : "—"}</td>}

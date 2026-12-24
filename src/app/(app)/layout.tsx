@@ -7,6 +7,7 @@ import { gemLogUrl } from "@/lib/externalApp";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
+import { CurrencyProvider } from "@/components/CurrencyProvider";
 import { logout, updateNavOrder } from "./actions";
 
 const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = [
@@ -184,7 +185,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       businessLogoUrl={business?.logoUrl ?? null}
       showPushNudge={pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
     >
-      {children}
+      <CurrencyProvider currency={session.currency}>{children}</CurrencyProvider>
     </AppShell>
   );
 }

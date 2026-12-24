@@ -93,7 +93,7 @@ export default async function TrialBalancePage({
 
       {!balanced && (
         <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          Out of balance by {formatMoney(Math.abs(round2(grandDebit - grandCredit)))} — this should never happen if
+          Out of balance by {formatMoney(Math.abs(round2(grandDebit - grandCredit)), session.currency)} — this should never happen if
           every entry was posted through the journal entry form. Check for a partially-migrated or hand-edited row.
         </div>
       )}
@@ -113,8 +113,8 @@ export default async function TrialBalancePage({
               <tr key={r.account.id}>
                 <td className="font-mono text-xs">{r.account.code}</td>
                 <td className="font-medium">{r.account.name}</td>
-                <td>{r.totalDebit > 0 ? formatMoney(r.totalDebit) : ""}</td>
-                <td>{r.totalCredit > 0 ? formatMoney(r.totalCredit) : ""}</td>
+                <td>{r.totalDebit > 0 ? formatMoney(r.totalDebit, session.currency) : ""}</td>
+                <td>{r.totalCredit > 0 ? formatMoney(r.totalCredit, session.currency) : ""}</td>
               </tr>
             ))}
             {rows.length === 0 && (
@@ -129,8 +129,8 @@ export default async function TrialBalancePage({
             <tfoot>
               <tr className="font-semibold">
                 <td colSpan={2}>Total</td>
-                <td className={balanced ? "text-green-700" : "text-red-700"}>{formatMoney(grandDebit)}</td>
-                <td className={balanced ? "text-green-700" : "text-red-700"}>{formatMoney(grandCredit)}</td>
+                <td className={balanced ? "text-green-700" : "text-red-700"}>{formatMoney(grandDebit, session.currency)}</td>
+                <td className={balanced ? "text-green-700" : "text-red-700"}>{formatMoney(grandCredit, session.currency)}</td>
               </tr>
             </tfoot>
           )}

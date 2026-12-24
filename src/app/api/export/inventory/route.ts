@@ -53,6 +53,13 @@ function buildColumns(showCost: boolean, showSelling: boolean): ExportColumn<Row
   ];
   if (showCost) cols.push({ header: "Cost price", value: (r) => r.costPrice, format: "money", width: 14 });
   if (showSelling) cols.push({ header: "Selling price", value: (r) => r.sellingPrice, format: "money", width: 14 });
+  if (showSelling) {
+    // For items priced in another currency: the real price. "Selling price" beside it is that, converted for the books.
+    cols.push(
+      { header: "Priced in", value: (r) => r.priceCurrency, width: 10 },
+      { header: "Price in that currency", value: (r) => r.sellingPriceCurrency, width: 20 },
+    );
+  }
   cols.push(
     { header: "Quantity", value: (r) => r.quantity, width: 10 },
     { header: "Low stock at", value: (r) => r.lowStockAt, width: 12 },
@@ -90,6 +97,6 @@ export async function GET(request: Request) {
   const showCost = canViewCost(session.roles);
   const showSelling = canViewSellingPrice(session.roles);
 
-  const buffer = await buildExportSheet("Inventory", buildColumns(showCost, showSelling), items, (r) => r.id);
+  const buffer = await buildExportSheet("Inventory", buildColumns(showCost, showSelling), items, session.currency, (r) => r.id);
   return xlsxResponse(buffer, timestampedFilename("inventory"));
 }

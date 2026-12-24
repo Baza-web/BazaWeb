@@ -1,5 +1,8 @@
 "use server";
 
+import { askingPrice, CURRENCY_CODES, dealerPrice, isCurrencyCode, type CurrencyCode } from "@/lib/currency";
+import { ratesForBusiness } from "@/lib/exchangeRates";
+import { pricedIn, type RateTable } from "@/lib/rateMath";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -117,6 +120,12 @@ function emptyToUndefined(value: FormDataEntryValue | null) {
   return s === "" ? undefined : s;
 }
 
+/** Null when the form has no (valid) currency: an old tab, or a role that can't see prices. */
+function priceCurrencyFrom(formData: FormData): CurrencyCode | null {
+  const value = formData.get("priceCurrency");
+  return isCurrencyCode(value) ? value : null;
+}
+
 export async function createInventoryItem(formData: FormData) {
   const session = await requireSessionOrRedirect();
   if (!canManageInventory(session.roles)) throw new Error("Forbidden");
@@ -157,9 +166,15 @@ export async function createInventoryItem(formData: FormData) {
   const documents = await saveUploadedImages(docFiles, "inventory-documents", true);
 
   const businessId = await requireCurrentBusinessId();
+  const priced = pricedIn(
+    priceCurrencyFrom(formData) ?? session.currency,
+    { selling: parsed.sellingPrice, trade: null },
+    await ratesForBusiness(session.businessId, session.currency),
+  );
+  if ("error" in priced) throw new Error(priced.error);
   const item = await db.$transaction(async (tx) => {
     const created = await tx.inventoryItem.create({
-      data: { ...parsed, brandId: parsed.brandId ?? null, images, documents, businessId },
+      data: { ...parsed, ...priced.data, brandId: parsed.brandId ?? null, images, documents, businessId },
     });
     await recordMovement(tx, {
       itemId: created.id,
@@ -296,6 +311,12 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
   if (!canManageInventory(session.roles)) throw new Error("Forbidden");
   const item = await requireItemInScope(itemId, session);
 
+  // Prices in the form, and compared here, are in the currency the owner priced the item in.
+  const asking = askingPrice(item, session.currency);
+  const dealer = dealerPrice(item, session.currency);
+  const canPrice = canViewSellingPrice(session.roles);
+  const priceCurrency = (canPrice && priceCurrencyFrom(formData)) || asking.currency;
+
   const parsed = editableItemSchema.parse({
     sku: formData.get("sku"),
     name: formData.get("name"),
@@ -316,7 +337,7 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     // Same reasoning as costPrice above — Creative (the one role without canViewSellingPrice)
     // can't reach this form at all today (gated by canManageInventory), but this keeps the
     // guard in place if that ever changes.
-    sellingPrice: canViewSellingPrice(session.roles) ? formData.get("sellingPrice") : item.sellingPrice,
+    sellingPrice: canPrice ? formData.get("sellingPrice") : asking.amount,
     lowStockAt: formData.get("lowStockAt") || 1,
     notes: emptyToUndefined(formData.get("notes")),
     brandId: emptyToUndefined(formData.get("brandId")),
@@ -324,29 +345,36 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     visibility: formData.get("visibility") ?? item.visibility,
     publicShowPrice: formData.has("visibility") ? formData.get("publicShowPrice") === "on" : item.publicShowPrice,
     tradePrice:
-      canViewSellingPrice(session.roles) && formData.has("tradePrice") ? formData.get("tradePrice") : (item.tradePrice ?? undefined),
+      canPrice && formData.has("tradePrice") ? formData.get("tradePrice") : (dealer?.amount ?? undefined),
     onlineDescription: emptyToUndefined(formData.get("onlineDescription")),
   });
 
   // Who sees the item, and at what price, only travels with the edit when this person changed it.
   // Everything else in the form is a snapshot; a request approved days later must not quietly make
   // public an item an Owner has made private in the meantime.
-  const { visibility, publicShowPrice, tradePrice: rawTradePrice, ...details } = parsed;
+  const { visibility, publicShowPrice, tradePrice: rawTradePrice, sellingPrice, ...details } = parsed;
   const tradePrice = rawTradePrice ?? null;
   const exposure = {
     ...(visibility !== item.visibility ? { visibility } : {}),
     ...(publicShowPrice !== item.publicShowPrice ? { publicShowPrice } : {}),
-    ...(tradePrice !== item.tradePrice ? { tradePrice } : {}),
   };
+  const tradeChanged = tradePrice !== (dealer?.amount ?? null);
+  const sellingChanged = sellingPrice !== asking.amount || priceCurrency !== asking.currency;
+  let prices = {};
+  if (tradeChanged || sellingChanged) {
+    const priced = pricedIn(priceCurrency, { selling: sellingPrice, trade: tradePrice }, await ratesForBusiness(session.businessId, session.currency));
+    if ("error" in priced) throw new Error(priced.error);
+    prices = priced.data;
+  }
 
   const changeNotes: string[] = [];
   if (parsed.name !== item.name) changeNotes.push(`Name: ${item.name} → ${parsed.name}`);
-  if (parsed.costPrice !== item.costPrice) changeNotes.push(`Cost: ${formatMoney(item.costPrice)} → ${formatMoney(parsed.costPrice)}`);
-  if (parsed.sellingPrice !== item.sellingPrice) changeNotes.push(`Price: ${formatMoney(item.sellingPrice)} → ${formatMoney(parsed.sellingPrice)}`);
+  if (parsed.costPrice !== item.costPrice) changeNotes.push(`Cost: ${formatMoney(item.costPrice, session.currency)} → ${formatMoney(parsed.costPrice, session.currency)}`);
+  if (sellingChanged) changeNotes.push(`Price: ${formatMoney(asking.amount, asking.currency)} → ${formatMoney(sellingPrice, priceCurrency)}`);
   if ((parsed.brandId ?? null) !== item.brandId) changeNotes.push("Brand changed");
   if (exposure.visibility) changeNotes.push(`Who can see it: ${itemVisibility(item.visibility).label} → ${itemVisibility(visibility).label}`);
   if (exposure.publicShowPrice !== undefined) changeNotes.push(publicShowPrice ? "Price shown to the public" : "Price hidden from the public");
-  if (exposure.tradePrice !== undefined) changeNotes.push(`Trade price: ${item.tradePrice === null ? "none" : formatMoney(item.tradePrice)} → ${tradePrice === null ? "none" : formatMoney(tradePrice)}`);
+  if (tradeChanged) changeNotes.push(`Trade price: ${dealer ? formatMoney(dealer.amount, dealer.currency) : "none"} → ${tradePrice === null ? "none" : formatMoney(tradePrice, priceCurrency)}`);
   const fieldSummary = changeNotes.length > 0 ? changeNotes.join("; ") : "Updated item details";
 
   await initiateEdit(
@@ -355,7 +383,7 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     itemId,
     `${item.sku} — ${item.name}`,
     fieldSummary,
-    { ...details, ...exposure, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null, onlineDescription: parsed.onlineDescription ?? null },
+    { ...details, ...exposure, ...prices, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null, onlineDescription: parsed.onlineDescription ?? null },
   );
 
   await upsertAttributeOptions([
@@ -418,6 +446,7 @@ function parseInventoryCreateRow(
     brandByName: Map<string, string>;
     existingSkus: Set<string>;
     seenSkusInFile: Set<string>;
+    rates: RateTable;
   },
 ): BulkCreateRow {
   const errors: string[] = [];
@@ -461,6 +490,15 @@ function parseInventoryCreateRow(
   else if (sellingPrice.value === undefined) errors.push("Selling price is required.");
   else if (sellingPrice.value < 0) errors.push("Selling price can't be negative.");
 
+  const currencyText = cellText(row.cells, "Price currency").toUpperCase();
+  let priced: Record<string, unknown> = {};
+  if (currencyText && !isCurrencyCode(currencyText)) errors.push(`Price currency must be one of: ${CURRENCY_CODES.join(", ")}, or empty for ${ctx.rates.book}.`);
+  else {
+    const result = pricedIn(isCurrencyCode(currencyText) ? currencyText : ctx.rates.book, { selling: sellingPrice.value ?? 0, trade: null }, ctx.rates);
+    if ("error" in result) errors.push(result.error);
+    else priced = result.data;
+  }
+
   const costPrice = ctx.showCost ? cellNumber(row.cells, "Cost price") : { value: 0 };
   if (costPrice.error) errors.push(costPrice.error);
 
@@ -502,7 +540,7 @@ function parseInventoryCreateRow(
       cut: cellText(row.cells, "Cut") || null,
       certification: cellText(row.cells, "Certification") || null,
       costPrice: costPrice.value ?? 0,
-      sellingPrice: sellingPrice.value ?? 0,
+      ...priced,
       quantity: quantity.value ?? 1,
       lowStockAt: lowStockAt.value ?? 1,
       notes: cellText(row.cells, "Notes") || null,
@@ -547,6 +585,7 @@ export async function previewBulkCreateInventory(
     brandByName: new Map(brands.map((b) => [b.name.toLowerCase(), b.id])),
     existingSkus: new Set(existing.map((i) => i.sku.toLowerCase())),
     seenSkusInFile: new Set<string>(),
+    rates: await ratesForBusiness(session.businessId, session.currency),
   };
 
   const rows = parsedRows.map((row) => parseInventoryCreateRow(row, ctx));
@@ -609,6 +648,7 @@ export async function previewShopifyInventoryImport(
     brandByName: new Map(brands.map((b) => [b.name.toLowerCase(), b.id])),
     existingSkus: new Set(existing.map((i) => i.sku.toLowerCase())),
     seenSkusInFile: new Set<string>(),
+    rates: await ratesForBusiness(session.businessId, session.currency),
   };
 
   const rows = shopifyRows.map((r, i) =>

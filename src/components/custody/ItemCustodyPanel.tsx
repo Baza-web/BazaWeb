@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ItemStatus } from "@prisma/client";
 import { MapPin, ClockCounterClockwise } from "@phosphor-icons/react/ssr";
 import { db } from "@/lib/db";
-import type { SessionPayload } from "@/lib/auth";
+import type { ActiveSession } from "@/lib/auth";
 import { canViewCost, canViewSellingPrice } from "@/lib/rbac";
 import { getItemCustody } from "@/lib/custody";
 import { HOLDER_LABELS, MOVEMENT_LABELS, daysOutPhrase, formatCarats } from "@/lib/custodyLabels";
@@ -32,7 +32,7 @@ export async function ItemCustodyPanel({
     costPrice: number;
     branch: { name: string };
   };
-  session: SessionPayload;
+  session: ActiveSession;
 }) {
   const [custody, movements] = await Promise.all([
     getItemCustody(item),
@@ -123,7 +123,7 @@ export async function ItemCustodyPanel({
                   : m.caratAfter !== null && m.caratBefore === null
                     ? formatCarats(m.caratAfter)
                     : null,
-                showAmount ? formatMoney(m.amount!) : null,
+                showAmount ? formatMoney(m.amount!, session.currency) : null,
                 m.sourceRef,
               ].filter(Boolean);
               return (

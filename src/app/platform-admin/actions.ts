@@ -1,5 +1,6 @@
 "use server";
 
+import { isCurrencyCode } from "@/lib/currency";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -20,6 +21,8 @@ export async function createTenant(formData: FormData) {
   const ownerName = String(formData.get("ownerName") ?? "").trim() || undefined;
   const branchName = String(formData.get("branchName") ?? "").trim() || undefined;
   const subdomainEnabled = formData.get("subdomainEnabled") === "on";
+  const currency = formData.get("currency");
+  if (!isCurrencyCode(currency)) redirect("/platform-admin?error=" + encodeURIComponent("Choose the currency of their accounts."));
 
   if (!businessName || !ownerEmail || !ownerPassword) {
     redirect("/platform-admin?error=" + encodeURIComponent("Business name, owner email, and a password are all required."));
@@ -27,7 +30,7 @@ export async function createTenant(formData: FormData) {
 
   let result;
   try {
-    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled });
+    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled, currency });
   } catch (err) {
     const message = err instanceof BusinessSlugTakenError ? err.message : (err as Error).message;
     redirect("/platform-admin?error=" + encodeURIComponent(message));

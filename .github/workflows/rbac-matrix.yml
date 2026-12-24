@@ -26,7 +26,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/bazaweb
       AUTH_SECRET: ci-only-secret-not-for-production-1234567890
-      CURRENCY: LKR
+      SEED_CURRENCY: LKR
       SEED_OWNER_EMAIL: owner.demo@example.com
       SEED_OWNER_PASSWORD: Demo@12345-Owner
       SEED_OWNER_NAME: Business Owner

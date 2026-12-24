@@ -78,7 +78,7 @@ export default async function BalanceSheetPage({
 
       {!balanced && (
         <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          Assets ({formatMoney(totalAssets)}) don&apos;t equal Liabilities + Equity ({formatMoney(round2(totalLiabilities + totalEquity))}) —
+          Assets ({formatMoney(totalAssets, session.currency)}) don&apos;t equal Liabilities + Equity ({formatMoney(round2(totalLiabilities + totalEquity), session.currency)}) —
           this should never happen if every entry was posted through the journal. Check the Trial Balance for an unbalanced or
           hand-edited row.
         </div>
@@ -93,7 +93,7 @@ export default async function BalanceSheetPage({
                 <tr key={r.account.id}>
                   <td className="font-mono text-xs">{r.account.code}</td>
                   <td>{r.account.name}</td>
-                  <td className="text-right">{formatMoney(r.balance)}</td>
+                  <td className="text-right">{formatMoney(r.balance, session.currency)}</td>
                 </tr>
               ))}
               {assetRows.length === 0 && (
@@ -105,7 +105,7 @@ export default async function BalanceSheetPage({
               )}
               <tr className="font-semibold">
                 <td colSpan={2}>Total Assets</td>
-                <td className="text-right">{formatMoney(totalAssets)}</td>
+                <td className="text-right">{formatMoney(totalAssets, session.currency)}</td>
               </tr>
             </tbody>
           </table>
@@ -119,7 +119,7 @@ export default async function BalanceSheetPage({
                 <tr key={r.account.id}>
                   <td className="font-mono text-xs">{r.account.code}</td>
                   <td>{r.account.name}</td>
-                  <td className="text-right">{formatMoney(r.balance)}</td>
+                  <td className="text-right">{formatMoney(r.balance, session.currency)}</td>
                 </tr>
               ))}
               {liabilityRows.length === 0 && (
@@ -131,7 +131,7 @@ export default async function BalanceSheetPage({
               )}
               <tr className="font-semibold">
                 <td colSpan={2}>Total Liabilities</td>
-                <td className="text-right">{formatMoney(totalLiabilities)}</td>
+                <td className="text-right">{formatMoney(totalLiabilities, session.currency)}</td>
               </tr>
             </tbody>
           </table>
@@ -145,17 +145,17 @@ export default async function BalanceSheetPage({
                 <tr key={r.account.id}>
                   <td className="font-mono text-xs">{r.account.code}</td>
                   <td>{r.account.name}</td>
-                  <td className="text-right">{formatMoney(r.balance)}</td>
+                  <td className="text-right">{formatMoney(r.balance, session.currency)}</td>
                 </tr>
               ))}
               <tr>
                 <td className="font-mono text-xs">—</td>
                 <td>Current Year Earnings (Income − Expenses, to date)</td>
-                <td className="text-right">{formatMoney(currentYearEarnings)}</td>
+                <td className="text-right">{formatMoney(currentYearEarnings, session.currency)}</td>
               </tr>
               <tr className="font-semibold">
                 <td colSpan={2}>Total Equity</td>
-                <td className="text-right">{formatMoney(totalEquity)}</td>
+                <td className="text-right">{formatMoney(totalEquity, session.currency)}</td>
               </tr>
             </tbody>
           </table>
@@ -165,7 +165,7 @@ export default async function BalanceSheetPage({
           <div className="flex justify-between text-sm">
             <span className="text-stone-500">Liabilities + Equity</span>
             <span className={balanced ? "font-semibold text-green-700" : "font-semibold text-red-700"}>
-              {formatMoney(round2(totalLiabilities + totalEquity))}
+              {formatMoney(round2(totalLiabilities + totalEquity), session.currency)}
             </span>
           </div>
         </div>

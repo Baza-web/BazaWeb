@@ -1,3 +1,4 @@
+import { asCurrency } from "@/lib/currency";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
   let business = await db.business.findFirst();
   if (!business) {
     const businessName = process.env.SEED_BUSINESS_NAME ?? "Baza Boutique";
-    business = await db.business.create({ data: { name: businessName, slug: slugify(businessName) } });
+    business = await db.business.create({ data: { name: businessName, slug: slugify(businessName), currency: asCurrency(process.env.SEED_CURRENCY) } });
   }
 
   const branch = await db.branch.create({ data: { name: branchName, businessId: business.id } });

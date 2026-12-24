@@ -22,6 +22,7 @@ export function inventoryBulkCreateHeaders(showCost: boolean): string[] {
     "Certification",
     ...(showCost ? ["Cost price"] : []),
     "Selling price",
+    "Price currency",
     "Quantity",
     "Low stock at",
     "Notes",

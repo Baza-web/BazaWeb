@@ -38,7 +38,7 @@ export default async function AssetsPage() {
       <div className="card flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-stone-500">Net book value across {active.length} active asset(s)</p>
-          <p className="text-xl font-semibold">{formatMoney(totalBookValue)}</p>
+          <p className="text-xl font-semibold">{formatMoney(totalBookValue, session.currency)}</p>
         </div>
         <form action={runDepreciationForCurrentMonth}>
           <button type="submit" className="btn-primary">
@@ -69,9 +69,9 @@ export default async function AssetsPage() {
                 <td className="text-xs text-stone-500">{a.category}</td>
                 <td className="text-xs text-stone-500">{a.branch.name}</td>
                 <td className="text-xs text-stone-500">{formatDate(a.purchaseDate)}</td>
-                <td>{formatMoney(a.purchaseCost)}</td>
-                <td>{formatMoney(a.accumulatedDepreciation)}</td>
-                <td className="font-medium">{formatMoney(round2(a.purchaseCost - a.accumulatedDepreciation))}</td>
+                <td>{formatMoney(a.purchaseCost, session.currency)}</td>
+                <td>{formatMoney(a.accumulatedDepreciation, session.currency)}</td>
+                <td className="font-medium">{formatMoney(round2(a.purchaseCost - a.accumulatedDepreciation), session.currency)}</td>
                 <td>
                   <form action={disposeAsset.bind(null, a.id)} className="flex items-center gap-2">
                     <input className="input w-24" type="number" step="0.01" min="0" name="proceeds" placeholder="Proceeds" />
@@ -109,7 +109,7 @@ export default async function AssetsPage() {
                 <tr key={a.id} className="opacity-60">
                   <td>{a.name}</td>
                   <td className="text-xs text-stone-500">{a.disposedAt ? formatDate(a.disposedAt) : "—"}</td>
-                  <td>{formatMoney(a.disposalProceeds ?? 0)}</td>
+                  <td>{formatMoney(a.disposalProceeds ?? 0, session.currency)}</td>
                 </tr>
               ))}
             </tbody>

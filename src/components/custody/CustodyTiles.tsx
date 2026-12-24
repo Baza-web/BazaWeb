@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Storefront, Scissors, Flask, Handshake, HandHeart } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
-import type { SessionPayload } from "@/lib/auth";
+import type { ActiveSession } from "@/lib/auth";
 import { branchScope, canViewCost } from "@/lib/rbac";
 import { getCustodyTotals, type CustodyTab } from "@/lib/custody";
 import { formatMoney } from "@/lib/utils";
@@ -22,7 +22,7 @@ const TILES: { tab: CustodyTab; label: string; icon: Icon }[] = [
  * under "Held for others" (agreed price, not our money). Scoped like the rest of the
  * dashboard (company-wide roles see everything, others their own branch).
  */
-export async function CustodyTiles({ session }: { session: SessionPayload }) {
+export async function CustodyTiles({ session }: { session: ActiveSession }) {
   const totals = await getCustodyTotals(branchScope(session));
   const showCost = canViewCost(session.roles);
 
@@ -55,7 +55,7 @@ export async function CustodyTiles({ session }: { session: SessionPayload }) {
               <p className="text-sm text-stone-600">{t.carats} ct</p>
               {showCost && (
                 <p className="mt-0.5 break-words text-xs text-stone-500">
-                  {tab === "held" ? `${formatMoney(t.costValue)} agreed — not your stock` : `${formatMoney(t.costValue)} at cost`}
+                  {tab === "held" ? `${formatMoney(t.costValue, session.currency)} agreed — not your stock` : `${formatMoney(t.costValue, session.currency)} at cost`}
                 </p>
               )}
               {!showCost && tab === "held" && <p className="mt-0.5 text-xs text-stone-500">Belongs to suppliers</p>}

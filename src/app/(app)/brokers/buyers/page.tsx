@@ -58,7 +58,7 @@ export default async function BuyerMemosPage({ searchParams }: { searchParams: P
         </div>
         <div>
           <p className="text-xs text-stone-500">Memo value still out</p>
-          <p className="break-words text-xl font-semibold text-ink-900">{formatMoney(outValue)}</p>
+          <p className="break-words text-xl font-semibold text-ink-900">{formatMoney(outValue, session.currency)}</p>
         </div>
       </div>
 

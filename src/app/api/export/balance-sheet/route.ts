@@ -40,6 +40,6 @@ export async function GET(request: Request) {
     { section: "Equity", code: "", name: "Total Equity", balance: sheet.totalEquity },
   ];
 
-  const buffer = await buildExportSheet("Balance Sheet", columns, rows);
+  const buffer = await buildExportSheet("Balance Sheet", columns, rows, session.currency);
   return xlsxResponse(buffer, timestampedFilename("balance-sheet"));
 }

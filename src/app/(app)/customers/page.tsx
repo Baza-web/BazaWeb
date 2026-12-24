@@ -186,7 +186,7 @@ export default async function CustomersPage({
                   <span className={`badge ${SEGMENT_BADGE_CLASS[c.segment]}`}>{RFM_SEGMENT_LABELS[c.segment]}</span>
                 </td>
                 <td className="max-w-[160px] truncate text-xs text-stone-500">{c.tags.join(", ") || "—"}</td>
-                <td className="text-amber-700">{c.rewardBalance > 0 ? formatMoney(c.rewardBalance) : "—"}</td>
+                <td className="text-amber-700">{c.rewardBalance > 0 ? formatMoney(c.rewardBalance, session.currency) : "—"}</td>
                 {canDelete && (
                   <td className="print:hidden">
                     <div className="flex items-center gap-3">
@@ -223,8 +223,8 @@ export default async function CustomersPage({
             <h2 className="font-medium">Reward program</h2>
           </div>
           <p className="mb-3 text-sm text-stone-500">
-            Customers earn this automatically on every purchase — e.g. {formatMoney(rewardSettings.rewardPer100k)} per
-            100,000 spent works out to {formatMoney(rewardSettings.rewardPer100k)} back on a 100,000 sale.
+            Customers earn this automatically on every purchase — e.g. {formatMoney(rewardSettings.rewardPer100k, session.currency)} per
+            100,000 spent works out to {formatMoney(rewardSettings.rewardPer100k, session.currency)} back on a 100,000 sale.
           </p>
           <form action={setRewardRateAction} className="flex flex-wrap items-end gap-3">
             <div>

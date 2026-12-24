@@ -55,6 +55,6 @@ export async function GET(request: Request) {
   if (format === "csv") {
     return csvResponse(buildCsv(columns, orders), timestampedFilename("orders", "csv"));
   }
-  const buffer = await buildExportSheet("Orders", columns, orders, (r) => r.id);
+  const buffer = await buildExportSheet("Orders", columns, orders, session.currency, (r) => r.id);
   return xlsxResponse(buffer, timestampedFilename("orders"));
 }

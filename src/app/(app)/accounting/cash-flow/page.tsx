@@ -95,21 +95,21 @@ export default async function CashFlowPage({
           <tbody>
             <tr>
               <td>Opening cash</td>
-              <td className="text-right">{formatMoney(openingCash)}</td>
+              <td className="text-right">{formatMoney(openingCash, session.currency)}</td>
             </tr>
             {(["OPERATING", "INVESTING", "FINANCING"] as const).map((cat) => (
               <tr key={cat}>
                 <td>Net cash from {CATEGORY_LABEL[cat].toLowerCase()}</td>
-                <td className="text-right">{formatMoney(buckets[cat])}</td>
+                <td className="text-right">{formatMoney(buckets[cat], session.currency)}</td>
               </tr>
             ))}
             <tr className="font-semibold">
               <td>Net change in cash</td>
-              <td className="text-right">{formatMoney(netChange)}</td>
+              <td className="text-right">{formatMoney(netChange, session.currency)}</td>
             </tr>
             <tr className="font-semibold">
               <td>Closing cash</td>
-              <td className="text-right">{formatMoney(closingCash)}</td>
+              <td className="text-right">{formatMoney(closingCash, session.currency)}</td>
             </tr>
           </tbody>
         </table>
@@ -134,7 +134,7 @@ export default async function CashFlowPage({
                 <td className="font-mono text-xs">{r.line.journalEntry.entryNumber}</td>
                 <td className="max-w-xs text-xs">{r.line.journalEntry.description}</td>
                 <td className="text-xs">{CATEGORY_LABEL[r.category]}</td>
-                <td className={r.movement >= 0 ? "text-green-700" : "text-red-700"}>{formatMoney(r.movement)}</td>
+                <td className={r.movement >= 0 ? "text-green-700" : "text-red-700"}>{formatMoney(r.movement, session.currency)}</td>
               </tr>
             ))}
             {rows.length === 0 && (

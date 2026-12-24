@@ -111,7 +111,7 @@ export default async function ReportsInsightsPage({
   if (atRisk.length > 0) {
     const atRiskValue = round2(atRisk.reduce((s, c) => s + c.monetary, 0));
     insights.push(
-      `${atRisk.length} previously loyal customer${atRisk.length === 1 ? "" : "s"} (worth ${formatMoney(atRiskValue)} in lifetime spend) haven't bought in 3–12 months — a call or WhatsApp message could win them back.`,
+      `${atRisk.length} previously loyal customer${atRisk.length === 1 ? "" : "s"} (worth ${formatMoney(atRiskValue, session.currency)} in lifetime spend) haven't bought in 3–12 months — a call or WhatsApp message could win them back.`,
     );
   }
   if (lost.length > 0) {
@@ -188,7 +188,7 @@ export default async function ReportsInsightsPage({
         <p className="mb-3 text-xs text-stone-400">
           Average of the last 3 full months — a rough estimate, not a guarantee.
         </p>
-        <p className="text-2xl font-semibold text-ink-900">{formatMoney(forecastNextMonth)}</p>
+        <p className="text-2xl font-semibold text-ink-900">{formatMoney(forecastNextMonth, session.currency)}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -212,7 +212,7 @@ export default async function ReportsInsightsPage({
                     </Link>
                   </td>
                   <td>{c.frequency}</td>
-                  <td>{formatMoney(c.monetary)}</td>
+                  <td>{formatMoney(c.monetary, session.currency)}</td>
                 </tr>
               ))}
               {champions.length === 0 && (
@@ -247,7 +247,7 @@ export default async function ReportsInsightsPage({
                     {c.phone && <div className="text-xs text-stone-400">{c.phone}</div>}
                   </td>
                   <td>{c.recencyDays}d ago</td>
-                  <td>{formatMoney(c.monetary)}</td>
+                  <td>{formatMoney(c.monetary, session.currency)}</td>
                 </tr>
               ))}
               {atRisk.length === 0 && (
@@ -282,7 +282,7 @@ export default async function ReportsInsightsPage({
               <tr key={r.category}>
                 <td>{r.category.replace("_", " ")}</td>
                 <td>{r.units}</td>
-                <td>{formatMoney(r.stockValue)}</td>
+                <td>{formatMoney(r.stockValue, session.currency)}</td>
                 <td>
                   {r.daysOfStock === null ? (
                     <span className="text-stone-400">No recent sales</span>

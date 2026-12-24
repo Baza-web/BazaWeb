@@ -262,7 +262,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <DetailRow label="Customer" value={order.customer?.name ?? order.customerContact ?? "—"} />
           <DetailRow label="Department" value={order.department ?? "—"} />
           <DetailRow label="Quantity" value={String(order.quantity ?? 1)} />
-          <DetailRow label="Order value" value={order.orderValue != null ? formatMoney(order.orderValue) : "—"} />
+          <DetailRow label="Order value" value={order.orderValue != null ? formatMoney(order.orderValue, session.currency) : "—"} />
           <DetailRow label="Order date" value={formatDate(order.orderDate)} />
           <DetailRow label="Description" value={order.description ?? "—"} />
           <DetailRow label="Specifications" value={order.specifications ?? "—"} />

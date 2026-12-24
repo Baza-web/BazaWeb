@@ -27,6 +27,6 @@ export async function GET() {
     value: (row) => row[h] ?? "",
   }));
 
-  const buffer = await buildExportSheet("New customers", columns, [EXAMPLE_ROW]);
+  const buffer = await buildExportSheet("New customers", columns, [EXAMPLE_ROW], session.currency);
   return xlsxResponse(buffer, "customers-new-template.xlsx");
 }

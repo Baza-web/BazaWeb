@@ -149,7 +149,7 @@ export default async function BrokerDetailPage({ params }: { params: Promise<{ i
         </div>
         <div>
           <p className="text-xs text-stone-500">Outstanding value</p>
-          <p className="text-xl font-semibold text-ink-900">{formatMoney(outstandingValue)}</p>
+          <p className="text-xl font-semibold text-ink-900">{formatMoney(outstandingValue, session.currency)}</p>
         </div>
         <div>
           <p className="text-xs text-stone-500">Total memos</p>

@@ -1,3 +1,5 @@
+import { CurrencySettings } from "@/components/CurrencySettings";
+import { bookCurrencyLocked, ratesForBusiness } from "@/lib/exchangeRates";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "@/lib/googleDrive";
@@ -38,7 +40,7 @@ export default async function SettingsPage({
   }
 
   const { error, success } = await searchParams;
-  const [connection, configured, mailConnection, mailConfigured, labs, gemLabConfigured, business, branchCount, staffCount] =
+  const [connection, configured, mailConnection, mailConfigured, labs, gemLabConfigured, business, branchCount, staffCount, rateTable, currencyLocked] =
     await Promise.all([
     getDriveConnection(),
     Promise.resolve(driveConnectConfigured()),
@@ -63,6 +65,8 @@ export default async function SettingsPage({
     }),
     db.branch.count(),
     db.staff.count({ where: { active: true } }),
+    ratesForBusiness(session.businessId, session.currency),
+    bookCurrencyLocked(session.businessId),
   ]);
 
   const labSystemUrl = gemLabStaffAppUrl();
@@ -129,6 +133,8 @@ export default async function SettingsPage({
           )}
         </div>
       )}
+
+      <CurrencySettings table={rateTable} locked={currencyLocked} />
 
       <div className="card">
         <h2 className="section-title mb-1 flex items-center gap-2">

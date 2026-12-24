@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
 import { useId, useState } from "react";
 import { requestMemoEdit } from "@/app/(app)/brokers/actions";
 import { Feedback, useCustodyAction } from "@/components/custody/CustodyForms";
@@ -26,6 +27,7 @@ export function RecordReturnForm({
   partyWord: "broker" | "buyer";
   appliesNow: boolean;
 }) {
+  const currency = useCurrency();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
@@ -65,7 +67,7 @@ export function RecordReturnForm({
   return (
     <form
       action={(fd) => {
-        const summary = [returnCount > 0 ? `${returnCount} returned to stock` : null, soldCount > 0 ? `${soldCount} sold for ${formatMoney(saleTotal)}` : null]
+        const summary = [returnCount > 0 ? `${returnCount} returned to stock` : null, soldCount > 0 ? `${soldCount} sold for ${formatMoney(saleTotal, currency)}` : null]
           .filter(Boolean)
           .join(" and ");
         if (!window.confirm(`${appliesNow ? "Record" : "Send for approval"}: ${summary}?`)) return;
@@ -150,7 +152,7 @@ export function RecordReturnForm({
       {soldCount > 0 && (
         <div role="group" aria-labelledby={`${id}-sale`} className="rounded-lg border border-stone-200 bg-white p-3">
           <p id={`${id}-sale`} className="mb-2 text-sm font-medium text-ink-900">
-            Sale of {soldCount} {soldCount === 1 ? "piece" : "pieces"} — total {formatMoney(saleTotal)}
+            Sale of {soldCount} {soldCount === 1 ? "piece" : "pieces"} — total {formatMoney(saleTotal, currency)}
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>

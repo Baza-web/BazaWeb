@@ -1,5 +1,7 @@
 "use client";
 
+import { useCurrency } from "@/components/CurrencyProvider";
+import { formatMoney } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { createMemo } from "@/app/(app)/brokers/actions";
 
@@ -25,6 +27,7 @@ export function MemoForm({
   showBranchSelect: boolean;
   defaultBranchId: string;
 }) {
+  const currency = useCurrency();
   const [lines, setLines] = useState<Line[]>([]);
   const [recipient, setRecipient] = useState<"BROKER" | "CUSTOMER">(brokers.length === 0 && customers.length > 0 ? "CUSTOMER" : "BROKER");
 
@@ -190,7 +193,7 @@ export function MemoForm({
       </div>
 
       <div className="flex items-center justify-between border-t border-stone-100 pt-4">
-        <div className="text-lg font-semibold">Total value: {totalValue.toFixed(2)}</div>
+        <div className="text-lg font-semibold">Total value: {formatMoney(totalValue, currency)}</div>
         <button type="submit" className="btn-primary" disabled={lines.length === 0}>
           Issue memo
         </button>

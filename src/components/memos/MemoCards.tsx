@@ -1,10 +1,11 @@
+import { Money } from "@/components/CurrencyProvider";
 import Link from "next/link";
 import { ArrowCounterClockwise, CheckCircle, Handshake, HourglassMedium, ShoppingBagOpen, X } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import { RecordReturnForm } from "@/components/RecordReturnForm";
 import { reviewMemoEditRequest } from "@/app/(app)/brokers/actions";
 import { memoOutstanding, MEMO_STATUS_LABELS, type MemoSettleLine, type MemoStatusValue } from "@/lib/memoMath";
-import { formatDate, formatDateTime, formatMoney } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 
 /**
  * Memo cards shared by the broker page and the buyers' memo page, so a memo
@@ -169,7 +170,7 @@ export function MemoHistory({
                       </div>
                     ))}
                   </dl>
-                  <p className="mt-1 text-xs text-stone-500">Value each {formatMoney(item.valueEach)}</p>
+                  <p className="mt-1 text-xs text-stone-500">Value each <Money amount={item.valueEach} /></p>
                 </li>
               ))}
             </ul>
@@ -200,7 +201,7 @@ export function MemoHistory({
                       <td className="tabular-nums">{item.returnedQuantity}</td>
                       <td className="tabular-nums">{item.soldQuantity}</td>
                       <td className="tabular-nums">{memoOutstanding(item)}</td>
-                      <td className="whitespace-nowrap tabular-nums">{formatMoney(item.valueEach)}</td>
+                      <td className="whitespace-nowrap tabular-nums"><Money amount={item.valueEach} /></td>
                     </tr>
                   ))}
                 </tbody>

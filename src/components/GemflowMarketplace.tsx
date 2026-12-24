@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { formatMoney } from "@/lib/utils";
+import { PublicPrice } from "@/components/PublicPrice";
+import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
+import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { buildTenantShopUrl, type MarketplaceListing } from "@/lib/storefront";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
@@ -17,7 +19,7 @@ function titleCase(value: string) {
  * host than any one tenant's subdomain, so every card links out to that
  * business's own /shop/[sku] as an absolute, external URL.
  */
-export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[] }) {
+export function GemflowMarketplace({ listings, viewer }: { listings: MarketplaceListing[]; viewer: ViewerMoney }) {
   const labSignInUrl = gemLabStaffAppUrl();
   return (
     <div className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)]">
@@ -70,6 +72,10 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
             Nothing featured yet — check back soon.
           </p>
         ) : (
+          <>
+          <div className="mb-5 flex justify-end">
+            <ViewerCurrencySwitch current={viewer.currency} tone="dark" />
+          </div>
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {listings.map((listing) => {
               const url = buildTenantShopUrl(listing.business.slug, `/${encodeURIComponent(listing.sku)}`);
@@ -92,7 +98,7 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
                     </div>
                     <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{titleCase(listing.category)}</p>
                     <p className="mt-0.5 font-medium text-white">{listing.name}</p>
-                    <p className="mt-1 text-sm font-semibold text-brand-300">{listing.price !== null ? formatMoney(listing.price) : PRICE_ON_REQUEST}</p>
+                    <div className="mt-1 text-sm font-semibold text-brand-300">{listing.price !== null ? <PublicPrice price={listing.price} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
                     <p className="mt-2 text-xs text-ink-400">{listing.business.name}</p>
                   </a>
                   {/* Outside the card's link on purpose: the verify link goes to the lab, not to the shop. */}
@@ -107,6 +113,7 @@ export function GemflowMarketplace({ listings }: { listings: MarketplaceListing[
               );
             })}
           </div>
+          </>
         )}
       </section>
 

@@ -65,7 +65,7 @@ export function ItemVisibilityFields({
               aria-describedby="tradePrice-help"
             />
             <p id="tradePrice-help" className="mt-1 text-xs text-stone-600">
-              What approved dealers see. If empty, they see the public price, or &quot;Price on request&quot; when the public can&apos;t see one.
+              What approved dealers see, in the price currency chosen above. If empty, they see the public price, or &quot;Price on request&quot; when the public can&apos;t see one.
             </p>
           </div>
         )}

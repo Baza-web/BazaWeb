@@ -1,3 +1,4 @@
+import { isCurrencyCode } from "@/lib/currency";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import type Stripe from "stripe";
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
           ownerEmail,
           passwordHash,
           ownerName: ownerName || undefined,
+          currency: isCurrencyCode(session.metadata?.currency) ? session.metadata.currency : undefined,
           plan,
           stripeCustomerId: customerId,
           stripeSubscriptionId: subscriptionId,

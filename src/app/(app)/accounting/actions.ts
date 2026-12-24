@@ -1,5 +1,6 @@
 "use server";
 
+import { formatMoney } from "@/lib/utils";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
@@ -162,7 +163,7 @@ export async function createExpense(formData: FormData) {
           s.id,
           "EXPENSE_CREATED",
           "New expense recorded",
-          `${session.name} recorded an expense — ${parsed.category}: ${parsed.description}, ${parsed.amount.toFixed(2)}.`,
+          `${session.name} recorded an expense — ${parsed.category}: ${parsed.description}, ${formatMoney(parsed.amount, session.currency)}.`,
           "/accounting",
         ),
       ),

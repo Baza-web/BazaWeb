@@ -304,7 +304,7 @@ export async function updateStaffPay(staffId: string, formData: FormData) {
 
   const fieldSummary =
     parsed.baseSalary !== staff.baseSalary
-      ? `Base salary: ${staff.baseSalary != null ? formatMoney(staff.baseSalary) : "—"} → ${parsed.baseSalary != null ? formatMoney(parsed.baseSalary) : "—"}`
+      ? `Base salary: ${staff.baseSalary != null ? formatMoney(staff.baseSalary, session.currency) : "—"} → ${parsed.baseSalary != null ? formatMoney(parsed.baseSalary, session.currency) : "—"}`
       : "Updated salary/bank details";
 
   await initiateEdit(session, "STAFF", staffId, staff.name, fieldSummary, {

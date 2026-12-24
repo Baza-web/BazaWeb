@@ -167,8 +167,8 @@ export default async function RecuttingPage({
           {showCost && (
             <>
               {" "}
-              · fees {formatMoney(totalFees)}
-              {unpaidFees > 0 && <> ({formatMoney(unpaidFees)} unpaid)</>}
+              · fees {formatMoney(totalFees, session.currency)}
+              {unpaidFees > 0 && <> ({formatMoney(unpaidFees, session.currency)} unpaid)</>}
               {feesMissing > 0 && (
                 <>
                   {" "}
@@ -244,7 +244,7 @@ export default async function RecuttingPage({
                         </p>
                       )}
                       {j.status === "CANCELLED" && j.cancelledAt && <p>Cancelled {formatDate(j.cancelledAt)} — returned uncut</p>}
-                      {showCost && j.status === "RECEIVED" && j.fee !== null && j.fee > 0 && <p>Fee {formatMoney(j.fee)}</p>}
+                      {showCost && j.status === "RECEIVED" && j.fee !== null && j.fee > 0 && <p>Fee {formatMoney(j.fee, session.currency)}</p>}
                     </div>
                     {(flag?.level !== "ok" || (showCost && j.status === "RECEIVED")) && (
                       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -325,7 +325,7 @@ export default async function RecuttingPage({
                           </td>
                           {showCost && (
                             <td className="text-right">
-                              {j.fee !== null && j.fee > 0 && <span className="block whitespace-nowrap tabular-nums">{formatMoney(j.fee)}</span>}
+                              {j.fee !== null && j.fee > 0 && <span className="block whitespace-nowrap tabular-nums">{formatMoney(j.fee, session.currency)}</span>}
                               <FeeStateBadge fee={j.fee} paid={j.feePaid} />
                             </td>
                           )}

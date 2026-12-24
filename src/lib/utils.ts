@@ -1,12 +1,24 @@
-const CURRENCY = process.env.NEXT_PUBLIC_CURRENCY || "LKR";
+import type { CurrencyCode } from "./currency";
+
 const TIME_ZONE = process.env.NEXT_PUBLIC_TIMEZONE || "Asia/Colombo";
 
-export function formatMoney(amount: number) {
-  return new Intl.NumberFormat(undefined, {
+/**
+ * The currency is required on purpose: businesses keep their books in
+ * different ones, so there is no safe default. The code ("USD 1,200.00")
+ * rather than a symbol, because "$" means five different things here.
+ */
+export function formatMoney(amount: number, currency: CurrencyCode) {
+  return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: CURRENCY,
-    maximumFractionDigits: 2,
+    currency,
+    currencyDisplay: "code",
+    maximumFractionDigits: currency === "JPY" ? 0 : 2,
   }).format(amount);
+}
+
+/** For an "approx." figure: no cents once it is 100 or more, so it can't be mistaken for an exact price. */
+export function formatApprox(amount: number, currency: CurrencyCode) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "code", maximumFractionDigits: amount >= 100 ? 0 : 2, minimumFractionDigits: 0 }).format(amount);
 }
 
 export function formatDate(date: Date | string) {
@@ -24,6 +36,11 @@ export function formatDateTime(date: Date | string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE }).format(
     new Date(date),
   );
+}
+
+/** For text typed by people that goes into an email's HTML. */
+export function escapeHtml(text: string) {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 /** Great-circle distance between two coordinates, in meters. */

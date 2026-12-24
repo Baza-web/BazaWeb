@@ -56,6 +56,6 @@ export async function GET(request: Request) {
   const brandId = searchParams.get("brandId");
   const entries = await getLedger(session, from, to, branchId, brandId);
 
-  const buffer = await buildExportSheet("Ledger", columns, entries, (r) => r.id);
+  const buffer = await buildExportSheet("Ledger", columns, entries, session.currency, (r) => r.id);
   return xlsxResponse(buffer, timestampedFilename("accounting-ledger"));
 }

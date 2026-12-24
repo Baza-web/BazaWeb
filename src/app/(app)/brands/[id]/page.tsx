@@ -142,17 +142,17 @@ export default async function BrandDashboardPage({ params }: { params: Promise<{
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <div className="card">
           <p className="text-xs text-stone-500">Month income</p>
-          <p className="mt-1 text-xl font-semibold text-green-700">{formatMoney(monthIncome)}</p>
+          <p className="mt-1 text-xl font-semibold text-green-700">{formatMoney(monthIncome, session.currency)}</p>
           <TrendBadge change={incomeTrend} />
         </div>
         <div className="card">
           <p className="text-xs text-stone-500">Month expenses</p>
-          <p className="mt-1 text-xl font-semibold text-red-700">{formatMoney(monthExpense)}</p>
+          <p className="mt-1 text-xl font-semibold text-red-700">{formatMoney(monthExpense, session.currency)}</p>
         </div>
         <div className="card">
           <p className="text-xs text-stone-500">Net this month</p>
           <p className={`mt-1 text-xl font-semibold ${monthNet >= 0 ? "text-green-700" : "text-red-700"}`}>
-            {formatMoney(monthNet)}
+            {formatMoney(monthNet, session.currency)}
           </p>
           <TrendBadge change={netTrend} />
         </div>
@@ -177,7 +177,7 @@ export default async function BrandDashboardPage({ params }: { params: Promise<{
             </div>
             <div>
               <p className="text-xs text-stone-500">Stock value (cost)</p>
-              <p className="text-lg font-semibold">{formatMoney(stockValue)}</p>
+              <p className="text-lg font-semibold">{formatMoney(stockValue, session.currency)}</p>
             </div>
           </div>
           <Link href={`/inventory?brandId=${brand.id}`} className="mt-3 inline-block text-sm text-brand-700 hover:underline">
@@ -233,7 +233,7 @@ export default async function BrandDashboardPage({ params }: { params: Promise<{
                     </Link>
                   </td>
                   <td>{s.customer?.name ?? "Walk-in customer"}</td>
-                  <td>{formatMoney(s.total)}</td>
+                  <td>{formatMoney(s.total, session.currency)}</td>
                 </tr>
               ))}
             </tbody>

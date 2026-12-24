@@ -2,6 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import type { SessionPayload } from "./auth";
+import { askingPrice, asCurrency, dealerPrice, type Price } from "./currency";
 import { canViewTradeRoom } from "./rbac";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 
@@ -23,22 +24,24 @@ import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPubl
 const STONE_SELECT = {
   id: true, sku: true, name: true, category: true, gemstoneType: true, caratWeight: true, clarity: true, cut: true, certification: true,
   metalType: true, metalPurity: true, images: true, onlineDescription: true, visibility: true, publicShowPrice: true, sellingPrice: true,
-  tradePrice: true, businessId: true,
-  business: { select: { name: true, whatsappContactNumber: true } },
+  tradePrice: true, priceCurrency: true, sellingPriceCurrency: true, tradePriceCurrency: true, businessId: true,
+  business: { select: { name: true, whatsappContactNumber: true, currency: true } },
 } satisfies Prisma.InventoryItemSelect;
 
 type Row = Prisma.InventoryItemGetPayload<{ select: typeof STONE_SELECT }>;
 
-export type TradeStone = Omit<Row, "sellingPrice" | "publicShowPrice" | "tradePrice" | "visibility" | "businessId"> & {
+export type TradeStone = Omit<Row, "sellingPrice" | "publicShowPrice" | "tradePrice" | "priceCurrency" | "sellingPriceCurrency" | "tradePriceCurrency" | "visibility" | "businessId"> & {
   /** null = price on request. */
-  price: { amount: number; kind: "trade" | "public" } | null;
+  price: (Price & { kind: "trade" | "public" }) | null;
   certificates: PublicCertificate[];
 };
 
 /** The dealer price if there is one; otherwise the price the public already sees; otherwise nothing. */
 function tradeQuote(row: Row): TradeStone["price"] {
-  if (row.tradePrice !== null) return { amount: row.tradePrice, kind: "trade" };
-  if (row.visibility === "PUBLIC" && row.publicShowPrice) return { amount: row.sellingPrice, kind: "public" };
+  const book = asCurrency(row.business.currency);
+  const dealer = dealerPrice(row, book);
+  if (dealer) return { ...dealer, kind: "trade" };
+  if (row.visibility === "PUBLIC" && row.publicShowPrice) return { ...askingPrice(row, book), kind: "public" };
   return null;
 }
 
@@ -64,7 +67,7 @@ async function toStones(rows: Row[]): Promise<TradeStone[]> {
   const certificates = await publicCertificatesForItems(rows.map((r) => ({ id: r.id, businessId: r.businessId })));
   return rows.map((row) => {
     const price = tradeQuote(row);
-    const { sellingPrice: _s, publicShowPrice: _p, tradePrice: _t, visibility: _v, businessId: _b, ...safe } = row;
+    const { sellingPrice: _s, publicShowPrice: _p, tradePrice: _t, priceCurrency: _pc, sellingPriceCurrency: _sc, tradePriceCurrency: _tc, visibility: _v, businessId: _b, ...safe } = row;
     return { ...safe, price, certificates: certificates.get(row.id) ?? [] };
   });
 }

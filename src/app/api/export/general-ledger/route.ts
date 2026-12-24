@@ -58,6 +58,6 @@ export async function GET(request: Request) {
   const branchId = searchParams.get("branchId");
   const lines = await getLines(session, from, to, accountId, branchId);
 
-  const buffer = await buildExportSheet("General Ledger", columns, lines, (r) => r.id);
+  const buffer = await buildExportSheet("General Ledger", columns, lines, session.currency, (r) => r.id);
   return xlsxResponse(buffer, timestampedFilename("general-ledger"));
 }

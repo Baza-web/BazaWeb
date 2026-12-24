@@ -94,7 +94,7 @@ export default async function BankReconciliationPage({
             </div>
             <div className="card">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Unmatched amount</p>
-              <p className="mt-1 text-2xl font-semibold">{formatMoney(unmatchedTotal)}</p>
+              <p className="mt-1 text-2xl font-semibold">{formatMoney(unmatchedTotal, session.currency)}</p>
             </div>
             <div className="card">
               <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Reconciled lines</p>

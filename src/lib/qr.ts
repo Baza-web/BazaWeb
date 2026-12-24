@@ -1,4 +1,5 @@
 import "server-only";
+import { askingPrice, asCurrency, type Price } from "./currency";
 import crypto from "crypto";
 import { headers } from "next/headers";
 import QRCodeLib from "qrcode";
@@ -101,7 +102,7 @@ export function buildQRSymbol(text: string): QRSymbol {
 
 export type PublicTarget =
   | { kind: "redirect"; url: string }
-  | { kind: "product"; name: string; sku: string; category: string; metalType: string | null; metalPurity: string | null; gemstoneType: string | null; caratWeight: number | null; clarity: string | null; cut: string | null; certification: string | null; images: string[]; price: number | null }
+  | { kind: "product"; name: string; sku: string; category: string; metalType: string | null; metalPurity: string | null; gemstoneType: string | null; caratWeight: number | null; clarity: string | null; cut: string | null; certification: string | null; images: string[]; price: Price | null }
   | { kind: "gemstone"; gemstoneType: string; caratWeight: number | null; cut: string | null; color: string | null; clarity: string | null; origin: string | null; treatment: string | null; certificateNumber: string | null; verified: boolean; photos: string[] }
   | { kind: "certificate"; certificateNumber: string; issuingAuthority: string | null; goldSpecification: string | null; verificationStatus: string }
   | { kind: "boutique"; name: string; address: string | null; phone: string | null; latitude: number | null; longitude: number | null }
@@ -136,7 +137,7 @@ export async function resolveQRTarget(targetType: QRTargetType, targetId: string
     case "PRODUCT": {
       const [item, business] = await Promise.all([
         unscopedDb.inventoryItem.findFirst({ where: { id: targetId, businessId } }),
-        unscopedDb.business.findUnique({ where: { id: businessId }, select: { qrShowPrice: true } }),
+        unscopedDb.business.findUnique({ where: { id: businessId }, select: { qrShowPrice: true, currency: true } }),
       ]);
       if (!item) return { kind: "not_found" };
       return {
@@ -152,7 +153,7 @@ export async function resolveQRTarget(targetType: QRTargetType, targetId: string
         cut: item.cut,
         certification: item.certification,
         images: item.images,
-        price: business?.qrShowPrice && item.sellingPrice > 0 ? item.sellingPrice : null,
+        price: business?.qrShowPrice && item.sellingPrice > 0 ? askingPrice(item, asCurrency(business.currency)) : null,
       };
     }
     case "GEMSTONE": {

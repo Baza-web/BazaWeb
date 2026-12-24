@@ -103,7 +103,7 @@ export default async function SalesPage() {
                   <td>{s.branch.name}</td>
                   <td>{s.staff.name}</td>
                   <td>{order ? formatDate(order.currentDeadline) : "—"}</td>
-                  <td>{formatMoney(s.total)}</td>
+                  <td>{formatMoney(s.total, session.currency)}</td>
                   <td>
                     <span className={`badge ${PAYMENT_COLORS[s.paymentStatus]}`}>{s.paymentStatus}</span>
                   </td>

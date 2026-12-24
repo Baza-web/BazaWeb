@@ -1,5 +1,6 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import type { CurrencyCode } from "./currency";
 
 export type ExportColumn<T> = {
   header: string;
@@ -18,12 +19,13 @@ export async function buildExportSheet<T>(
   sheetTitle: string,
   columns: ExportColumn<T>[],
   rows: T[],
+  currency: CurrencyCode,
   idOf?: (row: T) => string,
 ) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Baza Boutique";
   workbook.created = new Date();
-  addSheet(workbook, sheetTitle, columns, rows, idOf);
+  addSheet(workbook, sheetTitle, columns, rows, currency, idOf);
   const buffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(buffer);
 }
@@ -31,13 +33,19 @@ export async function buildExportSheet<T>(
 /** Same as buildExportSheet, but for a workbook with multiple named sheets. */
 export async function buildExportWorkbook(
   sheets: { title: string; columns: ExportColumn<unknown>[]; rows: unknown[]; idOf?: (row: unknown) => string }[],
+  currency: CurrencyCode,
 ) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Baza Boutique";
   workbook.created = new Date();
-  for (const s of sheets) addSheet(workbook, s.title, s.columns, s.rows, s.idOf);
+  for (const s of sheets) addSheet(workbook, s.title, s.columns, s.rows, currency, s.idOf);
   const buffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(buffer);
+}
+
+/** Excel number format showing the currency code in front of the amount. */
+export function moneyFormat(currency: CurrencyCode) {
+  return `"${currency}" #,##0${currency === "JPY" ? "" : ".00"}`;
 }
 
 function addSheet<T>(
@@ -45,6 +53,7 @@ function addSheet<T>(
   sheetTitle: string,
   columns: ExportColumn<T>[],
   rows: T[],
+  currency: CurrencyCode,
   idOf?: (row: T) => string,
 ) {
   const sheet = workbook.addWorksheet(sheetTitle.slice(0, 31), { views: [{ state: "frozen", ySplit: 1 }] });
@@ -72,7 +81,7 @@ function addSheet<T>(
       cell.font = font;
       const col = idOf ? columns[colNumber - 2] : columns[colNumber - 1];
       if (!col) return;
-      if (col.format === "money") cell.numFmt = '"LKR" #,##0.00';
+      if (col.format === "money") cell.numFmt = moneyFormat(currency);
       if (col.format === "date") cell.numFmt = "yyyy-mm-dd";
       if (col.format === "datetime") cell.numFmt = "yyyy-mm-dd hh:mm";
     });

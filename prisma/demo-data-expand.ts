@@ -83,9 +83,9 @@ async function main() {
     });
 
     // The old demo items that still have stock left over from demo-data.ts's sales.
-    const ring1 = await tx.inventoryItem.findUniqueOrThrow({ where: { sku: "DEMO-RG001" } });
-    const bracelet1 = await tx.inventoryItem.findUniqueOrThrow({ where: { sku: "DEMO-BR001" } });
-    const bangle1 = await tx.inventoryItem.findUniqueOrThrow({ where: { sku: "DEMO-BG001" } });
+    const ring1 = await tx.inventoryItem.findFirstOrThrow({ where: { sku: "DEMO-RG001" } });
+    const bracelet1 = await tx.inventoryItem.findFirstOrThrow({ where: { sku: "DEMO-BR001" } });
+    const bangle1 = await tx.inventoryItem.findFirstOrThrow({ where: { sku: "DEMO-BG001" } });
     console.log("  2 fresh inventory items created (enough stock for the sales below)");
 
     // --- Sale recorder (same pattern as demo-data.ts) ------------------------

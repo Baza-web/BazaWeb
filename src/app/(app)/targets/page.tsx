@@ -132,7 +132,7 @@ export default async function TargetsPage() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-semibold">
-                    {formatMoney(achievedAmount)} <span className="text-stone-400">/ {formatMoney(target.targetAmount)}</span>
+                    {formatMoney(achievedAmount, session.currency)} <span className="text-stone-400">/ {formatMoney(target.targetAmount, session.currency)}</span>
                   </p>
                   <p className="text-xs text-stone-500">
                     {remaining >= 0 ? `${remaining} day${remaining === 1 ? "" : "s"} left` : "Period ended"}

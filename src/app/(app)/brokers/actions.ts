@@ -9,7 +9,8 @@ import { branchScope, canManageBrokers, isCompanyWide } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { initiateEdit } from "@/lib/editRequests";
 import { initiateDeletion } from "@/lib/deletion";
-import { round2 } from "@/lib/utils";
+import { formatMoney, round2 } from "@/lib/utils";
+import { asCurrency } from "@/lib/currency";
 import { generateBrokerStatementXlsx, brokerStatementEmailHtml } from "@/lib/brokerStatement";
 import { sendEmail } from "@/lib/email";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
@@ -60,12 +61,14 @@ async function sendBrokerStatement(brokerId: string) {
 
   const totalOutstandingValue = round2(rows.reduce((sum, r) => sum + memoOutstanding(r) * r.valueEach, 0));
 
-  const xlsx = await generateBrokerStatementXlsx(broker.name, rows);
+  const business = await db.business.findUniqueOrThrow({ where: { id: broker.businessId }, select: { name: true, currency: true } });
+  const issuer = { name: business.name, currency: asCurrency(business.currency) };
+  const xlsx = await generateBrokerStatementXlsx(issuer, broker.name, rows);
 
   await sendEmail({
     to: broker.email,
-    subject: `Your Baza Boutique memo statement — ${broker.name}`,
-    html: brokerStatementEmailHtml(broker.name, totalOutstandingValue),
+    subject: `Your ${business.name} memo statement — ${broker.name}`,
+    html: brokerStatementEmailHtml(issuer, broker.name, totalOutstandingValue),
     attachment: { filename: `${broker.name.replace(/\s+/g, "-")}-statement.xlsx`, content: xlsx },
   });
 }
@@ -437,7 +440,7 @@ export async function requestMemoEdit(memoId: string, formData: FormData): Promi
       }, 0),
     );
     if ((parsed.saleAmountPaid ?? 0) > soldValue + 0.01) {
-      throw new CustodyError(`The amount paid can't be more than the sale total (${soldValue.toFixed(2)}).`);
+      throw new CustodyError(`The amount paid can't be more than the sale total (${formatMoney(soldValue, session.currency)}).`);
     }
     const payment: SalePayment = { amountPaid: parsed.saleAmountPaid ?? 0, method: parsed.salePaymentMethod ?? "CASH" };
     const what = [returned > 0 ? `${returned} returned` : null, sold > 0 ? `${sold} sold` : null].filter(Boolean).join(", ") || "note changed";

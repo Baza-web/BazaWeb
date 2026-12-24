@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { unscopedDb } from "@/lib/db";
-import { formatMoney } from "@/lib/utils";
+import { askingPrice } from "@/lib/currency";
+import { viewerMoney } from "@/lib/viewerCurrency";
+import { PublicPrice } from "@/components/PublicPrice";
+import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { resolveStorefrontBusiness } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
@@ -33,9 +36,12 @@ export default async function StorefrontPage() {
   // Which of these carry a valid, recently confirmed GRL certificate (stored copy only — no call to the lab).
   const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: business.id })));
 
+  const viewer = await viewerMoney();
+
   return (
     <main className="mx-auto max-w-5xl px-5 py-10">
-      <header className="mb-8 flex items-center gap-3">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <header className="flex items-center gap-3">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-ink-950">
           {business.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -49,6 +55,8 @@ export default async function StorefrontPage() {
           <p className="text-sm text-stone-500">Browse our collection</p>
         </div>
       </header>
+      <ViewerCurrencySwitch current={viewer.currency} />
+      </div>
 
       {items.length === 0 ? (
         <p className="rounded-lg bg-stone-50 px-4 py-6 text-center text-sm text-stone-500">
@@ -79,7 +87,7 @@ export default async function StorefrontPage() {
                   {[item.gemstoneType, item.caratWeight ? `${item.caratWeight} ct` : null].filter(Boolean).join(" · ")}
                 </p>
               )}
-              <p className="mt-1 text-sm font-semibold text-brand-700">{item.publicShowPrice ? formatMoney(item.sellingPrice) : PRICE_ON_REQUEST}</p>
+              <div className="mt-1 text-sm font-semibold text-brand-700">{item.publicShowPrice ? <PublicPrice price={askingPrice(item, business.currency)} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
               {certificates.has(item.id) && (
                 <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-stone-700">
                   <SealCheck size={14} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
