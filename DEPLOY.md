@@ -1410,6 +1410,16 @@ shared Staff Groups. Any `Customer` left with zero sales, orders, or
 repairs after cleanup is left in place and listed for you to review by
 hand, rather than guessed at and auto-deleted.
 
+## Composio integration (optional, not wired to any feature yet)
+
+`src/lib/composio.ts` exposes a shared client for Composio
+(500+ connected apps — GitHub, Gmail, Slack, etc.) for whatever
+future server-side automation needs it. To enable it, add
+`COMPOSIO_API_KEY` to your `.env` (get one at
+[dashboard.composio.dev/settings](https://dashboard.composio.dev/settings)),
+then redeploy: `docker compose up -d --build app`. Leave it blank and
+nothing breaks — no current feature depends on it being set.
+
 ## Where things live
 
 | What | Where |
