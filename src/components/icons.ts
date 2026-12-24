@@ -153,6 +153,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   labSystem: Flask,
   gemLog: Globe,
   contentEngine: VideoCamera,
+  tradingLab: ChartLineUp,
   trade: Diamond,
   marketplace: Storefront,
   // The headings of the grouped menu (src/lib/navSections.ts).

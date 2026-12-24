@@ -171,6 +171,7 @@ put PLATFORM_SUPERADMIN_EMAILS "$OWNER"
 put GEMFLOW_HOME_HOST gemlog.baza-boutique.com
 put GEMLOG_OS_URL https://gemlog.baza-boutique.com
 put CONTENT_ENGINE_URL https://youtube.baza-boutique.com
+put TRADING_LAB_URL https://trade.baza-boutique.com
 put QR_PUBLIC_BASE_URL https://verify.baza-boutique.com
 put CRON_TOKEN "$(openssl rand -hex 24)"
 docker compose up -d app; sleep 20
@@ -201,7 +202,7 @@ the end (the second renews the security certificates when they are due), and `Ex
    Pro".
 2. **Settings → Currency and exchange rates**: check your books are in LKR.
 3. Your own menu has **SaaS Business** at the top, with GemLog OS, the
-   Content Engine and Platform Admin; GemLab OS joins after Part 5. Only you see it. If your
+   Content Engine, Aura Trading Lab and Platform Admin; GemLab OS joins after Part 5. Only you see it. If your
    staff should have the GemLog OS link too: **Settings → GemLog OS** → **Show GemLog
    OS in the menu**. Then **Settings → Business logo**: upload your crest if it isn't there yet. The browser tab
    and the phone's home-screen icon now use each shop's own name and logo; without a

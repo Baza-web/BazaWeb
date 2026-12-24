@@ -1914,6 +1914,7 @@ is no switch in Settings:
 | GemLab OS | Front page (public certificate check) | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
 | Content Engine | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
+| Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |
 | Platform Admin | | always |
 
 Leave an address blank until that system answers there. After a change in `.env`:

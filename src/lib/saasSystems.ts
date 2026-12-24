@@ -47,6 +47,14 @@ export function saasSystems(): SaasSystem[] {
         { label: "Sign in", href: page(contentEngine, "/admin/login") },
       ],
     },
+    {
+      // One place to go: it opens the dashboard, or its own sign-in once the
+      // owner has switched sign-ins on over there.
+      key: "platform:trading-lab",
+      label: "Aura Trading Lab",
+      iconKey: "tradingLab",
+      links: [{ label: "Open", href: externalAppUrl(process.env.TRADING_LAB_URL) }],
+    },
   ];
   return systems
     .map((system) => ({ ...system, links: system.links.flatMap(({ label, href }) => (href ? [{ label, href }] : [])) }))

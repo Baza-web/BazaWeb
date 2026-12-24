@@ -75,6 +75,7 @@ services:
       GEMLAB_PUBLIC_URL: ${GEMLAB_PUBLIC_URL:-}
       GEMLOG_OS_URL: ${GEMLOG_OS_URL:-}
       CONTENT_ENGINE_URL: ${CONTENT_ENGINE_URL:-}
+      TRADING_LAB_URL: ${TRADING_LAB_URL:-}
     volumes:
       - uploads_data:/app/public/uploads
 

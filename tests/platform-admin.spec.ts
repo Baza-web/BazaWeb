@@ -68,7 +68,7 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
   const section = owner.locator("#sidebar-saas");
   await expect(section.getByRole("link", { name: "Platform Admin" })).toBeVisible();
   // Only systems whose address the server knows.
-  const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content } = process.env;
+  const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content, TRADING_LAB_URL: trading } = process.env;
   for (const [name, address, path] of [
     ["GemLog OS: Front page", gemLog, "/"],
     ["GemLog OS: Sign in", gemLog, "/login"],
@@ -76,6 +76,7 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     ["GemLab OS: Sign in", labStaff, "/login"],
     ["Content Engine: Open", content, "/"],
     ["Content Engine: Sign in", content, "/admin/login"],
+    ["Aura Trading Lab: Open", trading, "/"],
   ] as const) {
     const link = section.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true });
     await expect(link, name).toHaveCount(address ? 1 : 0);
