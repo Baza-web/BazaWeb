@@ -2081,6 +2081,10 @@ and the size in mm, then print or download the PDF (exact size), SVG (editable) 
 
 - **To turn it on: nothing.** No environment variables, migration or cron job. It arrives with the next
   `docker compose up -d --build`.
+- **Many customers at once:** the second tab, **Many customers** (`/name-necklaces/list`). Paste up to 60 names, share
+  each customer's picture, put in the design numbers, and print them all at real size on as few A4 pages as fit (20 names
+  at 40 mm fit on one). PDF and one combined SVG too. The list is kept **in that browser only**, per business: another
+  phone or computer has its own, and clearing the browser's data clears it.
 - **Nothing is saved** to an order or a customer. Keep the file or the printed sheet with the order.
 - **Printing:** choose "Actual size" or 100%, never "Fit to page". Every sheet has a line that must
   measure 50 mm; check it with a ruler the first time on each printer.

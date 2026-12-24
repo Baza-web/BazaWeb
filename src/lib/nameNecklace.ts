@@ -36,13 +36,16 @@ export function designFor(design: NecklaceDesign, making: NecklaceMaking): Neckl
   return making === "engraving" && design.engraving ? { ...design, ...design.engraving } : design;
 }
 
+/** Printed under the 50 mm line on every sheet. */
+export const MEASURE_CHECK = "This line must measure 50 mm. If it does not, print again at 100% (actual size).";
+
 /** What the workshop reads, the same on the printed sheet and in the PDF. */
 export function workshopText(design: NecklaceDesign, making: NecklaceMaking, widthMm: number) {
   return {
     size: `Design ${design.number} (${design.fontName}), ${formatMm(widthMm)} mm wide, ${formatMm(necklaceHeightMm(design, widthMm))} mm high`,
     making: NECKLACE_MAKING[making].onSheet,
     parts: making === "crafting" && design.parts > 1 ? `${design.parts} separate parts to join, for example the dot of an i.` : null,
-    check: "This line must measure 50 mm. If it does not, print again at 100% (actual size).",
+    check: MEASURE_CHECK,
   };
 }
 

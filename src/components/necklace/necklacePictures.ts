@@ -1,4 +1,5 @@
-import { necklaceHeightMm, workshopText, type NecklaceDesign, type NecklaceMaking } from "@/lib/nameNecklace";
+import { MEASURE_CHECK, necklaceHeightMm, workshopText, type NecklaceDesign, type NecklaceMaking } from "@/lib/nameNecklace";
+import { LIST_SHEET, type SheetCell } from "@/lib/necklaceSheet";
 
 /** The files that are downloaded or shared, drawn in the browser from the same outlines the page shows. */
 const INK = "#1c1917";
@@ -183,6 +184,85 @@ export async function workshopPdf(sheet: {
     page.drawSvgPath(design.path, { x: left * mm, y: (pageH - top) * mm, scale: (width * mm) / design.width, color: rgb(0, 0, 0) });
   }
   return new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" });
+}
+
+/** Letters on the sheet for many customers, in points. A long name is written smaller, so it stays beside its neighbour. */
+export const LIST_TYPE = { title: (text: string) => (text.length > 18 ? 8 : 10), body: 7.5 };
+
+/** The printable file for many customers: the same A4 pages as ListSheet, made the same way as workshopPdf. */
+export async function listPdf(sheet: { pages: SheetCell[][]; businessName: string; printedOn: string }): Promise<Blob> {
+  const { PDFDocument, rgb } = await import("pdf-lib");
+  await document.fonts.ready;
+  const { width: pageW, height: pageH, left, inner, headY, rulerY, line } = LIST_SHEET;
+  const dots = 8;
+  const mm = 72 / 25.4;
+  const pt = (size: number) => (size / 72) * 25.4 * dots;
+  const pdf = await PDFDocument.create();
+  pdf.setTitle("Name necklaces");
+
+  for (const [i, cells] of sheet.pages.entries()) {
+    const [canvas, ctx] = newCanvas(pageW * dots, pageH * dots);
+    const write = (text: string, x: number, y: number, maxWidth: number, size: number, weight = 400) =>
+      writeLine(ctx, text, x * dots, y * dots, maxWidth * dots, pt(size), weight);
+    const rule = (x: number, y: number, w: number, h: number) => ctx.fillRect(x * dots, y * dots, w * dots, h * dots);
+    ctx.fillStyle = "#000000";
+    write(sheet.businessName, left, headY, 110, 11, 700);
+    ctx.textAlign = "right";
+    write(listHeading(sheet, i), left + inner, headY, 75, 9);
+    ctx.textAlign = "left";
+    rule(left, headY + 2, inner, 0.3);
+
+    for (const cell of cells) {
+      const baseline = (row: number) => cell.y + line * (row + 1) - 1;
+      write(cell.title, cell.x, baseline(0), cell.width, LIST_TYPE.title(cell.title), 700);
+      cell.lines.forEach((text, row) => write(text, cell.x, baseline(row + 1), cell.width, LIST_TYPE.body));
+      // Two lines at most; the second takes what is left.
+      ctx.font = `400 ${pt(LIST_TYPE.body)}px ${getComputedStyle(document.body).fontFamily}`;
+      const words = cell.note.split(/\s+/).filter(Boolean);
+      let fits = 1;
+      while (fits < words.length && ctx.measureText(words.slice(0, fits + 1).join(" ")).width <= cell.width * dots) fits++;
+      write(words.slice(0, fits).join(" "), cell.x, baseline(cell.lines.length + 1), cell.width, LIST_TYPE.body);
+      write(words.slice(fits).join(" "), cell.x, baseline(cell.lines.length + 2), cell.width, LIST_TYPE.body);
+    }
+    rule(left, rulerY, 0.3, 2.5);
+    rule(left + 49.7, rulerY, 0.3, 2.5);
+    rule(left, rulerY + 2.2, 50, 0.3);
+    write(MEASURE_CHECK, left + 54, rulerY + 2.5, inner - 54, 9);
+
+    const page = pdf.addPage([pageW * mm, pageH * mm]);
+    const text = await pdf.embedPng(await (await toPng(canvas)).arrayBuffer());
+    page.drawImage(text, { x: 0, y: 0, width: pageW * mm, height: pageH * mm });
+    for (const { path, x, art } of cells) page.drawSvgPath(path, { x: x * mm, y: (pageH - art.y) * mm, scale: art.scale * mm, color: rgb(0, 0, 0) });
+  }
+  return new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" });
+}
+
+export function listHeading(sheet: { pages: SheetCell[][]; printedOn: string }, page: number) {
+  const count = sheet.pages.flat().length;
+  const which = sheet.pages.length > 1 ? `, page ${page + 1} of ${sheet.pages.length}` : "";
+  return `${count} name ${count === 1 ? "necklace" : "necklaces"}, ${sheet.printedOn}${which}`;
+}
+
+export const NOT_SHARED = "This phone cannot share that kind of file directly. It is downloaded, so attach it in WhatsApp as a document.";
+
+/** Saves the file, or hands it to the phone's own share window (WhatsApp, e-mail and so on). False when it had to be saved instead. */
+export async function deliverFile(blob: Blob, fileName: string, how: "download" | "share"): Promise<boolean> {
+  const file = new File([blob], fileName, { type: blob.type });
+  if (how === "share" && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] });
+    return true;
+  }
+  saveFile(blob, fileName);
+  return how === "download";
+}
+
+/** Whether this browser can hand a picture to another app. */
+export function sharesFiles(): boolean {
+  try {
+    return Boolean(navigator.canShare?.({ files: [new File([], "a.png", { type: "image/png" })] }));
+  } catch {
+    return false;
+  }
 }
 
 export function saveFile(blob: Blob, fileName: string) {

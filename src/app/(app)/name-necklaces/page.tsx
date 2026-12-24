@@ -3,6 +3,7 @@ import { canUseNameNecklaces } from "@/lib/rbac";
 import { cleanNecklaceName } from "@/lib/nameNecklace";
 import { drawNecklaceDesigns } from "@/lib/nameNecklaceOutlines";
 import { NameNecklaceDesigner } from "@/components/necklace/NameNecklaceDesigner";
+import { NecklaceTabs } from "@/components/necklace/NecklaceTabs";
 
 /** Shown until a name is typed, so the twelve styles can be seen straight away. */
 const SAMPLE = "Name";
@@ -28,6 +29,7 @@ export default async function NameNecklacesPage({
           Type the client&apos;s name, send them the 12 designs, then print the number they choose for the workshop.
         </p>
       </div>
+      <NecklaceTabs current="/name-necklaces" />
       <NameNecklaceDesigner
         name={name}
         designs={drawNecklaceDesigns(name || SAMPLE)}

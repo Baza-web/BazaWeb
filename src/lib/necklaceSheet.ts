@@ -1,0 +1,117 @@
+import { NECKLACE_MAKING, designFor, formatMm, necklaceHeightMm, necklaceWidthMm, type NecklaceDesign, type NecklaceMaking } from "./nameNecklace";
+
+/**
+ * Many clients' necklaces on as few A4 pages as possible, each at its real
+ * size. The printed page, the PDF and the cutting file all follow what is
+ * worked out here, in millimetres.
+ */
+export const MAX_NECKLACE_LIST = 60;
+export const MAX_NECKLACE_LIST_NOTE = 60;
+
+export type SheetEntry = {
+  /** The client's place in the list on screen. */
+  position: number;
+  name: string;
+  design: NecklaceDesign;
+  making: NecklaceMaking;
+  widthMm: number;
+  note: string;
+};
+
+export type SheetCell = {
+  title: string;
+  lines: string[];
+  note: string;
+  path: string;
+  /** The words start here; the necklace stands below them. */
+  x: number;
+  y: number;
+  width: number;
+  art: { y: number; width: number; height: number; scale: number; viewBox: string };
+};
+
+export const LIST_SHEET = { width: 210, height: 297, left: 10, inner: 190, headY: 12, top: 18, bottom: 278, rulerY: 283, line: 3.8 };
+/** Four in a row at the usual 40 mm. */
+const CELL = { minWidth: 44.5, gapX: 4, gapY: 5, afterWords: 1.5 };
+
+function measure(entry: SheetEntry) {
+  const design = designFor(entry.design, entry.making);
+  const artWidth = necklaceWidthMm(design, "width", entry.widthMm);
+  const artHeight = necklaceHeightMm(design, artWidth);
+  const parts = entry.making === "crafting" && design.parts > 1 ? `, ${design.parts} parts to join` : "";
+  const lines = [`Design ${design.number}, ${formatMm(artWidth)} x ${formatMm(artHeight)} mm`, `${NECKLACE_MAKING[entry.making].label}${parts}`];
+  const words = LIST_SHEET.line * (1 + lines.length + (entry.note ? 2 : 0)) + CELL.afterWords;
+  return {
+    cell: { title: `${entry.position}. ${entry.name}`, lines, note: entry.note, path: design.path, width: Math.max(CELL.minWidth, artWidth) },
+    art: { width: artWidth, height: artHeight, scale: artWidth / design.width, viewBox: `0 0 ${design.width} ${design.height}` },
+    words,
+    height: words + artHeight,
+  };
+}
+
+/** Left to right, row by row, in the order given. */
+function flow(measured: ReturnType<typeof measure>[]): SheetCell[][] {
+  const pages: SheetCell[][] = [[]];
+  let x = 0;
+  let y = LIST_SHEET.top;
+  let rowHeight = 0;
+  let row: SheetCell[] = [];
+  for (const { cell, art, words, height } of measured) {
+    if (row.length > 0 && x + cell.width > LIST_SHEET.inner) {
+      y += rowHeight + CELL.gapY;
+      x = 0;
+      rowHeight = 0;
+      row = [];
+    }
+    // One necklace always fits on a page of its own, whatever its size.
+    if (y + height > LIST_SHEET.bottom) {
+      pages.push([]);
+      y = LIST_SHEET.top;
+      x = 0;
+      rowHeight = 0;
+      row = [];
+    }
+    const placed = { ...cell, x: LIST_SHEET.left + x, y, art: { ...art, y: y + words } };
+    pages[pages.length - 1].push(placed);
+    row.push(placed);
+    x += cell.width + CELL.gapX;
+    rowHeight = Math.max(rowHeight, height);
+  }
+  return pages;
+}
+
+/** In the clients' own order, unless putting the same heights together saves a page. */
+export function necklaceListPages(entries: SheetEntry[]): SheetCell[][] {
+  if (entries.length === 0) return [];
+  const measured = entries.map(measure);
+  const inOrder = flow(measured);
+  if (inOrder.length === 1) return inOrder;
+  const packed = flow([...measured].sort((a, b) => b.height - a.height));
+  return packed.length < inOrder.length ? packed : inOrder;
+}
+
+const escapeXml = (text: string) => text.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The editable file: only the outlines, each a named object at its real size and place. Pages stand below each other. */
+export function necklaceListSvg(pages: SheetCell[][]): string {
+  const height = LIST_SHEET.height * pages.length;
+  const shapes = pages.flatMap((page, i) =>
+    page.map(
+      ({ title, lines, path, x, art }) =>
+        `<path transform="translate(${x} ${(art.y + i * LIST_SHEET.height).toFixed(3)}) scale(${art.scale})" ` +
+        `d="${path}" fill="#000" fill-rule="evenodd"><title>${escapeXml(`${title}, ${lines[0]}`)}</title></path>`,
+    ),
+  );
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${LIST_SHEET.width}mm" height="${height}mm" ` +
+    `viewBox="0 0 ${LIST_SHEET.width} ${height}">\n${shapes.join("\n")}\n</svg>\n`
+  );
+}
+
+/** Names pasted one per line, with or without "1." or "2)" in front, as people send them. */
+export function namesFromText(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\d+\s*[.)\]:-]?\s*|[-*\u2022]\s*)/, "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}

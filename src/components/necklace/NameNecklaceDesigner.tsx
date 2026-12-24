@@ -19,7 +19,7 @@ import {
   type NecklaceMaking,
 } from "@/lib/nameNecklace";
 import { formatDate } from "@/lib/utils";
-import { clientPicture, clientPictureSize, designPicture, saveFile, workshopPdf } from "./necklacePictures";
+import { clientPicture, clientPictureSize, deliverFile, designPicture, sharesFiles, workshopPdf, NOT_SHARED } from "./necklacePictures";
 import { WorkshopSheet } from "./WorkshopSheet";
 
 const PATH = "/name-necklaces";
@@ -82,11 +82,7 @@ export function NameNecklaceDesigner({
 
   useEffect(() => {
     setMounted(true);
-    try {
-      setCanShare(Boolean(navigator.canShare?.({ files: [new File([], "a.png", { type: "image/png" })] })));
-    } catch {
-      setCanShare(false);
-    }
+    setCanShare(sharesFiles());
   }, []);
 
   useEffect(() => {
@@ -148,12 +144,7 @@ export function NameNecklaceDesigner({
   /** Saves the file, or hands it to the phone's own share window (WhatsApp, e-mail and so on). */
   const deliver = (make: () => Blob | Promise<Blob>, fileName: string, how: "download" | "share") =>
     run(async () => {
-      const blob = await make();
-      if (how === "download") return saveFile(blob, fileName);
-      const file = new File([blob], fileName, { type: blob.type });
-      if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
-      saveFile(blob, fileName);
-      setNotice("This phone cannot share that kind of file directly. It is downloaded, so attach it in WhatsApp as a document.");
+      if (!(await deliverFile(await make(), fileName, how))) setNotice(NOT_SHARED);
     });
   const send = (how: "download" | "share") =>
     picture && deliver(() => picture.blob, necklaceFileName(name, "necklace-designs.png"), how);

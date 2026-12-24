@@ -146,7 +146,20 @@ function barUnder(letters: Point[][]): Point[][] {
   return [[{ X: left, Y: top }, { X: right, Y: top }, { X: right, Y: bottom }, { X: left, Y: bottom }]];
 }
 
+/** The last drawings made, oldest first: a list of customers asks for the same ones again. */
+const drawn = new Map<string, NecklaceDesign>();
+const KEEP_DRAWN = 400;
+
 function drawDesign(name: string, index: number): NecklaceDesign {
+  const key = `${index} ${name}`;
+  const design = drawn.get(key) ?? drawNew(name, index);
+  drawn.delete(key);
+  drawn.set(key, design);
+  if (drawn.size > KEEP_DRAWN) drawn.delete(drawn.keys().next().value!);
+  return design;
+}
+
+function drawNew(name: string, index: number): NecklaceDesign {
   const { file, fontName, thicken, bar } = DESIGNS[index];
   const blank: NecklaceDesign = { number: index + 1, fontName, path: "", width: 0, height: 0, parts: 0 };
   const font = loadFont(file);
@@ -210,6 +223,19 @@ function finish(letters: Point[][]): Pick<NecklaceDesign, "path" | "width" | "he
     parts: outline.filter((contour) => ClipperLib.Clipper.Orientation(contour)).length,
   };
 }
+
+/** One design by its number, or null when there is no such number. */
+export function drawNecklaceDesign(name: string, number: number): NecklaceDesign | null {
+  return DESIGNS[number - 1] ? drawDesign(name, number - 1) : null;
+}
+
+/** Whether at least one design has all the letters of this name. */
+export function canDrawName(name: string): boolean {
+  return DESIGNS.some((_, index) => drawDesign(name, index).path);
+}
+
+/** For a list to choose from, without drawing anything. */
+export const NECKLACE_DESIGN_NAMES = DESIGNS.map((d, index) => ({ number: index + 1, fontName: d.fontName }));
 
 /** Every design for this (already cleaned) name, always all of them and in the same order. */
 export function drawNecklaceDesigns(name: string): NecklaceDesign[] {
