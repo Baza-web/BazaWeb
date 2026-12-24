@@ -184,13 +184,14 @@ value: that one is not changed, so check that it is right.
 
 ```bash
 cd ~/bazaweb; T=$(grep ^CRON_TOKEN= .env | cut -d= -f2- | tr -d '"'); B=https://operation.baza-boutique.com/api/cron
-(crontab -l 2>/dev/null | grep -v cron/gemlab-refresh
- echo "*/15 * * * * curl -s '$B/gemlab-refresh?token=$T' > /dev/null") | crontab -
+(crontab -l 2>/dev/null | grep -v -e cron/gemlab-refresh -e renew-cert.sh
+ echo "*/15 * * * * curl -s '$B/gemlab-refresh?token=$T' > /dev/null"
+ echo "0 3 * * 0 cd $PWD && ./scripts/renew-cert.sh >> $HOME/baza-backups/renew.log 2>&1") | crontab -
 crontab -l | cut -c1-90; docker compose logs app | grep "Exchange rates" | tail -2
 ```
 
-**You should see** your older lines still in the list with the new one at the
-end, and `Exchange rates: updated`.
+**You should see** your older lines still in the list with the two new ones at
+the end (the second renews the security certificates when they are due), and `Exchange rates: updated`.
 
 **3.5 In the browser**
 
