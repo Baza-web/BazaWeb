@@ -15,6 +15,7 @@ import {
   canAssignTasks,
 } from "@/lib/rbac";
 import { formatMoney, formatDate, round2 } from "@/lib/utils";
+import { Amount } from "@/components/Amount";
 import { RankedBarChart } from "@/components/RankedBarChart";
 import { SalesTrendChart } from "@/components/SalesTrendChart";
 import {
@@ -291,7 +292,7 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Today&apos;s sales</p>
             <ChartLineUp size={18} className="text-green-600" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900">{formatMoney(todaySales._sum.total ?? 0, session.currency)}</p>
+          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={todaySales._sum.total ?? 0} currency={session.currency} /></p>
           <p className="text-xs text-stone-400">{todaySales._count} transaction(s)</p>
         </div>
         <div className="stat-tile">
@@ -299,7 +300,7 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Avg. sale (month)</p>
             <Wallet size={18} className="text-brand-500" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900">{formatMoney(avgSaleThisMonth, session.currency)}</p>
+          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={avgSaleThisMonth} currency={session.currency} /></p>
         </div>
         {teamTargetPercent !== null && (
           <Link href="/targets" className="card-interactive block">
@@ -611,7 +612,7 @@ export default async function DashboardPage() {
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Today&apos;s sales</p>
             <Sparkle size={18} className="text-brand-500" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900">{formatMoney(todaySales._sum.total ?? 0, session.currency)}</p>
+          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={todaySales._sum.total ?? 0} currency={session.currency} /></p>
           <p className="text-xs text-stone-400">{todaySales._count} transaction(s)</p>
         </div>
         <div className="stat-tile">
@@ -619,7 +620,7 @@ export default async function DashboardPage() {
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Avg. sale (month)</p>
             <Wallet size={18} className="text-brand-500" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900">{formatMoney(avgSaleThisMonth, session.currency)}</p>
+          <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={avgSaleThisMonth} currency={session.currency} /></p>
         </div>
       </div>
 
@@ -629,7 +630,7 @@ export default async function DashboardPage() {
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Month income</p>
             <ChartLineUp size={18} className="text-green-600" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold text-green-700">{formatMoney(monthIncome, session.currency)}</p>
+          <p className="mt-1 text-lg sm:text-2xl font-semibold text-green-700"><Amount value={monthIncome} currency={session.currency} /></p>
           <TrendBadge current={monthIncome} previous={lastMonthIncome} goodDirection="up" />
         </div>
         <div className="stat-tile">
@@ -637,7 +638,7 @@ export default async function DashboardPage() {
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Month expenses</p>
             <ChartLineDown size={18} className="text-red-500" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold text-red-700">{formatMoney(monthExpense, session.currency)}</p>
+          <p className="mt-1 text-lg sm:text-2xl font-semibold text-red-700"><Amount value={monthExpense} currency={session.currency} /></p>
           <TrendBadge current={monthExpense} previous={lastMonthExpense} goodDirection="down" />
         </div>
         <div className="stat-tile">
@@ -650,7 +651,7 @@ export default async function DashboardPage() {
               monthIncome - monthExpense >= 0 ? "text-green-700" : "text-red-700"
             }`}
           >
-            {formatMoney(monthIncome - monthExpense, session.currency)}
+            <Amount value={monthIncome - monthExpense} currency={session.currency} />
           </p>
           <TrendBadge current={monthIncome - monthExpense} previous={lastMonthIncome - lastMonthExpense} goodDirection="up" />
         </div>
@@ -659,7 +660,7 @@ export default async function DashboardPage() {
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Outstanding</p>
             <Receipt size={18} className="text-amber-600" aria-hidden="true" />
           </div>
-          <p className="mt-1 text-lg sm:text-2xl font-semibold text-amber-700">{formatMoney(outstandingAmount, session.currency)}</p>
+          <p className="mt-1 text-lg sm:text-2xl font-semibold text-amber-700"><Amount value={outstandingAmount} currency={session.currency} /></p>
           <p className="text-xs text-stone-400">unpaid / partial invoices</p>
         </div>
       </div>
@@ -755,7 +756,7 @@ export default async function DashboardPage() {
             </span>
             <h2 className="section-title">Gemstones</h2>
           </div>
-          <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+          <div className="mb-3 grid grid-cols-[1fr_1fr_auto] items-end gap-2 text-center sm:grid-cols-3">
             <div>
               <p className="text-lg font-semibold text-ink-900">{gemstoneCount}</p>
               <p className="text-[11px] text-stone-500">stones</p>
@@ -765,7 +766,7 @@ export default async function DashboardPage() {
               <p className="text-[11px] text-stone-500">carats</p>
             </div>
             <div>
-              <p className="text-lg font-semibold text-ink-900">{formatMoney(gemstoneValue, session.currency)}</p>
+              <p className="text-lg font-semibold text-ink-900"><Amount value={gemstoneValue} currency={session.currency} /></p>
               <p className="text-[11px] text-stone-500">stock value</p>
             </div>
           </div>
@@ -785,7 +786,7 @@ export default async function DashboardPage() {
             </span>
             <h2 className="section-title">Gold Jewelry</h2>
           </div>
-          <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+          <div className="mb-3 grid grid-cols-[1fr_1fr_auto] items-end gap-2 text-center sm:grid-cols-3">
             <div>
               <p className="text-lg font-semibold text-ink-900">{goldCount}</p>
               <p className="text-[11px] text-stone-500">pieces</p>
@@ -795,7 +796,7 @@ export default async function DashboardPage() {
               <p className="text-[11px] text-stone-500">weight</p>
             </div>
             <div>
-              <p className="text-lg font-semibold text-ink-900">{formatMoney(goldValue, session.currency)}</p>
+              <p className="text-lg font-semibold text-ink-900"><Amount value={goldValue} currency={session.currency} /></p>
               <p className="text-[11px] text-stone-500">stock value</p>
             </div>
           </div>
@@ -815,7 +816,7 @@ export default async function DashboardPage() {
             </span>
             <h2 className="section-title">Silver Jewelry</h2>
           </div>
-          <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+          <div className="mb-3 grid grid-cols-[1fr_1fr_auto] items-end gap-2 text-center sm:grid-cols-3">
             <div>
               <p className="text-lg font-semibold text-ink-900">{silverCount}</p>
               <p className="text-[11px] text-stone-500">pieces</p>
@@ -825,7 +826,7 @@ export default async function DashboardPage() {
               <p className="text-[11px] text-stone-500">weight</p>
             </div>
             <div>
-              <p className="text-lg font-semibold text-ink-900">{formatMoney(silverValue, session.currency)}</p>
+              <p className="text-lg font-semibold text-ink-900"><Amount value={silverValue} currency={session.currency} /></p>
               <p className="text-[11px] text-stone-500">stock value</p>
             </div>
           </div>
@@ -840,7 +841,7 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Link href="/tasks?view=mine" className="card-interactive flex items-center gap-4">
+        <Link href="/tasks?view=mine" className="card-interactive flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50">
             <ListChecks size={22} className="text-brand-600" aria-hidden="true" />
           </span>
@@ -849,7 +850,7 @@ export default async function DashboardPage() {
             <p className="text-xl font-semibold text-ink-900">{myOpenTasks}</p>
           </div>
         </Link>
-        <Link href="/roster" className="card-interactive flex items-center gap-4">
+        <Link href="/roster" className="card-interactive flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
             <CalendarBlank size={22} className="text-blue-600" aria-hidden="true" />
           </span>
@@ -864,7 +865,7 @@ export default async function DashboardPage() {
           </div>
         </Link>
         {pendingRepairs !== null && (
-          <Link href="/repairs" className="card-interactive flex items-center gap-4">
+          <Link href="/repairs" className="card-interactive flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-50">
               <Wrench size={22} className="text-orange-600" aria-hidden="true" />
             </span>
@@ -875,7 +876,7 @@ export default async function DashboardPage() {
           </Link>
         )}
         {pendingLeave !== null && (
-          <Link href="/leave" className="card-interactive flex items-center gap-4">
+          <Link href="/leave" className="card-interactive flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50">
               <CalendarCheck size={22} className="text-blue-600" aria-hidden="true" />
             </span>
@@ -886,7 +887,7 @@ export default async function DashboardPage() {
           </Link>
         )}
         {attendanceTodayCount !== null && (
-          <Link href="/attendance" className="card-interactive flex items-center gap-4">
+          <Link href="/attendance" className="card-interactive flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-50">
               <ClockCountdown size={22} className="text-green-600" aria-hidden="true" />
             </span>
@@ -900,24 +901,24 @@ export default async function DashboardPage() {
           </Link>
         )}
         {openPOBalance !== null && (
-          <Link href="/purchasing" className="card-interactive flex items-center gap-4">
+          <Link href="/purchasing" className="card-interactive flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-50">
               <Truck size={22} className="text-purple-600" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="text-xs text-stone-500">Owed to suppliers</p>
-              <p className="text-xl font-semibold text-ink-900">{formatMoney(openPOBalance, session.currency)}</p>
+              <p className="text-xl font-semibold text-ink-900"><Amount value={openPOBalance} currency={session.currency} /></p>
             </div>
           </Link>
         )}
         {brokerOutstandingValue !== null && (
-          <Link href="/brokers" className="card-interactive flex items-center gap-4">
+          <Link href="/brokers" className="card-interactive flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-50">
               <Handshake size={22} className="text-rose-600" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="text-xs text-stone-500">With brokers</p>
-              <p className="text-xl font-semibold text-ink-900">{formatMoney(brokerOutstandingValue, session.currency)}</p>
+              <p className="text-xl font-semibold text-ink-900"><Amount value={brokerOutstandingValue} currency={session.currency} /></p>
               <p className="text-xs text-stone-400">{brokerOutstandingCount} stone(s) out</p>
             </div>
           </Link>
