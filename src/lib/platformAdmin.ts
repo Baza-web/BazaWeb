@@ -39,6 +39,15 @@ export async function isPlatformSuperadmin(session: SessionPayload): Promise<boo
   return accounts.some((a) => emails.includes(a.email.toLowerCase()));
 }
 
+/** The accounts to tell when something needs the platform owner: the admin addresses' own accounts in the first business. */
+export async function platformSuperadminStaffIds(): Promise<string[]> {
+  const emails = platformSuperadminEmails();
+  const first = await unscopedDb.business.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true } });
+  if (!first || emails.length === 0) return [];
+  const staff = await unscopedDb.staff.findMany({ where: { businessId: first.id, active: true }, select: { id: true, email: true } });
+  return staff.filter((s) => emails.includes(s.email.toLowerCase())).map((s) => s.id);
+}
+
 /** Throws/redirects the same way other auth helpers do — never trust a page-level check alone. */
 export async function requirePlatformSuperadmin(): Promise<SessionPayload> {
   const session = await requireSessionOrRedirect();

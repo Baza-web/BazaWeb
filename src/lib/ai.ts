@@ -478,3 +478,12 @@ Include one object for every pillar x format combination (${params.pillars.lengt
     return null;
   }
 }
+
+/**
+ * One answer from the support assistant (src/lib/support.ts), as the raw text
+ * the model wrote. Null when no provider is configured. Throws when the
+ * provider fails, so the caller can try again later.
+ */
+export function supportAnswer(prompt: string): Promise<string | null> {
+  return runPrompt(prompt);
+}

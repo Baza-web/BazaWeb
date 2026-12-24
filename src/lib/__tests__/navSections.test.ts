@@ -11,7 +11,7 @@ test("every page in the menu has exactly one section, and no section names a pag
   const pages = new Set([...layout.matchAll(/href: "(\/[^"]+)"/g)].map((m) => m[1]));
   const keys = [...layout.matchAll(/_NAV_KEY = "([^"]+)"/g)].map((m) => m[1]);
   const systems = [...fs.readFileSync("src/lib/saasSystems.ts", "utf8").matchAll(/key: "([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(pages.size > 30 && keys.length === 2 && systems.length === 6);
+  assert.ok(pages.size > 30 && keys.length === 2 && systems.length === 7);
   pages.delete("/dashboard");
   assert.deepEqual([...pages, ...keys, ...systems].sort(), [...all].sort());
 });

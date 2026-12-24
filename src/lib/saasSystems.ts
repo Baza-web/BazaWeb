@@ -18,6 +18,7 @@ export function saasSystems(): SaasSystem[] {
   const contentEngine = externalAppUrl(process.env.CONTENT_ENGINE_URL);
   const teaErp = externalAppUrl(process.env.TEA_ERP_URL);
   const dineFlow = externalAppUrl(process.env.DINEFLOW_URL);
+  const slaps = externalAppUrl(process.env.SLAPS_URL);
   const systems: (Omit<SaasSystem, "links"> & { links: { label: string; href: string | null }[] })[] = [
     {
       // Traders and shops: their stock, and the marketplace.
@@ -72,6 +73,19 @@ export function saasSystems(): SaasSystem[] {
       links: [
         { label: "Front page", href: page(dineFlow, "/restaurants") },
         { label: "Sign in", href: dineFlow },
+      ],
+    },
+    {
+      // Membership associations. No public front page: the committee and staff
+      // sign in at one page, members at another. Built, but not hosted yet.
+      key: "platform:slaps",
+      label: "SLAPS",
+      iconKey: "slaps",
+      planned: true,
+      links: [
+        { label: "Sign in", href: page(slaps, "/login") },
+        { label: "Member sign in", href: page(slaps, "/member-login") },
+        { label: "Manage associations", href: page(slaps, "/platform") },
       ],
     },
     {

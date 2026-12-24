@@ -17,6 +17,7 @@ const EVERY_DAY = new Set([
   "/brokers",
   "/settings",
   "/platform-admin",
+  "/platform-admin/support",
 ]);
 
 type Entry = { href: string; external?: boolean };

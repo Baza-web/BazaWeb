@@ -449,6 +449,8 @@ model Business {
   gemLabCertificateLinks GemLabCertificateLink[]
   gemLabSubmissions      GemLabSubmission[]
   exchangeRates          BusinessExchangeRate[]
+
+  supportTickets SupportTicket[]
 }
 
 model Branch {
@@ -740,6 +742,8 @@ model Staff {
   business                    Business                @relation(fields: [businessId], references: [id])
 
   exchangeRatesSet BusinessExchangeRate[]
+
+  supportTickets SupportTicket[]
 
   @@unique([businessId, email])
   @@index([branchId])
@@ -3792,4 +3796,77 @@ model BusinessExchangeRate {
   setBy    Staff?   @relation(fields: [setById], references: [id], onDelete: SetNull)
 
   @@unique([businessId, currency])
+}
+
+// ---------------------------------------------------------------------------
+// Customer support for all of the group's own systems (src/lib/support.ts).
+// These belong to the platform owner, not to one business: only support.ts
+// touches them, through unscopedDb, for /platform-admin/support and for a
+// customer's own signed link.
+// ---------------------------------------------------------------------------
+enum SupportStatus {
+  NEW // the assistant has not answered the customer's last message yet
+  ANSWERED // waiting for the customer
+  NEEDS_PERSON // handed to the owner
+  RESOLVED
+}
+
+enum SupportAuthor {
+  CUSTOMER
+  ASSISTANT
+  OWNER
+}
+
+model SupportTicket {
+  id     String        @id @default(cuid())
+  number Int           @unique @default(autoincrement())
+  system String // a key of SUPPORT_SYSTEMS in src/lib/supportRules.ts
+  status SupportStatus @default(NEW)
+
+  subject       String
+  customerName  String
+  customerEmail String
+  // Set only when the customer was signed in here when they asked.
+  businessId    String?
+  staffId       String?
+
+  handOverReason String?
+  // The assistant's own bookkeeping: who is answering now, and failed tries.
+  claimedAt      DateTime?
+  failedTries    Int       @default(0)
+  remindedAt     DateTime?
+
+  createdAt      DateTime  @default(now())
+  lastCustomerAt DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  resolvedAt     DateTime?
+
+  business Business?        @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  staff    Staff?           @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  messages SupportMessage[]
+
+  @@index([status, lastCustomerAt])
+  @@index([staffId, createdAt])
+  @@index([businessId])
+}
+
+model SupportMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  author    SupportAuthor
+  body      String
+  createdAt DateTime      @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@index([author, createdAt])
+}
+
+// What the owner has taught the assistant about one system, on top of the
+// built-in notes in src/lib/supportRules.ts.
+model SupportGuide {
+  system    String   @id
+  notes     String
+  updatedAt DateTime @updatedAt
 }

@@ -7,7 +7,7 @@ import { SidebarNav } from "./SidebarNav";
 import { ClockButton } from "./ClockButton";
 import { LogoutButton } from "./LogoutButton";
 import { BusinessSwitcher } from "./BusinessSwitcher";
-import { List, X, ChatCircle, Bell, CaretLeft, CaretRight } from "./icons";
+import { List, X, ChatCircle, Bell, CaretLeft, CaretRight, Lifebuoy } from "./icons";
 import { initials } from "@/lib/utils";
 import { GemflowMark } from "./GemflowLogo";
 
@@ -199,6 +199,14 @@ export function AppShell({
                   {liveUnreadNotifications}
                 </span>
               )}
+            </Link>
+            <Link
+              href="/help?product=gemlog-os"
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-ink-900"
+              title="Help"
+            >
+              <Lifebuoy size={19} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Help</span>
             </Link>
             <Link
               href="/account"

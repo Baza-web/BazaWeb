@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import { login } from "./actions";
 import { googleSignInConfigured } from "@/lib/google-auth";
@@ -103,6 +104,11 @@ export default async function LoginPage({
         </div>
         <p className="mt-4 text-center text-xs text-ink-400">
           Ask your branch manager or admin if you don&apos;t have an account yet.
+        </p>
+        <p className="mt-1 text-center text-sm">
+          <Link href="/help?product=gemlog-os" className="inline-flex min-h-[44px] items-center text-ink-300 underline hover:text-white">
+            Get help
+          </Link>
         </p>
       </div>
     </div>

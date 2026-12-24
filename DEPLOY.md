@@ -1916,6 +1916,7 @@ is no switch in Settings:
 | Content Engine | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
 | Ceylon Tea | Front page (the shop), Sign in (staff), Manage factories (the tea system's own owner sign-in) | `TEA_SHOP_URL=https://tea.baza-boutique.com`, `TEA_ERP_URL=https://managetea.baza-boutique.com` |
 | DineFlow | Front page, Sign in. Says "Not online yet" until its address is set | `DINEFLOW_URL=https://dineflow.baza-boutique.com`, only once that site is hosted |
+| SLAPS | Sign in, Member sign in, Manage associations. Says "Not online yet" until its address is set | `SLAPS_URL=…`, only once it is hosted |
 | Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |
 | Platform Admin | | always |
 
@@ -2073,6 +2074,42 @@ another currency; the rate used is saved with the sale.
 The country guess comes from a table inside the app (`src/data/ip-currency.bin`),
 so no visitor's address is sent anywhere. The steps to rebuild it (about once a
 year) are at the top of `scripts/build-ip-currency.mjs`.
+
+## Customer support (the help desk for all systems)
+
+Customers of any of the group's systems ask at
+`https://operation.baza-boutique.com/help` (signed in or not; other systems can
+link to it with `?product=gemlab-os`, `content-engine`, `ceylon-tea`, …). Each
+question gets a private page with its own link. An AI assistant answers at once,
+day and night, using only its built-in notes and what the platform owner adds.
+Refunds, security, missing data, account deletion, legal matters, "let me talk to
+a person", and anything it isn't sure of go to the platform owner (bell and
+phone notification), who answers from **SaaS Business → Customer support**
+(`/platform-admin/support`). That page is for `PLATFORM_SUPERADMIN_EMAILS` only.
+
+It can only write answers. It can't open or change an account, give money back or
+fix a fault in the software.
+
+1. **Database**: migration `20261224210000_support_desk` adds three tables. The
+   app applies it when it starts.
+2. **The AI key**: `ANTHROPIC_API_KEY` or `GOOGLE_AI_API_KEY` in `.env` ("AI
+   scanning" above says where to get one), then `docker compose up -d app`. Without a key
+   nothing is lost: every question goes straight to the owner, and the support
+   page says the assistant is off.
+3. **Cron**, every 5 minutes: a second try for answers that failed, a reminder
+   after 4 hours for questions waiting for a person, and closing of answered ones
+   after 7 quiet days:
+   ```bash
+   (crontab -l 2>/dev/null; echo "*/5 * * * * curl -s 'https://operation.baza-boutique.com/api/cron/support-desk?token=YOUR_CRON_TOKEN' > /dev/null") | crontab -
+   ```
+4. **Email** (optional): with `RESEND_API_KEY` and `NEXT_PUBLIC_APP_URL` set, the
+   customer gets the link to their page, and a note when a person has answered.
+
+Limits, in `src/lib/supportRules.ts` and `src/app/help/actions.ts`: 5 questions an
+hour per visitor, 8 answers by the assistant per question, 200 a day in total.
+
+To try it without a key: `node scripts/fake-ai.mjs`, and start the app with
+`ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`.
 
 ## Limitations to know about (v1)
 

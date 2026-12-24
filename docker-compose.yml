@@ -79,6 +79,7 @@ services:
       TEA_SHOP_URL: ${TEA_SHOP_URL:-}
       TEA_ERP_URL: ${TEA_ERP_URL:-}
       DINEFLOW_URL: ${DINEFLOW_URL:-}
+      SLAPS_URL: ${SLAPS_URL:-}
     volumes:
       - uploads_data:/app/public/uploads
 
