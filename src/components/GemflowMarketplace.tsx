@@ -98,6 +98,7 @@ export function GemflowMarketplace({ listings, viewer }: { listings: Marketplace
                     </div>
                     <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{titleCase(listing.category)}</p>
                     <p className="mt-0.5 font-medium text-white">{listing.name}</p>
+                    {listing.stone && <p className="mt-0.5 text-sm text-ink-300 [overflow-wrap:anywhere]">{listing.stone}</p>}
                     <div className="mt-1 text-sm font-semibold text-brand-300">{listing.price !== null ? <PublicPrice price={listing.price} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
                     <p className="mt-2 text-xs text-ink-400">{listing.business.name}</p>
                   </a>

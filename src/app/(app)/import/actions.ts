@@ -22,6 +22,7 @@ import {
   type DiffRow,
 } from "@/lib/xlsxImport";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { GEM_DETAIL_FIELDS, cleanGemDetail } from "@/lib/gemDetails";
 
 export type ImportEntity = "CUSTOMER" | "INVENTORY";
 
@@ -59,6 +60,12 @@ type InventoryRecord = {
   netWeightG: number | null;
   gemstoneType: string | null;
   caratWeight: number | null;
+  clarity: string | null;
+  cut: string | null;
+  color: string | null;
+  origin: string | null;
+  treatment: string | null;
+  dimensionsMm: string | null;
   costPrice: number;
   sellingPrice: number;
   priceCurrency: string | null;
@@ -79,6 +86,9 @@ function inventoryFields(showCost: boolean, currency: CurrencyCode): ImportField
     { header: "Net weight (g)", dbField: "netWeightG", parse: parseNumberCell, current: (r) => r.netWeightG, display: displayText, equal: numberEqual },
     { header: "Gemstone type", dbField: "gemstoneType", parse: parseTextCell, current: (r) => r.gemstoneType, display: displayText },
     { header: "Carat weight", dbField: "caratWeight", parse: parseNumberCell, current: (r) => r.caratWeight, display: displayText, equal: numberEqual },
+    { header: "Clarity", dbField: "clarity", parse: parseTextCell, current: (r) => r.clarity, display: displayText },
+    { header: "Cut", dbField: "cut", parse: parseTextCell, current: (r) => r.cut, display: displayText },
+    ...GEM_DETAIL_FIELDS.map((f): ImportFieldDef<InventoryRecord> => ({ header: f.label, dbField: f.key, parse: (c) => { const value = cleanGemDetail(f.key, String(c)); return value ? { value } : { error: "Can't be blank" }; }, current: (r) => r[f.key], display: displayText })),
   ];
   if (showCost) {
     fields.push({

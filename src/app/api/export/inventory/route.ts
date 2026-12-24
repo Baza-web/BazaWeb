@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { canViewCost, canViewSellingPrice } from "@/lib/rbac";
 import { buildExportSheet, xlsxResponse, timestampedFilename, type ExportColumn } from "@/lib/xlsxExport";
 import { ITEM_CERTIFICATION_FILTERS, ITEM_CERTIFICATION_INCLUDE, itemCertificationWhere } from "@/lib/gemlabViews";
+import { GEM_DETAIL_FIELDS } from "@/lib/gemDetails";
 
 type Row = Awaited<ReturnType<typeof getItems>>[number];
 
@@ -27,6 +28,9 @@ async function getItems(
               { name: { contains: q, mode: "insensitive" as const } },
               { sku: { contains: q, mode: "insensitive" as const } },
               { gemstoneType: { contains: q, mode: "insensitive" as const } },
+              { color: { contains: q, mode: "insensitive" as const } },
+              { origin: { contains: q, mode: "insensitive" as const } },
+              { treatment: { contains: q, mode: "insensitive" as const } },
             ],
           }
         : {}),
@@ -50,6 +54,9 @@ function buildColumns(showCost: boolean, showSelling: boolean): ExportColumn<Row
     { header: "Net weight (g)", value: (r) => r.netWeightG, width: 14 },
     { header: "Gemstone type", value: (r) => r.gemstoneType, width: 16 },
     { header: "Carat weight", value: (r) => r.caratWeight, width: 12 },
+    { header: "Clarity", value: (r) => r.clarity, width: 12 },
+    { header: "Cut", value: (r) => r.cut, width: 14 },
+    ...GEM_DETAIL_FIELDS.map((f) => ({ header: f.label, value: (r: Row) => r[f.key], width: 18 })),
   ];
   if (showCost) cols.push({ header: "Cost price", value: (r) => r.costPrice, format: "money", width: 14 });
   if (showSelling) cols.push({ header: "Selling price", value: (r) => r.sellingPrice, format: "money", width: 14 });

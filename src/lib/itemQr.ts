@@ -6,6 +6,7 @@ import { hasPlanFeature } from "./planLimits";
 import { requireCurrentBusinessId } from "./tenantContext";
 import { formatMoney } from "./utils";
 import { STARTER_TEMPLATES, type LabelItem, type LabelTemplateData } from "./labelLayout";
+import { gemDetailLine } from "@/lib/gemDetails";
 
 /**
  * Every inventory item has exactly one system-issued "label" QR code — the
@@ -90,6 +91,9 @@ type LabelSourceItem = {
   name: string;
   gemstoneType: string | null;
   caratWeight: number | null;
+  color: string | null;
+  origin: string | null;
+  treatment: string | null;
   metalType: string | null;
   metalPurity: string | null;
   sellingPrice: number;
@@ -119,6 +123,7 @@ export async function buildLabelItems(items: LabelSourceItem[], createdById: str
       name: item.name,
       gemstoneType: item.gemstoneType,
       caratText: item.caratWeight ? `${item.caratWeight} ct` : null,
+      gemDetails: gemDetailLine(item),
       metalText: [item.metalType, item.metalPurity].filter(Boolean).join(" ") || null,
       priceText: includePrice && price.amount > 0 ? formatMoney(price.amount, price.currency) : null,
       url,
@@ -141,6 +146,7 @@ const TEMPLATE_SELECT = {
   showItemName: true,
   showSku: true,
   showGemstoneType: true,
+  showGemDetails: true,
   showCaratWeight: true,
   showMetal: true,
   showPrice: true,

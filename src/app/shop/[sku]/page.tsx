@@ -11,6 +11,7 @@ import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft, WhatsappLogo } from "@/components/icons";
 import { publicCertificatesForItems } from "@/lib/gemlabPublic";
 import { PublicCertificateList } from "@/components/certification/PublicCertificate";
+import { SELLER_STATED, gemDetailRows } from "@/lib/gemDetails";
 
 function titleCase(value: string) {
   return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
@@ -89,9 +90,14 @@ export default async function StorefrontItemPage({ params }: { params: Promise<{
             <Spec label="Gemstone" value={item.gemstoneType} />
             <Spec label="Carat weight" value={item.caratWeight} />
             <Spec label="Clarity" value={item.clarity} />
-            <Spec label="Cut" value={item.cut} />
+            <Spec label="Shape / cut" value={item.cut} />
+            {gemDetailRows(item).map((r) => (
+              <Spec key={r.label} label={r.label} value={r.value} />
+            ))}
             <Spec label="Certification" value={item.certification} />
           </div>
+
+          {gemDetailRows(item).some((r) => r.value) && <p className="mt-2 text-sm text-stone-600">{SELLER_STATED}</p>}
 
           <PublicCertificateList certificates={certificates} />
 

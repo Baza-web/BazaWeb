@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/utils";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { SealCheck } from "@/components/icons";
+import { gemDetailLine } from "@/lib/gemDetails";
 
 export default async function TradeRoomPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const session = await requireSessionOrRedirect();
@@ -31,7 +32,7 @@ export default async function TradeRoomPage({ searchParams }: { searchParams: Pr
         <p className="mt-1 text-sm text-stone-600">Stones other approved dealers have chosen to show the trade.</p>
       </div>
       <form action="/trade" className="flex flex-wrap gap-2">
-        <input className="input min-h-[44px] max-w-xs" name="q" aria-label="Search by stone, cut or dealer" placeholder="Stone, cut or dealer" defaultValue={q} />
+        <input className="input min-h-[44px] max-w-xs" name="q" aria-label="Search by stone, colour, origin, treatment, cut or dealer" placeholder="Stone, colour, origin or dealer" defaultValue={q} />
         <button type="submit" className="btn-secondary min-h-[44px]">Search</button>
       </form>
       {stones.length === 0 ? (
@@ -54,6 +55,7 @@ export default async function TradeRoomPage({ searchParams }: { searchParams: Pr
                   <span className="block text-sm text-stone-600">
                     {[stone.gemstoneType, stone.caratWeight ? `${stone.caratWeight} ct` : null].filter(Boolean).join(" · ")}
                   </span>
+                  {gemDetailLine(stone) && <span className="block text-sm text-stone-600 [overflow-wrap:anywhere]">{gemDetailLine(stone)}</span>}
                   <span className="mt-1 block text-sm font-semibold text-brand-700">{stone.price ? formatMoney(stone.price.amount, stone.price.currency) : PRICE_ON_REQUEST}</span>
                   <span className="mt-1 block text-sm text-stone-600">{stone.business.name}</span>
                   {stone.certificates.length > 0 && (

@@ -52,6 +52,7 @@ const SPEC_KEYS = [
   "showItemName",
   "showSku",
   "showGemstoneType",
+  "showGemDetails",
   "showCaratWeight",
   "showMetal",
   "showPrice",
@@ -648,6 +649,7 @@ export function LabelDesigner({
               <Tick label="SKU" checked={spec.showSku} onChange={(c) => update("showSku", c)} />
               <Tick label="Gemstone type" checked={spec.showGemstoneType} onChange={(c) => update("showGemstoneType", c)} />
               <Tick label="Carat weight" checked={spec.showCaratWeight} onChange={(c) => update("showCaratWeight", c)} />
+              <Tick label="Colour, origin, treatment" checked={spec.showGemDetails} onChange={(c) => update("showGemDetails", c)} />
               <Tick label="Metal / purity" checked={spec.showMetal} onChange={(c) => update("showMetal", c)} />
               <Tick
                 label="Price"

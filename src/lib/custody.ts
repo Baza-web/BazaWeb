@@ -86,6 +86,9 @@ function searchWhere(q: string | undefined): Prisma.InventoryItemWhereInput {
       { sku: { contains: q, mode: "insensitive" } },
       { name: { contains: q, mode: "insensitive" } },
       { gemstoneType: { contains: q, mode: "insensitive" } },
+      { color: { contains: q, mode: "insensitive" } },
+      { origin: { contains: q, mode: "insensitive" } },
+      { treatment: { contains: q, mode: "insensitive" } },
     ],
   };
 }

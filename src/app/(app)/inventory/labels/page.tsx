@@ -40,7 +40,7 @@ export default async function InventoryLabelsPage({
     ids.length
       ? db.inventoryItem.findMany({
           where: { id: { in: ids } },
-          select: { id: true, sku: true, name: true, gemstoneType: true, caratWeight: true, metalType: true, metalPurity: true, sellingPrice: true, priceCurrency: true, sellingPriceCurrency: true },
+          select: { id: true, sku: true, name: true, gemstoneType: true, caratWeight: true, color: true, origin: true, treatment: true, metalType: true, metalPurity: true, sellingPrice: true, priceCurrency: true, sellingPriceCurrency: true },
         })
       : Promise.resolve([]),
     getLabelTemplates(),
@@ -63,6 +63,7 @@ export default async function InventoryLabelsPage({
     sku: "SAMPLE-001",
     name: "Ceylon Blue Sapphire",
     gemstoneType: "Blue Sapphire",
+    gemDetails: "Royal blue · Sri Lanka · Unheated",
     caratText: "2.35 ct",
     metalText: "Gold 18K",
     priceText: includePrice ? formatMoney(125000, session.currency) : null,

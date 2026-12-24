@@ -1,3 +1,5 @@
+import { GEM_DETAIL_FIELDS } from "@/lib/gemDetails";
+
 /**
  * Column headers for the bulk-create ("add new") templates — shared by the
  * template download routes and the row parsers in inventory/actions.ts and
@@ -20,6 +22,7 @@ export function inventoryBulkCreateHeaders(showCost: boolean): string[] {
     "Clarity",
     "Cut",
     "Certification",
+    ...GEM_DETAIL_FIELDS.map((f) => f.label),
     ...(showCost ? ["Cost price"] : []),
     "Selling price",
     "Price currency",

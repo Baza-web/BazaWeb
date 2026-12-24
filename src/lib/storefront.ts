@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
+import { GEM_DETAIL_SELECT, gemDetailLine } from "@/lib/gemDetails";
 
 export type StorefrontBusiness = {
   id: string;
@@ -50,6 +51,8 @@ export type MarketplaceListing = {
   /** null = the owner chose "Price on request"; the amount never leaves the server. */
   price: Price | null;
   images: string[];
+  /** "Blue Sapphire · 2.1 ct · Royal blue · Sri Lanka · Unheated", whatever of it the owner stated. */
+  stone: string | null;
   business: { name: string; slug: string };
   /** Valid, recently confirmed GRL certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
   certificates: PublicCertificate[];
@@ -95,6 +98,9 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
       sellingPriceCurrency: true,
       publicShowPrice: true,
       images: true,
+      gemstoneType: true,
+      caratWeight: true,
+      ...GEM_DETAIL_SELECT,
       businessId: true,
       business: { select: { name: true, slug: true, currency: true } },
     },
@@ -112,6 +118,7 @@ export async function listMarketplaceListings(): Promise<MarketplaceListing[]> {
     category: item.category,
     price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null,
     images: item.images,
+    stone: [item.gemstoneType, item.caratWeight ? `${item.caratWeight} ct` : null, gemDetailLine(item)].filter(Boolean).join(" · ") || null,
     business: { name: item.business.name, slug: item.business.slug },
     certificates: certificates.get(item.id) ?? [],
   }));

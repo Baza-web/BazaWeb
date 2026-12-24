@@ -19,6 +19,7 @@ import {
   type ItemKind,
   type SubmissionStatus,
 } from "./gemlabContract";
+import { GEM_DETAIL_FIELDS, missingFromCertificate, type GemDetails } from "@/lib/gemDetails";
 
 /**
  * Read models for everything that DISPLAYS GRL certification inside the
@@ -117,6 +118,8 @@ export type CertificateView = {
   facts: { label: string; value: string }[];
   lastChecked: string;
   linkedHow: string;
+  /** Labels of the item's empty boxes this certificate can fill; empty when there is nothing to fill. */
+  canFill: string[];
 };
 
 export type RequestView = {
@@ -134,8 +137,11 @@ export type RequestView = {
   lastChecked: string;
 };
 
+const fillLabel = (key: string) => GEM_DETAIL_FIELDS.find((f) => f.key === key)?.label ?? "Shape / cut";
+
 export function toCertificateView(
   link: GemLabCertificateLink & { linkedBy?: { name: string } | null },
+  item?: RequestableItem,
 ): CertificateView {
   const subject = readStoredSubject(link.subject);
   const facts = [
@@ -162,6 +168,7 @@ export function toCertificateView(
     linkedHow: link.linkedBy
       ? `Linked by ${link.linkedBy.name} on ${formatDate(link.linkedAt)}`
       : `Linked automatically on ${formatDate(link.linkedAt)}`,
+    canFill: item && isStandingValid(certificateStanding(link)) ? Object.keys(missingFromCertificate(item, subject)).map(fillLabel) : [],
   };
 }
 
@@ -221,7 +228,7 @@ type RequestableItem = {
   gemstoneType: string | null;
   caratWeight: number | null;
   cut: string | null;
-};
+} & GemDetails;
 
 /** What the "Send to the lab" form starts out with — staff can change all of it before sending. */
 export function requestDefaults(item: RequestableItem): { itemKind: ItemKind; certificateType: CertificateType; description: string } {
@@ -300,7 +307,7 @@ export async function getItemCertificationView(
 
   // Valid certificates first, then the ones that need a look.
   const certificates = links
-    .map(toCertificateView)
+    .map((link) => toCertificateView(link, item))
     .sort((a, b) => Number(isStandingValid(b.standing)) - Number(isStandingValid(a.standing)));
   const hasOpenRequest = requests.some((r) => OPEN_SUBMISSION_STATUSES.includes(r.status));
 

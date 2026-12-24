@@ -1,0 +1,97 @@
+/**
+ * What gem people ask about a stone besides type, weight and cut. Always the
+ * owner's own statement, never the lab's: a lab's findings live on the linked
+ * certificate, and public pages say which is which.
+ *
+ * Plain text with suggestions rather than a fixed list — origins and colour
+ * names differ between traders, and a wrong forced choice is worse than a word.
+ */
+export const GEM_DETAIL_FIELDS = [
+  {
+    key: "color",
+    label: "Colour",
+    placeholder: "Royal blue, pigeon blood…",
+    max: 60,
+    suggestions: ["Royal blue", "Cornflower blue", "Light blue", "Teal", "Yellow", "Pink", "Purple", "Orange", "White", "Padparadscha", "Pigeon blood red", "Vivid red", "Pinkish red", "Vivid green", "Bluish green", "Parti colour", "Colour change"],
+  },
+  {
+    key: "origin",
+    label: "Origin",
+    placeholder: "Sri Lanka, Mozambique…",
+    max: 60,
+    suggestions: ["Sri Lanka", "Madagascar", "Mozambique", "Myanmar (Burma)", "Thailand", "Cambodia", "Kashmir", "Tanzania", "Kenya", "Nigeria", "Zambia", "Colombia", "Brazil", "Afghanistan", "Pakistan", "Tajikistan", "Vietnam", "Australia", "USA (Montana)"],
+  },
+  {
+    key: "treatment",
+    label: "Treatment",
+    placeholder: "Heated, unheated…",
+    max: 160,
+    suggestions: ["Unheated", "Heated", "Heated with residue", "Beryllium heated", "Glass filled", "No oil", "Minor oil", "Moderate oil", "Significant oil", "Irradiated", "Not tested"],
+  },
+  { key: "dimensionsMm", label: "Measurements (mm)", placeholder: "8.10 × 6.50 × 4.20", max: 40, suggestions: [] },
+] as const satisfies readonly { key: string; label: string; placeholder: string; max: number; suggestions: readonly string[] }[];
+
+export type GemDetailKey = (typeof GEM_DETAIL_FIELDS)[number]["key"];
+export type GemDetails = Record<GemDetailKey, string | null>;
+export const GEM_DETAIL_SELECT = { color: true, origin: true, treatment: true, dimensionsMm: true } as const;
+
+/** "8.1x6.5*4.2 mm" → "8.1 × 6.5 × 4.2"; anything that isn't numbers is left as typed. */
+export function tidyMeasurements(value: string): string {
+  const bare = value.replace(/\s*mm\.?\s*$/i, "").trim();
+  const parts = bare.split(/\s*[x×*]\s*/i);
+  return parts.length > 1 && parts.every((p) => /^\d+([.,]\d+)?$/.test(p)) ? parts.map((p) => p.replace(",", ".")).join(" × ") : bare;
+}
+
+export function cleanGemDetail(key: GemDetailKey, value: unknown): string | null {
+  const max = GEM_DETAIL_FIELDS.find((f) => f.key === key)!.max;
+  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  return (key === "dimensionsMm" ? tidyMeasurements(text) : text) || null;
+}
+
+/** Only the fields the form really had: one it didn't show must keep its value. An emptied box clears it. */
+export function gemDetailsFromForm(form: FormData): Partial<GemDetails> {
+  return Object.fromEntries(GEM_DETAIL_FIELDS.filter((f) => form.has(f.key)).map((f) => [f.key, cleanGemDetail(f.key, form.get(f.key))]));
+}
+
+/** Rows for a specification list, in the order traders read them. */
+export function gemDetailRows(stone: GemDetails): { label: string; value: string | null }[] {
+  return [
+    { label: "Colour", value: stone.color },
+    { label: "Origin", value: stone.origin },
+    { label: "Treatment", value: stone.treatment },
+    { label: "Measurements", value: stone.dimensionsMm ? `${stone.dimensionsMm} mm` : null },
+  ];
+}
+
+/** Trade room: treatment changes a stone's value several times over, so a dealer is told when it wasn't stated. */
+export function tradeGemDetailRows(stone: GemDetails & { category: string }) {
+  return gemDetailRows(stone).map((r) => (r.label === "Treatment" && !r.value && stone.category === "LOOSE_STONE" ? { ...r, value: "Not stated, ask the seller" } : r));
+}
+
+/** Lab wording for "we didn't look", which must never end up on a shop page as if it were the answer. */
+const NO_FINDING = /^(not (requested|tested|determined|applicable|specified|stated|available|reported|given)|n\/?a|unknown|undetermined|undeterminable|[-–—.]+)\.?$/i;
+
+/**
+ * What a linked certificate can fill in on the item: only boxes that are still
+ * empty, so nothing the owner typed is ever replaced, and never a cut-off statement.
+ */
+export function missingFromCertificate(
+  item: GemDetails & { cut: string | null },
+  subject: { color?: string | null; origin?: string | null; treatment?: string | null; dimensionsMm?: string | null; shape?: string | null; cut?: string | null },
+): Partial<GemDetails & { cut: string }> {
+  const found: Partial<GemDetails & { cut: string }> = {};
+  for (const f of GEM_DETAIL_FIELDS) {
+    const value = subject[f.key]?.trim();
+    if (!item[f.key] && value && value.length <= f.max && !NO_FINDING.test(value)) found[f.key] = cleanGemDetail(f.key, value);
+  }
+  const shape = [...new Set([subject.shape?.trim(), subject.cut?.trim()].filter((v) => v && !NO_FINDING.test(v)))].join(" · ");
+  if (!item.cut && shape) found.cut = shape;
+  return found;
+}
+
+/** One short line: "Royal blue · Sri Lanka · Unheated". */
+export function gemDetailLine(stone: Pick<GemDetails, "color" | "origin" | "treatment">): string | null {
+  return [stone.color, stone.origin, stone.treatment].filter(Boolean).join(" · ") || null;
+}
+
+export const SELLER_STATED = "Details are stated by the seller. A lab's own findings are on its certificate.";

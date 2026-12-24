@@ -2011,3 +2011,13 @@ year) are at the top of `scripts/build-ip-currency.mjs`.
 
 None of these are hard to add — they just weren't needed for a first
 working version. Ask for any of them whenever your team needs it.
+
+## Gem details: colour, origin, treatment, measurements
+
+Nothing to configure. The `20261224090000_gem_details` migration adds the columns and is applied by the normal
+`prisma migrate deploy` step; existing stones simply start with these boxes empty.
+
+- They are the owner's own statement and are shown as such on the shop, marketplace, trade room and sticker pages.
+  A lab's findings stay on the linked certificate; "Copy to this item" only fills boxes that are still empty.
+- Sticker templates have a new "Colour, origin, treatment" tick, off by default, so existing stickers print as before.
+- Receiving a stone back from the cutter clears its old measurements unless new ones are typed in.

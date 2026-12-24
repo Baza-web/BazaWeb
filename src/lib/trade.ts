@@ -5,6 +5,7 @@ import type { SessionPayload } from "./auth";
 import { askingPrice, asCurrency, dealerPrice, type Price } from "./currency";
 import { canViewTradeRoom } from "./rbac";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
+import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
 
 /**
  * The trade room: approved gem dealers browsing each other's stones. The
@@ -22,7 +23,7 @@ import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPubl
  *    item that isn't public (see tradeQuote).
  */
 const STONE_SELECT = {
-  id: true, sku: true, name: true, category: true, gemstoneType: true, caratWeight: true, clarity: true, cut: true, certification: true,
+  id: true, sku: true, name: true, category: true, gemstoneType: true, caratWeight: true, clarity: true, cut: true, certification: true, ...GEM_DETAIL_SELECT,
   metalType: true, metalPurity: true, images: true, onlineDescription: true, visibility: true, publicShowPrice: true, sellingPrice: true,
   tradePrice: true, priceCurrency: true, sellingPriceCurrency: true, tradePriceCurrency: true, businessId: true,
   business: { select: { name: true, whatsappContactNumber: true, currency: true } },
@@ -79,7 +80,7 @@ export async function listTradeStones(session: SessionPayload, q?: string): Prom
   const text = q ? { contains: q, mode: "insensitive" as const } : null;
   const rows = await unscopedDb.inventoryItem.findMany({
     where: {
-      AND: [visibleTo(session), text ? { OR: [{ name: text }, { gemstoneType: text }, { cut: text }, { business: { name: text } }] } : {}],
+      AND: [visibleTo(session), text ? { OR: [{ name: text }, { gemstoneType: text }, { cut: text }, { color: text }, { origin: text }, { treatment: text }, { business: { name: text } }] } : {}],
     },
     select: STONE_SELECT,
     orderBy: { updatedAt: "desc" },

@@ -22,6 +22,7 @@ import {
   toActionError,
   type ActionResult,
 } from "@/lib/custodyJobs";
+import { cleanGemDetail } from "@/lib/gemDetails";
 
 function refresh(itemId: string) {
   revalidatePath(`/inventory/${itemId}`);
@@ -190,7 +191,7 @@ export async function receiveFromCutter(jobId: string, formData: FormData): Prom
       });
       await tx.inventoryItem.update({
         where: { id: job.itemId },
-        data: { status: "IN_STOCK", caratWeight: weightReceived, ...(fee !== null && fee > 0 ? { costPrice: outcome.costAfter } : {}) },
+        data: { status: "IN_STOCK", caratWeight: weightReceived, dimensionsMm: cleanGemDetail("dimensionsMm", formData.get("dimensionsMm")), ...(fee !== null && fee > 0 ? { costPrice: outcome.costAfter } : {}) },
       });
       await recordMovement(tx, {
         itemId: job.itemId,

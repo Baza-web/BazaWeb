@@ -1,6 +1,7 @@
 "use server";
 
 import { askingPrice, CURRENCY_CODES, dealerPrice, isCurrencyCode, type CurrencyCode } from "@/lib/currency";
+import { GEM_DETAIL_FIELDS, cleanGemDetail, gemDetailsFromForm } from "@/lib/gemDetails";
 import { ratesForBusiness } from "@/lib/exchangeRates";
 import { pricedIn, type RateTable } from "@/lib/rateMath";
 import { z } from "zod";
@@ -174,7 +175,7 @@ export async function createInventoryItem(formData: FormData) {
   if ("error" in priced) throw new Error(priced.error);
   const item = await db.$transaction(async (tx) => {
     const created = await tx.inventoryItem.create({
-      data: { ...parsed, ...priced.data, brandId: parsed.brandId ?? null, images, documents, businessId },
+      data: { ...parsed, ...gemDetailsFromForm(formData), ...priced.data, brandId: parsed.brandId ?? null, images, documents, businessId },
     });
     await recordMovement(tx, {
       itemId: created.id,
@@ -367,10 +368,15 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     prices = priced.data;
   }
 
+  const gemDetails = gemDetailsFromForm(formData);
   const changeNotes: string[] = [];
   if (parsed.name !== item.name) changeNotes.push(`Name: ${item.name} → ${parsed.name}`);
   if (parsed.costPrice !== item.costPrice) changeNotes.push(`Cost: ${formatMoney(item.costPrice, session.currency)} → ${formatMoney(parsed.costPrice, session.currency)}`);
   if (sellingChanged) changeNotes.push(`Price: ${formatMoney(asking.amount, asking.currency)} → ${formatMoney(sellingPrice, priceCurrency)}`);
+  for (const f of GEM_DETAIL_FIELDS) {
+    const next = gemDetails[f.key];
+    if (next !== undefined && next !== item[f.key]) changeNotes.push(`${f.label}: ${item[f.key] ?? "none"} → ${next ?? "none"}`);
+  }
   if ((parsed.brandId ?? null) !== item.brandId) changeNotes.push("Brand changed");
   if (exposure.visibility) changeNotes.push(`Who can see it: ${itemVisibility(item.visibility).label} → ${itemVisibility(visibility).label}`);
   if (exposure.publicShowPrice !== undefined) changeNotes.push(publicShowPrice ? "Price shown to the public" : "Price hidden from the public");
@@ -383,7 +389,7 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     itemId,
     `${item.sku} — ${item.name}`,
     fieldSummary,
-    { ...details, ...exposure, ...prices, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null, onlineDescription: parsed.onlineDescription ?? null },
+    { ...details, ...gemDetails, ...exposure, ...prices, metalType: parsed.metalType ?? null, metalPurity: parsed.metalPurity ?? null, grossWeightG: parsed.grossWeightG ?? null, netWeightG: parsed.netWeightG ?? null, gemstoneType: parsed.gemstoneType ?? null, caratWeight: parsed.caratWeight ?? null, clarity: parsed.clarity ?? null, cut: parsed.cut ?? null, certification: parsed.certification ?? null, notes: parsed.notes ?? null, brandId: parsed.brandId ?? null, onlineDescription: parsed.onlineDescription ?? null },
   );
 
   await upsertAttributeOptions([
@@ -539,6 +545,7 @@ function parseInventoryCreateRow(
       clarity: cellText(row.cells, "Clarity") || null,
       cut: cellText(row.cells, "Cut") || null,
       certification: cellText(row.cells, "Certification") || null,
+      ...Object.fromEntries(GEM_DETAIL_FIELDS.map((f) => [f.key, cleanGemDetail(f.key, cellText(row.cells, f.label))])),
       costPrice: costPrice.value ?? 0,
       ...priced,
       quantity: quantity.value ?? 1,

@@ -8,6 +8,7 @@ import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft, WhatsappLogo } from "@/components/icons";
 import { PublicCertificateList } from "@/components/certification/PublicCertificate";
+import { SELLER_STATED, tradeGemDetailRows } from "@/lib/gemDetails";
 
 export default async function TradeStonePage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireSessionOrRedirect();
@@ -21,7 +22,8 @@ export default async function TradeStonePage({ params }: { params: Promise<{ id:
     ["Gemstone", stone.gemstoneType],
     ["Carat weight", stone.caratWeight ? `${stone.caratWeight} ct` : null],
     ["Clarity", stone.clarity],
-    ["Cut", stone.cut],
+    ["Shape / cut", stone.cut],
+    ...tradeGemDetailRows(stone).map((r) => [r.label, r.value]),
     ["Metal", [stone.metalType, stone.metalPurity].filter(Boolean).join(" ")],
     ["Certification", stone.certification],
     ["Item code", stone.sku],
@@ -68,6 +70,7 @@ export default async function TradeStonePage({ params }: { params: Promise<{ id:
               </div>
             ))}
           </dl>
+          <p className="mt-2 text-sm text-stone-600">{SELLER_STATED}</p>
           <PublicCertificateList certificates={stone.certificates} />
           {whatsappLink ? (
             <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="btn-primary mt-5 inline-flex min-h-[44px] items-center gap-2">

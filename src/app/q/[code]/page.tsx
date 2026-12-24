@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth";
 import { resolveQRTarget, hashIp, type PublicTarget } from "@/lib/qr";
 import { formatMoney } from "@/lib/utils";
 import { GemflowMark } from "@/components/GemflowLogo";
+import { gemDetailRows } from "@/lib/gemDetails";
 
 async function clientIp() {
   const h = await headers();
@@ -226,8 +227,9 @@ export default async function QRScanPage({ params }: { params: Promise<{ code: s
             rows={[
               { label: "Gemstone", value: target.gemstoneType },
               { label: "Carat weight", value: target.caratWeight ? `${target.caratWeight} ct` : null },
-              { label: "Cut", value: target.cut },
+              { label: "Shape / cut", value: target.cut },
               { label: "Clarity", value: target.clarity },
+              ...gemDetailRows(target.details),
               { label: "Metal", value: [target.metalType, target.metalPurity].filter(Boolean).join(" · ") },
               { label: "Certification", value: target.certification },
             ]}

@@ -28,6 +28,7 @@ import {
   compareItemToCertificate,
   labShortName,
   normalizeCertificateNumberInput,
+  readStoredSubject,
   safeVerificationUrl,
   type CertificateStatus,
   type ComparisonRow,
@@ -41,10 +42,12 @@ import {
   storeSubmissionNews,
   submissionSnapshot,
 } from "@/lib/gemlabSync";
-import { whyItemCannotBeRequested } from "@/lib/gemlabViews";
+import { certificateStanding, isStandingValid, whyItemCannotBeRequested } from "@/lib/gemlabViews";
 import { GEMLAB_MOVEMENT_SOURCE, connectedLabHolding } from "@/lib/gemlabCustody";
 import { recordMovement } from "@/lib/stockMovements";
 import { CustodyError, assertNotFuture, parseDay, text, toActionError, type ActionResult } from "@/lib/custodyJobs";
+import { missingFromCertificate } from "@/lib/gemDetails";
+import { initiateEdit } from "@/lib/editRequests";
 
 /**
  * Server actions behind the "Lab certificates" card and the Certification
@@ -217,7 +220,7 @@ export async function lookUpGrlCertificate(
 
   const { certificate } = found;
   const comparison = compareItemToCertificate(
-    { gemstoneType: item.gemstoneType, caratWeight: item.caratWeight, cut: item.cut },
+    item,
     certificate.subject,
   );
   return {
@@ -270,6 +273,30 @@ export async function linkGrlCertificate(itemId: string, certificateNumber: stri
   });
   revalidateCertification(item.id);
   return { ok: true, message: `Certificate ${created.certificateNumber} is now linked to this item.` };
+}
+
+/**
+ * Copies the lab's colour, origin, treatment, measurements and shape into the item's EMPTY boxes.
+ * One way only: nothing here can change what the lab certified. It is an ordinary edit of the
+ * item, so it needs the same approval as typing the words in would.
+ */
+export async function fillItemFromCertificate(linkId: string): Promise<ActionDone | ActionFailure> {
+  const session = await requireSessionOrRedirect();
+  const link =
+    typeof linkId === "string"
+      ? await db.gemLabCertificateLink.findFirst({ where: { id: linkId, businessId: session.businessId }, include: { inventoryItem: true } })
+      : null;
+  if (!link || !canChangeItemCertification(session, link.inventoryItem)) throw new Error("Forbidden");
+  if (!isStandingValid(certificateStanding(link))) return { ok: false, error: "This certificate isn't valid any more, so its details can't be copied." };
+  const item = link.inventoryItem;
+  const details = missingFromCertificate(item, readStoredSubject(link.subject));
+  if (Object.keys(details).length === 0) return { ok: false, error: "There is nothing left to fill in from this certificate." };
+  const waiting = await db.editRequest.findFirst({ where: { businessId: session.businessId, entityType: "INVENTORY", entityId: item.id, status: "PENDING" }, select: { id: true } });
+  if (waiting) return { ok: false, error: "Another change to this item is waiting for approval. Finish that one first." };
+
+  const { status } = await initiateEdit(session, "INVENTORY", item.id, `${item.sku} — ${item.name}`, `Details from certificate ${link.certificateNumber}: ${Object.values(details).join("; ")}`, details);
+  revalidateCertification(item.id);
+  return { ok: true, message: status === "applied" ? `Details copied from certificate ${link.certificateNumber}.` : "Sent to the Owner for approval." };
 }
 
 export async function unlinkGrlCertificate(linkId: string): Promise<ActionDone | ActionFailure> {
@@ -369,7 +396,7 @@ export async function requestGrlCertification(itemId: string, formData: FormData
           species: null,
           variety: item.gemstoneType?.slice(0, 200) ?? null,
           weightCarats: item.caratWeight !== null ? String(item.caratWeight) : null,
-          color: null,
+          color: item.color,
           shape: item.cut?.slice(0, 200) ?? null,
         },
         notes,

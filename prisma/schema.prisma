@@ -810,6 +810,12 @@ model InventoryItem {
   clarity              String?
   cut                  String?
   certification        String?
+  /// Stated by the owner, never by a lab (src/lib/gemDetails.ts). `cut` holds shape and cut.
+  color                String?
+  origin               String?
+  treatment            String?
+  /// Length × width × depth in millimetres, as text: "8.10 × 6.50 × 4.20".
+  dimensionsMm         String?
   costPrice            Float
   sellingPrice         Float
   images               String[]       @default([])
@@ -3289,6 +3295,8 @@ model LabelTemplate {
   showItemName     Boolean @default(true)
   showSku          Boolean @default(true)
   showGemstoneType Boolean @default(true)
+  /// Colour, origin and treatment on one line.
+  showGemDetails   Boolean @default(false)
   showCaratWeight  Boolean @default(true)
   showMetal        Boolean @default(false)
   showPrice        Boolean @default(false)

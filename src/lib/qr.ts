@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import QRCodeLib from "qrcode";
 import { db, unscopedDb } from "./db";
 import type { QRTargetType } from "@prisma/client";
+import type { GemDetails } from "@/lib/gemDetails";
 
 /** Short, URL-safe, unambiguous (no 0/O/1/I/l) — printed on a physical label, so it must be easy to read back if ever typed by hand. */
 const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -102,7 +103,7 @@ export function buildQRSymbol(text: string): QRSymbol {
 
 export type PublicTarget =
   | { kind: "redirect"; url: string }
-  | { kind: "product"; name: string; sku: string; category: string; metalType: string | null; metalPurity: string | null; gemstoneType: string | null; caratWeight: number | null; clarity: string | null; cut: string | null; certification: string | null; images: string[]; price: Price | null }
+  | { kind: "product"; name: string; sku: string; category: string; metalType: string | null; metalPurity: string | null; gemstoneType: string | null; caratWeight: number | null; clarity: string | null; cut: string | null; details: GemDetails; certification: string | null; images: string[]; price: Price | null }
   | { kind: "gemstone"; gemstoneType: string; caratWeight: number | null; cut: string | null; color: string | null; clarity: string | null; origin: string | null; treatment: string | null; certificateNumber: string | null; verified: boolean; photos: string[] }
   | { kind: "certificate"; certificateNumber: string; issuingAuthority: string | null; goldSpecification: string | null; verificationStatus: string }
   | { kind: "boutique"; name: string; address: string | null; phone: string | null; latitude: number | null; longitude: number | null }
@@ -151,6 +152,7 @@ export async function resolveQRTarget(targetType: QRTargetType, targetId: string
         caratWeight: item.caratWeight,
         clarity: item.clarity,
         cut: item.cut,
+        details: { color: item.color, origin: item.origin, treatment: item.treatment, dimensionsMm: item.dimensionsMm },
         certification: item.certification,
         images: item.images,
         price: business?.qrShowPrice && item.sellingPrice > 0 ? askingPrice(item, asCurrency(business.currency)) : null,

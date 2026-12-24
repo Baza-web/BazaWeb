@@ -4,6 +4,7 @@ import { ROLE_LABELS } from "./rbac";
 import type { ExportColumn } from "./xlsxExport";
 import { asCurrency } from "./currency";
 import { buildExportSheet, buildExportWorkbook } from "./xlsxExport";
+import { GEM_DETAIL_FIELDS } from "@/lib/gemDetails";
 
 // Company-wide, unredacted versions of the /api/export/* queries — this is
 // an internal disaster-recovery backup, not a user-facing export, so there's
@@ -83,6 +84,10 @@ export async function buildInventoryBackup(businessId: string) {
     { header: "Net weight (g)", value: (r) => r.netWeightG, width: 14 },
     { header: "Gemstone type", value: (r) => r.gemstoneType, width: 16 },
     { header: "Carat weight", value: (r) => r.caratWeight, width: 12 },
+    { header: "Clarity", value: (r) => r.clarity, width: 12 },
+    { header: "Cut", value: (r) => r.cut, width: 14 },
+    { header: "Certification", value: (r) => r.certification, width: 14 },
+    ...GEM_DETAIL_FIELDS.map((f) => ({ header: f.label, value: (r: (typeof items)[number]) => r[f.key], width: 18 })),
     { header: "Cost price", value: (r) => r.costPrice, format: "money", width: 14 },
     { header: "Selling price", value: (r) => r.sellingPrice, format: "money", width: 14 },
     { header: "Quantity", value: (r) => r.quantity, width: 10 },

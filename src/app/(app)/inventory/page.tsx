@@ -54,6 +54,9 @@ export default async function InventoryPage({
                 { name: { contains: q, mode: "insensitive" } },
                 { sku: { contains: q, mode: "insensitive" } },
                 { gemstoneType: { contains: q, mode: "insensitive" } },
+                { color: { contains: q, mode: "insensitive" } },
+                { origin: { contains: q, mode: "insensitive" } },
+                { treatment: { contains: q, mode: "insensitive" } },
               ],
             }
           : {}),

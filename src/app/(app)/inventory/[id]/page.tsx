@@ -24,6 +24,8 @@ import { askingPrice, dealerPrice } from "@/lib/currency";
 import { itemPriceRates } from "@/lib/itemPriceForm";
 import { ItemPricing } from "@/components/custody/ItemPricing";
 import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
+import { gemDetailRows } from "@/lib/gemDetails";
+import { GemDetailFields } from "@/components/GemDetailFields";
 
 /** Includes the item's current value even if it predates the locked list, so editing never silently drops it. */
 function withCurrentValue(options: string[], current: string | null | undefined) {
@@ -109,7 +111,9 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
     },
     { label: "Gemstone", value: item.gemstoneType },
     { label: "Carat", value: item.caratWeight ? `${item.caratWeight} ct` : null },
-    { label: "Clarity / Cut", value: [item.clarity, item.cut].filter(Boolean).join(" · ") || null },
+    { label: "Shape / cut", value: item.cut },
+    { label: "Clarity", value: item.clarity },
+    ...gemDetailRows(item),
     { label: "Certification", value: item.certification },
   ].filter((d) => d.value);
 
@@ -371,7 +375,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               />
             </div>
             <div>
-              <label className="label">Cut</label>
+              <label className="label">Shape / cut</label>
               <LockedOptionSelect
                 name="cut"
                 kind="CUT"
@@ -392,6 +396,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
                 disabled={!!pendingEdit}
               />
             </div>
+            <GemDetailFields defaults={item} disabled={!!pendingEdit} />
             {canViewCost(session.roles) && (
               <div>
                 <label className="label">Cost price</label>

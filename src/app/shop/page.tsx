@@ -9,6 +9,7 @@ import { resolveStorefrontBusiness } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { SealCheck } from "@/components/icons";
 import { publicCertificatesForItems } from "@/lib/gemlabPublic";
+import { gemDetailLine } from "@/lib/gemDetails";
 
 function titleCase(value: string) {
   return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
@@ -87,6 +88,7 @@ export default async function StorefrontPage() {
                   {[item.gemstoneType, item.caratWeight ? `${item.caratWeight} ct` : null].filter(Boolean).join(" · ")}
                 </p>
               )}
+              {gemDetailLine(item) && <p className="text-sm text-stone-600 [overflow-wrap:anywhere]">{gemDetailLine(item)}</p>}
               <div className="mt-1 text-sm font-semibold text-brand-700">{item.publicShowPrice ? <PublicPrice price={askingPrice(item, business.currency)} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
               {certificates.has(item.id) && (
                 <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-stone-700">

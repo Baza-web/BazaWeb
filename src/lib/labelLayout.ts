@@ -34,6 +34,8 @@ export type LabelSpec = {
   showItemName: boolean;
   showSku: boolean;
   showGemstoneType: boolean;
+  /** Colour, origin and treatment on one line. */
+  showGemDetails: boolean;
   showCaratWeight: boolean;
   showMetal: boolean;
   showPrice: boolean;
@@ -63,6 +65,7 @@ export const labelSpecSchema = z
     showItemName: z.boolean(),
     showSku: z.boolean(),
     showGemstoneType: z.boolean(),
+    showGemDetails: z.boolean().default(false),
     showCaratWeight: z.boolean(),
     showMetal: z.boolean(),
     showPrice: z.boolean(),
@@ -104,6 +107,7 @@ export const STARTER_TEMPLATES: (LabelSpec & { name: string })[] = [
     showItemName: true,
     showSku: true,
     showGemstoneType: true,
+    showGemDetails: false,
     showCaratWeight: true,
     showMetal: false,
     showPrice: false,
@@ -123,6 +127,7 @@ export const STARTER_TEMPLATES: (LabelSpec & { name: string })[] = [
     showItemName: false,
     showSku: true,
     showGemstoneType: true,
+    showGemDetails: false,
     showCaratWeight: true,
     showMetal: false,
     showPrice: false,
@@ -142,6 +147,7 @@ export const STARTER_TEMPLATES: (LabelSpec & { name: string })[] = [
     showItemName: true,
     showSku: true,
     showGemstoneType: false,
+    showGemDetails: false,
     showCaratWeight: false,
     showMetal: true,
     showPrice: false,
@@ -157,6 +163,7 @@ export type LabelItem = {
   name: string;
   gemstoneType: string | null;
   caratText: string | null;
+  gemDetails: string | null;
   metalText: string | null;
   /** Null when the item has no price to show OR the viewer's role may not see selling prices. */
   priceText: string | null;
@@ -178,6 +185,7 @@ export function labelLines(spec: LabelSpec, item: LabelItem, businessName: strin
     .filter(Boolean)
     .join(" ");
   if (gem) lines.push({ key: "gem", text: gem, bold: !spec.showItemName });
+  if (spec.showGemDetails && item.gemDetails) lines.push({ key: "details", text: item.gemDetails, bold: false });
   if (spec.showMetal && item.metalText) lines.push({ key: "metal", text: item.metalText, bold: false });
   if (spec.showSku && item.sku) lines.push({ key: "sku", text: item.sku, bold: false });
   if (spec.showPrice && item.priceText) lines.push({ key: "price", text: item.priceText, bold: true });

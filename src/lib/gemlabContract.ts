@@ -400,6 +400,10 @@ export type ItemFacts = {
   gemstoneType: string | null;
   caratWeight: number | null;
   cut: string | null;
+  color?: string | null;
+  origin?: string | null;
+  treatment?: string | null;
+  dimensionsMm?: string | null;
 };
 
 export type ComparisonRow = {
@@ -513,7 +517,18 @@ export function compareItemToCertificate(item: ItemFacts, subject: CertificateSu
           : "differs",
   });
 
-  rows.push({ label: "Colour", itemValue: null, labValue: subject.color, verdict: "unknown" });
+  // Shown side by side for a person to judge, never marked as a mismatch: "royal blue" against
+  // "vivid blue", or "Ceylon" against "Sri Lanka", is the same stone in other words.
+  for (const [label, itemValue, labValue] of [
+    ["Colour", item.color, subject.color],
+    ["Measurements", item.dimensionsMm, subject.dimensionsMm],
+    ["Origin", item.origin, subject.origin],
+    ["Treatment", item.treatment, subject.treatment],
+  ] as const) {
+    if (label !== "Colour" && !itemValue && !labValue) continue;
+    const same = itemValue && labValue && itemValue.trim().toLowerCase() === labValue.trim().toLowerCase();
+    rows.push({ label, itemValue: itemValue ?? null, labValue, verdict: same ? "match" : "unknown" });
+  }
 
   return rows;
 }

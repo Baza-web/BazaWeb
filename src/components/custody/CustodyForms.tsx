@@ -221,6 +221,16 @@ export function ReceiveFromCutterForm({
         </div>
       </div>
 
+      <div>
+        <label className="label" htmlFor={`${id}-size`}>
+          New measurements (mm)
+        </label>
+        <input id={`${id}-size`} name="dimensionsMm" className={FIELD} maxLength={40} placeholder="8.10 × 6.50 × 4.20" aria-describedby={`${id}-size-help`} />
+        <p id={`${id}-size-help`} className="mt-1 text-xs text-stone-500">
+          Left empty, the old measurements are removed: they no longer fit a recut stone.
+        </p>
+      </div>
+
       {heavier && (
         <fieldset className="rounded-lg border border-amber-300 bg-amber-50 p-3">
           <legend className="flex items-center gap-1.5 px-1 text-sm font-medium text-amber-900">

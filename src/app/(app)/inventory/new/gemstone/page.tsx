@@ -6,6 +6,7 @@ import { LockedOptionSelect } from "@/components/LockedOptionSelect";
 import { Diamond } from "@/components/icons";
 import { itemPriceRates } from "@/lib/itemPriceForm";
 import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
+import { GemDetailFields } from "@/components/GemDetailFields";
 
 async function attributeOptions(kind: "GEMSTONE_TYPE" | "CLARITY" | "CUT" | "CERTIFICATION") {
   const rows = await db.inventoryAttributeOption.findMany({
@@ -88,8 +89,7 @@ export default async function NewGemstonePage() {
           <label className="label">Name / description</label>
           <input className="input" name="name" required placeholder="0.5ct Round Brilliant Natural Ruby" />
           <p className="mt-1 text-xs text-stone-400">
-            Put the detail here (natural/heated, origin, colour…) — the type above stays the clean
-            category so analytics can roll it up correctly, e.g. every Sapphire together.
+            What you call this stone. Colour, origin and treatment have their own boxes below.
           </p>
         </div>
 
@@ -103,10 +103,20 @@ export default async function NewGemstonePage() {
             <LockedOptionSelect name="clarity" kind="CLARITY" options={clarities} allowEmpty placeholder="VS1, SI2…" />
           </div>
           <div>
-            <label className="label">Cut</label>
-            <LockedOptionSelect name="cut" kind="CUT" options={cuts} allowEmpty placeholder="Round, Princess…" />
+            <label className="label">Shape / cut</label>
+            <LockedOptionSelect name="cut" kind="CUT" options={cuts} allowEmpty placeholder="Round, Oval, Cushion…" />
           </div>
         </div>
+
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-ink-900">Colour, origin and treatment</legend>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <GemDetailFields />
+          </div>
+          <p className="mt-2 text-sm text-stone-600">
+            Your own description, shown to buyers when you make the stone visible. Leave a box empty if you aren&apos;t sure. Once a lab certificate is linked, you can fill the empty boxes from it.
+          </p>
+        </fieldset>
 
         <div>
           <label className="label">Certification</label>

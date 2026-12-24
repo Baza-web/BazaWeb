@@ -26,6 +26,7 @@ import {
   refreshGrlForItem,
   requestGrlCertification,
   unlinkGrlCertificate,
+  fillItemFromCertificate,
   type ActionDone,
   type ActionFailure,
   type CertificatePreview,
@@ -95,11 +96,13 @@ function CertificateBlock({
   canChange,
   busy,
   onUnlink,
+  onFill,
 }: {
   certificate: CertificateView;
   canChange: boolean;
   busy: boolean;
   onUnlink: (certificate: CertificateView) => void;
+  onFill: (certificate: CertificateView) => void;
 }) {
   const warning = STANDING_WARNINGS[certificate.standing]?.(certificate);
   return (
@@ -130,6 +133,15 @@ function CertificateBlock({
             </div>
           ))}
         </dl>
+      )}
+
+      {canChange && certificate.canFill.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-stone-50 p-3 print:hidden">
+          <p className="min-w-0 text-sm text-stone-700">Empty on this item, but on the certificate: {certificate.canFill.join(", ")}.</p>
+          <button type="button" className={`btn-secondary ${tall}`} disabled={busy} onClick={() => onFill(certificate)}>
+            Copy to this item
+          </button>
+        </div>
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-stone-100 pt-3">
@@ -465,6 +477,10 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
     run("unlink", () => unlinkGrlCertificate(certificate.id));
   }
 
+  function handleFill(certificate: CertificateView) {
+    run("fill", () => fillItemFromCertificate(certificate.id));
+  }
+
   function handleCancel(request: RequestView) {
     if (!confirm("Cancel this certification request?\n\nOnly do this if the stone is NOT going to the lab. You can send a new request later.")) return;
     run("cancel", () => cancelGrlCertificationRequest(request.id));
@@ -560,6 +576,7 @@ export function GrlCertificateCard({ view }: { view: ItemCertificationView }) {
                 canChange={view.canChange}
                 busy={busy}
                 onUnlink={handleUnlink}
+                onFill={handleFill}
               />
             ))}
           </ul>
