@@ -4,6 +4,8 @@ import { getValidAccessToken, uploadFileToDrive, deleteOldBackups } from "@/lib/
 import { BACKUP_SHEETS } from "@/lib/backupData";
 import { archiveLocalUploads } from "@/lib/backupFiles";
 import { timestampedFilename } from "@/lib/xlsxExport";
+import { notifyStaff } from "@/lib/notifications";
+import { PROBLEM_TEXT, backupProblem } from "@/lib/driveBackupStatus";
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 // Backups are kept forever by default — every day's files stay in the
@@ -19,6 +21,45 @@ type BusinessResult = {
   failed: { name: string; error: string }[];
   deletedOld: number;
 };
+
+const FAILED_TITLE = "Google Drive backup is not working";
+
+/**
+ * Remembers how tonight went (Settings and the dashboard read it) and tells
+ * the Owners when it failed, once a day at most. Never throws: a failed
+ * alert must not stop the next business's backup.
+ */
+async function recordResult(connectionId: string, businessId: string, errors: string[], uploadedAny: boolean, photosSkipped: boolean) {
+  const now = new Date();
+  const problem = backupProblem(errors, uploadedAny);
+  try {
+    await db.googleDriveConnection.update({
+      where: { id: connectionId },
+      data: {
+        lastBackupAttemptAt: now,
+        lastBackupProblem: problem,
+        lastBackupPhotosSkipped: photosSkipped,
+        ...(problem ? {} : { lastBackupSuccessAt: now }),
+      },
+    });
+    if (!problem) return;
+
+    const owners = await db.staff.findMany({
+      where: { businessId, active: true, OR: [{ role: "OWNER" }, { additionalRoles: { has: "OWNER" } }] },
+      select: { id: true },
+    });
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
+    for (const { id: staffId } of owners) {
+      const already = await db.notification.findFirst({
+        where: { staffId, type: "SYSTEM", title: FAILED_TITLE, createdAt: { gte: todayStart } },
+      });
+      if (!already) await notifyStaff(staffId, "SYSTEM", FAILED_TITLE, PROBLEM_TEXT[problem], "/settings#drive-backup");
+    }
+  } catch (err) {
+    console.error(`Drive backup: couldn't record the result for business ${businessId}`, err);
+  }
+}
 
 /**
  * Triggered once a day by a cron job on the server (see DEPLOY.md). This is
@@ -80,6 +121,7 @@ export async function GET(request: Request) {
         failed: [{ name: "access-token", error: "Couldn't refresh the Google Drive connection." }],
         deletedOld: 0,
       });
+      await recordResult(connection.id, businessId, [err instanceof Error ? err.message : String(err)], false, false);
       continue;
     }
 
@@ -124,6 +166,9 @@ export async function GET(request: Request) {
     }
 
     results.push({ businessId, uploaded, failed, deletedOld });
+    // Skipped photos are a limit of shared servers, shown in Settings, not a failure to wake the Owner for.
+    const errors = failed.filter((f) => canIncludeUploads || f.name !== "uploads-archive").map((f) => f.error);
+    await recordResult(connection.id, businessId, errors, uploaded.length > 0, !canIncludeUploads);
   }
 
   return NextResponse.json({ ok: results.every((r) => r.failed.length === 0), businesses: results });

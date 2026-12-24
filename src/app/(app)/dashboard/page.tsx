@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
+import { DriveBackupNotice } from "@/components/DriveBackupNotice";
 import { CustodyTiles } from "@/components/custody/CustodyTiles";
 import {
   branchScope,
@@ -392,7 +393,12 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
 export default async function DashboardPage() {
   const session = await requireSessionOrRedirect();
   if (session.role === "SALES") {
-    return <SalesStaffDashboard session={session} />;
+    return (
+      <>
+        <DriveBackupNotice session={session} />
+        <SalesStaffDashboard session={session} />
+      </>
+    );
   }
   const scope = branchScope(session);
   const today = startOfDay();
@@ -594,6 +600,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <h1 className="page-title">Dashboard</h1>
+      <DriveBackupNotice session={session} />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile-highlight col-span-2">

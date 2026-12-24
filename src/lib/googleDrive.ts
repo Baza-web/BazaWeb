@@ -168,6 +168,10 @@ export async function saveConnection(refreshToken: string, googleEmail: string, 
       googleEmail,
       driveFolderId,
       connectedByStaffId: staffId,
+      // Connected again: the old failure no longer says anything about this connection.
+      connectedAt: new Date(),
+      lastBackupAttemptAt: null,
+      lastBackupProblem: null,
     },
   });
 }

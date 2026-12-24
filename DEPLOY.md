@@ -503,6 +503,19 @@ cron jobs on this page:
 (crontab -l 2>/dev/null; echo "30 2 * * * curl -s 'https://operation.baza-boutique.com/api/cron/drive-backup?token=YOUR_CRON_TOKEN'") | crontab -
 ```
 
+**If a backup fails**, the Owner gets a notification that night, the dashboard
+shows a red notice, and **Settings → Google Drive backup** says **Not working**
+with the reason, instead of only "Connected". The same notice appears when no
+backup has been recorded for two days (the cron line above is missing or not
+running). Nothing extra to set up: the update adds the database columns by
+itself. Right after that update, an older connection shows **Not working** until
+its first good night.
+
+**If it stops working about once a week** ("Google ended the connection"), the
+Google Cloud project is still in **Testing**, where Google ends each connection
+after 7 days. In Google Cloud: **Google Auth Platform → Audience → Publish app**,
+then press **Reconnect Google Drive** in Settings once.
+
 Every day's backups are kept **forever** in that folder by default — nothing
 is ever deleted automatically. If you'd rather only keep a rolling window,
 set `DRIVE_BACKUP_RETENTION_DAYS` (e.g. `30`) in `.env` and anything older

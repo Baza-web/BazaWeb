@@ -2116,6 +2116,13 @@ model GoogleDriveConnection {
   connectedAt           DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
+  // How the nightly backup went, so Settings never says "Connected" while
+  // nothing is being saved (see src/lib/driveBackupStatus.ts).
+  lastBackupAttemptAt     DateTime?
+  lastBackupSuccessAt     DateTime?
+  lastBackupProblem       String?
+  lastBackupPhotosSkipped Boolean   @default(false)
+
   connectedBy Staff    @relation(fields: [connectedByStaffId], references: [id])
   business    Business @relation(fields: [businessId], references: [id])
 

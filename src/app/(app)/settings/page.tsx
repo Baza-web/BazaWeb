@@ -3,6 +3,7 @@ import { bookCurrencyLocked, ratesForBusiness } from "@/lib/exchangeRates";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
 import { getDriveConnection, driveConnectConfigured, BACKUP_FOLDER_NAME } from "@/lib/googleDrive";
+import { driveBackupHealth, healthText, reconnectHelps } from "@/lib/driveBackupStatus";
 import { getMailConnection, mailConnectConfigured } from "@/lib/googleMail";
 import {
   connectedLabsForSettings,
@@ -70,6 +71,8 @@ export default async function SettingsPage({
     bookCurrencyLocked(session.businessId),
   ]);
 
+  const backup = connection ? driveBackupHealth(connection) : null;
+  const backupTrouble = backup && healthText(backup);
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();
   const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
@@ -178,7 +181,7 @@ export default async function SettingsPage({
         </div>
       </div>
 
-      <div className="card">
+      <div className="card scroll-mt-20" id="drive-backup">
         <h2 className="section-title mb-1 flex items-center gap-2">
           <GoogleDriveLogo size={20} className="text-brand-500" aria-hidden="true" />
           Google Drive backup
@@ -194,20 +197,46 @@ export default async function SettingsPage({
             This server isn&apos;t set up for Google Drive yet — see <code>DEPLOY.md</code> for the one-time setup
             (a Google Cloud OAuth client with the Drive scope and redirect URI added).
           </p>
-        ) : connection ? (
+        ) : connection && backup ? (
           <div className="space-y-3">
-            <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3">
-              <p className="text-sm font-medium text-green-800">Connected</p>
-              <p className="text-sm text-green-700">
-                As <span className="font-medium">{connection.googleEmail}</span> — connected{" "}
+            <div
+              className={`space-y-1 rounded-lg border px-4 py-3 text-sm ${
+                backupTrouble ? "border-red-200 bg-red-50 text-red-800" : "border-green-200 bg-green-50 text-green-800"
+              }`}
+            >
+              <p className="flex items-center gap-1.5 font-medium">
+                {backupTrouble ? <WarningCircle size={16} aria-hidden="true" /> : <CheckCircle size={16} aria-hidden="true" />}
+                {backupTrouble ? "Not working" : backup.state === "waiting" ? "Connected" : "Working"}
+              </p>
+              {backupTrouble && <p>{backupTrouble}</p>}
+              {backup.state === "waiting" && <p>The first backup runs tonight. Check here tomorrow that it says Working.</p>}
+              <p>
+                Last good backup:{" "}
+                <span className="font-medium">
+                  {connection.lastBackupSuccessAt ? formatDateTime(connection.lastBackupSuccessAt) : "none recorded yet"}
+                </span>
+              </p>
+              {connection.lastBackupPhotosSkipped && (
+                <p>Your records are included. Photos and files are not, because this server is shared by several businesses.</p>
+              )}
+              <p>
+                Google account <span className="break-all font-medium">{connection.googleEmail}</span>, connected{" "}
                 {formatDateTime(connection.connectedAt)} by {connection.connectedBy.name}.
               </p>
             </div>
-            <form action={disconnectGoogleDrive}>
-              <button type="submit" className="btn-danger text-sm">
-                Disconnect
-              </button>
-            </form>
+            <div className="flex flex-wrap gap-3">
+              {reconnectHelps(backup) && (
+                <a href="/api/auth/google/drive/connect" className="btn-primary inline-flex text-sm">
+                  <GoogleDriveLogo size={16} aria-hidden="true" />
+                  Reconnect Google Drive
+                </a>
+              )}
+              <form action={disconnectGoogleDrive}>
+                <button type="submit" className="btn-danger text-sm">
+                  Disconnect
+                </button>
+              </form>
+            </div>
           </div>
         ) : (
           <div className="space-y-3">

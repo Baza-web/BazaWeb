@@ -82,10 +82,15 @@ own computer.
 
 ```bash
 cd ~/bazaweb
-git fetch origin claude/brave-johnson-3cyore
-git checkout -B claude/brave-johnson-3cyore origin/claude/brave-johnson-3cyore
-docker compose build app && docker compose up -d app
-sleep 30; docker compose logs --tail 40 app; docker compose exec app node_modules/.bin/prisma migrate status | tail -2
+git fetch origin claude/brave-johnson-3cyore && git checkout -B claude/brave-johnson-3cyore FETCH_HEAD
+(nohup sh -c 'docker compose build app && docker compose up -d app && echo UPDATE OK || echo UPDATE FAILED' > ~/update.log 2>&1 &)
+```
+
+It works on by itself, also when the phone or laptop disconnects. Paste it once.
+`tail -n 5 ~/update.log` shows how far it is. After `UPDATE OK`:
+
+```bash
+cd ~/bazaweb; docker compose logs --tail 40 app; docker compose exec app node_modules/.bin/prisma migrate status | tail -2
 ```
 
 The old version keeps running while the new one is being built. The database is
