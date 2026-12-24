@@ -170,6 +170,7 @@ put() { [ -n "$(tail -c1 .env)" ] && echo >> .env; if grep -q "^$1=." .env; then
 put PLATFORM_SUPERADMIN_EMAILS "$OWNER"
 put GEMFLOW_HOME_HOST gemlog.baza-boutique.com
 put GEMLOG_OS_URL https://gemlog.baza-boutique.com
+put CONTENT_ENGINE_URL https://youtube.baza-boutique.com
 put QR_PUBLIC_BASE_URL https://verify.baza-boutique.com
 put CRON_TOKEN "$(openssl rand -hex 24)"
 docker compose up -d app; sleep 20
@@ -199,8 +200,10 @@ the end (the second renews the security certificates when they are due), and `Ex
    **Lifetime free (any tier)** → save. Without it, stickers show "upgrade to
    Pro".
 2. **Settings → Currency and exchange rates**: check your books are in LKR.
-3. **Settings → GemLog OS** → switch on **Show GemLog OS in the menu**.
-   Then **Settings → Business logo**: upload your crest if it isn't there yet. The browser tab
+3. Your own menu has **SaaS Business** at the top, with GemLog OS, the
+   Content Engine and Platform Admin; GemLab OS joins after Part 5. Only you see it. If your
+   staff should have the GemLog OS link too: **Settings → GemLog OS** → **Show GemLog
+   OS in the menu**. Then **Settings → Business logo**: upload your crest if it isn't there yet. The browser tab
    and the phone's home-screen icon now use each shop's own name and logo; without a
    logo they show the GemLog OS gem. Phones that already have the app can take a few
    days to change, or remove the icon and add it again.
@@ -237,6 +240,7 @@ cd ~/bazaweb
 put() { [ -n "$(tail -c1 .env)" ] && echo >> .env; if grep -q "^$1=." .env; then echo "kept    $1 (already set)"; else sed -i "/^$1=/d" .env; echo "$1=$2" >> .env; echo "added   $1"; fi; }
 put GEMLAB_API_BASE_URL https://api.gemlab.baza-boutique.com
 put GEMLAB_STAFF_APP_URL https://gemlabos.baza-boutique.com
+put GEMLAB_PUBLIC_URL https://gemlab.baza-boutique.com
 docker compose up -d app
 ```
 

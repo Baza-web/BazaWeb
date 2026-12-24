@@ -10,9 +10,10 @@ test("every page in the menu has exactly one section, and no section names a pag
   const layout = fs.readFileSync("src/app/(app)/layout.tsx", "utf8");
   const pages = new Set([...layout.matchAll(/href: "(\/[^"]+)"/g)].map((m) => m[1]));
   const keys = [...layout.matchAll(/_NAV_KEY = "([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(pages.size > 30 && keys.length === 2);
+  const systems = [...fs.readFileSync("src/lib/saasSystems.ts", "utf8").matchAll(/key: "([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(pages.size > 30 && keys.length === 2 && systems.length === 3);
   pages.delete("/dashboard");
-  assert.deepEqual([...pages, ...keys].sort(), [...all].sort());
+  assert.deepEqual([...pages, ...keys, ...systems].sort(), [...all].sort());
 });
 
 test("nothing is lost: a page no section knows is still shown", () => {

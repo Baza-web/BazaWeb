@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { groupMenu } from "@/lib/navSections";
 import { splitMenu } from "@/lib/simpleMenu";
 import { NavLink } from "./NavLink";
+import { SystemLinks } from "./SystemLinks";
 import { NAV_ICONS } from "./icons";
 import { PencilSimple, Check, X, DotsSixVertical, CaretDown } from "./icons";
 
-/** `more`: shown under "More" (the short menu, src/lib/simpleMenu.ts). `key` identifies an entry whose address isn't fixed (a link that leaves the app); everything else is identified by its href. */
-type NavItem = { href: string; label: string; iconKey: string; key?: string; external?: boolean; more?: boolean };
+/** `more`: shown under "More" (the short menu, src/lib/simpleMenu.ts). `key` identifies an entry whose address isn't fixed (a link that leaves the app); everything else is identified by its href. `links`: one of the group's own systems, with several places to go. */
+type NavItem = { href: string; label: string; iconKey: string; key?: string; external?: boolean; more?: boolean; links?: { label: string; href: string }[] };
 const idOf = (item: NavItem) => item.key ?? item.href;
 
 /** The menu as headed lists, for rearranging: what is dragged is what is seen. */
@@ -91,17 +92,20 @@ export function SidebarNav({
     const current = items.filter((i) => at(i.href)).sort((a, b) => b.href.length - a.href.length)[0];
     // Opens by itself when the page on screen is in there, until the person decides.
     const moreOpen = moreToggled ?? Boolean(current?.more);
-    const link = (item: NavItem) => (
-      <NavLink
-        key={idOf(item)}
-        href={item.href}
-        label={item.label}
-        iconKey={item.iconKey}
-        external={item.external}
-        onNavigate={onNavigate}
-        siblingHrefs={hrefs}
-      />
-    );
+    const link = (item: NavItem) =>
+      item.links ? (
+        <SystemLinks key={idOf(item)} label={item.label} iconKey={item.iconKey} links={item.links} onNavigate={onNavigate} />
+      ) : (
+        <NavLink
+          key={idOf(item)}
+          href={item.href}
+          label={item.label}
+          iconKey={item.iconKey}
+          external={item.external}
+          onNavigate={onNavigate}
+          siblingHrefs={hrefs}
+        />
+      );
     const { top, sections, loose } = groupMenu(items);
     const currentSection = sections.find((s) => current && s.items.includes(current))?.id ?? null;
     const openSection = picked?.on === pathname ? picked.id : currentSection;

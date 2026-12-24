@@ -4,6 +4,13 @@
  * An entry is listed by its key when it has one, otherwise by its address.
  */
 export const NAV_SECTIONS = [
+  // Only the platform owner is ever given these (src/lib/platformAdmin.ts).
+  {
+    id: "saas",
+    label: "SaaS Business",
+    iconKey: "sectionSaas",
+    items: ["platform:gemlog-os", "platform:gemlab-os", "platform:content-engine", "/platform-admin"],
+  },
   {
     id: "stock",
     label: "Stock",
@@ -59,7 +66,6 @@ export const NAV_SECTIONS = [
       "/deletion-requests",
       "/activity",
       "/import",
-      "/platform-admin",
     ],
   },
 ] as const;

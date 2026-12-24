@@ -1902,6 +1902,26 @@ Certification. It opens in a new tab and has its own sign-in; nothing about
 the user is added to the address. The migration
 `20261223200000_business_gemlog_link` adds the switch.
 
+### "SaaS Business" in the platform owner's menu
+
+People allowed into Platform Admin (`PLATFORM_SUPERADMIN_EMAILS`) get a
+"SaaS Business" section at the top of the menu. Nobody else sees it, and there
+is no switch in Settings:
+
+| In the menu | Buttons | Shown when `.env` has |
+|---|---|---|
+| GemLog OS | Front page (the marketplace), Sign in (traders and shops) | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
+| GemLab OS | Front page (public certificate check) | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
+| GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
+| Content Engine | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
+| Platform Admin | | always |
+
+Leave an address blank until that system answers there. After a change in `.env`:
+`docker compose up -d app`. The buttons open in a new tab. Each system keeps its
+own accounts, plans and sign-in: these are links, not single sign-on, and
+Platform Admin's plans apply to this system only. To add another system, see
+`src/lib/saasSystems.ts`.
+
 ### The side menu
 
 The full menu is grouped into sections (Stock, Sales & customers, …) that open

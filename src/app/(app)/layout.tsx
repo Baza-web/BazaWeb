@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { gemLogUrl } from "@/lib/externalApp";
+import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
@@ -112,7 +113,7 @@ const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = 
   { href: "/settings", label: "Settings", iconKey: "settings", roles: ["OWNER"] },
 ];
 
-type NavEntry = { href: string; label: string; iconKey: string; key?: string; external?: boolean };
+type NavEntry = { href: string; label: string; iconKey: string; key?: string; external?: boolean; links?: SystemLink[] };
 
 /** What the sidebar order remembers this entry by — fixed, so changing GEMLAB_STAFF_APP_URL never loses its place. */
 const LAB_SYSTEM_NAV_KEY = "external:gem-research-lab";
@@ -151,16 +152,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Platform Admin isn't a Role (it has to work the same no matter which
   // business the superadmin is currently logged into — see platformAdmin.ts),
   // so it's appended here instead of living in NAV's roles-based filter.
+  // With it come the group's own systems (src/lib/saasSystems.ts).
+  const platformAdmin = await isPlatformSuperadmin(session);
+  const labSystemUrl = gemLabStaffAppUrl();
+  const gemLog = gemLogUrl();
   const roleFilteredNav = NAV.filter((item) => !item.roles || item.roles.some((r) => session.roles.includes(r)));
-  const nav = (await isPlatformSuperadmin(session))
-    ? [...roleFilteredNav, { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" }]
+  const nav: NavEntry[] = platformAdmin
+    ? [
+        ...roleFilteredNav,
+        ...saasSystems().map((system) => ({ ...system, href: system.links[0].href, external: true })),
+        { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" },
+      ]
     : roleFilteredNav;
   // "Gem Research Lab": a link out to the lab's own staff system. Shown only
   // when the server has an address for it (GEMLAB_STAFF_APP_URL), THIS
   // business has switched it on in Settings (off by default — every other
   // business merely sends stones to the lab), and the person can see
   // Certification at all. A plain link: the lab system has its own login.
-  const labSystemUrl = gemLabStaffAppUrl();
   const navWithLab: NavEntry[] =
     labSystemUrl && business?.showGemLabStaffLink && canViewCertification(session.roles)
       ? insertAfter(nav, "/certification", {
@@ -174,10 +182,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // "GemLog OS": a link out to the platform's front page, shown on the same
   // terms as the lab's above — an address, this business's own switch, and the
   // same people. It sits above the lab, which is a tenant of the platform.
-  // The platform has its own sign-in.
-  const gemLog = gemLogUrl();
+  // The platform has its own sign-in. The platform owner already has it above.
   const navWithGemLog: NavEntry[] =
-    gemLog && business?.showGemLogLink && canViewCertification(session.roles)
+    gemLog && !platformAdmin && business?.showGemLogLink && canViewCertification(session.roles)
       ? insertAfter(navWithLab, "/certification", {
           href: gemLog,
           key: GEMLOG_NAV_KEY,

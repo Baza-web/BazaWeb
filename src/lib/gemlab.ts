@@ -40,6 +40,11 @@ export function gemLabStaffAppUrl(): string | null {
   return externalAppUrl(process.env.GEMLAB_STAFF_APP_URL);
 }
 
+/** GemLab OS's public front page, where anyone checks a certificate (GEMLAB_PUBLIC_URL), or null as above. */
+export function gemLabPublicUrl(): string | null {
+  return externalAppUrl(process.env.GEMLAB_PUBLIC_URL);
+}
+
 export function gemLabConnectConfigured() {
   return gemLabApiConfigured();
 }

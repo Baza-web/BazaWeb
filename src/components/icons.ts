@@ -152,6 +152,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   certification: SealCheck,
   labSystem: Flask,
   gemLog: Globe,
+  contentEngine: VideoCamera,
   trade: Diamond,
   marketplace: Storefront,
   // The headings of the grouped menu (src/lib/navSections.ts).
@@ -163,6 +164,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   sectionTeam: Users,
   sectionMarketing: Megaphone,
   sectionSetup: SlidersHorizontal,
+  sectionSaas: Crown,
 };
 
 export {

@@ -72,7 +72,9 @@ services:
       GEMLAB_API_BASE_URL: ${GEMLAB_API_BASE_URL:-}
       GEMLAB_VERIFY_HOSTS: ${GEMLAB_VERIFY_HOSTS:-}
       GEMLAB_STAFF_APP_URL: ${GEMLAB_STAFF_APP_URL:-}
+      GEMLAB_PUBLIC_URL: ${GEMLAB_PUBLIC_URL:-}
       GEMLOG_OS_URL: ${GEMLOG_OS_URL:-}
+      CONTENT_ENGINE_URL: ${CONTENT_ENGINE_URL:-}
     volumes:
       - uploads_data:/app/public/uploads
 

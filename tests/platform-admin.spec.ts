@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { DEMO_ACCOUNTS, loginAs } from "./support/accounts";
 import { testDb } from "./support/gemlab";
+import { openMenuSection } from "./support/menu";
 import { throwaway } from "./support/throwaway";
 
 /**
@@ -40,6 +41,7 @@ test("the platform admin's address in another business opens nothing; the real a
   await other.click('button[type="submit"]');
   await other.waitForURL((u) => !u.pathname.includes("/login"));
   await expect(other.getByRole("link", { name: "Platform Admin", includeHidden: true })).toHaveCount(0);
+  await expect(other.locator("aside")).not.toContainText("SaaS Business");
   await other.goto("/platform-admin");
   await expect(other.getByText(REFUSED)).toBeVisible();
 
@@ -56,6 +58,38 @@ test("the platform admin's address in another business opens nothing; the real a
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(500);
   expect(await db.business.count()).toBe(before);
+});
+
+test("the owner's menu has SaaS Business: every system with its places to go; staff don't", async ({ browser }) => {
+  test.skip(!configured, "needs PLATFORM_SUPERADMIN_EMAILS");
+  const owner = await (await browser.newContext()).newPage();
+  await loginAs(owner, "OWNER");
+  await openMenuSection(owner, "SaaS Business");
+  const section = owner.locator("#sidebar-saas");
+  await expect(section.getByRole("link", { name: "Platform Admin" })).toBeVisible();
+  // Only systems whose address the server knows.
+  const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content } = process.env;
+  for (const [name, address, path] of [
+    ["GemLog OS: Front page", gemLog, "/"],
+    ["GemLog OS: Sign in", gemLog, "/login"],
+    ["GemLab OS: Front page", labFront, "/"],
+    ["GemLab OS: Sign in", labStaff, "/login"],
+    ["Content Engine: Open", content, "/"],
+    ["Content Engine: Sign in", content, "/admin/login"],
+  ] as const) {
+    const link = section.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true });
+    await expect(link, name).toHaveCount(address ? 1 : 0);
+    if (!address) continue;
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", new URL(path, address).toString());
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  }
+  if (process.env.SHOTS_DIR) await owner.screenshot({ path: `${process.env.SHOTS_DIR}/menu-saas.png` });
+
+  const admin = await (await browser.newContext()).newPage();
+  await loginAs(admin, "ADMIN");
+  await expect(admin.locator("aside")).not.toContainText("SaaS Business");
 });
 
 test("someone with the same password in both businesses is still the admin from either", async ({ browser }) => {
