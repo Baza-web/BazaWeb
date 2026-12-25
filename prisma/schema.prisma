@@ -417,7 +417,7 @@ model Business {
   performanceReviews        PerformanceReview[]
   disciplinaryRecords       DisciplinaryRecord[]
   inventoryItems            InventoryItem[]
-  shopifyShelf              ShopifyShelf?
+  shopifyShelves            ShopifyShelf[]
   shopifyStones             ShopifyStone[]
   inventoryAttributeOptions InventoryAttributeOption[]
   customers                 Customer[]
@@ -604,6 +604,19 @@ model Brand {
   voiceLexicon     String?
   voiceBannedWords String?
 
+  // Its own shop on the marketplace, at /shops/<marketSlug> (src/lib/brandShops.ts).
+  // Orders, WhatsApp number, reviews and checks are the business's: buyers read
+  // who is behind it. Off = its pieces are shown under the business's own shop.
+  marketOn      Boolean @default(false)
+  /// Never the slug of a business either: both are looked up at the same address.
+  marketSlug    String? @unique
+  /// What buyers read; null = the brand's own name.
+  marketName    String?
+  marketAbout   String?
+  marketLogoUrl String?
+
+  shopifyShelves      ShopifyShelf[]
+  marketOrders        MarketOrder[]
   staff               Staff[]              @relation("StaffBrands")
   socialPosts         SocialPost[]
   socialPostTemplates SocialPostTemplate[]
@@ -915,6 +928,11 @@ model InventoryItem {
   treatment            String?
   /// Length × width × depth in millimetres, as text: "8.10 × 6.50 × 4.20".
   dimensionsMm         String?
+  /// What a buyer picks from when it is one design in several metals or sizes,
+  /// and what each costs in the currency of the asking price. The asking price
+  /// is the lowest of them (src/lib/choices.ts). Empty = nothing to pick.
+  choiceNames          String[]       @default([])
+  choicePrices         Float[]        @default([])
   costPrice            Float
   sellingPrice         Float
   images               String[]       @default([])
@@ -4168,6 +4186,8 @@ model MarketOrder {
   id         String            @id @default(cuid())
   number     Int               @unique @default(autoincrement())
   businessId String
+  /// The brand whose shop it was ordered in; null = the business's own shop.
+  brandId    String?
   buyerId    String
   itemId     String?
   status     MarketOrderStatus @default(ASKED)
@@ -4244,6 +4264,7 @@ model MarketOrder {
   updatedAt DateTime @updatedAt
 
   business Business          @relation(fields: [businessId], references: [id])
+  brand    Brand?            @relation(fields: [brandId], references: [id], onDelete: SetNull)
   buyer    MarketBuyer       @relation(fields: [buyerId], references: [id])
   item     InventoryItem?    @relation(fields: [itemId], references: [id], onDelete: SetNull)
   sale     Sale?             @relation(fields: [saleId], references: [id], onDelete: SetNull)
@@ -4253,6 +4274,7 @@ model MarketOrder {
   @@index([businessId, status])
   @@index([buyerId, createdAt])
   @@index([itemId])
+  @@index([brandId])
   @@index([throughUs, shopPaidAt])
 }
 
@@ -4365,12 +4387,15 @@ model MarketReport {
 // Shopify collection on the marketplace (src/lib/shopifyShelf.ts)
 // ---------------------------------------------------------------------------
 
-/// One Shopify collection whose pieces this business shows on the marketplace.
+/// A Shopify collection whose pieces this business shows on the marketplace, in
+/// one of its brands' shops or in its own. A business can have several.
 /// Read from the store's public pages every few minutes, so there is no key or
 /// password to keep. One way only: nothing is ever written to Shopify.
 model ShopifyShelf {
   id              String    @id @default(cuid())
-  businessId      String    @unique
+  businessId      String
+  /// Whose shop the pieces go to. Null = the business's own.
+  brandId         String?
   /// Host name only, e.g. "www.example.com".
   store           String
   collection      String
@@ -4394,8 +4419,11 @@ model ShopifyShelf {
 
   business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
   branch   Branch         @relation(fields: [branchId], references: [id])
+  brand    Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
   stones   ShopifyStone[]
 
+  @@unique([businessId, store, collection])
+  @@index([brandId])
   @@index([active])
 }
 
@@ -4405,6 +4433,8 @@ model ShopifyStone {
   businessId String
   shelfId    String
   productId  String
+  /// The product's own number when all its variants are one piece here
+  /// (jewellery in several metals), otherwise the variant's.
   variantId  String
   handle     String
   /// Null = the item was deleted here on purpose; it is not brought in again.
@@ -4431,5 +4461,5 @@ model ShopifyStone {
   business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([shelfId, variantId])
-  @@index([businessId])
+  @@index([businessId, productId])
 }

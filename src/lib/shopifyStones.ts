@@ -7,15 +7,19 @@ import { cleanGemDetail, statedUntreated, type GemDetails } from "./gemDetails";
  * tested on its own; src/lib/shopifyShelf.ts does the reading and the saving.
  */
 
-export type StoneDetails = GemDetails & { gemstoneType: string | null; caratWeight: number | null; cut: string | null; clarity: string | null; certification: string | null };
-export const DETAIL_KEYS = ["gemstoneType", "caratWeight", "cut", "clarity", "certification", "color", "origin", "treatment", "dimensionsMm"] as const satisfies readonly (keyof StoneDetails)[];
+export type StoneDetails = GemDetails & { gemstoneType: string | null; caratWeight: number | null; cut: string | null; clarity: string | null; certification: string | null; metalType: string | null };
+export const DETAIL_KEYS = ["gemstoneType", "caratWeight", "cut", "clarity", "certification", "color", "origin", "treatment", "dimensionsMm", "metalType"] as const satisfies readonly (keyof StoneDetails)[];
 
 export type ShopifyPiece = {
   productId: string;
+  /** The product's own number when its variants are choices of one piece. */
   variantId: string;
   handle: string;
   sku: string;
   name: string;
+  /** Metals or sizes a buyer picks from, and what each costs (src/lib/choices.ts). */
+  choiceNames: string[];
+  choicePrices: number[];
   category: ItemCategory;
   price: number;
   images: string[];
@@ -72,7 +76,9 @@ export function plainText(html: string): string {
 }
 
 /** "WEIGHT: 1.30 Carats" and its family. */
-const SPEC = /^(stone|gemstone|(?:total )?weight|dimensions?|measurements?|size|colou?r|cut|shape|shape ?\/ ?cut|treatments?|origin|clarity|certificat(?:e|ion))\s*:\s*(\S.*)$/i;
+const SPEC = /^(stones?|gemstones?|materials?|metal|(?:total )?weight|dimensions?|measurements?|size|colou?r|cut|shape|shape ?\/ ?cut|treatments?|origin|clarity|certificat(?:e|ion))\s*:\s*(\S.*)$/i;
+const MILLIMETRES = /^[\d.,\s×x*/–-]*\d[\d.,\s×x*/–-]*(mm\b[\s\d.,×x*/–-]*)*$/i;
+const CT_IN_TEXT = /^(\d+(?:\.\d+)?)\s*(?:ct|cts|carats?)?\.?$/i;
 
 function specs(text: string) {
   const said = new Map<string, string>();
@@ -83,8 +89,11 @@ function specs(text: string) {
       rest.push(line);
       continue;
     }
-    const key = found[1].toLowerCase().replace(/^total /, "").replace("colour", "color").replace(/^shape ?\/ ?cut$|^shape$/, "cut").replace(/^(dimensions?|measurements?)$/, "size").replace("treatments", "treatment").replace("certification", "certificate").replace("gemstone", "stone");
-    if (!said.has(key)) said.set(key, found[2].trim());
+    const key = found[1].toLowerCase().replace(/^total /, "").replace("colour", "color").replace(/^shape ?\/ ?cut$|^shape$/, "cut").replace(/^(dimensions?|measurements?)$/, "size").replace("treatments", "treatment").replace("certification", "certificate").replace(/^(gem)?stones?$/, "stone").replace(/^materials?$/, "metal");
+    const value = found[2].trim();
+    // "Size: adjustable" or "Weight: 3 g" has no box of its own: it stays in the words.
+    if ((key === "size" && !MILLIMETRES.test(value)) || (key === "weight" && !CT_IN_TEXT.test(value))) rest.push(line);
+    else if (!said.has(key)) said.set(key, value);
   }
   return { said, prose: rest.join("\n") };
 }
@@ -99,7 +108,6 @@ function carats(text: string | undefined, unit: RegExp): number | null {
   return n > 0 && n < 100_000 ? n : null;
 }
 const CT_IN_NAME = /(?<![\d./])(\d+(?:\.\d+)?)\s*(?:ct|cts|carats?)\b/i;
-const CT_IN_TEXT = /^(\d+(?:\.\d+)?)\s*(?:ct|cts|carats?)?\.?$/i;
 
 /** Heated or not, in the marketplace's words. Null = these words don't settle it. */
 function heat(words: string | undefined): "Unheated" | "Heated" | null {
@@ -177,6 +185,7 @@ export function readProduct(raw: unknown): ShopifyPiece[] {
     origin: !origin || /mined|natural/i.test(origin) ? null : /^(ceylon|sri lanka|ceylon \(sri lanka\))$/i.test(origin) ? "Ceylon (Sri Lanka)" : cleanGemDetail("origin", origin),
     treatment,
     dimensionsMm: cleanGemDetail("dimensionsMm", said.get("size")),
+    metalType: capital(short(said.get("metal")?.split(",")[0])),
   };
   const isStone = Boolean(caratWeight || inName || (said.has("stone") && said.has("weight")));
 
@@ -188,29 +197,62 @@ export function readProduct(raw: unknown): ShopifyPiece[] {
   const listedAt = Number.isNaN(created.getTime()) || created.getTime() > Date.now() ? new Date() : created;
   const name = title.replace(/\s*[-–]?\s*\(\s*(UH|H)\s*\)\s*$/, "").trim() || title;
 
-  return (p.variants as RawVariant[]).flatMap((v): ShopifyPiece[] => {
-    const variantId = number(v?.id);
-    if (!/^\d+$/.test(variantId)) return [];
-    const option = word(v.title);
+  const variants = (p.variants as RawVariant[]).flatMap((v) => {
+    const id = number(v?.id);
+    if (!/^\d+$/.test(id)) return [];
     const price = Number(v.price);
     const priced = Number.isFinite(price) && price > 0;
+    return [{ id, option: word(v.title), sku: word(v.sku).slice(0, 60), price: priced ? price : 0, available: v.available === true && priced }];
+  });
+  if (variants.length === 0) return [];
+  const kindOf = category(word(p.product_type), title, isStone);
+  const piece = (over: Pick<ShopifyPiece, "variantId" | "sku" | "name" | "price" | "available" | "choiceNames" | "choicePrices">): ShopifyPiece => ({
+    productId,
+    handle,
+    category: kindOf,
+    images,
+    text: prose.slice(0, TEXT_LENGTH) || null,
+    details,
+    listedAt,
+    doubts: over.price > 0 ? doubts : [...doubts, "It has no price"],
+    ...over,
+    name: over.name.slice(0, 200),
+  });
+
+  // A ring in four metals is one piece with a choice. Two loose stones under one name are two pieces.
+  if (kindOf !== "LOOSE_STONE" && variants.length > 1) {
+    const priced = variants.filter((v) => v.price > 0);
+    const offered = priced.some((v) => v.available) ? priced.filter((v) => v.available) : priced;
     return [
-      {
-        productId,
-        variantId,
-        handle,
-        sku: word(v.sku).slice(0, 60) || `SH-${variantId}`,
-        name: (option && option !== "Default Title" ? `${name}, ${option}` : name).slice(0, 200),
-        category: category(word(p.product_type), title, isStone),
-        price: priced ? price : 0,
-        images,
-        text: prose.slice(0, TEXT_LENGTH) || null,
-        details,
-        available: v.available === true && priced,
-        listedAt,
-        doubts: priced ? doubts : [...doubts, "It has no price"],
-      },
+      piece({
+        variantId: productId,
+        sku: variants[0].sku || `SH-${productId}`,
+        name,
+        price: offered.length > 0 ? Math.min(...offered.map((v) => v.price)) : 0,
+        available: offered.some((v) => v.available),
+        choiceNames: offered.map((v) => choiceName(v.option)),
+        choicePrices: offered.map((v) => v.price),
+      }),
     ];
+  }
+  return variants.map((v) =>
+    piece({ variantId: v.id, sku: v.sku || `SH-${v.id}`, name: v.option && v.option !== "Default Title" ? `${name}, ${v.option}` : name, price: v.price, available: v.available, choiceNames: [], choicePrices: [] }),
+  );
+}
+
+export const choiceName = (title: string) => word(title).slice(0, 80) || "Standard";
+
+/**
+ * The same product under another number than last time: its owner added a
+ * second metal, or took one away. It is still the piece we have, not a new one.
+ */
+export function sameProduct(known: { variantId: string; productId: string }[], pieces: ShopifyPiece[]): { from: string; to: string }[] {
+  const count = <T,>(rows: T[], key: (row: T) => string) => rows.reduce((m, row) => m.set(key(row), (m.get(key(row)) ?? 0) + 1), new Map<string, number>());
+  const [had, has] = [count(known, (k) => k.productId), count(pieces, (p) => p.productId)];
+  const now = new Map(pieces.map((p) => [p.productId, p.variantId]));
+  return known.flatMap((k) => {
+    const to = now.get(k.productId);
+    return to && to !== k.variantId && had.get(k.productId) === 1 && has.get(k.productId) === 1 ? [{ from: k.variantId, to }] : [];
   });
 }
 
@@ -227,13 +269,17 @@ export type StockSide = StoneDetails & {
   name: string;
   images: string[];
   onlineDescription: string | null;
+  choiceNames: string[];
+  choicePrices: number[];
+  /** Another Shopify product stands behind it already, maybe in another collection: it is not joined to a second one. */
+  linked?: boolean;
   /** Its price in the store's currency; null when it is priced in another one. */
   price: number | null;
 };
 /** A piece that was brought in before. `item` null = deleted here on purpose. */
 export type KnownStone = { variantId: string; item: StockSide | null; seen: Partial<StoneDetails>; doubts: string[]; offAt: Date | null; offFrom: ItemVisibility | null; missedAt: Date | null };
 
-export type ItemChange = Partial<StoneDetails & { name: string; images: string[]; onlineDescription: string | null; price: number }>;
+export type ItemChange = Partial<StoneDetails & { name: string; images: string[]; onlineDescription: string | null; price: number; choiceNames: string[]; choicePrices: number[] }>;
 export type Plan = {
   /** New here, with a stock code nobody has yet. */
   add: ShopifyPiece[];
@@ -260,6 +306,7 @@ export function changesFor(piece: ShopifyPiece, item: StockSide, seen: Partial<S
   if (piece.images.length > 0 && !same(item.images, piece.images)) change.images = piece.images;
   if (piece.text && !same(item.onlineDescription, piece.text)) change.onlineDescription = piece.text;
   if (piece.price > 0 && !same(item.price, piece.price)) change.price = piece.price;
+  if (!same(item.choiceNames, piece.choiceNames) || !same(item.choicePrices, piece.choicePrices)) Object.assign(change, { choiceNames: piece.choiceNames, choicePrices: piece.choicePrices });
   for (const key of DETAIL_KEYS) {
     const now = piece.details[key];
     if (now !== null && !same(item[key], now) && (item[key] === null || !same(seen[key], now))) change[key] = now;
@@ -284,7 +331,7 @@ export function planShelf(pieces: ShopifyPiece[], known: KnownStone[], stock: Ma
     if (!k) {
       if (!piece.available) continue; // sold before it was ever here
       const own = stock.get(piece.sku);
-      if (own && !joined.has(own.id)) {
+      if (own && !own.linked && !joined.has(own.id)) {
         joined.add(own.id);
         // Sold or given away here: Shopify is behind, and it must not come back.
         plan.join.push({ piece, item: own, change: own.status === "SOLD" ? {} : changesFor(piece, own, piece.details) });

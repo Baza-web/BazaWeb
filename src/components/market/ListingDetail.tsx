@@ -3,12 +3,14 @@ import { GemflowMark } from "@/components/GemflowLogo";
 import { PublicPrice } from "@/components/PublicPrice";
 import { PublicCertificateList } from "@/components/certification/PublicCertificate";
 import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
-import { NOT_STATED, SELLER_STATED, gemDetailRows, statedUntreated } from "@/lib/gemDetails";
+import { startsAt } from "@/lib/choices";
+import { NOT_STATED, SELLER_STATED, gemDetailRows, needsTreatment, statedUntreated } from "@/lib/gemDetails";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { isCheckedSeller } from "@/lib/marketTrustRules";
 import { publicTerms } from "@/lib/marketCheckout";
 import { ANSWER_DAYS } from "@/lib/marketOrderRules";
 import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
+import { formatMoney } from "@/lib/utils";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
 import { SaveButton } from "./SaveButton";
@@ -44,7 +46,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
     { label: "Clarity", value: item.clarity },
     { label: "Shape / cut", value: item.cut },
     // Silence is not "untreated": a loose stone with nothing stated says so.
-    ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (loose || item.gemstoneType ? NOT_STATED : null), look: !statedUntreated(item.treatment) } : r)),
+    ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (needsTreatment(item) ? NOT_STATED : null), look: !statedUntreated(item.treatment) } : r)),
     // The seller's own word, until a lab we are connected to confirms it above.
     { label: item.certificates.length > 0 ? "Certification" : "Lab report, says the seller", value: item.certification },
   ].filter((r) => r.value);
@@ -64,10 +66,10 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
       <div className="min-w-0">
         <p className="font-label text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {item.sku}</p>
         <h1 className="mt-1 text-3xl font-bold leading-[1.08] tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{item.name}</h1>
-        <div className="mt-4 text-2xl font-bold">{item.price ? <PublicPrice price={item.price} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
+        <div className="mt-4 text-2xl font-bold">{item.price ? <PublicPrice price={item.price} viewer={viewer} from={startsAt(item.choices)} /> : PRICE_ON_REQUEST}</div>
         <p className="mt-1 text-[15px]">
           <Link href={shopHref} className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-4 hover:no-underline">{shop.name}</Link>
-          {item.quantity === 1 && <span className="ml-3 text-paper-muted">Only 1 available</span>}
+          {item.quantity === 1 && item.choices.length === 0 && <span className="ml-3 text-paper-muted">Only 1 available</span>}
         </p>
         {ordering && (isCheckedSeller(shop.marketChecks) || item.rating) && (
           <p className="text-[15px]">
@@ -78,6 +80,20 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
           </p>
         )}
 
+        {item.choices.length > 0 && (
+          <div className="mt-3">
+            <p className="text-[15px] font-bold">Choose from</p>
+            <ul className="mt-1 border-b border-paper-line text-[15px]">
+              {item.choices.map((c) => (
+                <li key={c.name} className="flex flex-wrap justify-between gap-x-4 border-t border-paper-line py-2">
+                  <span className="[overflow-wrap:anywhere]">{c.name}</span>
+                  {c.price && <span className="ml-auto font-bold">{formatMoney(c.price.amount, c.price.currency)}</span>}
+                </li>
+              ))}
+            </ul>
+            {orders && <p className="mt-2 text-[15px] text-paper-muted">You pick one when you order.</p>}
+          </div>
+        )}
         <div className="mt-3 space-y-3">
           {orders && (
             <>

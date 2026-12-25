@@ -10,6 +10,7 @@ import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/
 import { FIELD, LINER, PRIMARY } from "@/components/market/look";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
+import { priceSeen, startsAt } from "@/lib/choices";
 import { ANSWER_DAYS, NOTE_LENGTH } from "@/lib/marketOrderRules";
 import { publicTerms } from "@/lib/marketCheckout";
 import { openOrderFor } from "@/lib/marketOrders";
@@ -31,7 +32,8 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   const offering = (await searchParams).offer === "1" || !item.price;
   const [buyer, staff, stocked] = await Promise.all([getBuyer(), getSession(), marketplaceCategories()]);
   const open = buyer && (await openOrderFor(buyer.id, item.id));
-  const price = item.price && formatMoney(item.price.amount, item.price.currency);
+  const from = startsAt(item.choices);
+  const price = item.price && `${from ? "from " : ""}${formatMoney(item.price.amount, item.price.currency)}`;
   const here = `/buy/${item.id}${offering && item.price ? "?offer=1" : ""}`;
   const stop = open
     ? { title: "You have asked for this piece already", text: "See where it stands, or write to the shop there.", href: `/my-orders/${open.id}`, label: `Open order ${open.number}` }
@@ -56,7 +58,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
               <div className="min-w-0">
                 <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{item.name}</p>
                 <p className="mt-1 text-[15px] text-paper-muted [overflow-wrap:anywhere]">{item.business.name}</p>
-                <p className="mt-2 text-xl font-bold">{price ?? PRICE_ON_REQUEST}</p>
+                <p className="mt-2 text-xl font-bold first-letter:uppercase">{price ?? PRICE_ON_REQUEST}</p>
               </div>
             </div>
             <Link href={`/listing/${item.id}`} className="mt-2 inline-flex min-h-[44px] items-center text-[15px] font-medium underline underline-offset-4 hover:no-underline">
@@ -84,7 +86,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
               {item.price && (
                 <p className="mt-1">
                   <Link href={offering ? `/buy/${item.id}` : `/buy/${item.id}?offer=1`} className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4 hover:no-underline">
-                    {offering ? `Or order it for ${price}` : "Or offer another price"}
+                    {offering ? from ? "Or order it at the shop's price" : `Or order it for ${price}` : "Or offer another price"}
                   </Link>
                 </p>
               )}
@@ -97,9 +99,19 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                 </p>
               )}
 
-              <FieldForm key={String(offering)} action={sendOrder.bind(null, item.id, offering)} submit={offering ? "Send my offer" : `Place order, ${price}`} pending="Sending…" className="mt-6 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
-                {item.price && <input type="hidden" name="seen" value={`${item.price.amount} ${item.price.currency}`} />}
+              <FieldForm key={String(offering)} action={sendOrder.bind(null, item.id, offering)} submit={offering ? "Send my offer" : from ? "Place order" : `Place order, ${price}`} pending="Sending…" className="mt-6 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
+                {item.price && <input type="hidden" name="seen" value={priceSeen(item.price, item.choices)} />}
                 <input type="hidden" name="promise" value={returnPromise(item.business)} />
+                {item.choices.length > 0 && (
+                  <div>
+                    <label className={LABEL} htmlFor="choice">Which one would you like?</label>
+                    <select id="choice" name="choice" required defaultValue={item.choices.length === 1 ? item.choices[0].name : ""} className={FIELD} aria-describedby="choice-problem">
+                      <option value="" disabled>Choose one</option>
+                      {item.choices.map((c) => <option key={c.name} value={c.name}>{c.price ? `${c.name}, ${formatMoney(c.price.amount, c.price.currency)}` : c.name}</option>)}
+                    </select>
+                    <FieldError name="choice" className={PROBLEM} />
+                  </div>
+                )}
                 {offering && (
                   <div>
                     <label className={LABEL} htmlFor="offer">Your offer in {item.currency}</label>

@@ -60,7 +60,7 @@ export function ListingCard({
       </Link>
       <div className={`grid border-t border-paper-ink ${saved === undefined ? "" : "grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"}`}>
         <div className="min-w-0 px-3 py-2 sm:px-3.5">
-          <div className="text-lg font-bold leading-tight">{listing.price ? <PublicPrice price={listing.price} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
+          <div className="text-lg font-bold leading-tight">{listing.price ? <PublicPrice price={listing.price} viewer={viewer} from={listing.from} /> : PRICE_ON_REQUEST}</div>
           {showShop && <p className="mt-0.5 text-[13px] text-paper-muted [overflow-wrap:anywhere]">{listing.business.name}{listing.business.checked && <span className="ml-1.5 inline-flex items-center gap-1 whitespace-nowrap font-semibold text-paper-blue"><ShieldCheck size={14} weight="fill" aria-hidden="true" />Checked seller</span>}</p>}
         </div>
         {saved !== undefined && (

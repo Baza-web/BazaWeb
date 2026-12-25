@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { FieldFormResult } from "@/components/FieldForm";
 import { getSession } from "@/lib/auth";
 import { buyerForNewPassword, buyerWithPassword, getBuyer, hashBuyerPassword, newPasswordKey, safeNext, signInBuyer, signOutBuyer } from "@/lib/buyer";
+import { priceSeen } from "@/lib/choices";
 import { roundMoney } from "@/lib/currency";
 import { unscopedDb } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email";
@@ -42,9 +43,14 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
   if (!(await isMarketplaceHost())) return { error: "Pieces are ordered on the marketplace." };
   // A box people never see; only programs fill it in.
   if (formData.get("website")) return { error: WAIT };
-  const [item, buyer, staff] = await Promise.all([publicItem({ id: itemId }), getBuyer(), getSession()]);
-  if (!item || !item.takesOrders) return { error: "This piece isn't for sale any more. You have not ordered anything." };
-  if (staff?.businessId === item.businessId) return { error: "This piece is from your own shop." };
+  const [found, buyer, staff] = await Promise.all([publicItem({ id: itemId }), getBuyer(), getSession()]);
+  if (!found || !found.takesOrders) return { error: "This piece isn't for sale any more. You have not ordered anything." };
+  if (staff?.businessId === found.businessId) return { error: "This piece is from your own shop." };
+
+  // The metal or size is part of what is ordered: its name and its price go into the order.
+  const choice = found.choices.find((c) => c.name === formData.get("choice"));
+  if (found.choices.length > 0 && !choice) return { error: "Choose which one you would like.", field: "choice" };
+  const item = choice ? { ...found, name: `${found.name}, ${choice.name}`, price: choice.price } : found;
 
   let offer: number | null = null;
   if (asOffer) {
@@ -54,7 +60,7 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
     if (item.price && offer >= item.price.amount) return { error: `That is the full price or more. You can buy it for ${formatMoney(item.price.amount, item.price.currency)} without an offer.`, field: "offer" };
   } else if (!item.price) {
     return { error: "This piece has no price shown. Make an offer instead." };
-  } else if (formData.get("seen") !== `${item.price.amount} ${item.price.currency}`) {
+  } else if (formData.get("seen") !== priceSeen(found.price!, found.choices)) {
     return { error: `The shop has just changed the price to ${formatMoney(item.price.amount, item.price.currency)}. Load this page again to order at the new price.` };
   }
 
@@ -82,7 +88,9 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
   }
   if (tooMany(`order:${await visitor()}`, 15)) return { error: WAIT };
 
-  if (!(await stillInShopify(item.id))) return { error: "Sorry, this piece has just been sold. It is off the marketplace now." };
+  const there = await stillInShopify(item.id, choice?.name);
+  if (there === "NOT_THIS_CHOICE") return { error: `Sorry, ${choice?.name} has just sold out. Please choose another one.`, field: "choice" };
+  if (there === "SOLD") return { error: "Sorry, this piece has just been sold. It is off the marketplace now." };
 
   let placed;
   try {
