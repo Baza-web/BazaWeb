@@ -187,6 +187,15 @@ for u in gemlog.baza-boutique.com/ gemlog.baza-boutique.com/login verify.baza-bo
 not show the staff sign-in). A line saying `kept` means the server already had a
 value: that one is not changed, so check that it is right.
 
+**3.3b The marketplace's own address** (only after its DNS record is there)
+
+```bash
+cd ~/bazaweb && bash scripts/market-address.sh mpgem.baza-boutique.com
+```
+
+**You should see** `MARKETPLACE OK`. If it says `STOPPED`, it also says why, and
+what was there before still works.
+
 **3.4 Lab updates** (exchange rates need nothing: the ERP fetches them itself)
 
 ```bash

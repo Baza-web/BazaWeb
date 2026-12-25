@@ -39,7 +39,7 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
     <MarketShell stocked={stocked}>
       <div className="bg-gem text-gem-ink">
         <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-5 gap-y-4 px-4 py-10 sm:px-6 sm:py-14">
-          <ShopLogo src={shop.logoUrl} size={96} />
+          <ShopLogo src={shop.logoUrl} size={96} fill={shop.by !== null} />
           <div className="min-w-0 flex-1 basis-52">
             <h1 className={`${TITLE} [overflow-wrap:anywhere]`}>{shop.name}</h1>
             <p className="mt-1 text-[17px]">{shop.by && <>A {shop.by} brand. </>}{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`} on GemLog Marketplace</p>

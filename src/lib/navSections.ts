@@ -18,6 +18,7 @@ export const NAV_SECTIONS = [
     items: [
       "/inventory",
       "/inventory/marketplace",
+      "/inventory/marketplace/brands",
       "/my-shop",
       "/trade",
       "/inventory/where",

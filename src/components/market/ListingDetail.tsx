@@ -154,7 +154,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
 
         <div id="seller" className="mt-6 scroll-mt-4 rounded-3xl border border-paper-line p-5">
           <div className="flex items-center gap-4">
-            <ShopLogo src={shop.logoUrl} size={56} />
+            <ShopLogo src={shop.logoUrl} size={56} fill={item.shop.by !== null} />
             <div className="min-w-0 flex-1">
               <p className="text-[13px] text-paper-muted">Sold by</p>
               <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{shop.name}</p>

@@ -7,9 +7,10 @@ import { throwaway } from "./support/throwaway";
  * settings as tests/marketplace.spec.ts (GEMFLOW_HOME_HOST=gemlog.localhost).
  */
 const prisma = new PrismaClient();
-const { run, makeBusiness, removeAll } = throwaway("brsh", prisma);
+const { run, makeBusiness, signIn, removeAll, shot } = throwaway("brsh", prisma);
 const market = (baseURL: string | undefined, path: string) => `http://gemlog.localhost:${new URL(baseURL!).port}${path}`;
 let mine: Awaited<ReturnType<typeof makeBusiness>>;
+let theirs: { brand: string; item: string };
 const brand: Record<string, string> = {};
 const item: Record<string, string> = {};
 const slug = (name: string) => `brsh-${name}-${run}`;
@@ -17,13 +18,16 @@ const slug = (name: string) => `brsh-${name}-${run}`;
 test.describe.configure({ mode: "serial" });
 test.beforeAll(async () => {
   await removeAll();
-  mine = await makeBusiness("house", ["OWNER"], { name: `House ${run}` });
+  mine = await makeBusiness("house", ["OWNER", "SALES"], { name: `House ${run}` });
   for (const [key, on] of [["gem", true], ["silver", true], ["closed", false]] as const) {
     brand[key] = (await prisma.brand.create({ data: { businessId: mine.id, name: `Brand ${key} ${run}`, marketOn: on, marketSlug: slug(key), marketAbout: key === "gem" ? "Stones from Ratnapura." : null } })).id;
   }
   for (const key of ["gem", "silver", "closed", "plain"]) {
     item[key] = (await prisma.inventoryItem.create({ data: { businessId: mine.id, branchId: mine.branchId, brandId: brand[key], sku: `BR-${key}`, name: `Piece ${key} ${run}`, category: "LOOSE_STONE", costPrice: 1, sellingPrice: 100, visibility: "PUBLIC" } })).id;
   }
+  const other = await makeBusiness("other", ["OWNER"], { name: `Other ${run}` });
+  const otherBrand = await prisma.brand.create({ data: { businessId: other.id, name: `Other brand ${run}` } });
+  theirs = { brand: otherBrand.id, item: (await prisma.inventoryItem.create({ data: { businessId: other.id, branchId: other.branchId, sku: "OT-1", name: `Other piece ${run}`, category: "LOOSE_STONE", costPrice: 1, sellingPrice: 100 } })).id };
 });
 test.afterAll(async () => {
   await removeAll();
@@ -74,4 +78,97 @@ test("an order remembers the brand's shop, and goes to the business", async ({ p
   expect([order.businessId, order.brandId]).toEqual([mine.id, brand.silver]);
   await prisma.marketOrder.deleteMany({ where: { businessId: mine.id } });
   await prisma.marketBuyer.deleteMany({ where: { email } });
+});
+
+const PAGE = "/inventory/marketplace/brands";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+test("the owner opens a shop for a brand, dresses it, and closes it again", async ({ browser, baseURL }) => {
+  const page = await signIn(browser, "house", "OWNER");
+  await page.goto(PAGE);
+  await expect(page.getByText("Your main shop", { exact: true })).toBeVisible();
+  await shot(page, "brand-shops", 1280, 900);
+  await page.getByRole("link", { name: new RegExp(`Brand closed ${run}`) }).click();
+  await page.getByRole("button", { name: /Open a shop for/ }).click();
+  await expect(page.getByRole("status")).toContainText("The shop is open");
+  await expect(page.locator("dl > div").filter({ hasText: "For sale" })).toContainText("1");
+  await page.getByLabel("Name", { exact: true }).fill(`New name ${run}`);
+  await page.getByLabel("About this shop").fill("Cut in Beruwala.");
+  await page.getByLabel("Logo").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: Buffer.from("<svg onload=alert(1)>") });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "isn't a picture" })).toBeVisible();
+  await page.getByLabel("Logo").setInputFiles({ name: "x.png", mimeType: "image/png", buffer: PNG });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Saved.");
+  await shot(page, "brand-shop", 1280, 900);
+  await shot(page, "brand-shop-phone", 390, 844);
+  // The address it had before stays, though the name is new.
+  const buyer = await page.context().newPage();
+  await buyer.goto(market(baseURL, `/shops/${slug("closed")}`));
+  await expect(buyer.getByRole("heading", { level: 1 })).toHaveText(`New name ${run}`);
+  await expect(buyer.getByText("Cut in Beruwala.")).toBeVisible();
+  await page.getByText("Close this shop").click();
+  await page.getByRole("button", { name: "Close the shop" }).click();
+  await expect(page.getByRole("status")).toContainText("The shop is closed");
+  expect((await buyer.goto(market(baseURL, `/shops/${slug("closed")}`)))?.status()).toBe(404);
+  await page.context().close();
+});
+
+test("a new shop never gets the address of a business or of another brand", async ({ browser }) => {
+  const page = await signIn(browser, "house", "OWNER");
+  const business = await prisma.business.findUniqueOrThrow({ where: { id: mine.id } });
+  const add = async (name: string) => {
+    await page.goto(PAGE);
+    await page.getByLabel("Name of the shop").fill(name);
+    await page.getByRole("button", { name: "Add this shop" }).click();
+  };
+  // As an address, this name is the business's own slug.
+  await add(business.slug.replace(/-/g, " "));
+  await expect(page.getByRole("status")).toContainText("The shop is ready");
+  const made = await prisma.brand.findFirstOrThrow({ where: { businessId: mine.id, name: business.slug.replace(/-/g, " ") }, include: { project: true } });
+  expect(made.marketOn).toBe(true);
+  expect(made.marketSlug).toBeTruthy();
+  expect(made.marketSlug).not.toBe(business.slug);
+  expect(made.project).not.toBeNull();
+  await add(`brand GEM ${run}`);
+  await expect(page.getByRole("alert").filter({ hasText: "already" })).toBeVisible();
+  await page.context().close();
+});
+
+test("ticked pieces move to a brand, and only this business's", async ({ browser }) => {
+  const page = await signIn(browser, "house", "OWNER");
+  await page.goto("/inventory/marketplace?brand=none");
+  await expect(page.getByText(`Piece plain ${run}`)).toBeVisible();
+  await expect(page.getByText(`Piece gem ${run}`)).toHaveCount(0);
+  await shot(page, "divide-stock", 1280, 900);
+  // Somebody else's piece and brand, put into the page by hand.
+  await page.locator('input[name="itemId"]').first().evaluate((el, id) => { (el as HTMLInputElement).value = id; (el as HTMLInputElement).checked = true; }, theirs.item);
+  await page.locator("#toBrand").selectOption(brand.gem);
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Nothing to change");
+  expect((await prisma.inventoryItem.findUniqueOrThrow({ where: { id: theirs.item } })).brandId).toBeNull();
+  await page.locator('input[name="itemId"]').first().check();
+  await page.locator("#toBrand option").nth(1).evaluate((el, id) => { (el as HTMLOptionElement).value = id; }, theirs.brand);
+  await page.locator("#toBrand").selectOption(theirs.brand);
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Choose the brand" })).toBeVisible();
+  expect((await prisma.inventoryItem.findUniqueOrThrow({ where: { id: item.plain } })).brandId).toBeNull();
+  await page.locator('input[name="itemId"]').first().check();
+  await page.locator("#toBrand").selectOption(brand.gem);
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("1 item moved to");
+  expect((await prisma.inventoryItem.findUniqueOrThrow({ where: { id: item.plain } })).brandId).toBe(brand.gem);
+  // Another business's brand has no page here.
+  expect((await page.goto(`${PAGE}/${theirs.brand}`))?.status()).toBe(404);
+  await page.context().close();
+});
+
+test("a salesperson can't look at or change the shops", async ({ browser }) => {
+  const page = await signIn(browser, "house", "SALES");
+  for (const path of [PAGE, `${PAGE}/main`, `${PAGE}/${brand.gem}`]) {
+    await page.goto(path);
+    await expect(page.getByText("You don't have access to this page.")).toBeVisible();
+  }
+  await expect(page.getByRole("link", { name: "Brand shops" })).toHaveCount(0);
+  await page.context().close();
 });

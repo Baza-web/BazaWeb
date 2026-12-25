@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import type { FieldFormResult } from "@/components/FieldForm";
 import { logActivity } from "@/lib/activityLog";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
+import { openBrandShop } from "@/lib/brandShopAdmin";
 import { db } from "@/lib/db";
 import { canRunShop } from "@/lib/myShop";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
@@ -35,7 +36,7 @@ export async function connectShelf(store: string, collection: string, branchId: 
   const branch = await db.branch.findFirst({ where: { id: branchId }, select: { id: true } });
   if (!branch) return { error: "Choose the branch where the pieces are." };
   const brandId = String(formData.get("brandId") ?? "") || null;
-  const brand = brandId ? await db.brand.findFirst({ where: { id: brandId }, select: { id: true, name: true } }) : null;
+  const brand = brandId ? await db.brand.findFirst({ where: { id: brandId }, select: { id: true, name: true, marketSlug: true } }) : null;
   if (brandId && !brand) return { error: "Choose the brand again.", field: "brandId" };
 
   let shelfId: string;
@@ -55,6 +56,9 @@ export async function connectShelf(store: string, collection: string, branchId: 
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { error: "This collection is connected already. Open this page again to see it." };
     throw err;
   }
+  // The first collection of a brand opens its shop. One that was closed on purpose stays closed.
+  const opened = brand && !brand.marketSlug ? await openBrandShop(session.businessId, brand.id) : null;
+  if (opened && "name" in opened) await note(session, `Opened a marketplace shop for ${opened.name}`);
   const result = await runShelf(shelfId, { move: formData.get("move") === "on", staffId: session.staffId });
   await note(session, `Connected the Shopify collection “${title}” (${address.store}) to the marketplace${brand ? ` for ${brand.name}` : ""}${result.ok ? `: ${result.added} pieces` : ""}`);
   revalidatePath("/inventory", "layout");

@@ -11,7 +11,7 @@ import { readAccount } from "@/lib/marketBank";
 import { DAYS_AFTER_SENDING, accountEnd, paidWhen, payStage, payoutFrom, percent, shares } from "@/lib/marketPayRules";
 import { NOTE_LENGTH, isOver, mayWrite, sellerMay, shopSeesAddress, stateWords } from "@/lib/marketOrderRules";
 import { REVIEW_LENGTH, STAR_WORDS, returnUntil, returnWords } from "@/lib/marketTrustRules";
-import { shopOrder, writesInvoices } from "@/lib/marketOrders";
+import { shopOrder, writesInvoices, orderShopName } from "@/lib/marketOrders";
 import { ordersSession } from "@/lib/myShop";
 import { followsShopify } from "@/lib/shopifyShelf";
 import { canRecordSale } from "@/lib/rbac";
@@ -34,6 +34,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
     db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, name: true, plan: true, marketPayInfo: true, marketPayoutEnc: true } }),
   ]);
   if (!o) notFound();
+  const shopName = orderShopName({ brand: o.brand, business });
   const [checkout, own] = [await termsFor(business), o.throughUs && !o.commissionRate && !o.cardRate];
   const plan = (await payPlans([session.businessId])).get(session.businessId)!;
   const account = readAccount(business.marketPayoutEnc);
@@ -277,7 +278,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           {o.buyerCountry}
         </p>
         {seesAddress ? (
-          <a href={`https://wa.me/${o.buyerPhone}?text=${encodeURIComponent(`Hello, this is ${business.name} about order ${o.number} on GemLog Marketplace: ${o.itemName}.`)}`} target="_blank" rel="noopener noreferrer" className={`${OTHER} mt-3 gap-2`}>
+          <a href={`https://wa.me/${o.buyerPhone}?text=${encodeURIComponent(`Hello, this is ${shopName} about order ${o.number} on GemLog Marketplace: ${o.itemName}.`)}`} target="_blank" rel="noopener noreferrer" className={`${OTHER} mt-3 gap-2`}>
             <WhatsappLogo size={18} aria-hidden="true" />
             WhatsApp +{o.buyerPhone}
           </a>
@@ -329,7 +330,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           Messages and history
         </h2>
         <div className="text-sm">
-          <OrderNotes notes={o.notes} reader="SELLER" shopName={business.name} buyerName={o.buyerName} muted="text-stone-600" />
+          <OrderNotes notes={o.notes} reader="SELLER" shopName={shopName} buyerName={o.buyerName} muted="text-stone-600" />
         </div>
         {mayWrite(o) && (
           <FieldForm key={o.notes.filter((n) => n.author === "SELLER" && !n.event).length} action={writeToBuyer.bind(null, o.id)} submit="Send" pending="Sending…" className="public-form mt-5 space-y-3" buttonClassName={OTHER} errorClassName={ERROR}>

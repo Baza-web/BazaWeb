@@ -182,6 +182,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (canOpen(session.tools, "/accounting/payroll") && canManagePayroll(session.roles)) roleFilteredNav.push({ href: "/accounting/payroll", label: "Payroll", iconKey: "accounting" });
     if (canOpen(session.tools, "/accounting/cash-drawer") && canManageAccounting(session.roles)) roleFilteredNav.push({ href: "/accounting/cash-drawer", label: "Cash drawer", iconKey: "accounting" });
   }
+  if (!singleTools && canPublishItems(session.roles) && canManageInventory(session.roles) && (await db.brand.count({ where: { active: true } })) > 0) roleFilteredNav.push({ href: "/inventory/marketplace/brands", label: "Brand shops", iconKey: "marketplace" });
   if (session.tools.includes("shop") && canPublishItems(session.roles)) roleFilteredNav.push({ href: "/my-shop", label: "My shop", iconKey: "marketplace" });
   // Buyers' orders: in the menu once the shop is open to buyers, or has had one. The page checks the role itself.
   if (canOpen(session.tools, "/market-orders") && canPublishItems(session.roles) && canManageInventory(session.roles) && business && !business.practiceFilledAt) {

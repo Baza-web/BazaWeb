@@ -384,7 +384,7 @@ If `GEMFLOW_HOME_HOST` is set (see "Making the subdomain actually sign a
 tenant in" above), that address is the marketplace: every public item of
 every business that turned its public storefront on. No new env var, no
 migration, and no subdomain per shop is needed. An update is a normal
-redeploy. Its pages exist on that address only (404 on every other):
+redeploy. Its pages exist on that address only (404 on every other), or on `MARKET_HOST` once that is set (see below):
 
 | Page | What a buyer sees |
 | --- | --- |
@@ -463,6 +463,35 @@ setting. It works for every shop that is on the marketplace, free or not.
 - Limits: 3 offers per buyer for one piece, 10 open orders per buyer, 40 messages
   from each side per order, and per server process 8 new buyers and 15 orders an
   hour from one address.
+
+### The marketplace's own address (MARKET_HOST), and a shop for each brand
+
+GemLog OS (the traders' system) and GemLog Marketplace (where the public buys)
+can have an address each: `GEMFLOW_HOME_HOST=gemlog.baza-boutique.com` and
+`MARKET_HOST=mpgem.baza-boutique.com`. While `MARKET_HOST` is blank, the first
+one is both, as before.
+
+1. DNS: an A record for the new address to the server's IP.
+2. The normal update (no new migration for the address; the brand shops use
+   `20270108090000_brand_shops`, applied by the update).
+3. On the server: `cd ~/bazaweb && bash scripts/market-address.sh mpgem.baza-boutique.com`.
+   It checks the address, gets a certificate of its own (`market`), writes
+   `nginx/conf.d/market.conf`, sets `MARKET_HOST` in `.env` and restarts the app.
+   **You should see** `MARKETPLACE OK`. `scripts/renew-cert.sh` renews this
+   certificate with the others.
+
+Links to pieces and shops that were sent round with the old address are sent on
+to the new one. To undo it, delete the `MARKET_HOST` line from `.env` and run
+`docker compose up -d app`. The address is kept out of Google by the
+`X-Robots-Tag` line in `market.conf` until the marketplace opens to the public.
+
+**Brand shops**: Inventory > Marketplace > Brand shops (Owner and Admin). Each
+brand can have a shop with its own name, logo, text, pieces and orders; pieces
+of a brand without one, or of no brand, are in the business's main shop. A shop
+is in the public list once it has a piece for sale. The business stays the
+seller: WhatsApp number, reviews, checks and payment are the same for all its
+shops, and buyers read "A <business> brand". Choosing a brand when a Shopify
+collection is brought in opens that brand's shop. Nothing to switch on.
 
 ### From the free shop to the full system
 
@@ -2123,8 +2152,8 @@ is no switch in Settings:
 
 | In the menu | Buttons | Shown when `.env` has |
 |---|---|---|
-| GemLog Marketplace | Open (the public marketplace) | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
-| GemLog OS | Front page (about the system), Sign in (traders and shops) | the same |
+| GemLog Marketplace | Open (the public marketplace) | `MARKET_HOST`, or else `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
+| GemLog OS | Front page (about the system), Sign in (traders and shops), Marketplace | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
 | GemLab OS | Front page (public certificate check). Shows Front page (preview) and Sign in (preview) until one of its two addresses is set | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
 | YouTube Automation (Content Engine) | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
