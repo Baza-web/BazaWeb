@@ -1,6 +1,7 @@
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canUseNameNecklaces } from "@/lib/rbac";
 import { NECKLACE_DESIGN_NAMES } from "@/lib/nameNecklaceOutlines";
+import { necklaceLists } from "@/lib/necklaceList";
 import { NecklaceList } from "@/components/necklace/NecklaceList";
 import { NecklaceTabs } from "@/components/necklace/NecklaceTabs";
 
@@ -18,7 +19,7 @@ export default async function NecklaceListPage() {
         </p>
       </div>
       <NecklaceTabs current="/name-necklaces/list" />
-      <NecklaceList key={session.businessId} businessId={session.businessId} businessName={session.businessName} designNames={NECKLACE_DESIGN_NAMES} />
+      <NecklaceList key={session.businessId} businessId={session.businessId} businessName={session.businessName} designNames={NECKLACE_DESIGN_NAMES} initial={await necklaceLists()} />
     </div>
   );
 }

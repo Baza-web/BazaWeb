@@ -2336,13 +2336,19 @@ Menu: **Name Necklace fonts**, for Owner, Admin, Manager, Sales and Craftsman. T
 client the one picture with all 12 designs (shown on the page; tap it or the button to save it), pick the number they answer with, choose crafting or engraving
 and the size in mm, then print or download the PDF (exact size), SVG (editable) or PNG.
 
-- **To turn it on: nothing.** No environment variables, migration or cron job. It arrives with the next
-  `docker compose up -d --build`.
+- **To turn it on: nothing.** No environment variables or cron job. Migration `20261230090000_necklace_list` adds one
+  table and runs by itself when the updated app starts.
 - **Many customers at once:** the second tab, **Many customers** (`/name-necklaces/list`). Paste up to 60 names, share
   each customer's picture, put in the design numbers, and print them all at real size on as few A4 pages as fit (20 names
-  at 40 mm fit on one). PDF and one combined SVG too. The list is kept **in that browser only**, per business: another
-  phone or computer has its own, and clearing the browser's data clears it.
-- **Nothing is saved** to an order or a customer. Keep the file or the printed sheet with the order.
+  at 40 mm fit on one). PDF and one combined SVG too.
+- **One list for the whole shop:** everyone allowed on the page sees the same names and choices, on any phone or
+  computer. Other people's changes come in within 15 seconds. A choice made without a connection stays on the screen and
+  is saved when the connection is back. "Print this one" is only for the screen it is ticked on.
+- **Printed ones** move to the bottom of the page (the newest 60 show; older ones stay in the database). Only the names
+  that were on the sheet are moved, not one a colleague added since.
+- **Lists from before:** they were kept in each browser. The first time such a phone or computer opens the page, its
+  names join the shared list by themselves. Open it once on every device that was used.
+- **Nothing is linked** to an order or a customer record. Keep the file or the printed sheet with the order.
 - **Printing:** choose "Actual size" or 100%, never "Fit to page". Every sheet has a line that must
   measure 50 mm; check it with a ruler the first time on each printer.
 - **English letters only.** Other alphabets get a message, not a wrong drawing.

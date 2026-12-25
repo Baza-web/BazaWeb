@@ -1,4 +1,4 @@
-import { NECKLACE_MAKING, designFor, formatMm, necklaceHeightMm, necklaceWidthMm, type NecklaceDesign, type NecklaceMaking } from "./nameNecklace";
+import { NECKLACE_MAKING, NECKLACE_MM, cleanNecklaceName, designFor, formatMm, necklaceHeightMm, necklaceWidthMm, type NecklaceDesign, type NecklaceMaking } from "./nameNecklace";
 
 /**
  * Many clients' necklaces on as few A4 pages as possible, each at its real
@@ -7,6 +7,44 @@ import { NECKLACE_MAKING, designFor, formatMm, necklaceHeightMm, necklaceWidthMm
  */
 export const MAX_NECKLACE_LIST = 60;
 export const MAX_NECKLACE_LIST_NOTE = 60;
+
+/** One customer on the list. The width stays as typed, so it can be edited. */
+export type NecklaceRow = { id: string; name: string; design: number | null; widthMm: string; making: NecklaceMaking; note: string };
+export type NecklaceLists = { rows: NecklaceRow[]; printed: NecklaceRow[] };
+export type NecklaceEdit = Partial<Pick<NecklaceRow, "design" | "widthMm" | "making" | "note">>;
+export type NecklaceEdits = Record<string, NecklaceEdit>;
+
+/** Rows from a browser: what is not a name with an id we gave is left out, and every value is one the list can hold. */
+export function readNecklaceRows(value: unknown): NecklaceRow[] {
+  return (Array.isArray(value) ? value : [])
+    .filter((r) => r && /^[0-9a-f-]{36}$/.test(String(r.id)) && typeof r.name === "string" && cleanNecklaceName(r.name))
+    .slice(0, MAX_NECKLACE_LIST)
+    .map((r) => ({ id: r.id, name: cleanNecklaceName(r.name), design: null, widthMm: String(NECKLACE_MM.default), making: "crafting" as const, note: "", ...readNecklaceEdit(r) }));
+}
+
+/** The parts of a change that make sense; the rest is dropped, never guessed. */
+export function readNecklaceEdit(value: unknown): NecklaceEdit {
+  const v = (value ?? {}) as Record<string, unknown>;
+  const edit: NecklaceEdit = {};
+  if (v.design === null || (Number.isInteger(v.design) && Number(v.design) > 0)) edit.design = v.design as number | null;
+  const width = Number(v.widthMm);
+  if (width > 0 && Number.isFinite(width)) edit.widthMm = formatMm(Math.min(NECKLACE_MM.max, Math.max(NECKLACE_MM.min, width)));
+  if (typeof v.making === "string" && Object.hasOwn(NECKLACE_MAKING, v.making)) edit.making = v.making as NecklaceMaking;
+  if (typeof v.note === "string") edit.note = v.note.slice(0, MAX_NECKLACE_LIST_NOTE);
+  return edit;
+}
+
+/** The later change wins, field by field. */
+export function mergeEdits(first: NecklaceEdits, later: NecklaceEdits): NecklaceEdits {
+  const all = { ...first };
+  for (const [id, edit] of Object.entries(later)) all[id] = { ...all[id], ...edit };
+  return all;
+}
+
+/** The shop's list as this screen should show it: what was typed here and is not saved yet stays. */
+export function withEdits(lists: NecklaceLists, edits: NecklaceEdits): NecklaceLists {
+  return { ...lists, rows: lists.rows.map((r) => (edits[r.id] ? { ...r, ...edits[r.id] } : r)) };
+}
 
 export type SheetEntry = {
   /** The client's place in the list on screen. */

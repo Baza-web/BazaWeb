@@ -423,6 +423,16 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
       roster.push({ ...base, staffId: s.id!, branchId: s.branchId!, date: day(offset), startTime: late ? "11:00" : "09:00", endTime: late ? "20:00" : "18:00", isWeekend: day(offset).getUTCDay() === 6, createdById: manager });
     });
   }
+  // ---- Name necklaces: four on the list, two already printed.
+  const necklaces: Prisma.NecklaceNameCreateManyInput[] = ([
+    ["Priya", 2, 40, "18K yellow gold", null],
+    ["Sahan", 5, 45, "Silver, for the front desk", null],
+    ["Farah", null, 40, "Picture sent, waiting", null],
+    ["Amaya", null, 40, "", null],
+    ["Zara", 7, 42, "Silver, gold plated", -3],
+    ["Nimal", 1, 38, "Silver", -8],
+  ] as const).map(([name, design, widthMm, note, printed], i) => ({ ...base, name, design, widthMm, note, listedAt: at((printed ?? -1) - 1, 15, i), printedAt: printed === null ? null : at(printed, 16) }));
+
   const year = day(0).getUTCFullYear();
   const entitlements: Prisma.LeaveEntitlementCreateManyInput[] = staff.flatMap((s) => (["VACATION", "SICK"] as const).map((type) => ({ ...base, staffId: s.id!, type, year, daysAllotted: type === "VACATION" ? 14 : 7 })));
 
@@ -445,7 +455,7 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
   const short = money(200);
   const drawers: Prisma.CashDrawerSessionCreateManyInput[] = [{ ...base, branchId: mainBranchId, openedById: kasun, openedAt: opened, openingFloat, closedById: manager, closedAt, expectedCash, countedCash: round2(expectedCash - short), variance: -short, notes: "Counted twice" }];
 
-  return { branches, staff, customers, suppliers, items, sales, saleItems, payments, expenses, ledger, entries, movements, purchaseOrders, purchaseItems, leave, entitlements, clockIns, payroll, roster, orders, history, repairs, messages, notes, tasks, budgets, targets, drawers };
+  return { branches, staff, customers, suppliers, items, sales, saleItems, payments, expenses, ledger, entries, movements, purchaseOrders, purchaseItems, leave, entitlements, clockIns, payroll, roster, necklaces, orders, history, repairs, messages, notes, tasks, budgets, targets, drawers };
 }
 
 export type PracticeData = ReturnType<typeof practiceData>;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drawNecklaceDesign } from "../nameNecklaceOutlines";
-import { LIST_SHEET, namesFromText, necklaceListPages, necklaceListSvg, type SheetEntry } from "../necklaceSheet";
+import { LIST_SHEET, mergeEdits, namesFromText, necklaceListPages, necklaceListSvg, readNecklaceEdit, readNecklaceRows, withEdits, type SheetEntry } from "../necklaceSheet";
 
 const NAMES = ["Basith", "Ayesha", "Nimal", "Dilini", "Fathima", "Kasun", "Jo", "Christopher", "Sanduni", "Zara", "Amal", "Ruwan", "Hiruni", "Maya", "Ishara", "Tharindu", "Nadeesha", "Omar", "Priya", "Lakshmi"];
 const entry = (name: string, i: number, more: Partial<SheetEntry> = {}): SheetEntry => ({
@@ -49,4 +49,20 @@ test("the cutting file holds every outline at its size, with names made safe", (
 
 test("names are taken one per line, however they were numbered", () => {
   assert.deepEqual(namesFromText("1. Basith\n2) Ayesha \r\n\n3 - Nimal\n- Jo\n4 Maya  Dil\nAnne-Marie"), ["Basith", "Ayesha", "Nimal", "Jo", "Maya Dil", "Anne-Marie"]);
+});
+
+test("what a browser sends: only values the list can hold get through", () => {
+  assert.deepEqual(readNecklaceEdit({ design: 5, widthMm: "12.34", making: "engraving", note: "n".repeat(99), businessId: "x", printedAt: 1 }), { design: 5, widthMm: "12.3", making: "engraving", note: "n".repeat(60) });
+  assert.deepEqual(readNecklaceEdit({ design: "5", widthMm: "", making: "toString", note: 4 }), {});
+  assert.deepEqual(readNecklaceEdit({ design: null, widthMm: 9999 }), { design: null, widthMm: "150" });
+  assert.deepEqual(readNecklaceEdit(null), {});
+  const id = "0b5f2c1e-1111-4222-8333-444455556666";
+  assert.deepEqual(readNecklaceRows([{ id, name: "  Basith " }, { id: "1", name: "Ayesha" }, { id, name: " " }, null]), [{ id, name: "Basith", design: null, widthMm: "40", making: "crafting", note: "" }]);
+  assert.deepEqual(readNecklaceRows("rows"), []);
+});
+
+test("changes not saved yet stay on top of the shared list", () => {
+  const [a, b] = ["a", "b"].map((id) => ({ id, name: id, design: null, widthMm: "40", making: "crafting" as const, note: "" }));
+  const edits = mergeEdits({ a: { design: 2, note: "old" } }, { a: { note: "new" }, gone: { design: 1 } });
+  assert.deepEqual(withEdits({ rows: [a, b], printed: [] }, edits), { rows: [{ ...a, design: 2, note: "new" }, b], printed: [] });
 });
