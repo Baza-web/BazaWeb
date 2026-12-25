@@ -132,6 +132,7 @@ footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--dim)
  .ends{grid-template-columns:minmax(0,1fr)}
  .mod{display:flex;flex-direction:column}.rest img{margin-bottom:14px}
  .rest li{grid-template-columns:minmax(0,1fr);padding:22px 0}.rest a{justify-self:start;margin-top:10px}
+ .turn{min-height:68px;align-items:flex-start} /* room for two lines, so the page doesn't move */
  .steps{grid-template-columns:minmax(0,1fr);gap:0}
  .steps li{position:relative;display:grid;grid-template-columns:48px 1fr;column-gap:18px;padding-bottom:30px}
  .steps li:not(:last-child)::before{content:'';position:absolute;left:23px;top:48px;bottom:0;width:2px;background:#0b101833}
@@ -205,7 +206,7 @@ const S=[
 const R={
 gemlog:[['gemlog','Stock list, stone by stone'],['gemlog-label','Labels with a QR code'],['gemlog-sales','Sales: paid, part paid and unpaid'],['gemlog-jobs','Workshop orders and what is due'],['gemlog-books','Income, expenses and profit']],
 content:[['content','Edit a clip on your phone'],['content-review','Say yes, no or later'],['content-schedule','What goes out, and when'],['content-dashboard','All brands in one place'],['content-review-2','Each brand keeps its own look']],
-tea:[['tea-home','The tea shop'],['tea','Both teas, side by side'],['tea-pack','Choose a size and order'],['tea-brew','A brewing guide with a timer']],
+tea:[['tea-home','The tea shop'],['tea-leaf','Green leaf, weighed and priced'],['tea-making','Tea made, and the yield'],['tea-stock','Tea in stock, by grade'],['tea-auction','Auction results, sold and unsold'],['tea','Both teas, side by side'],['tea-pack','Choose a size and order'],['tea-brew','A brewing guide with a timer']],
 realty:[['realty','The whole group on one page'],['realty-studio','Walk the building, floor by floor',744],['realty-homes','Every home and its price'],['realty-payment-plan','Instalments for each buyer'],['realty-construction','Building stages']],
 dineflow:[['dineflow','Today’s sales'],['dineflow-order','Take an order'],['dineflow-tables','Tables and reservations'],['dineflow-rooms','Hotel rooms and guest requests'],['dineflow-menu','The menu, on sale or off']],
 gemlab:[['gemlab','The laboratory’s own website'],['gemlab-certificate','A certificate, ready to print'],['gemlab-issued','Issued certificates, step by step'],['gemlab-check','The public page that checks one']],
