@@ -27,7 +27,7 @@ advert may say less than this list, never more.
 - **Built, ready to show you**: it works, and we can show it with sample data.
 - **Built on request**: we don't have it yet. Say so before anything else.
 
-## The twelve tools
+## The fifteen tools
 
 | Name | One line | What it does today | Label | Comes from |
 |---|---|---|---|---|
@@ -43,6 +43,9 @@ advert may say less than this list, never more.
 | Online Shop | A shop that is open when you are closed. | Product pages, basket and orders; made for phones first | Live in our own systems | Ceylon Tea |
 | Goods Out | Know who has your goods, and since when. | Write down what a buyer or an agent takes on approval; record what came back and what they kept, and the kept pieces become a sale; see what is late, by how many days | Live in our own systems | GemLog OS, Brokers & memos |
 | Fair Stand | Take stock to a fair. Sell it there. Count it back in. | Packing list to print; sell from a phone by scanning the label, in the fair's own currency; the shop can't sell what is at the fair; the stand closes only when every item is sold or back | Live in our own systems | GemLog OS, Booths |
+| Weigh & Pay | Weigh it, take off the water, know what to pay. | Weight in, container and deductions off, today's rate applied and the amount worked out on the spot; a rate for everyone or one per supplier; every delivery on a daily list; what you owe goes into your books | Built, ready to show you | Ceylon Tea, Green leaf |
+| Repeat Orders | They choose how often. The next order makes itself. | Customers pick a product and how often they want it; each order is made on its day; cash on delivery; they can cancel at any time | Live in our own systems | Ceylon Tea shop, Subscribe |
+| Photo Desk | Clean product photos, without sending them anywhere. | Takes the background out and puts in white or any colour; removes dust, fixes light, enlarges; a one-press shot for jewellery; the work is done on your own phone or computer | Built, ready to show you | Content Engine, Photo editor |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
@@ -54,8 +57,25 @@ and wholesalers. The screens still say "stones" and "memo", the jewellery trade'
 words, so don't promise another trade its own wording: agree it first. Both need
 a stock list, which comes with them. Selling at a fair needs the internet.
 
+Weigh & Pay, Repeat Orders and Photo Desk were added the same day, also after a
+run on test copies.
+- Weigh & Pay is for small tea factories and for people who buy spices, rubber or
+  other crops by weight. The screens say "green leaf": agree the wording first.
+  The weight is typed in; it is not connected to a scale.
+- Repeat Orders needs an online shop, ours or one we set up. Cash on delivery
+  only: never say that a card is charged by itself, or that repeat orders cost less.
+- Photo Desk: the screens say "free"; keep that word out of pictures. Parts of it
+  are open-source software, so offer it as a service, not as code to buy. The first
+  use downloads about 91 MB. Say "cleans the background", not "perfect".
+  Only the background part was run; the rest was read in the code. Try each one
+  before showing it to a customer.
+
+Works, but not listed because SLAPS already offers it on the same page: yearly
+member fees.
+
 Looked at and not ready: machine and vehicle care (Ceylon Tea; no list of what is
-due, no reminders) and tours (GemLog OS; no bookings).
+due, no reminders), tours (GemLog OS; no bookings), and the parts of
+DineFlow (still being built).
 
 Built on request, for businesses in Sri Lanka: VAT invoices sent straight to the
 tax department's system. Not built yet.
