@@ -4,7 +4,10 @@ For https://aura.baza-boutique.com. Made on 25 December 2026. The owner asked fo
 the set and left the design choices to the maker; they have not gone through each
 picture one by one.
 
-The pictures in this folder match the dark look the Aura page got on 25 December 2026.
+**For the Aura page, use the `dark` folder.** It has 15 tools and its own README.
+
+The pictures in this folder are an earlier dark version with blocks and objects. They
+suit posts.
 The `bright` folder holds the first version of the opening picture and ten of the tools,
 on coloured and white backgrounds. Those suit posts and printed pages, not the dark page.
 
