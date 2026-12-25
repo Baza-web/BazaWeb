@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { notifyStaff } from "@/lib/notifications";
-import { extractOrderFromImage, extractOrderFromText, classifyOrderUpdateIntent, aiConfigured } from "@/lib/ai";
-import type { OrderUpdateIntent } from "@/lib/ai";
+import {
+  extractOrderFromImage,
+  extractOrderFromText,
+  classifyOrderUpdateIntent,
+  classifyDesignRequestIntent,
+  generateNecklaceMockup,
+  aiConfigured,
+  imageGenConfigured,
+} from "@/lib/ai";
+import type { OrderUpdateIntent, DesignRequestIntent } from "@/lib/ai";
 import { saveUploadedFile } from "@/lib/uploads";
 import { normalizePhone } from "@/lib/matching";
 import { verifyWebhookSignature, fetchWhatsAppMedia, parseWebhookMessages, extractPhoneNumberId } from "@/lib/whatsapp";
@@ -95,6 +103,80 @@ async function createOrderUpdateSuggestion(
 }
 
 /**
+ * A CUSTOMER (never staff — resolveSenderStaff is checked first in the
+ * caller, and ORDER_UPDATE wins when it matches) asked for a custom
+ * name-necklace/engraving mockup. Generates a mockup image with AI (when
+ * imageGenConfigured()) and stores an unreviewed WhatsAppInboundOrder — kind
+ * DESIGN_REQUEST — for a staff member to check on /whatsapp-orders. This
+ * NEVER sends anything back to the customer itself — see sendDesignMockup
+ * in whatsapp-orders/actions.ts, the one place that does, only after a
+ * staff member explicitly approves the mockup.
+ */
+async function createDesignRequest(
+  business: Business,
+  message: { waMessageId: string; fromPhone: string; messageType: string; text: string | null },
+  intent: Extract<DesignRequestIntent, { isDesignRequest: true }>,
+) {
+  let mockupImagePath: string | null = null;
+  let mockupPrompt: string | null = null;
+
+  if (imageGenConfigured()) {
+    const mockup = await generateNecklaceMockup({
+      customerName: intent.customerName,
+      engravingText: intent.engravingText,
+      metal: intent.metal,
+      styleNotes: intent.styleNotes,
+    });
+    if (mockup) {
+      const mockupFile = new File([new Uint8Array(mockup.buffer)], "mockup.png", { type: mockup.mimeType });
+      mockupImagePath = await saveUploadedFile(mockupFile, "whatsapp-mockups");
+      mockupPrompt = [intent.customerName, intent.engravingText, intent.metal, intent.styleNotes].filter(Boolean).join(" · ") || null;
+    }
+  }
+
+  await db.whatsAppInboundOrder.create({
+    data: {
+      fromPhone: message.fromPhone,
+      waMessageId: message.waMessageId,
+      messageType: message.messageType,
+      rawText: message.text,
+      customerNameGuess: intent.customerName,
+      extractedJson: {
+        customerName: intent.customerName,
+        engravingText: intent.engravingText,
+        metal: intent.metal,
+        styleNotes: intent.styleNotes,
+      },
+      kind: "DESIGN_REQUEST",
+      mockupImagePath,
+      mockupPrompt,
+      businessId: business.id,
+    },
+  });
+
+  const recipients = await db.staff.findMany({
+    where: {
+      businessId: business.id,
+      active: true,
+      OR: [{ role: { in: [...ORDER_MANAGER_ROLES] } }, { additionalRoles: { hasSome: [...ORDER_MANAGER_ROLES] } }],
+    },
+  });
+  await Promise.all(
+    recipients.map((staff) =>
+      notifyStaff(
+        staff.id,
+        "WHATSAPP_ORDER_RECEIVED",
+        mockupImagePath ? "New necklace mockup ready" : "New design request",
+        intent.customerName
+          ? `${intent.customerName} wants a custom name necklace — review the mockup on WhatsApp Orders.`
+          : "A customer wants a custom name necklace — review on WhatsApp Orders.",
+        `/whatsapp-orders`,
+      ),
+    ),
+  );
+}
+
+/**
  * Meta's subscription verification handshake — called once when the webhook
  * URL is registered in the App Dashboard, and whenever the verify token is
  * rotated. Must echo back `hub.challenge` as plain text if the mode/token
@@ -173,6 +255,17 @@ export async function POST(request: Request) {
             await createOrderUpdateSuggestion(business, senderStaff, message, intent);
             continue;
           }
+        }
+
+        // Checked for any sender that isn't mid-ORDER_UPDATE above — usually a
+        // customer (never a verified staff phone — see resolveSenderStaff),
+        // but a staff member relaying a customer's design idea works the same
+        // way. Falls through to the existing NEW_ORDER extraction below when
+        // this doesn't match.
+        const designIntent = await classifyDesignRequestIntent(message.text);
+        if (designIntent.isDesignRequest) {
+          await createDesignRequest(business, message, designIntent);
+          continue;
         }
       }
 

@@ -1134,6 +1134,34 @@ pending count. Reviewing one opens a pre-filled New Sale form, same as
 uploading a screenshot to the existing Scan feature — check it, add
 anything AI couldn't match, pick the branch, and record it.
 
+### Custom-necklace mockup requests (AI-generated)
+
+When a customer messages the dedicated number asking for a custom name
+necklace/engraving and wants to see what it would look like, AI
+recognizes this as a **design request** (separate from a regular order)
+and, if `GOOGLE_AI_API_KEY` is set, generates a studio-style mockup photo
+of the piece with Gemini's image model ("Nano Banana") — reusing the
+same free-tier key documented above for text extraction. Set
+`GOOGLE_AI_IMAGE_MODEL` to switch to the higher-quality `gemini-3-pro-image`
+variant if the default Flash model's mockups aren't good enough; leave
+it blank to use the default.
+
+**Nothing is ever sent back to the customer automatically.** The mockup
+lands on **WhatsApp Orders**, in a separate "Custom design requests"
+section, for anyone who can create orders (Owner, Admin, Manager) to
+check against what the customer actually asked for. From there they can:
+
+- **Send to customer** — sends the mockup image back over WhatsApp, only
+  on this explicit click.
+- **Regenerate** — re-rolls the mockup, optionally with extra typed
+  instructions (e.g. "bigger pendant, cursive font").
+- **Dismiss** — drops the request without sending anything.
+
+If `GOOGLE_AI_API_KEY` isn't set, the request still appears on the queue
+(without a mockup image) for a staff member to design manually and send
+some other way — the feature degrades gracefully, same as every other AI
+feature in this app.
+
 ## Customer reward program (Customers > CRM)
 
 Customers automatically earn a reward balance on every purchase — the

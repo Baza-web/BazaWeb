@@ -5,12 +5,19 @@ import { db } from "@/lib/db";
 import { formatDateTime, formatMoney } from "@/lib/utils";
 import { WhatsappLogo, WarningCircle, CheckCircle } from "@/components/icons";
 import { dismissWhatsAppOrder } from "../sales/actions";
-import { approveWhatsAppOrderUpdate, dismissWhatsAppOrderUpdate } from "./actions";
+import {
+  approveWhatsAppOrderUpdate,
+  dismissWhatsAppOrderUpdate,
+  sendDesignMockup,
+  regenerateDesignMockup,
+  dismissDesignRequest,
+} from "./actions";
 import { ORDER_STATUS_LABELS, ORDER_STATUS_STYLES } from "../orders/shared";
 import { WHATSAPP_UPDATE_STATUSES } from "@/lib/ai";
 import type { ExtractedOrder } from "@/lib/ai";
 
 type UpdateExtractedJson = { orderNumber: string | null; status: string | null; note: string | null };
+type DesignExtractedJson = { customerName: string | null; engravingText: string | null; metal: string | null; styleNotes: string | null };
 
 export default async function WhatsAppOrdersPage({
   searchParams,
@@ -25,7 +32,7 @@ export default async function WhatsAppOrdersPage({
   const showCreateOrder = canCreateOrders(session.roles);
   const { error, success } = await searchParams;
 
-  const [orders, updateSuggestions, openOrders] = await Promise.all([
+  const [orders, updateSuggestions, designRequests, openOrders] = await Promise.all([
     db.whatsAppInboundOrder.findMany({ where: { status: "PENDING", kind: "NEW_ORDER" }, orderBy: { receivedAt: "desc" } }),
     showCreateOrder
       ? db.whatsAppInboundOrder.findMany({
@@ -33,6 +40,9 @@ export default async function WhatsAppOrdersPage({
           orderBy: { receivedAt: "desc" },
           include: { senderStaff: { select: { name: true } }, targetOrder: { select: { id: true, orderNumber: true, status: true } } },
         })
+      : Promise.resolve([]),
+    showCreateOrder
+      ? db.whatsAppInboundOrder.findMany({ where: { status: "PENDING", kind: "DESIGN_REQUEST" }, orderBy: { receivedAt: "desc" } })
       : Promise.resolve([]),
     showCreateOrder
       ? db.order.findMany({
@@ -145,6 +155,67 @@ export default async function WhatsAppOrdersPage({
                     </button>
                   </div>
                 </form>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showCreateOrder && designRequests.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="section-title">Custom design requests</h2>
+          <p className="text-sm text-stone-500">
+            A customer asked for a custom name necklace/engraving and AI generated a mockup. Check it against what
+            they asked for before sending anything back — nothing here is ever sent to a customer automatically.
+          </p>
+          {designRequests.map((r) => {
+            const extracted = r.extractedJson as unknown as DesignExtractedJson;
+            return (
+              <div key={r.id} className="card space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <p>
+                    <span className="font-medium">{extracted.customerName ?? "Unknown customer"}</span>
+                    <span className="text-stone-400"> · {formatDateTime(r.receivedAt)} · {r.fromPhone}</span>
+                  </p>
+                </div>
+                {r.rawText && <p className="rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-600">&quot;{r.rawText}&quot;</p>}
+
+                <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+                  {r.mockupImagePath ? (
+                    <img src={r.mockupImagePath} alt="AI-generated necklace mockup" className="h-40 w-40 rounded-lg border border-stone-200 object-cover" />
+                  ) : (
+                    <div className="flex h-40 w-40 items-center justify-center rounded-lg border border-dashed border-stone-300 text-center text-xs text-stone-400">
+                      No mockup yet — set GOOGLE_AI_API_KEY, or regenerate below.
+                    </div>
+                  )}
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                    <dt className="text-stone-400">Engraving</dt>
+                    <dd>{extracted.engravingText ?? "—"}</dd>
+                    <dt className="text-stone-400">Metal</dt>
+                    <dd>{extracted.metal ?? "—"}</dd>
+                    <dt className="text-stone-400">Style notes</dt>
+                    <dd className="col-span-2">{extracted.styleNotes ?? "—"}</dd>
+                  </dl>
+                </div>
+
+                <form action={regenerateDesignMockup.bind(null, r.id)} className="flex flex-wrap items-end gap-2">
+                  <div className="flex-1 min-w-[200px]">
+                    <label className="label">Extra instructions for a re-roll (optional)</label>
+                    <input name="extraInstructions" className="input" placeholder="e.g. bigger pendant, cursive font" />
+                  </div>
+                  <button type="submit" className="btn-secondary text-sm">Regenerate</button>
+                </form>
+
+                <div className="flex gap-2">
+                  <form action={sendDesignMockup.bind(null, r.id)}>
+                    <button type="submit" className="btn-primary text-sm" disabled={!r.mockupImagePath}>
+                      Send to customer
+                    </button>
+                  </form>
+                  <form action={dismissDesignRequest.bind(null, r.id)}>
+                    <button type="submit" className="btn-secondary text-sm">Dismiss</button>
+                  </form>
+                </div>
               </div>
             );
           })}

@@ -75,6 +75,61 @@ export function extractPhoneNumberId(body: unknown): string | null {
   return null;
 }
 
+/**
+ * Sends an image (with an optional caption) to a customer's WhatsApp number
+ * via the Cloud API — Meta's documented two-step flow: upload the image
+ * bytes to get a media id, then reference that id in a message send. This
+ * is the ONLY function in this codebase that sends anything TO a customer
+ * over WhatsApp; it must only ever be called after a staff member has
+ * explicitly approved what's being sent (see sendDesignMockup in
+ * whatsapp-orders/actions.ts) — never automatically from the webhook route.
+ */
+export async function sendWhatsAppImage(params: {
+  phoneNumberId: string;
+  accessToken: string;
+  toPhone: string;
+  imageBuffer: Buffer;
+  mimeType: string;
+  caption?: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const form = new FormData();
+    form.set("messaging_product", "whatsapp");
+    form.set("type", params.mimeType);
+    form.set("file", new Blob([new Uint8Array(params.imageBuffer)], { type: params.mimeType }), "mockup");
+
+    const uploadRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${params.phoneNumberId}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${params.accessToken}` },
+      body: form,
+    });
+    if (!uploadRes.ok) {
+      return { ok: false, error: `Media upload to WhatsApp failed (HTTP ${uploadRes.status}).` };
+    }
+    const uploaded = (await uploadRes.json()) as { id?: string };
+    if (!uploaded.id) return { ok: false, error: "WhatsApp media upload returned no media id." };
+
+    const sendRes = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${params.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${params.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: params.toPhone,
+        type: "image",
+        image: params.caption ? { id: uploaded.id, caption: params.caption } : { id: uploaded.id },
+      }),
+    });
+    if (!sendRes.ok) {
+      const body = await sendRes.text().catch(() => "");
+      return { ok: false, error: `WhatsApp send failed (HTTP ${sendRes.status}): ${body.slice(0, 300)}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error("sendWhatsAppImage failed:", err);
+    return { ok: false, error: err instanceof Error ? err.message : "Unknown error sending the WhatsApp message." };
+  }
+}
+
 export type WhatsAppInboundMessage = {
   waMessageId: string;
   fromPhone: string;

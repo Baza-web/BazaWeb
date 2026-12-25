@@ -1,6 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Modality } from "@google/genai";
 
 type Provider = "anthropic" | "gemini" | null;
 
@@ -17,6 +17,17 @@ function activeProvider(): Provider {
 
 export function aiConfigured() {
   return activeProvider() !== null;
+}
+
+/**
+ * Mockup image generation is Gemini-only (Anthropic has no image generation
+ * API), so it's gated on GOOGLE_AI_API_KEY specifically — independent of
+ * activeProvider()'s text-extraction fallback order. A business running on
+ * ANTHROPIC_API_KEY alone still needs this key set for mockups specifically;
+ * every other AI feature in this file is unaffected either way.
+ */
+export function imageGenConfigured() {
+  return Boolean(process.env.GOOGLE_AI_API_KEY);
 }
 
 let anthropicClient: Anthropic | null = null;
@@ -315,6 +326,124 @@ export async function classifyOrderUpdateIntent(text: string): Promise<OrderUpda
   } catch (err) {
     console.error("AI order-update intent classification failed:", err);
     return { isOrderUpdate: false };
+  }
+}
+
+export type DesignRequestIntent =
+  | { isDesignRequest: false }
+  | {
+      isDesignRequest: true;
+      customerName: string | null;
+      engravingText: string | null;
+      metal: string | null;
+      styleNotes: string | null;
+    };
+
+const DESIGN_REQUEST_PROMPT = `You are reading a WhatsApp message sent BY A CUSTOMER to a jewelry business, to decide whether they are asking for a custom name necklace / engraved pendant and want to see a mockup of the design BEFORE placing an order — not a general question, not a finished-order confirmation, not a complaint, not an existing-order update. Reply with ONLY a JSON object, no other text:
+
+{
+  "isDesignRequest": <true only if the customer is clearly asking to design/see a custom name or engraved piece (phrases like "mockup", "design", "how would it look", "can you make my name", "engrave", or a clear description of a custom piece idea); false for anything else, including a plain request to buy an existing/catalog item>,
+  "customerName": <the name they want engraved/featured on the piece, exactly as written, or null if not given>,
+  "engravingText": <any other exact wording they want engraved (a date, a short phrase) besides the name itself, or null>,
+  "metal": <a metal/finish they mentioned (e.g. "gold", "rose gold", "silver"), or null if not mentioned>,
+  "styleNotes": <a short plain-English summary of any other style/idea details they gave (font style, pendant shape, chain length, a reference they described), or null>
+}
+
+If isDesignRequest is false, reply with {"isDesignRequest": false, "customerName": null, "engravingText": null, "metal": null, "styleNotes": null}.`;
+
+function parseDesignRequestIntent(text: string): DesignRequestIntent {
+  try {
+    const match = text.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(match ? match[0] : text);
+    if (parsed.isDesignRequest !== true) return { isDesignRequest: false };
+    return {
+      isDesignRequest: true,
+      customerName: typeof parsed.customerName === "string" ? parsed.customerName : null,
+      engravingText: typeof parsed.engravingText === "string" ? parsed.engravingText : null,
+      metal: typeof parsed.metal === "string" ? parsed.metal : null,
+      styleNotes: typeof parsed.styleNotes === "string" ? parsed.styleNotes : null,
+    };
+  } catch {
+    return { isDesignRequest: false };
+  }
+}
+
+/**
+ * Classifies an inbound WhatsApp message from a CUSTOMER (never a verified
+ * staff sender — resolveSenderStaff in the webhook route checks ORDER_UPDATE
+ * intent for staff senders and never reaches this classifier for them) as a
+ * custom name-necklace/mockup request or not. Returns {isDesignRequest:
+ * false} if AI isn't configured, so callers fall back to the existing
+ * NEW_ORDER extraction path rather than blocking on this.
+ */
+export async function classifyDesignRequestIntent(text: string): Promise<DesignRequestIntent> {
+  try {
+    const response = await runPrompt(`${DESIGN_REQUEST_PROMPT}\n\nMessage:\n${text}`);
+    if (response === null) return { isDesignRequest: false };
+    return parseDesignRequestIntent(response);
+  } catch (err) {
+    console.error("AI design-request intent classification failed:", err);
+    return { isDesignRequest: false };
+  }
+}
+
+const MOCKUP_IMAGE_MODEL = process.env.GOOGLE_AI_IMAGE_MODEL || "gemini-3.1-flash-image";
+
+export type MockupRequest = {
+  customerName: string | null;
+  engravingText: string | null;
+  metal: string | null;
+  styleNotes: string | null;
+  /** An image the customer sent alongside their request (a reference/inspiration photo), if any. */
+  referenceImage?: { buffer: Buffer; mimeType: string };
+};
+
+/**
+ * Generates a studio-style product mockup photo of a custom name
+ * necklace/pendant from a customer's described idea, using Gemini's image
+ * model ("Nano Banana") — reuses GOOGLE_AI_API_KEY, the same key already
+ * used for the Gemini text fallback above, so there's nothing extra to
+ * configure if that's already set for receipt/order scanning. Returns null
+ * if imageGenConfigured() is false or the call fails — callers leave the
+ * request on the review queue for a staff member to design by hand, same
+ * graceful-degrade pattern as every other AI feature in this file. The
+ * returned image is NEVER sent to the customer by this function — see the
+ * WhatsAppOrderKind.DESIGN_REQUEST doc comment in prisma/schema.prisma.
+ */
+export async function generateNecklaceMockup(req: MockupRequest): Promise<{ buffer: Buffer; mimeType: string } | null> {
+  const gemini = ensureGemini();
+  if (!gemini) return null;
+
+  const details: string[] = [];
+  if (req.customerName) details.push(`Engrave/feature the name "${req.customerName}" prominently and legibly on the pendant.`);
+  if (req.engravingText) details.push(`Also include this exact engraved text: "${req.engravingText}".`);
+  details.push(`Metal/finish: ${req.metal ?? "polished gold (customer didn't specify a metal — use a warm, premium gold finish)"}.`);
+  if (req.styleNotes) details.push(`Other style notes from the customer: ${req.styleNotes}.`);
+
+  const prompt = `Studio product photograph of a custom-made name necklace/pendant for a jewelry retail business, on a plain soft-grey seamless background, soft three-point studio lighting, shallow depth of field, shot like a premium e-commerce product photo. ${details.join(" ")} Spell any engraved text EXACTLY as given, in a clean elegant script or block font matching fine jewelry engraving. Do not add any other text, logo, or watermark to the image.`;
+
+  try {
+    const contents: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [{ text: prompt }];
+    if (req.referenceImage) {
+      contents.unshift({ inlineData: { data: req.referenceImage.buffer.toString("base64"), mimeType: req.referenceImage.mimeType } });
+    }
+
+    const response = await gemini.models.generateContent({
+      model: MOCKUP_IMAGE_MODEL,
+      contents,
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+        imageConfig: { aspectRatio: "1:1", imageSize: "1K" },
+      },
+    });
+
+    const parts = response.candidates?.[0]?.content?.parts ?? [];
+    const imagePart = parts.find((p) => p.inlineData?.data);
+    if (!imagePart?.inlineData?.data) return null;
+    return { buffer: Buffer.from(imagePart.inlineData.data, "base64"), mimeType: imagePart.inlineData.mimeType ?? "image/png" };
+  } catch (err) {
+    console.error("AI necklace mockup generation failed:", err);
+    return null;
   }
 }
 

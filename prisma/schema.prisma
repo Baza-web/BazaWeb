@@ -639,6 +639,7 @@ model Staff {
   qrCodesCreated              QRCode[]
   whatsappOrdersReviewed      WhatsAppInboundOrder[] @relation("WhatsAppReviewedBy")
   whatsappMessagesSent        WhatsAppInboundOrder[] @relation("WhatsAppSenderStaff")
+  whatsappMockupsSent         WhatsAppInboundOrder[] @relation("WhatsAppMockupSentBy")
   salePaymentsRecorded        SalePayment[]
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
@@ -2900,9 +2901,16 @@ enum WhatsAppOrderStatus {
 /// from anyone becomes an unreviewed order draft). ORDER_UPDATE is new — a
 /// message from a verified Staff phone number proposing a change to an
 /// EXISTING order — and is only ever classified for staff senders.
+/// DESIGN_REQUEST is a customer (never staff — see resolveSenderStaff in the
+/// webhook route) asking for a custom name-necklace/engraving mockup; an
+/// AI-generated mockup image (mockupImagePath) is attached for a staff
+/// member to check before mockupSentAt/mockupSentById are ever set — see
+/// sendDesignMockup in whatsapp-orders/actions.ts, which is the ONLY place
+/// that calls sendWhatsAppImage for this kind.
 enum WhatsAppOrderKind {
   NEW_ORDER
   ORDER_UPDATE
+  DESIGN_REQUEST
 }
 
 // An inbound message received on the business's dedicated WhatsApp Business
@@ -2942,11 +2950,22 @@ model WhatsAppInboundOrder {
   targetOrderId  String?
   proposedUpdate Json?
 
+  // DESIGN_REQUEST fields (see WhatsAppOrderKind doc comment above).
+  // mockupImagePath is AI-generated and shown to staff for review only —
+  // mockupSentAt/mockupSentById are set ONLY by sendDesignMockup in
+  // whatsapp-orders/actions.ts, the one place that actually calls
+  // sendWhatsAppImage, never automatically from the webhook.
+  mockupImagePath String?
+  mockupPrompt    String?
+  mockupSentAt    DateTime?
+  mockupSentById  String?
+
   sale        Sale?    @relation(fields: [saleId], references: [id])
   order       Order?   @relation("WhatsAppCreatedOrder", fields: [orderId], references: [id])
   targetOrder Order?   @relation("WhatsAppTargetOrder", fields: [targetOrderId], references: [id])
   reviewedBy  Staff?   @relation("WhatsAppReviewedBy", fields: [reviewedById], references: [id])
   senderStaff Staff?   @relation("WhatsAppSenderStaff", fields: [senderStaffId], references: [id])
+  mockupSentBy Staff?  @relation("WhatsAppMockupSentBy", fields: [mockupSentById], references: [id])
   business    Business @relation(fields: [businessId], references: [id])
 
   @@index([status])
