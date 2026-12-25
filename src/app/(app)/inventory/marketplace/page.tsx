@@ -51,7 +51,7 @@ export default async function MarketplacePage({
       },
       select: {
         id: true, sku: true, name: true, images: true, status: true, quantity: true, caratWeight: true, gemstoneType: true,
-        visibility: true, publicShowPrice: true, sellingPrice: true, tradePrice: true,
+        marketBlockedNote: true, visibility: true, publicShowPrice: true, sellingPrice: true, tradePrice: true,
         priceCurrency: true, sellingPriceCurrency: true, tradePriceCurrency: true,
       },
       orderBy: { createdAt: "desc" },
@@ -159,6 +159,7 @@ export default async function MarketplacePage({
                         </span>
                       )}
                       <span className="mt-1 block sm:hidden"><span className={`badge whitespace-nowrap ${current.badge}`}>{current.label}</span></span>
+                      {item.marketBlockedNote !== null && <span className="block text-sm font-medium text-red-700 [overflow-wrap:anywhere]">Taken off the marketplace by GemLog OS: {item.marketBlockedNote}</span>}
                       {hiddenNow && <span className="block text-sm text-amber-800">Hidden until it is back in stock</span>}
                     </span>
                     <span className="hidden shrink-0 sm:block"><span className={`badge ${current.badge}`}>{current.label}</span></span>

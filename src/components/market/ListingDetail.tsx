@@ -2,14 +2,17 @@ import Link from "next/link";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { PublicPrice } from "@/components/PublicPrice";
 import { PublicCertificateList } from "@/components/certification/PublicCertificate";
-import { CaretDown, WhatsappLogo } from "@/components/icons";
+import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
 import { NOT_STATED, SELLER_STATED, gemDetailRows, statedUntreated } from "@/lib/gemDetails";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
+import { isCheckedSeller } from "@/lib/marketTrustRules";
+import { ANSWER_DAYS } from "@/lib/marketOrderRules";
 import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
 import { SaveButton } from "./SaveButton";
 import { ShopLogo } from "./ShopLogo";
+import { CheckedSeller, RatingLine, ReturnPromise } from "./Trust";
 import { LINER, PRIMARY, SECONDARY } from "./look";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -24,10 +27,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** One piece, the same on the marketplace and on a shop's own address. `saved` is only passed where there is a page of kept pieces. */
-export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item: PublicItem; viewer: ViewerMoney; shopHref: string; saved?: boolean; seenOn?: string }) {
+/** One piece, the same on the marketplace and on a shop's own address. `saved` and `ordering` are only passed on the marketplace, where kept pieces and orders have their pages. */
+export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering = false }: { item: PublicItem; viewer: ViewerMoney; shopHref: string; saved?: boolean; seenOn?: string; ordering?: boolean }) {
   const shop = item.business;
   const whatsappLink = buildWhatsAppLink(shop.whatsappContactNumber, item.name, item.sku, seenOn);
+  const orders = ordering && item.takesOrders;
   const loose = item.category === "LOOSE_STONE";
   const stated = gemDetailRows(item);
   const rows: { label: string; value: string | number | null; look?: boolean }[] = [
@@ -39,7 +43,8 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item:
     { label: "Shape / cut", value: item.cut },
     // Silence is not "untreated": a loose stone with nothing stated says so.
     ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (loose || item.gemstoneType ? NOT_STATED : null), look: !statedUntreated(item.treatment) } : r)),
-    { label: "Certification", value: item.certification },
+    // The seller's own word, until a lab we are connected to confirms it above.
+    { label: item.certificates.length > 0 ? "Certification" : "Lab report, says the seller", value: item.certification },
   ].filter((r) => r.value);
 
   return (
@@ -62,10 +67,25 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item:
           <Link href={shopHref} className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-4 hover:no-underline">{shop.name}</Link>
           {item.quantity === 1 && <span className="ml-3 text-paper-muted">Only 1 available</span>}
         </p>
+        {ordering && (isCheckedSeller(shop.marketChecks) || item.rating) && (
+          <p className="text-[15px]">
+            <a href="#seller" className="inline-flex min-h-[44px] flex-wrap items-center gap-x-4 gap-y-1 hover:underline">
+              {isCheckedSeller(shop.marketChecks) && <span className="inline-flex items-center gap-1.5 font-bold text-paper-blue"><ShieldCheck size={18} weight="fill" aria-hidden="true" />Checked seller</span>}
+              {item.rating && <RatingLine rating={item.rating} />}
+            </a>
+          </p>
+        )}
 
         <div className="mt-3 space-y-3">
+          {orders && (
+            <>
+              {item.price && <Link href={`/buy/${item.id}`} prefetch={false} className={`${PRIMARY} w-full`}>Buy it</Link>}
+              <Link href={`/buy/${item.id}?offer=1`} prefetch={false} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</Link>
+              <p className="text-[15px] leading-relaxed text-paper-muted">You pay nothing now. The shop answers first.</p>
+            </>
+          )}
           {whatsappLink ? (
-            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${PRIMARY} w-full`}>
+            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
               <WhatsappLogo size={20} aria-hidden="true" />
               Message the seller on WhatsApp
             </a>
@@ -89,6 +109,9 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item:
                 ))}
               </dl>
               {(loose || stated.some((r) => r.value)) && <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">{SELLER_STATED}</p>}
+              {item.certification && item.certificates.length === 0 && (
+                <p className="mt-2 text-[15px] leading-relaxed text-paper-muted">We haven&apos;t confirmed this report. Ask the seller for its number, and look it up on the lab&apos;s own website before you pay.</p>
+              )}
             </Section>
           )}
           {item.onlineDescription && (
@@ -96,21 +119,38 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item:
               <p className="whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{item.onlineDescription}</p>
             </Section>
           )}
+          <Section title="Sending it back">
+            <ReturnPromise rules={shop} muted="text-paper-muted" />
+          </Section>
           <Section title="How buying works">
+            {orders && (
+              <p className="mb-3 leading-relaxed">
+                Order the piece or offer your price. The shop has {ANSWER_DAYS} days to say yes and tell you what delivery costs. Then the piece is kept for you, you pay the shop, and it sends the piece. You follow it all under My orders.
+              </p>
+            )}
             <p className="leading-relaxed">
               You buy straight from the shop: agree the price, payment and delivery with them. GemLog OS doesn&apos;t take payments. If a lab certificate is shown, check it with the lab before you pay.
             </p>
           </Section>
         </div>
 
-        <div className="mt-6 flex items-center gap-4 border border-paper-ink p-4">
-          <ShopLogo src={shop.logoUrl} size={56} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] text-paper-muted">Sold by</p>
-            <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{shop.name}</p>
+        <div id="seller" className="mt-6 scroll-mt-4 border border-paper-ink p-4">
+          <div className="flex items-center gap-4">
+            <ShopLogo src={shop.logoUrl} size={56} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] text-paper-muted">Sold by</p>
+              <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{shop.name}</p>
+            </div>
+            <Link href={shopHref} className={`${SECONDARY} shrink-0`}>View shop</Link>
           </div>
-          <Link href={shopHref} className={`${SECONDARY} shrink-0`}>View shop</Link>
+          {ordering && <p className="mt-3 text-[15px]"><RatingLine rating={item.rating} /></p>}
+          <div className="mt-1 text-paper-blue empty:hidden"><CheckedSeller checks={shop.marketChecks} /></div>
         </div>
+        {ordering && (
+          <p className="mt-2 text-[15px]">
+            <Link href={`/listing/${item.id}/report`} prefetch={false} className="inline-flex min-h-[44px] items-center text-paper-muted underline underline-offset-4 hover:no-underline">Something wrong? Report this piece</Link>
+          </p>
+        )}
       </div>
     </div>
   );

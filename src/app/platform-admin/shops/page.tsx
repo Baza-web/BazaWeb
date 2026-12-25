@@ -6,7 +6,12 @@ import { unscopedDb } from "@/lib/db";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime, formatMoney } from "@/lib/utils";
 import { NoAccess, PlatformFrame } from "../PlatformFrame";
-import { decideShop } from "./actions";
+import { SELLER_CHECKS, STAR_WORDS, isCheckedSeller, reportReason } from "@/lib/marketTrustRules";
+import { gemLogUrl } from "@/lib/externalApp";
+import { PLAN_DETAILS } from "@/lib/stripe";
+import { endTrials } from "@/lib/upgrade";
+import { onTrial } from "@/lib/upgradeRules";
+import { closeOrder, closeReport, decideShop, hideReview, putBack, saveSellerChecks, switchPlanOn, takeOff } from "./actions";
 
 export const metadata = { title: "Shops" };
 
@@ -23,26 +28,37 @@ const SHOP = {
   whatsappContactNumber: true,
   storefrontEnabled: true,
   active: true,
+  tools: true,
+  trialPlan: true,
+  trialEndsAt: true,
+  marketChecks: true,
+  marketCheckedAt: true,
+  marketReviews: { orderBy: { createdAt: "desc" }, take: 20, select: { id: true, stars: true, body: true, answer: true, hiddenAt: true, createdAt: true, order: { select: { number: true } } } },
   staffs: { where: { role: "OWNER" }, orderBy: { createdAt: "asc" }, take: 1, select: { name: true, email: true } },
   inventoryItems: {
-    where: { visibility: "PUBLIC", status: "IN_STOCK" },
+    where: { OR: [{ visibility: "PUBLIC", status: "IN_STOCK" }, { marketBlockedNote: { not: null } }] },
     orderBy: { createdAt: "desc" },
     take: 20,
-    select: { id: true, name: true, images: true, gemstoneType: true, caratWeight: true, treatment: true, certification: true, sellingPrice: true, sellingPriceCurrency: true, priceCurrency: true },
+    select: { id: true, name: true, images: true, marketBlockedNote: true, gemstoneType: true, caratWeight: true, treatment: true, certification: true, sellingPrice: true, sellingPriceCurrency: true, priceCurrency: true },
   },
 } as const satisfies Prisma.BusinessSelect;
 type Shop = Prisma.BusinessGetPayload<{ select: typeof SHOP }>;
+
+const ORDER = { id: true, name: true, askedPlan: true, askedPlanAt: true, tools: true, trialPlan: true, trialEndsAt: true, whatsappContactNumber: true, staffs: SHOP.staffs } as const satisfies Prisma.BusinessSelect;
 
 const MOST = 100;
 
 /** Every shop buyers can see, will see, or may not see, with the ones waiting for a yes first. */
 export default async function ShopsPage() {
   if (!(await isPlatformSuperadmin(await requireSessionOrRedirect()))) return <NoAccess />;
+  await endTrials();
   const find = (where: Prisma.BusinessWhereInput, orderBy: Prisma.BusinessOrderByWithRelationInput) => unscopedDb.business.findMany({ where: { practiceFilledAt: null, ...where }, select: SHOP, orderBy, take: MOST });
-  const [waiting, hidden, open] = await Promise.all([
+  const [waiting, hidden, open, reports, orders] = await Promise.all([
     find({ marketStatus: "WAITING" }, { createdAt: "asc" }),
     find({ marketStatus: "HIDDEN" }, { marketDecidedAt: "desc" }),
     find({ marketStatus: "APPROVED", storefrontEnabled: true }, { createdAt: "desc" }),
+    unscopedDb.marketReport.findMany({ where: { closedAt: null }, include: { business: { select: { name: true, whatsappContactNumber: true } }, item: { select: { id: true, images: true, marketBlockedNote: true } } }, orderBy: { createdAt: "asc" }, take: MOST }),
+    unscopedDb.business.findMany({ where: { askedPlan: { not: null } }, select: ORDER, orderBy: { askedPlanAt: "asc" }, take: MOST }),
   ]);
   return (
     <PlatformFrame title="Platform Admin: shops on the marketplace">
@@ -50,10 +66,117 @@ export default async function ShopsPage() {
         <h1 className="page-title">Shops</h1>
         <p className="text-sm text-stone-600">Anyone can open a free shop on the marketplace. Buyers see it only after you say yes here.</p>
       </div>
+      {reports.length > 0 && <Reports reports={reports} />}
+      {orders.length > 0 && <Orders orders={orders} />}
       <List title="Waiting for you" shops={waiting} empty="No shop is waiting." open />
       <List title="Buyers can see these" shops={open} empty="No shop is open yet." />
       <List title="Held back" shops={hidden} empty="None." />
     </PlatformFrame>
+  );
+}
+
+/** Free shops that ordered the whole system. Nothing has been paid yet: that is agreed with them outside the system. */
+function Orders({ orders }: { orders: Prisma.BusinessGetPayload<{ select: typeof ORDER }>[] }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="section-title">Want the full system ({orders.length === MOST ? `${MOST} or more` : orders.length})</h2>
+      {orders.map((o) => {
+        const plan = PLAN_DETAILS[o.askedPlan!];
+        const owner = o.staffs[0];
+        return (
+          <article key={o.id} className="card space-y-3">
+            <div className="text-sm">
+              <h3 className="text-base font-semibold text-ink-900 [overflow-wrap:anywhere]">{o.name}</h3>
+              <p className="font-medium text-ink-900">
+                {plan.label}, {plan.priceLabel}
+              </p>
+              <p className="text-stone-600">
+                Ordered {formatDateTime(o.askedPlanAt!)}. {onTrial(o) ? `Free days until ${formatDateTime(o.trialEndsAt!)}.` : o.trialEndsAt ? "The free days are over." : "Has not tried it."}
+              </p>
+              <p className="text-stone-600 [overflow-wrap:anywhere]">
+                {owner?.name}, {owner?.email}
+                {o.whatsappContactNumber && (
+                  <a href={`https://wa.me/${o.whatsappContactNumber}`} target="_blank" rel="noreferrer" className="ml-3 font-medium text-brand-700 underline">
+                    Write about paying
+                  </a>
+                )}
+              </p>
+            </div>
+            <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+              <SupportForm action={switchPlanOn.bind(null, o.id, o.askedPlan!)} submit={`Paid, switch ${plan.label} on`} pending="Switching on…">
+                <p className="text-sm text-stone-600">Press this when the money has arrived. The shop then joins Clients, where you write down its payments.</p>
+              </SupportForm>
+              <SupportForm action={closeOrder.bind(null, o.id)} submit="Close the order" pending="Saving…" secondary>
+                <div>
+                  <label className="label" htmlFor={`close-${o.id}`}>
+                    Or say why not. The shop will read this.
+                  </label>
+                  <textarea id={`close-${o.id}`} name="note" className="input" rows={2} maxLength={500} />
+                </div>
+              </SupportForm>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
+type Report = Prisma.MarketReportGetPayload<{ include: { business: { select: { name: true; whatsappContactNumber: true } }; item: { select: { id: true; images: true; marketBlockedNote: true } } } }>;
+
+/** What people reported about pieces, oldest first. The shop never sees who wrote. */
+function Reports({ reports }: { reports: Report[] }) {
+  const market = gemLogUrl()?.replace(/\/$/, "");
+  return (
+    <section className="space-y-3">
+      <h2 className="section-title">Reported pieces ({reports.length === MOST ? `${MOST} or more` : reports.length})</h2>
+      {reports.map((r) => (
+        <article key={r.id} className="card space-y-3">
+          <div className="flex gap-4">
+            <span className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-stone-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {r.item?.images[0] && <img src={r.item.images[0]} alt="" loading="lazy" className="h-full w-full object-cover" />}
+            </span>
+            <div className="min-w-0 text-sm">
+              <h3 className="font-semibold text-ink-900 [overflow-wrap:anywhere]">{r.itemName}</h3>
+              <p className="text-stone-600 [overflow-wrap:anywhere]">
+                No. {r.itemSku}, {r.business.name}, {formatDateTime(r.createdAt)}
+              </p>
+              <p className="mt-1 font-medium text-ink-900">{reportReason(r.reason)?.label ?? r.reason}</p>
+            </div>
+          </div>
+          {r.body && <p className="whitespace-pre-line text-sm text-stone-700 [overflow-wrap:anywhere]">“{r.body}”</p>}
+          <p className="text-sm text-stone-600 [overflow-wrap:anywhere]">
+            {r.email ? `From ${r.email}` : "They left no email address."}
+            {market && r.item && r.item.marketBlockedNote === null && (
+              <a href={`${market}/listing/${r.item.id}`} target="_blank" rel="noreferrer" className="ml-3 font-medium text-brand-700 underline">
+                Look at the piece
+              </a>
+            )}
+            {r.business.whatsappContactNumber && (
+              <a href={`https://wa.me/${r.business.whatsappContactNumber}`} target="_blank" rel="noreferrer" className="ml-3 font-medium text-brand-700 underline">
+                Ask the shop
+              </a>
+            )}
+          </p>
+          <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+            {r.item && (
+              <SupportForm action={takeOff.bind(null, r.item.id)} submit="Take the piece off" pending="Saving…">
+                <div>
+                  <label className="label" htmlFor={`off-${r.id}`}>
+                    What is wrong? The shop will read this.
+                  </label>
+                  <textarea id={`off-${r.id}`} name="note" className="input" rows={2} maxLength={500} />
+                </div>
+              </SupportForm>
+            )}
+            <SupportForm action={closeReport.bind(null, r.id)} submit="Nothing wrong, close it" pending="Saving…" secondary>
+              <p className="text-sm text-stone-600">The piece stays on the marketplace. The shop isn&apos;t told about the report.</p>
+            </SupportForm>
+          </div>
+        </article>
+      ))}
+    </section>
   );
 }
 
@@ -71,6 +194,8 @@ function List({ title, shops, empty, open = false }: { title: string; shops: Sho
             <span className="text-sm text-stone-600">
               {shop.inventoryItems.length === 20 ? "20 or more" : shop.inventoryItems.length} {shop.inventoryItems.length === 1 ? "piece" : "pieces"}
             </span>
+            {onTrial(shop) && <span className="text-sm text-blue-800">Trying {PLAN_DETAILS[shop.trialPlan!].label} until {formatDateTime(shop.trialEndsAt!)}</span>}
+            {isCheckedSeller(shop.marketChecks) && <span className="text-sm font-medium text-green-700">Checked seller</span>}
           </summary>
           <Details shop={shop} />
         </details>
@@ -125,10 +250,53 @@ function Details({ shop }: { shop: Shop }) {
                 <p className="mt-1 font-medium text-ink-900 [overflow-wrap:anywhere]">{item.name}</p>
                 <p className="text-stone-600">{[item.caratWeight ? `${item.caratWeight} ct` : null, item.treatment, item.certification].filter(Boolean).join(" · ")}</p>
                 <p className="text-ink-900">{formatMoney(price.amount, price.currency)}</p>
+                {item.marketBlockedNote !== null && (
+                  <div className="mt-2 space-y-2">
+                    <p className="text-red-700 [overflow-wrap:anywhere]">Taken off: {item.marketBlockedNote}</p>
+                    <SupportForm action={putBack.bind(null, item.id)} submit="Put it back" pending="Saving…" secondary>
+                      {null}
+                    </SupportForm>
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
+      )}
+      <div className="border-t border-stone-100 pt-4">
+        <SupportForm key={`${shop.marketCheckedAt?.getTime()}-${shop.whatsappContactNumber}`} action={saveSellerChecks.bind(null, shop.id, shop.whatsappContactNumber)} submit="Save what I have seen" pending="Saving…" done="Saved." secondary>
+          <fieldset>
+            <legend className="font-semibold text-ink-900">Checked seller</legend>
+            <p className="mb-2 mt-1 text-sm text-stone-600">Tick only what you have really done: buyers read it. The badge shows when the first two are ticked. If the shop changes its WhatsApp number, the second one goes away by itself.</p>
+            {SELLER_CHECKS.map((c) => (
+              <label key={c.key} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-ink-900">
+                <input type="checkbox" name={c.key} defaultChecked={shop.marketChecks.includes(c.key)} className="h-5 w-5 shrink-0 rounded border-stone-300" />
+                {c.mine}
+              </label>
+            ))}
+          </fieldset>
+        </SupportForm>
+      </div>
+      {shop.marketReviews.length > 0 && (
+        <details className="border-t border-stone-100 pt-2">
+          <summary className="min-h-[44px] cursor-pointer py-2.5 font-semibold text-ink-900">Reviews ({shop.marketReviews.length === 20 ? "the newest 20" : shop.marketReviews.length})</summary>
+          <p className="text-sm text-stone-600">Hide a review only for insults, private details, or when it isn&apos;t about the order. Never because the stars are low: buyers trust the marketplace because the bad ones stay.</p>
+          <ul className="divide-y divide-stone-100">
+            {shop.marketReviews.map((r) => (
+              <li key={r.id} className="space-y-2 py-3 text-sm">
+                <p className="font-medium text-ink-900">
+                  {r.stars} of 5, {STAR_WORDS[r.stars].toLowerCase()}. Order {r.order.number}, {formatDateTime(r.createdAt)}
+                  {r.hiddenAt && <span className="ml-2 text-red-700">Hidden</span>}
+                </p>
+                {r.body && <p className="whitespace-pre-line text-stone-700 [overflow-wrap:anywhere]">{r.body}</p>}
+                {r.answer && <p className="whitespace-pre-line text-stone-600 [overflow-wrap:anywhere]">The shop answered: {r.answer}</p>}
+                <SupportForm action={hideReview.bind(null, r.id, !r.hiddenAt)} submit={r.hiddenAt ? "Show it again" : "Hide this review"} pending="Saving…" secondary>
+                  {null}
+                </SupportForm>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
         {shop.marketStatus !== "APPROVED" && (

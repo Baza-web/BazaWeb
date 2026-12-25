@@ -21,7 +21,7 @@ const globalForPrisma = globalThis as unknown as { prismaClients?: ReturnType<ty
  * worse than running unscoped in the handful of places that manage this
  * themselves.
  */
-const UNSCOPED_MODELS = new Set(["Business", "ExchangeRateDay"]);
+const UNSCOPED_MODELS = new Set(["Business", "ExchangeRateDay", "MarketBuyer"]);
 
 const WHERE_SCOPED_OPERATIONS = new Set([
   "findFirst",
@@ -96,7 +96,9 @@ export const db = clients.scoped;
  *  - never from an authenticated (app) route or server action; use `db`.
  *    The exceptions are src/lib/trade.ts, whose whole purpose is showing
  *    one approved dealer another's stones, and which checks both sides,
- *    src/lib/support.ts, whose tickets belong to the platform owner, and
+ *    src/lib/support.ts, whose tickets belong to the platform owner,
+ *    src/lib/marketOrders.ts, where a shop and a buyer work on the same order
+ *    and every query names the side it is for, and
  *    src/lib/tellOwner.ts and /platform-admin, which work across businesses;
  *  - every query filters by a globally unique key (a QR code) or by an
  *    explicit businessId that came from such a lookup — never by an id

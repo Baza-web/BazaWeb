@@ -1,9 +1,12 @@
 import { GemflowMark } from "@/components/GemflowLogo";
 import Link from "next/link";
+import { after } from "next/server";
 import { getSession } from "@/lib/auth";
+import { getBuyer } from "@/lib/buyer";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "@/lib/gemlab";
 import { MARKET_CATEGORIES, type MarketCategory } from "@/lib/marketSearch";
 import { savedItemIds } from "@/lib/storefront";
+import { endTrials } from "@/lib/upgrade";
 import { KeptLink } from "./KeptLink";
 import { FIELD, MARKET_PAGE } from "./look";
 
@@ -22,7 +25,8 @@ export async function MarketShell({
   stocked: { has(category: string): boolean };
   front?: boolean;
 }) {
-  const [session, saved] = await Promise.all([getSession(), savedItemIds()]);
+  const [session, buyer, saved] = await Promise.all([getSession(), getBuyer(), savedItemIds()]);
+  after(() => endTrials());
   const labSignInUrl = gemLabStaffAppUrl();
   const checkUrl = gemLabPublicUrl();
   const kinds = MARKET_CATEGORIES.filter((c) => stocked.has(c.category));
@@ -30,8 +34,9 @@ export async function MarketShell({
     ...(kinds.length > 0 ? [{ href: "/?all=1", label: "Everything" }, { href: "/#colours", label: "By colour" }, { href: "/#shops", label: "Shops" }] : []),
     ...(checkUrl ? [{ href: checkUrl, label: "Check a report" }] : []),
     ...(session ? [] : [{ href: "/open-shop", label: "Sell" }]),
+    ...(session && buyer ? [{ href: "/my-orders", label: "My orders" }] : []),
   ];
-  const account = session ? { href: "/dashboard", label: "My shop" } : { href: "/login", label: "Sign in" };
+  const account = session ? { href: "/dashboard", label: "My shop" } : buyer ? { href: "/my-orders", label: "My orders" } : { href: "/my-orders/sign-in", label: "Sign in" };
   const link = "inline-flex min-h-[44px] items-center whitespace-nowrap text-[15px] font-medium underline-offset-4 hover:underline";
 
   return (
@@ -94,7 +99,7 @@ export async function MarketShell({
               Open a free shop
             </Link>
           </div>
-          <FooterLinks title="Sign in" links={[{ href: "/login", label: "Traders and shops" }, ...(labSignInUrl ? [{ href: labSignInUrl, label: "Gem labs" }] : [])]} />
+          <FooterLinks title="Sign in" links={[{ href: "/my-orders", label: "Buyers: my orders" }, { href: "/login", label: "Traders and shops" }, ...(labSignInUrl ? [{ href: labSignInUrl, label: "Gem labs" }] : [])]} />
           <FooterLinks title="GemLog OS" links={[{ href: "/about", label: "About" }, { href: "/open-shop", label: "Open a free shop" }, { href: "/pricing", label: "Stock system and prices" }, { href: "/help", label: "Help" }]} />
         </div>
         <p className="border-t border-white/20 px-4 py-5 text-center text-[13px] text-[#c9d3e0]">GemLog OS, a product of Baza Boutique.</p>

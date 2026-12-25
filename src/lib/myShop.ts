@@ -26,6 +26,12 @@ export async function requireShopSession(): Promise<ActiveSession> {
   return session;
 }
 
+/** Buyers' orders and offers, for a free shop and for a business with the whole system alike. Null: this person's role may not answer them. */
+export async function ordersSession(): Promise<ActiveSession | null> {
+  const session = await requireSessionOrRedirect();
+  return canRunShop(session) ? session : null;
+}
+
 /** How many pieces it may have at a time; null = as many as it likes. */
 export const pieceLimit = (session: ActiveSession) => (onlyFreeShop(session.tools) ? FREE_SHOP_PIECES : null);
 export const countPieces = () => db.inventoryItem.count({ where: { status: { not: "SOLD" } } });

@@ -2,15 +2,20 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 
-export type FieldFormResult = { error: string; field?: string } | void;
+/**
+ * `go` opens another page. Actions on the marketplace's own pages use it
+ * instead of redirect(): Next fetches a redirect's page from itself under
+ * another host name, and those pages exist on the marketplace's host only.
+ */
+export type FieldFormResult = { error: string; field?: string } | { go: string } | void;
 
 const Problem = createContext<{ error: string; field?: string } | null>(null);
 
-/** Under a box: what is wrong with it. Give the box `aria-describedby={`${name}-problem`}`. */
-export function FieldError({ name, className = "mt-1 text-sm font-medium text-red-700" }: { name: string; className?: string }) {
+/** Under a box: what is wrong with it. Give the box `aria-describedby={`${name}-problem`}`, or your own `id` when a page has two forms with the same box. */
+export function FieldError({ name, id = `${name}-problem`, className = "mt-1 text-sm font-medium text-red-700" }: { name: string; id?: string; className?: string }) {
   const problem = useContext(Problem);
   return (
-    <p id={`${name}-problem`} className={problem?.field === name ? className : "hidden"}>
+    <p id={id} data-problem={name} className={problem?.field === name ? className : "hidden"}>
       {problem?.field === name ? problem.error : ""}
     </p>
   );
@@ -38,7 +43,9 @@ export function FieldForm({
   errorClassName?: string;
 }) {
   const [problem, setProblem] = useState<{ error: string; field?: string } | null>(null);
-  const [pending, start] = useTransition();
+  const [leaving, setLeaving] = useState(false);
+  const [saving, start] = useTransition();
+  const pending = saving || leaving;
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -48,7 +55,7 @@ export function FieldForm({
     if (!(box instanceof HTMLElement)) return;
     box.setAttribute("aria-invalid", "true");
     if (box.offsetParent) box.focus();
-    document.getElementById(`${problem.field}-problem`)?.scrollIntoView({ block: "center" });
+    ref.current?.querySelector(`[data-problem="${problem.field}"]`)?.scrollIntoView({ block: "center" });
     return () => box.removeAttribute("aria-invalid");
   }, [problem]);
 
@@ -64,7 +71,13 @@ export function FieldForm({
     setProblem(null);
     start(async () => {
       try {
-        setProblem((await action(data)) ?? null);
+        const result = await action(data);
+        if (result && "go" in result) {
+          setLeaving(true);
+          window.location.assign(result.go);
+          return;
+        }
+        setProblem(result ?? null);
       } catch (err) {
         // A move to another page travels as an error; let it through.
         if (err && typeof err === "object" && "digest" in err && String(err.digest).startsWith("NEXT_REDIRECT")) throw err;

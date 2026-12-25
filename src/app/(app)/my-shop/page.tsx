@@ -3,9 +3,11 @@ import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { SubmitButton } from "@/components/SubmitButton";
 import { askingPrice, type Price } from "@/lib/currency";
+import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { db } from "@/lib/db";
 import { gemLogUrl } from "@/lib/externalApp";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
+import { PROMISED } from "@/lib/marketStock";
 import { countPieces, pieceLimit, shopSession } from "@/lib/myShop";
 import { branchScope, canManageIntegrations } from "@/lib/rbac";
 import { formatMoney } from "@/lib/utils";
@@ -33,6 +35,7 @@ const DONE: Record<string, string> = {
 const NOT_DONE: Record<string, string> = {
   gone: "That piece can't be changed here any more.",
   full: "Your shop is full, so it can't come back yet. Mark another piece as sold first.",
+  "full-show": `A free shop shows ${FREE_SHOP_PIECES} pieces at a time. Hide another one first.`,
   "not-deleted": "This piece has records in your stock, so it can't be deleted. Hide it instead.",
 };
 
@@ -41,10 +44,10 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   if (!session) return <NotForYou />;
   const { done = "" } = await searchParams;
   const limit = pieceLimit(session);
-  const [business, items, count] = await Promise.all([
+  const [business, items, count, kept] = await Promise.all([
     db.business.findUniqueOrThrow({
       where: { id: session.businessId },
-      select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true },
+      select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true, returnDays: true, trialEndsAt: true, askedPlan: true },
     }),
     db.inventoryItem.findMany({
       where: { ...branchScope(session), status: { in: ["IN_STOCK", "SOLD"] }, saleItems: { none: {} } },
@@ -52,13 +55,20 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
       take: SHOWN,
     }),
     countPieces(),
+    db.inventoryItem.findMany({
+      where: { ...branchScope(session), status: "RESERVED", marketOrders: { some: PROMISED } },
+      include: { marketOrders: { where: PROMISED, orderBy: { createdAt: "asc" }, select: { id: true, number: true } } },
+      orderBy: { updatedAt: "desc" },
+      take: SHOWN,
+    }),
   ]);
   const forSale = items.filter((i) => i.status === "IN_STOCK");
   const sold = items.filter((i) => i.status === "SOLD");
-  const shown = forSale.filter((i) => i.visibility === "PUBLIC" && i.quantity > 0).length;
+  const shown = forSale.filter((i) => i.visibility === "PUBLIC" && i.quantity > 0 && i.marketBlockedNote === null).length;
   const live = business.marketStatus === "APPROVED" && business.storefrontEnabled && !business.practiceFilledAt;
   const market = gemLogUrl();
   const full = limit !== null && count >= limit;
+  const owner = session.roles.includes("OWNER");
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -92,10 +102,27 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
       {full && (
         <p className="card text-sm text-stone-700">
           Your free shop is full. Mark a piece as sold or delete one to add another, or{" "}
-          <Link href="/help?product=gemlog-os" className="font-medium text-brand-700 underline">
-            write to us
-          </Link>{" "}
-          to have more.
+          {owner ? (
+            <Link href="/settings/plan" className="font-medium text-brand-700 underline">
+              get the full system
+            </Link>
+          ) : (
+            "ask the owner to get the full system"
+          )}
+          , where there is no limit.
+        </p>
+      )}
+
+      {owner && onlyFreeShop(session.tools) && !full && live && (
+        <p className="card text-sm text-stone-700">
+          {business.askedPlan
+            ? "We have your order for the full system, and write to you about paying. "
+            : business.trialEndsAt
+              ? "Your free days of the full system are over. Everything you wrote there is kept. "
+              : "Do you want to keep stock, print QR stickers and write invoices too? "}
+          <Link href="/settings/plan" className="font-medium text-brand-700 underline">
+            {business.askedPlan ? "See your order" : business.trialEndsAt ? "Open it again" : "Try the full system free"}
+          </Link>
         </p>
       )}
 
@@ -107,7 +134,16 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
           <ul className="card divide-y divide-stone-100 !p-0">
             {forSale.map((item) => (
               <li key={item.id} className="p-4">
-                <PieceLine item={item} price={item.publicShowPrice ? askingPrice(item, session.currency) : null} note={item.visibility === "PUBLIC" ? null : "Hidden from buyers"} />
+                <PieceLine item={item} price={item.publicShowPrice ? askingPrice(item, session.currency) : null} note={item.marketBlockedNote !== null ? `We took it off the marketplace: ${item.marketBlockedNote}` : item.visibility === "PUBLIC" ? null : "Hidden from buyers"} />
+                {item.marketBlockedNote !== null && (
+                  <p className="mt-2 text-sm text-stone-600">
+                    Put it right, then{" "}
+                    <Link href="/help?product=gemlog-os" className="font-medium text-brand-700 underline">
+                      write to us
+                    </Link>
+                    , and we look at it again.
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href={`/my-shop/${item.id}`} className="btn-secondary min-h-[44px]">
                     Change
@@ -119,6 +155,28 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
             ))}
           </ul>
           {items.length === SHOWN && <p className="mt-2 text-sm text-stone-600">Showing the newest {SHOWN}.</p>}
+        </section>
+      )}
+
+      {kept.length > 0 && (
+        <section aria-labelledby="kept">
+          <h2 id="kept" className="section-title mb-3">
+            Kept for a buyer
+          </h2>
+          <ul className="card divide-y divide-stone-100 !p-0">
+            {kept.map((item) => (
+              <li key={item.id} className="p-4">
+                <PieceLine item={item} price={item.publicShowPrice ? askingPrice(item, session.currency) : null} note={null} />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {item.marketOrders.map((o) => (
+                    <Link key={o.id} href={`/market-orders/${o.id}`} className="btn-secondary min-h-[44px]">
+                      Open order {o.number}
+                    </Link>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -158,6 +216,13 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
             </label>
           </FieldForm>
           <p className="mt-4 text-sm text-stone-600">
+            {business.returnDays === null ? "You haven't said whether you take pieces back. " : "To change what you promise about sending a piece back, "}
+            <Link href="/market-orders#returns" className="font-medium text-brand-700 underline">
+              {business.returnDays === null ? "Say it on Marketplace orders" : "open Marketplace orders"}
+            </Link>
+            .
+          </p>
+          <p className="mt-2 text-sm text-stone-600">
             {business.logoUrl ? "To change your logo, " : "No logo yet. To add one, "}
             <Link href="/settings" className="font-medium text-brand-700 underline">
               open Settings

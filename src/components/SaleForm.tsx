@@ -28,6 +28,8 @@ type TaxRateOption = { id: string; name: string; rate: number };
 /** priceEach null = follow the stone's own price; a number = typed for this sale. */
 type Line = { inventoryItemId: string; quantity: number; priceEach: number | null };
 
+type MarketOrderForSale = { id: string; number: number; itemId: string; branchId: string; amount: number; currency: CurrencyCode; paid: boolean; buyer: string; phone: string; delivery: string | null };
+
 export function SaleForm({
   inventory,
   customers,
@@ -37,6 +39,7 @@ export function SaleForm({
   brands,
   taxRates,
   whatsappOrderId,
+  marketOrder,
   rates,
   ratesFrom,
 }: {
@@ -48,25 +51,27 @@ export function SaleForm({
   brands: BrandOption[];
   taxRates: TaxRateOption[];
   whatsappOrderId?: string;
+  /** The invoice for this marketplace order: filled in from it, and still changeable. */
+  marketOrder?: MarketOrderForSale;
   rates: KnownRates;
   ratesFrom: string | null;
 }) {
   const book = useCurrency();
-  const [currency, setCurrency] = useState<CurrencyCode>(book);
-  const [rateText, setRateText] = useState("");
+  const [currency, setCurrency] = useState<CurrencyCode>(marketOrder?.currency ?? book);
+  const [rateText, setRateText] = useState(marketOrder && marketOrder.currency !== book && rates[marketOrder.currency] ? String(rates[marketOrder.currency]) : "");
   const [saving, startSaving] = useTransition();
   const [saveError, setSaveError] = useState<string | null>(null);
   const foreign = currency !== book;
   const rate = foreign ? Number(rateText) : 1;
-  const [branchId, setBranchId] = useState(defaultBranchId);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [branchId, setBranchId] = useState(marketOrder?.branchId ?? defaultBranchId);
+  const [lines, setLines] = useState<Line[]>(marketOrder ? [{ inventoryItemId: marketOrder.itemId, quantity: 1, priceEach: marketOrder.amount }] : []);
   const [customerId, setCustomerId] = useState("");
   const [discount, setDiscount] = useState(0);
   const [taxRateId, setTaxRateId] = useState("");
   const [manualTax, setManualTax] = useState(0);
-  const [amountPaid, setAmountPaid] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "BANK_TRANSFER" | "MOBILE_MONEY" | "OTHER">("CASH");
-  const [notes, setNotes] = useState("");
+  const [amountPaid, setAmountPaid] = useState(marketOrder?.paid ? marketOrder.amount : 0);
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "BANK_TRANSFER" | "MOBILE_MONEY" | "OTHER">(marketOrder ? "BANK_TRANSFER" : "CASH");
+  const [notes, setNotes] = useState(marketOrder ? [`Marketplace order ${marketOrder.number}`, marketOrder.delivery && `delivery ${marketOrder.delivery}, not in this total`].filter(Boolean).join(", ") : "");
 
   const scanFileRef = useRef<HTMLInputElement>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -227,7 +232,17 @@ export function SaleForm({
       <input type="hidden" name="itemsJson" value={JSON.stringify(pricedLines)} />
       {whatsappOrderId && <input type="hidden" name="whatsappOrderId" value={whatsappOrderId} />}
 
-      {whatsappOrderId ? (
+      {marketOrder ? (
+        <div className="rounded-lg border border-brand-300 bg-brand-50/40 p-3 text-sm">
+          <input type="hidden" name="marketOrderId" value={marketOrder.id} />
+          {!customerId && <input type="hidden" name="newCustomerName" value={marketOrder.buyer} />}
+          {!customerId && <input type="hidden" name="newCustomerPhone" value={marketOrder.phone} />}
+          <p className="font-medium text-ink-900">Marketplace order {marketOrder.number}</p>
+          <p className="mt-1 text-stone-600">
+            {marketOrder.buyer} is saved as a customer with this sale. If they are in your customer list already, choose them below.
+          </p>
+        </div>
+      ) : whatsappOrderId ? (
         <div className="rounded-lg border border-dashed border-brand-300 bg-brand-50/40 p-3">
           <p className="mb-2 text-sm font-medium text-ink-900">This order came from WhatsApp</p>
           <p className="mb-2 text-xs text-stone-500">
@@ -316,7 +331,7 @@ export function SaleForm({
           value={customerId}
           onChange={(e) => setCustomerId(e.target.value)}
         >
-          <option value="">Walk-in customer</option>
+          <option value="">{marketOrder ? `${marketOrder.buyer} (new)` : "Walk-in customer"}</option>
           {branchCustomers.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}

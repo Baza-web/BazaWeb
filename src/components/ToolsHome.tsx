@@ -79,7 +79,7 @@ const salesOf = (s: ActiveSession) => (canManageAccounting(s.roles) ? branchScop
 const CONTENT: Record<ToolKey, (s: ActiveSession) => Promise<Content>> = {
   async shop(s) {
     if (!canPublishItems(s.roles)) return { figures: [], links: [] };
-    const shown = await db.inventoryItem.count({ where: { ...branchScope(s), visibility: "PUBLIC", status: "IN_STOCK", quantity: { gt: 0 } } });
+    const shown = await db.inventoryItem.count({ where: { ...branchScope(s), visibility: "PUBLIC", status: "IN_STOCK", quantity: { gt: 0 }, marketBlockedNote: null } });
     return { figures: [["Pieces to show", shown]], links: [["/my-shop", "My shop"], ["/my-shop/new", "Add a piece"]] };
   },
   async books(s) {

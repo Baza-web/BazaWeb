@@ -4,6 +4,7 @@ import { formatRate, isCurrencyCode, isUsableRate } from "@/lib/currency";
 import { bookCurrencyLocked, ratesForBusiness, refreshRatesOlderThan, repriceItems } from "@/lib/exchangeRates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { newContactNumber } from "@/lib/marketTrust";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canChooseMenu, canManageGemLogLink, canManageIntegrations, canManageLabSystemLink } from "@/lib/rbac";
 import { logActivity } from "@/lib/activityLog";
@@ -88,7 +89,7 @@ export async function updateStorefrontSettings(formData: FormData) {
 
   await db.business.update({
     where: { id: session.businessId },
-    data: { storefrontEnabled: enabled, whatsappContactNumber: rawNumber || null },
+    data: { storefrontEnabled: enabled, ...(await newContactNumber(session.businessId, rawNumber || null)) },
   });
 
   revalidatePath("/settings");
