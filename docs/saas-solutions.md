@@ -27,7 +27,7 @@ advert may say less than this list, never more.
 - **Built, ready to show you**: it works, and we can show it with sample data.
 - **Built on request**: we don't have it yet. Say so before anything else.
 
-## The fifteen tools
+## The sixteen tools
 
 | Name | One line | What it does today | Label | Comes from |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@ advert may say less than this list, never more.
 | Weigh & Pay | Weigh it, take off the water, know what to pay. | Weight in, container and deductions off, today's rate applied and the amount worked out on the spot; a rate for everyone or one per supplier; every delivery on a daily list; what you owe goes into your books | Live in our own systems | Ceylon Tea, Green leaf |
 | Repeat Orders | They choose how often. The next order makes itself. | Customers pick a product and how often they want it; each order is made on its day; cash on delivery; they can cancel at any time | Live in our own systems | Ceylon Tea shop, Subscribe |
 | Photo Desk | Clean product photos, without sending them anywhere. | Takes the background out and puts in white or any colour; removes dust, fixes light, enlarges; a one-press shot for jewellery; the work is done on your own phone or computer | Built, ready to show you | Content Engine, Photo editor |
+| Name Necklaces | Type the name. Send 12 designs. Print the one they choose. | One picture with 12 numbered designs to send to the customer; the chosen one printed at its exact size for the workshop, for cutting or engraving; a file for laser software; many customers' names on one A4 page | Built, ready to show you | GemLog OS, Name Necklace fonts |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
@@ -71,12 +72,20 @@ run on test copies.
   Only the background part was run; the rest was read in the code. Try each one
   before showing it to a customer.
 
+Name Necklaces was added on 25 December 2026 to make sixteen, after its tests and a
+run on a test copy. It is for jewellers and for shops selling personal gifts. English
+letters only. It draws flat outlines, not 3D models. Nothing is saved to an order:
+the file or the printed sheet is kept with it.
+
+The list is full at sixteen. From here a new tool replaces a weaker one.
+
 Works, but not listed because SLAPS already offers it on the same page: yearly
 member fees.
 
 Looked at and not ready: machine and vehicle care (Ceylon Tea; no list of what is
-due, no reminders), tours (GemLog OS; no bookings), and the parts of
-DineFlow (still being built).
+due, no reminders), tours (GemLog OS; no bookings), the parts of
+DineFlow (still being built), and buying requests and orders (Ceylon Tea; still to be
+finished).
 
 Built on request, for businesses in Sri Lanka: VAT invoices sent straight to the
 tax department's system. Not built yet.

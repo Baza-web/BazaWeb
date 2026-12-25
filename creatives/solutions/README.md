@@ -9,3 +9,4 @@ What each tool may say is in `docs/saas-solutions.md`.
 `goods-out-*` belong to Goods Out, `fair-*` to Fair Stand.
 `weigh-*` belong to Weigh & Pay and `repeat-*` to Repeat Orders (both Ceylon Tea), `photo-*`
 to Photo Desk (Content Engine). The tea packet in them is our own product.
+`necklace-*` belong to Name Necklaces (GemLog OS).
