@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
-import { GemflowLogo } from "@/components/GemflowLogo";
+import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
 
-/** The look shared by the public help pages, the same as the sign-in page. */
-export function HelpFrame({ children }: { children: ReactNode }) {
+/** The look shared by the public help pages: the marketplace's own, in yellow. */
+export function HelpFrame({ title, text, children }: { title?: string; text?: string; children: ReactNode }) {
   return (
-    <main className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
-      <div className="mx-auto w-full max-w-xl">
-        <div className="mb-8 flex justify-center">
-          <GemflowLogo size={44} wordmarkClassName="text-xl" />
-        </div>
-        {children}
-      </div>
-    </main>
+    <PublicFrame stone="yellow">
+      {title && (
+        <GemBand stone="yellow" title={title}>
+          <p className={BAND_TEXT}>{text}</p>
+        </GemBand>
+      )}
+      <div className="mx-auto w-full max-w-2xl px-4 pt-8 sm:px-6 lg:pt-12">{children}</div>
+    </PublicFrame>
   );
 }

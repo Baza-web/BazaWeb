@@ -57,6 +57,7 @@ export async function tradeAccess(session: SessionPayload): Promise<TradeAccess>
 function visibleTo(session: SessionPayload): Prisma.InventoryItemWhereInput {
   return {
     visibility: { in: ["TRADE", "PUBLIC"] },
+    marketBlockedNote: null,
     status: "IN_STOCK",
     quantity: { gt: 0 },
     businessId: { not: session.businessId },

@@ -213,6 +213,12 @@ enum OrderApprovalDecision {
   REJECTED
 }
 
+enum MarketStatus {
+  WAITING
+  APPROVED
+  HIDDEN
+}
+
 model Business {
   id        String   @id @default(cuid())
   name      String
@@ -250,6 +256,40 @@ model Business {
   storefrontEnabled     Boolean @default(false)
   whatsappContactNumber String?
 
+  // May buyers see this shop? A shop opened by itself on the marketplace
+  // (src/app/open-shop) starts as WAITING until the platform owner has looked
+  // at it; every other business is APPROVED unless the owner hides it. Set
+  // ONLY from /platform-admin/shops. Part of PUBLIC_ITEM (src/lib/storefront.ts),
+  // so it holds on every public page at once.
+  marketStatus         MarketStatus @default(APPROVED)
+  // What the shop is told when it is hidden: what is missing or wrong.
+  marketNote           String?
+  marketDecidedAt      DateTime?
+  marketDecidedByEmail String?
+  // What the seller answered about a gem dealer's licence when opening the
+  // shop. Their own words, not checked by us, never shown to buyers.
+  gemLicence           String?
+  // How marketplace buyers pay this shop (bank details, PayPal…): the last
+  // answer, offered again with the next order. A buyer only ever sees the copy
+  // on their own order, once it is agreed (src/lib/marketOrders.ts).
+  marketPayInfo        String?
+  /// Encrypted (tokenCrypto), JSON of PayAccount (marketPayRules.ts): the bank account this shop's share of a sale goes to.
+  marketPayoutEnc      String?
+  marketPayoutAt       DateTime?
+  /// The platform owner has checked that it is the shop's own. Empty again after every change, and nothing is paid until then.
+  marketPayoutOkAt     DateTime?
+  // What the platform owner has seen for themselves, as keys of SELLER_CHECKS
+  // (src/lib/marketTrustRules.ts). Set ONLY from /platform-admin/shops. A new
+  // WhatsApp number takes away the check of the old one.
+  marketChecks         String[]     @default([])
+  marketCheckedAt      DateTime?
+  marketCheckedByEmail String?
+  // The shop's own promise about sending a piece back. Null days = it hasn't
+  // said; 0 = no returns. Copied onto every order (MarketOrder.returnDays).
+  returnDays           Int?
+  returnShopPays       Boolean      @default(false)
+  returnNote           String?
+
   // Approved gem dealer: may open the trade room and see other approved
   // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
   // ONLY from /platform-admin (updateBusinessSubscription) — a business can
@@ -278,6 +318,19 @@ model Business {
   // then only sets how many staff and branches it may have. Set ONLY from
   // /platform-admin. Never touches data: adding a tool back shows it again.
   tools String[] @default([])
+
+  // A free shop trying the whole system (src/lib/upgradeRules.ts). While
+  // trialEndsAt is ahead it has the whole system on trialPlan, although `tools`
+  // still says "shop": when the time is over it is a free shop again by itself.
+  // Once per business, so trialEndsAt is never cleared. trialClosedAt: the
+  // pieces over the free limit were hidden and the owner told.
+  trialPlan     Plan?
+  trialEndsAt   DateTime?
+  trialClosedAt DateTime?
+  // The plan its owner ordered. It charges nobody: the platform owner switches
+  // the plan on when the money has arrived (Platform Admin → Shops).
+  askedPlan     Plan?
+  askedPlanAt   DateTime?
 
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
@@ -364,6 +417,8 @@ model Business {
   performanceReviews        PerformanceReview[]
   disciplinaryRecords       DisciplinaryRecord[]
   inventoryItems            InventoryItem[]
+  shopifyShelves            ShopifyShelf[]
+  shopifyStones             ShopifyStone[]
   inventoryAttributeOptions InventoryAttributeOption[]
   customers                 Customer[]
   customerNotes             CustomerNote[]
@@ -468,6 +523,13 @@ model Business {
 
   supportTickets SupportTicket[]
   platformClient PlatformClient?
+
+  marketOrders     MarketOrder[]
+  marketOrderNotes MarketOrderNote[]
+  marketReviews    MarketReview[]
+  marketReports    MarketReport[]
+
+  @@index([marketStatus])
 }
 
 model Branch {
@@ -484,6 +546,7 @@ model Branch {
 
   staff              Staff[]
   inventoryItems     InventoryItem[]
+  shopifyShelves     ShopifyShelf[]
   customers          Customer[]
   sales              Sale[]
   expenses           Expense[]
@@ -541,6 +604,19 @@ model Brand {
   voiceLexicon     String?
   voiceBannedWords String?
 
+  // Its own shop on the marketplace, at /shops/<marketSlug> (src/lib/brandShops.ts).
+  // Orders, WhatsApp number, reviews and checks are the business's: buyers read
+  // who is behind it. Off = its pieces are shown under the business's own shop.
+  marketOn      Boolean @default(false)
+  /// Never the slug of a business either: both are looked up at the same address.
+  marketSlug    String? @unique
+  /// What buyers read; null = the brand's own name.
+  marketName    String?
+  marketAbout   String?
+  marketLogoUrl String?
+
+  shopifyShelves      ShopifyShelf[]
+  marketOrders        MarketOrder[]
   staff               Staff[]              @relation("StaffBrands")
   socialPosts         SocialPost[]
   socialPostTemplates SocialPostTemplate[]
@@ -852,6 +928,11 @@ model InventoryItem {
   treatment            String?
   /// Length × width × depth in millimetres, as text: "8.10 × 6.50 × 4.20".
   dimensionsMm         String?
+  /// What a buyer picks from when it is one design in several metals or sizes,
+  /// and what each costs in the currency of the asking price. The asking price
+  /// is the lowest of them (src/lib/choices.ts). Empty = nothing to pick.
+  choiceNames          String[]       @default([])
+  choicePrices         Float[]        @default([])
   costPrice            Float
   sellingPrice         Float
   images               String[]       @default([])
@@ -869,6 +950,10 @@ model InventoryItem {
   // `notes` field deliberately — notes is internal-only shorthand, this is
   // customer-facing prose.
   visibility           ItemVisibility @default(SHOP)
+  // Taken off the marketplace and the trade room by the platform owner, after
+  // a report (/platform-admin/shops): the reason, which the shop reads. Part
+  // of PUBLIC_ITEM. The shop can't lift it; null = nothing against it.
+  marketBlockedNote    String?
   // false = the public sees "Price on request" instead of sellingPrice.
   publicShowPrice      Boolean        @default(true)
   // What approved dealers are quoted. Null = "Price on request"; the retail
@@ -907,6 +992,9 @@ model InventoryItem {
   // performInventoryDeletion in src/lib/deletion.ts for the rule.
   gemLabCertificateLinks GemLabCertificateLink[]
   gemLabSubmissions      GemLabSubmission[]
+  marketOrders           MarketOrder[]
+  marketReports          MarketReport[]
+  shopifyStone           ShopifyStone?
   business               Business                @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
@@ -1184,6 +1272,8 @@ model Sale {
   business           Business              @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
+  marketOrder MarketOrder?
+
   @@unique([businessId, invoiceNumber])
   @@index([branchId])
   @@index([brandId])
@@ -4054,4 +4144,322 @@ model StaffPhoneCode {
   createdAt       DateTime  @default(now())
 
   staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+}
+
+// --- Buying on the marketplace (src/lib/marketOrders.ts) -------------------
+
+/// Somebody who buys on the marketplace. Belongs to the platform, not to one
+/// business: the same person buys from many shops. Never a Staff and never a
+/// Customer; a shop only sees what stands on its own order.
+model MarketBuyer {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  name              String
+  /// Digits with the country code, as for Business.whatsappContactNumber.
+  phone             String
+  country           String
+  address           String
+  passwordHash      String
+  /// Whoever signed in before this moment is signed out.
+  passwordChangedAt DateTime @default(now())
+  createdAt         DateTime @default(now())
+
+  orders MarketOrder[]
+}
+
+enum MarketOrderStatus {
+  ASKED // ordered, or offered a price: the shop's turn
+  COUNTERED // the shop named another price: the buyer's turn
+  ACCEPTED // agreed, and the piece is kept for this buyer
+  SENT
+  RECEIVED
+  DECLINED // by the shop
+  CANCELLED // by the buyer, or by the shop after it had agreed
+}
+
+enum MarketParty {
+  BUYER
+  SELLER
+}
+
+model MarketOrder {
+  id         String            @id @default(cuid())
+  number     Int               @unique @default(autoincrement())
+  businessId String
+  /// The brand whose shop it was ordered in; null = the business's own shop.
+  brandId    String?
+  buyerId    String
+  itemId     String?
+  status     MarketOrderStatus @default(ASKED)
+  /// Began as an offer below the price, or for a piece with no price shown.
+  isOffer    Boolean
+
+  // As it was when it was asked for: the piece may change or be deleted.
+  itemName       String
+  itemSku        String
+  itemImage      String?
+  askingPrice    Float?
+  // One piece per order. What is on the table now, then what was agreed.
+  amount         Float
+  currency       String
+  /// Same currency. Set by the shop when it says yes or names a price.
+  deliveryCost   Float?
+  payInfo        String?
+  // The shop's return promise as the buyer saw it when they ordered.
+  returnDays     Int?
+  returnShopPays Boolean @default(false)
+  returnNote     String?
+
+  buyerName    String
+  buyerPhone   String
+  buyerCountry String
+  buyerAddress String
+
+  /// Until when the one whose turn it is can answer.
+  answerBy        DateTime
+  acceptedAt      DateTime?
+  buyerSaysPaidAt DateTime?
+  paidAt          DateTime?
+  sentAt          DateTime?
+  sentHow         String?
+  receivedAt      DateTime?
+  /// When the piece left the stock list: on sending, or with the invoice (saleId).
+  stockTakenAt    DateTime?
+  saleId          String?   @unique
+
+  // Paid at the marketplace's own checkout instead of straight to the shop.
+  // Decided, with the two percentages, when the shop says yes or names a price.
+  throughUs       Boolean   @default(false)
+  commissionRate  Float?
+  cardRate        Float?
+  /// The draft order in the checkout's Shopify store, and its payment page.
+  payDraftId      String?   @unique
+  payUrl          String?
+  payMadeAt       DateTime?
+  // What the checkout asks for, in the store's currency.
+  payAmount       Float?
+  payCurrency     String?
+  /// The Shopify order it became, for example "#1042". There before the money is when somebody pays by bank transfer.
+  payOrderName    String?
+  payProblem      String?
+  // Worked out once, when the money arrives. Same currency as payAmount.
+  commission      Float?
+  cardCost        Float?
+  shopShare       Float?
+  refundedAt      DateTime?
+  shopPaidAt      DateTime?
+  shopPaidAmount  Float?
+  shopPaidHow     String?
+  /// The bank was asked by e-mail to send the shop its share. Set before the e-mail goes, so it can never go twice.
+  bankAskedAt     DateTime?
+  /// Bank and last digits it was asked to pay to.
+  bankAskedTo     String?
+  bankProblem     String?
+  /// The buyer says something is wrong: the shop isn't paid until the platform owner has settled it.
+  problemAt       DateTime?
+  problemText     String?
+  problemClosedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business          @relation(fields: [businessId], references: [id])
+  brand    Brand?            @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  buyer    MarketBuyer       @relation(fields: [buyerId], references: [id])
+  item     InventoryItem?    @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  sale     Sale?             @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  notes    MarketOrderNote[]
+  review   MarketReview?
+
+  @@index([businessId, status])
+  @@index([buyerId, createdAt])
+  @@index([itemId])
+  @@index([brandId])
+  @@index([throughUs, shopPaidAt])
+}
+
+/// What happened, and what the two wrote to each other.
+/// The marketplace's own checkout: one row, "main", for the whole deployment.
+/// Off until the platform owner switches it on; then buyers pay in the owner's
+/// Shopify store and the shops are paid their share afterwards.
+model MarketCheckout {
+  id               String    @id @default("main")
+  on               Boolean   @default(false)
+  /// Percent of the price of the piece, for a free shop and for one that pays for the full system.
+  commission       Float     @default(3)
+  commissionPaying Float     @default(3)
+  /// Percent of everything the buyer pays: what the card company and Shopify take.
+  cardRate         Float     @default(5.5)
+  storeDomain      String?
+  clientId         String?
+  /// Encrypted (tokenCrypto).
+  clientSecretEnc  String?
+  storeName        String?
+  currency         String?
+  connectedAt      DateTime?
+  checkedAt        DateTime?
+  problem          String?
+  // How shops are paid.
+  /// Working days between "sent" and asking the bank; for a new shop, between "arrived" and asking the bank.
+  payDays          Int       @default(3)
+  /// A shop is new until it has finished this many sales and we have checked its owner.
+  newShopSales     Int       @default(3)
+  bankEmail        String?
+  /// Which of the platform owner's accounts it should be paid from, as the bank knows it.
+  bankFrom         String?
+  /// Gets a copy of every e-mail to the bank, and the bank's answers.
+  bankCopyTo       String?
+  /// The e-mail goes by itself on the right day, up to this amount. Above it, and while it is off, the owner presses.
+  bankAuto         Boolean   @default(false)
+  bankAutoUpTo     Float     @default(300000)
+  turnedOnAt       DateTime?
+  turnedOnByEmail  String?
+  updatedAt        DateTime  @updatedAt
+}
+
+model MarketOrderNote {
+  id         String      @id @default(cuid())
+  orderId    String
+  businessId String
+  author     MarketParty
+  /// true = written by us when something happened; false = their own words.
+  event      Boolean     @default(false)
+  body       String
+  createdAt  DateTime    @default(now())
+
+  order    MarketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  business Business    @relation(fields: [businessId], references: [id])
+
+  @@index([orderId, createdAt])
+  @@index([businessId])
+}
+
+/// What a buyer says about an order that is done. One per order, so only
+/// somebody who really ordered can write one. The shop may answer, and can
+/// neither change nor remove it.
+model MarketReview {
+  id            String    @id @default(cuid())
+  orderId       String    @unique
+  businessId    String
+  /// 1 to 5.
+  stars         Int
+  body          String?
+  answer        String?
+  answeredAt    DateTime?
+  /// Hidden from everybody by the platform owner: insults, private details.
+  hiddenAt      DateTime?
+  hiddenByEmail String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  order    MarketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  business Business    @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, createdAt])
+}
+
+/// "Something is wrong with this piece", from anybody, without an account.
+/// Read by the platform owner only; the shop never learns who wrote it.
+model MarketReport {
+  id            String    @id @default(cuid())
+  businessId    String
+  itemId        String?
+  itemName      String
+  itemSku       String
+  /// A key of REPORT_REASONS (src/lib/marketTrustRules.ts).
+  reason        String
+  body          String?
+  /// Only if they want an answer.
+  email         String?
+  createdAt     DateTime  @default(now())
+  closedAt      DateTime?
+  closedByEmail String?
+
+  business Business       @relation(fields: [businessId], references: [id])
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([closedAt, createdAt])
+  @@index([businessId])
+  @@index([itemId])
+}
+
+// ---------------------------------------------------------------------------
+// Shopify collection on the marketplace (src/lib/shopifyShelf.ts)
+// ---------------------------------------------------------------------------
+
+/// A Shopify collection whose pieces this business shows on the marketplace, in
+/// one of its brands' shops or in its own. A business can have several.
+/// Read from the store's public pages every few minutes, so there is no key or
+/// password to keep. One way only: nothing is ever written to Shopify.
+model ShopifyShelf {
+  id              String    @id @default(cuid())
+  businessId      String
+  /// Whose shop the pieces go to. Null = the business's own.
+  brandId         String?
+  /// Host name only, e.g. "www.example.com".
+  store           String
+  collection      String
+  collectionTitle String
+  /// The store's own currency when it was connected. If the store answers in
+  /// another one, nothing is changed: the same number would mean another price.
+  currency        String
+  branchId        String
+  /// false = paused: the pieces stay as they are, nothing is read.
+  active          Boolean   @default(true)
+  /// Set while a run is busy, so two never work at the same time.
+  runningSince    DateTime?
+  checkedAt       DateTime?
+  /// The last time everything went well.
+  updatedAt       DateTime?
+  problem         String?
+  /// This many pieces would have left the marketplace in one go. Nothing was
+  /// changed; the owner has to say that it is right.
+  heldCount       Int?
+  createdAt       DateTime  @default(now())
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch         @relation(fields: [branchId], references: [id])
+  brand    Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  stones   ShopifyStone[]
+
+  @@unique([businessId, store, collection])
+  @@index([brandId])
+  @@index([active])
+}
+
+/// Which stock item is which piece in Shopify.
+model ShopifyStone {
+  id         String          @id @default(cuid())
+  businessId String
+  shelfId    String
+  productId  String
+  /// The product's own number when all its variants are one piece here
+  /// (jewellery in several metals), otherwise the variant's.
+  variantId  String
+  handle     String
+  /// Null = the item was deleted here on purpose; it is not brought in again.
+  itemId     String?         @unique
+  /// Stone details as Shopify last gave them. A detail is written to the item
+  /// only when Shopify changes it, so a weight after recutting stays.
+  seen       Json
+  /// What Shopify says in two different ways (a weight in the name and another
+  /// in the text): left out here, and shown to the owner to put right there.
+  doubts     String[]        @default([])
+  /// What the item said before it was joined to Shopify (it was in stock under
+  /// the same code already). Put back when the shelf is taken away.
+  before     Json?
+  /// Off the marketplace because Shopify no longer offers it, and who could
+  /// see it until then. Both null = nothing was done by us.
+  offAt      DateTime?
+  offWhy     String?
+  offFrom    ItemVisibility?
+  /// First time it was missing from the collection. It goes off the second time.
+  missedAt   DateTime?
+
+  shelf    ShopifyShelf   @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([shelfId, variantId])
+  @@index([businessId, productId])
 }

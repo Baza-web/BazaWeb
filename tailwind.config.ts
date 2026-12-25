@@ -9,11 +9,12 @@ const config: Config = {
         display: ["var(--font-display)", "ui-serif", "Georgia", "serif"],
         // The public marketplace only (src/components/market/look.ts).
         market: ["var(--font-market)", "Helvetica Neue", "Arial", "sans-serif"],
-        label: ["var(--font-label)", "Courier New", "monospace"],
+        caslon: ["var(--font-caslon)", "Georgia", "serif"],
       },
       colors: {
-        // The marketplace: a gem trader's folded stone paper, white outside and blue inside.
-        paper: { ink: "#14213d", muted: "#51607a", line: "#c9d3e0", pale: "#eef3fb", liner: "#b9d0ef", blue: "#1c4fa3", deep: "#123a7c", red: "#a3262a" },
+        // The marketplace: white pages, and the colour of the stone (--gem, set in globals.css) wherever there is colour.
+        paper: { ink: "#101318", muted: "#555c68", line: "#d5d9e0", pale: "#f1f3f7", liner: "#e3e8f1", blue: "#2453f5", red: "#b0131f" },
+        gem: { DEFAULT: "var(--gem)", ink: "var(--gem-ink)" },
         brand: {
           50: "#fdf7ed",
           100: "#faecd2",
@@ -46,6 +47,8 @@ const config: Config = {
         "card-hover": "0 2px 6px rgba(28,25,23,0.08), 0 16px 32px -12px rgba(166,99,22,0.18)",
         gold: "0 4px 14px -4px rgba(166,99,22,0.35)",
       },
+      keyframes: { "gem-in": { from: { opacity: "0", transform: "scale(1.12) rotate(9deg)" } } },
+      animation: { "gem-in": "gem-in .6s cubic-bezier(.2,.8,.2,1)" },
       backgroundImage: {
         "sidebar-sheen": "linear-gradient(180deg, rgba(234,184,104,0.08) 0%, rgba(28,25,23,0) 30%)",
       },

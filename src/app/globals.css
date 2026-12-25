@@ -89,6 +89,37 @@ body {
   @apply min-h-[44px] text-base;
 }
 
+/* The ERP's shared form pieces on the pages a stranger sees (components/market/PublicFrame.tsx),
+   so a sign-in or a help form looks like the rest of the marketplace. */
+.public-page .card {
+  @apply rounded-3xl border-paper-line p-5 shadow-none sm:p-8;
+}
+.public-page .page-title,
+.public-page .section-title {
+  @apply font-caslon text-4xl font-normal leading-none text-paper-ink;
+}
+.public-page .section-title {
+  @apply text-3xl;
+}
+.public-page .text-xs {
+  @apply text-[14px] leading-snug;
+}
+.public-page .text-sm {
+  @apply text-[16px] leading-relaxed;
+}
+.public-page .label {
+  @apply mb-1.5 text-[15px] font-bold text-paper-ink;
+}
+.public-page .input {
+  @apply min-h-[48px] rounded-xl border-[#8b93a1] px-3.5 text-base text-paper-ink placeholder:text-paper-muted focus:border-paper-blue focus:ring-paper-blue;
+}
+.public-page .btn-primary {
+  @apply min-h-[52px] rounded-full bg-paper-ink px-7 text-base font-semibold shadow-none hover:bg-black;
+}
+.public-page .btn-secondary {
+  @apply min-h-[46px] rounded-full border-paper-ink px-5 text-[15px] font-semibold text-paper-ink hover:bg-paper-pale;
+}
+
 .table-base {
   @apply w-full text-left text-sm;
 }
@@ -197,5 +228,29 @@ body {
   html.label-print-mode [data-print-job] * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+/* The marketplace takes the colour of the stone being looked at (src/lib/gemField.ts). Registered, so a change can be a fade. */
+@property --gem {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2453f5;
+}
+@property --gem-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+/* For a browser too old to know @property. */
+:root {
+  --gem: #2453f5;
+  --gem-ink: #ffffff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    transition:
+      --gem 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+      --gem-ink 0.3s;
   }
 }

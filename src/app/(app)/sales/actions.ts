@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { db, type TxClient } from "@/lib/db";
@@ -14,6 +15,7 @@ import { notifyStaff } from "@/lib/notifications";
 import { round2, formatMoney } from "@/lib/utils";
 import { detectFileKind } from "@/lib/uploads";
 import { extractOrderFromImage, extractOrderFromText, aiConfigured } from "@/lib/ai";
+import { settlePiece } from "@/lib/marketStock";
 import { normalize, normalizePhone } from "@/lib/matching";
 import { initiateDeletion } from "@/lib/deletion";
 import { initiateEdit } from "@/lib/editRequests";
@@ -269,6 +271,10 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
 
   const rawItems = JSON.parse(String(formData.get("itemsJson") || "[]"));
   const whatsappOrderId = String(formData.get("whatsappOrderId") || "").trim() || null;
+  // The invoice for an order made on the marketplace: its piece is kept for that buyer, so only this sale may take it.
+  const marketOrderId = String(formData.get("marketOrderId") || "").trim() || null;
+  const marketOrder = marketOrderId ? await db.marketOrder.findFirst({ where: { id: marketOrderId, saleId: null, status: { in: ["ACCEPTED", "SENT", "RECEIVED"] } } }) : null;
+  if (marketOrderId && !marketOrder) throw new SaleRefused("This marketplace order has its invoice already, or was cancelled. Look at it under Marketplace orders.");
 
   const parsed = saleSchema.parse({
     customerId: formData.get("customerId") || undefined,
@@ -306,11 +312,13 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
   // Re-fetch authoritative prices/stock from the DB; never trust client totals.
   // Scoped to this sale's branch and to items in the shop (or at this booth)
   // only — a stale or out-of-branch item id simply won't be found here.
+  const keptItemId = itemIds.find((id) => id === marketOrder?.itemId) ?? null;
+  if (marketOrder?.itemId && !keptItemId) throw new SaleRefused("The piece from the marketplace order isn't in this sale. Add it, or start the sale without the order.");
   const inventoryItems = await db.inventoryItem.findMany({
     where: {
       id: { in: itemIds },
       branchId: parsed.branchId,
-      status: soldFrom,
+      ...(keptItemId ? { OR: [{ status: soldFrom }, { id: keptItemId, status: "RESERVED" as const }] } : { status: soldFrom }),
       ...(booth ? { boothStones: { some: { boothId: booth.id, status: "OUT" as const } } } : {}),
     },
     include: { consignmentIn: { select: { agreedPrice: true } } },
@@ -442,6 +450,15 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
       }
     }
 
+    if (marketOrder) {
+      const linked = await tx.marketOrder.updateMany({
+        where: { id: marketOrder.id, saleId: null, status: { in: ["ACCEPTED", "SENT", "RECEIVED"] } },
+        data: { saleId: created.id, stockTakenAt: new Date() },
+      });
+      if (linked.count !== 1) throw new SaleRefused("This marketplace order was cancelled, or somebody has just written its invoice.");
+      if (keptItemId) await tx.inventoryItem.updateMany({ where: { id: keptItemId, status: "RESERVED" }, data: { status: soldFrom } });
+    }
+
     const finalQuantities: Record<string, number> = {};
     for (const [index, line] of parsed.items.entries()) {
       const inv = inventoryItems.find((i) => i.id === line.inventoryItemId)!;
@@ -478,6 +495,9 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
         staffId: session.staffId,
       });
     }
+
+    // Of several, the ones left may all be promised to other marketplace buyers.
+    if (keptItemId) await settlePiece(tx as Prisma.TransactionClient, keptItemId);
 
     await tx.ledgerEntry.create({
       data: {
@@ -543,6 +563,7 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
   }
 
   if (whatsappOrderId) revalidatePath("/whatsapp-orders");
+  if (marketOrder) revalidatePath("/market-orders", "layout");
   return { id: sale.created.id, invoiceNumber: sale.created.invoiceNumber, charged: formatMoney(money.charged.total, parsed.currency) };
 }
 

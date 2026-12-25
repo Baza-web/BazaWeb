@@ -1,0 +1,204 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FieldError, FieldForm } from "@/components/FieldForm";
+import { GemflowMark } from "@/components/GemflowLogo";
+import { PasswordBox } from "@/components/PasswordBox";
+import { MarketShell } from "@/components/market/MarketShell";
+import { ReturnPromise } from "@/components/market/Trust";
+import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
+import { FIELD, LINER, PRIMARY, TITLE } from "@/components/market/look";
+import { getSession } from "@/lib/auth";
+import { getBuyer } from "@/lib/buyer";
+import { priceSeen, startsAt } from "@/lib/choices";
+import { ANSWER_DAYS, NOTE_LENGTH } from "@/lib/marketOrderRules";
+import { publicTerms } from "@/lib/marketCheckout";
+import { openOrderFor } from "@/lib/marketOrders";
+import { returnPromise } from "@/lib/marketTrustRules";
+import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
+import { isMarketplaceHost, marketplaceCategories, publicItem } from "@/lib/storefront";
+import { photoAt } from "@/lib/shopifyStones";
+import { formatMoney } from "@/lib/utils";
+import { WHATSAPP_HELP } from "@/lib/whatsappNumber";
+import { sendOrder } from "../../my-orders/actions";
+
+export const metadata: Metadata = { title: "Buy on GemLog Marketplace", robots: { index: false } };
+
+/** The one page of buying. Whoever has no account yet makes it here, with the order. */
+export default async function BuyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ offer?: string }> }) {
+  const { id } = await params;
+  const item = (await isMarketplaceHost()) ? await publicItem({ id }) : null;
+  if (!item || !item.takesOrders) notFound();
+  const offering = (await searchParams).offer === "1" || !item.price;
+  const [buyer, staff, stocked] = await Promise.all([getBuyer(), getSession(), marketplaceCategories()]);
+  const open = buyer && (await openOrderFor(buyer.id, item.id));
+  const from = startsAt(item.choices);
+  const price = item.price && `${from ? "from " : ""}${formatMoney(item.price.amount, item.price.currency)}`;
+  const here = `/buy/${item.id}${offering && item.price ? "?offer=1" : ""}`;
+  const stop = open
+    ? { title: "You have asked for this piece already", text: "See where it stands, or write to the shop there.", href: `/my-orders/${open.id}`, label: `Open order ${open.number}` }
+    : staff?.businessId === item.businessId
+      ? { title: "This piece is from your own shop", text: "Buyers see the order form here.", href: `/listing/${item.id}`, label: "Back to the piece" }
+      : null;
+
+  return (
+    <MarketShell stocked={stocked}>
+      <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-8 px-4 pt-6 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:pt-10">
+        <aside className={`self-start rounded-3xl p-3 sm:p-5 lg:sticky lg:top-6 lg:order-2 ${LINER}`} aria-label="The piece">
+          <div className="rounded-2xl bg-white p-4 text-paper-ink sm:p-5">
+            <div className="flex gap-4">
+              <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper-pale sm:h-28 sm:w-28">
+                {item.images[0] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photoAt(item.images[0], 300)} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <GemflowMark size={36} tone="light" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{item.name}</p>
+                <p className="mt-1 text-[15px] text-paper-muted [overflow-wrap:anywhere]">{item.business.name}</p>
+                <p className="mt-2 text-xl font-bold first-letter:uppercase">{price ?? PRICE_ON_REQUEST}</p>
+              </div>
+            </div>
+            <Link href={`/listing/${item.id}`} className="mt-2 inline-flex min-h-[44px] items-center text-[15px] font-medium underline underline-offset-4 hover:no-underline">
+              See all details again
+            </Link>
+            <ol className="hidden border-t border-paper-line pt-3 text-[15px] leading-relaxed lg:block">
+              <Steps offering={offering} />
+            </ol>
+          </div>
+        </aside>
+
+        <div className="min-w-0">
+          <h1 className={TITLE}>{offering ? "Make an offer" : "Order this piece"}</h1>
+          {stop ? (
+            <div className="mt-6 max-w-xl rounded-3xl border border-paper-line p-5">
+              <p className="text-lg font-bold">{stop.title}</p>
+              <p className="mt-2 leading-relaxed">{stop.text}</p>
+              <Link href={stop.href} className={`${PRIMARY} mt-4`}>{stop.label}</Link>
+            </div>
+          ) : (
+            <>
+              <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-paper-muted">
+                You pay nothing now. The shop answers within {ANSWER_DAYS} days and tells you what delivery costs.
+              </p>
+              {item.price && (
+                <p className="mt-1">
+                  <Link href={offering ? `/buy/${item.id}` : `/buy/${item.id}?offer=1`} className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4 hover:no-underline">
+                    {offering ? from ? "Or order it at the shop's price" : `Or order it for ${price}` : "Or offer another price"}
+                  </Link>
+                </p>
+              )}
+              {buyer ? (
+                <p className="mt-3 text-[15px]">Signed in as <strong className="[overflow-wrap:anywhere]">{buyer.email}</strong></p>
+              ) : (
+                <p className="mt-3 text-[15px]">
+                  Bought here before?{" "}
+                  <Link href={`/my-orders/sign-in?next=${encodeURIComponent(here)}`} className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4 hover:no-underline">Sign in</Link>
+                </p>
+              )}
+
+              <FieldForm key={String(offering)} action={sendOrder.bind(null, item.id, offering)} submit={offering ? "Send my offer" : from ? "Place order" : `Place order, ${price}`} pending="Sending…" className="mt-6 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
+                {item.price && <input type="hidden" name="seen" value={priceSeen(item.price, item.choices)} />}
+                <input type="hidden" name="promise" value={returnPromise(item.business)} />
+                {item.choices.length > 0 && (
+                  <div>
+                    <label className={LABEL} htmlFor="choice">Which one would you like?</label>
+                    <select id="choice" name="choice" required defaultValue={item.choices.length === 1 ? item.choices[0].name : ""} className={FIELD} aria-describedby="choice-problem">
+                      <option value="" disabled>Choose one</option>
+                      {item.choices.map((c) => <option key={c.name} value={c.name}>{c.price ? `${c.name}, ${formatMoney(c.price.amount, c.price.currency)}` : c.name}</option>)}
+                    </select>
+                    <FieldError name="choice" className={PROBLEM} />
+                  </div>
+                )}
+                {offering && (
+                  <div>
+                    <label className={LABEL} htmlFor="offer">Your offer in {item.currency}</label>
+                    <input id="offer" name="offer" inputMode="decimal" required maxLength={16} autoComplete="off" className={FIELD} aria-describedby="offer-help offer-problem" />
+                    <p id="offer-help" className={HELP}>For the piece only. Delivery comes on top.</p>
+                    <FieldError name="offer" className={PROBLEM} />
+                  </div>
+                )}
+                <fieldset className="space-y-5">
+                  <legend className="mb-4 w-full border-b border-paper-ink pb-2 font-caslon text-3xl">Where it goes</legend>
+                  <div>
+                    <label className={LABEL} htmlFor="name">Your name</label>
+                    <input id="name" name="name" required maxLength={80} autoComplete="name" defaultValue={buyer?.name} className={FIELD} aria-describedby="name-problem" />
+                    <FieldError name="name" className={PROBLEM} />
+                  </div>
+                  <div>
+                    <label className={LABEL} htmlFor="phone">WhatsApp number</label>
+                    <input id="phone" name="phone" type="tel" required maxLength={24} autoComplete="tel" placeholder="+" defaultValue={buyer ? `+${buyer.phone}` : undefined} className={FIELD} aria-describedby="phone-help phone-problem" />
+                    <p id="phone-help" className={HELP}>{WHATSAPP_HELP}</p>
+                    <FieldError name="phone" className={PROBLEM} />
+                  </div>
+                  <div>
+                    <label className={LABEL} htmlFor="country">Country</label>
+                    <input id="country" name="country" required maxLength={60} autoComplete="country-name" defaultValue={buyer?.country} className={FIELD} aria-describedby="country-problem" />
+                    <FieldError name="country" className={PROBLEM} />
+                  </div>
+                  <div>
+                    <label className={LABEL} htmlFor="address">Address, town and postcode</label>
+                    <textarea id="address" name="address" required maxLength={400} rows={3} autoComplete="street-address" defaultValue={buyer?.address} className={TEXTAREA} aria-describedby="address-help address-problem" />
+                    <p id="address-help" className={HELP}>The shop sees your name and country now. It gets your number and address only after you have both agreed.</p>
+                    <FieldError name="address" className={PROBLEM} />
+                  </div>
+                  <div>
+                    <label className={LABEL} htmlFor="words">A question or a wish, if you have one</label>
+                    <textarea id="words" name="words" maxLength={NOTE_LENGTH} rows={2} className={TEXTAREA} aria-describedby="words-problem" />
+                    <FieldError name="words" className={PROBLEM} />
+                  </div>
+                </fieldset>
+                <div className="rounded-2xl border border-paper-line p-5">
+                  <p className="mb-1 font-bold">Sending it back</p>
+                  <ReturnPromise rules={item.business} muted="text-paper-muted" />
+                </div>
+                {!buyer && (
+                  <fieldset className="space-y-5">
+                    <legend className="mb-1 w-full border-b border-paper-ink pb-2 font-caslon text-3xl">Your account</legend>
+                    <p className="text-[15px] leading-relaxed text-paper-muted">So you can come back, read the answer and follow the parcel.</p>
+                    <div>
+                      <label className={LABEL} htmlFor="email">Email</label>
+                      <input id="email" name="email" type="email" required maxLength={200} autoComplete="email" className={FIELD} aria-describedby="email-help email-problem" />
+                      <p id="email-help" className={HELP}>You sign in with it. The shop doesn&apos;t see it.</p>
+                      <FieldError name="email" className={PROBLEM} />
+                    </div>
+                    <div>
+                      <label className={LABEL} htmlFor="password">Choose a password</label>
+                      <PasswordBox id="password" name="password" className={FIELD} describedBy="password-help password-problem" />
+                      <p id="password-help" className={HELP}>At least 10 characters.</p>
+                      <FieldError name="password" className={PROBLEM} />
+                    </div>
+                  </fieldset>
+                )}
+                <div className="hidden" aria-hidden="true">
+                  <label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
+                </div>
+              </FieldForm>
+              <ol className="mt-8 max-w-xl border-t border-paper-line pt-3 text-[15px] leading-relaxed lg:hidden">
+                <Steps offering={offering} />
+              </ol>
+            </>
+          )}
+        </div>
+      </div>
+    </MarketShell>
+  );
+}
+
+async function Steps({ offering }: { offering: boolean }) {
+  const throughUs = (await publicTerms()) !== null;
+  const steps = [
+    offering ? "The shop says yes, names another price, or says no." : "The shop confirms your order and the delivery cost.",
+    throughUs ? "The piece is kept for you, and you pay here on the marketplace." : "The piece is kept for you, and you see how to pay the shop.",
+    throughUs ? "We keep the money until the piece is on its way, and longer when the shop is new." : "You pay the shop directly. GemLog Marketplace doesn't hold the money.",
+    "The shop sends it, and you follow it under My orders.",
+  ];
+  return steps.map((text, i) => (
+    <li key={text} className="flex gap-3 py-1.5">
+      <span className="tabular-nums font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>
+      {text}
+    </li>
+  ));
+}

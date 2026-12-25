@@ -31,6 +31,8 @@ export function AppShell({
   businessLogoUrl,
   practice,
   showPushNudge,
+  waitingShop = false,
+  notice = null,
   children,
 }: {
   nav: NavItem[];
@@ -50,6 +52,10 @@ export function AppShell({
   /** A practice account: say so on every page, so nobody takes it for a real shop. */
   practice: boolean;
   showPushNudge: boolean;
+  /** A free shop nobody has approved yet: the only news it waits for. */
+  waitingShop?: boolean;
+  /** One line above every page, for example how long the free days last. */
+  notice?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -227,12 +233,14 @@ export function AppShell({
             <strong className="font-semibold">Practice account.</strong> The people, sales and amounts here are made up.
           </p>
         )}
+        {notice && <div className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-900 print:hidden sm:px-6">{notice}</div>}
         {showPushNudge && !nudgeDismissed && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden sm:px-6">
             <span>
               <Bell size={15} className="mr-1 inline" aria-hidden="true" />
-              Turn on push notifications to get alerted the moment staff record a sale, expense, or other update —
-              even when GemLog OS isn&apos;t open.
+              {waitingShop
+                ? "Turn on notifications on this device, and we'll tell you as soon as buyers can see your shop."
+                : "Turn on push notifications to get alerted the moment staff record a sale, expense, or other update — even when GemLog OS isn't open."}
             </span>
             <span className="flex items-center gap-3">
               <Link href="/notifications" className="font-medium text-amber-900 underline hover:no-underline">

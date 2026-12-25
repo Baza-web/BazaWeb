@@ -12,6 +12,7 @@ const EVERY_DAY = new Set([
   "/inventory/booths",
   "/trade",
   "/certification",
+  "/market-orders",
   "/customers",
   "/sales",
   "/brokers",

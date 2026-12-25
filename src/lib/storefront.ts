@@ -4,7 +4,11 @@ import type { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
+import { choicesOf, startsAt, type Choice } from "./choices";
 import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
+import { canOpen } from "./tools";
+import { shopRatings } from "./marketTrust";
+import { isCheckedSeller, type Rating } from "./marketTrustRules";
 import { SAVED_COOKIE, categoriesForWord, parseSaved, searchWords, type MarketCategory } from "./marketSearch";
 
 export type StorefrontBusiness = {
@@ -31,9 +35,9 @@ export async function resolveStorefrontBusiness(): Promise<StorefrontBusiness | 
 
   const business = await unscopedDb.business.findUnique({
     where: { slug: tenantSlug },
-    select: { id: true, name: true, slug: true, logoUrl: true, active: true, storefrontEnabled: true, whatsappContactNumber: true, currency: true, practiceFilledAt: true },
+    select: { id: true, name: true, slug: true, logoUrl: true, active: true, storefrontEnabled: true, whatsappContactNumber: true, currency: true, practiceFilledAt: true, marketStatus: true },
   });
-  if (!business || !business.active || !business.storefrontEnabled || business.practiceFilledAt) return null;
+  if (!business || !business.active || !business.storefrontEnabled || business.practiceFilledAt || business.marketStatus !== "APPROVED") return null;
 
   return { id: business.id, name: business.name, slug: business.slug, logoUrl: business.logoUrl, whatsappContactNumber: business.whatsappContactNumber, currency: asCurrency(business.currency) };
 }
@@ -48,19 +52,20 @@ export function buildWhatsAppLink(whatsappContactNumber: string | null, itemName
 /** A wa.me link to a shop, not about one piece. */
 export function buildShopWhatsAppLink(whatsappContactNumber: string | null, shopName: string): string | null {
   if (!whatsappContactNumber) return null;
-  return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(`Hi ${shopName}, I found your shop on GemLog OS.`)}`;
+  return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(`Hi ${shopName}, I found your shop on GemLog Marketplace.`)}`;
 }
 
 /**
  * The one rule for what a stranger may see, used by every public page: the
  * owner made it Public, it is in stock, and the business is active with its
- * public shop switched on. Never build a public query without it.
+ * public shop switched on, and the platform owner has not held it back. Never build a public query without it.
  */
 export const PUBLIC_ITEM = {
   visibility: "PUBLIC",
   status: "IN_STOCK",
   quantity: { gt: 0 },
-  business: { active: true, storefrontEnabled: true, practiceFilledAt: null }, // made-up pieces are never offered to the public
+  marketBlockedNote: null, // taken off by the platform owner after a report
+  business: { active: true, storefrontEnabled: true, marketStatus: "APPROVED", practiceFilledAt: null }, // made-up pieces are never offered to the public
 } as const satisfies Prisma.InventoryItemWhereInput;
 
 /** The marketplace's own address only (GEMFLOW_HOME_HOST, see src/middleware.ts): its pages show every shop, so they don't exist on one shop's address. */
@@ -87,10 +92,12 @@ const LISTING_SELECT = {
   metalType: true,
   metalPurity: true,
   certification: true,
+  choiceNames: true,
+  choicePrices: true,
   createdAt: true,
   ...GEM_DETAIL_SELECT,
   businessId: true,
-  business: { select: { name: true, slug: true, currency: true } },
+  business: { select: { name: true, slug: true, currency: true, marketChecks: true } },
 } as const satisfies Prisma.InventoryItemSelect;
 
 type ListingRow = Prisma.InventoryItemGetPayload<{ select: typeof LISTING_SELECT }>;
@@ -102,6 +109,8 @@ export type MarketplaceListing = {
   category: string;
   /** null = the owner chose "Price on request"; the amount never leaves the server. */
   price: Price | null;
+  /** It comes in several metals or sizes, and the price is only that of the cheapest. */
+  from: boolean;
   image: string | null;
   /** What the owner stated about the stone and the metal; null where they said nothing. */
   gemstoneType: string | null;
@@ -113,7 +122,7 @@ export type MarketplaceListing = {
   metal: string | null;
   certification: string | null;
   createdAt: Date;
-  business: { name: string; slug: string };
+  business: { name: string; slug: string; checked: boolean };
   /** Valid, recently confirmed lab certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
   certificates: PublicCertificate[];
 };
@@ -121,12 +130,13 @@ export type MarketplaceListing = {
 /** From the ERP's stored copy of certificates only — a public page view never calls the lab. */
 async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
   const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId })));
-  return items.map((item) => ({
+  return items.map((item) => ({ item, price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null })).map(({ item, price }) => ({
     itemId: item.id,
     sku: item.sku,
     name: item.name,
     category: item.category,
-    price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null,
+    price,
+    from: startsAt(choicesOf(item, price)),
     image: item.images[0] ?? null,
     gemstoneType: item.gemstoneType,
     caratWeight: item.caratWeight,
@@ -137,7 +147,7 @@ async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
     metal: [item.metalType, item.metalPurity].filter(Boolean).join(" ") || null,
     certification: item.certification,
     createdAt: item.createdAt,
-    business: { name: item.business.name, slug: item.business.slug },
+    business: { name: item.business.name, slug: item.business.slug, checked: isCheckedSeller(item.business.marketChecks) },
     certificates: certificates.get(item.id) ?? [],
   }));
 }
@@ -198,18 +208,19 @@ export async function marketplaceCategories(): Promise<Map<string, string | null
   return new Map(stocked.map((s) => [s.category, photo.get(s.category) ?? null]));
 }
 
-export type MarketplaceShop = { id: string; name: string; slug: string; logoUrl: string | null; whatsappContactNumber: string | null; pieces: number };
+export type MarketplaceShop = { id: string; name: string; slug: string; logoUrl: string | null; whatsappContactNumber: string | null; marketChecks: string[]; rating: Rating | null; pieces: number };
 
 /** Shops with at least one public piece. A shop with none is not listed, and has no page. */
 export async function marketplaceShops(slug?: string): Promise<MarketplaceShop[]> {
   const { business, ...item } = PUBLIC_ITEM;
   const shops = await unscopedDb.business.findMany({
     where: { ...business, slug, inventoryItems: { some: item } },
-    select: { id: true, name: true, slug: true, logoUrl: true, whatsappContactNumber: true, _count: { select: { inventoryItems: { where: item } } } },
+    select: { id: true, name: true, slug: true, logoUrl: true, whatsappContactNumber: true, marketChecks: true, _count: { select: { inventoryItems: { where: item } } } },
     orderBy: { name: "asc" },
     take: 12,
   });
-  return shops.map(({ _count, ...shop }) => ({ ...shop, pieces: _count.inventoryItems }));
+  const ratings = await shopRatings(shops.map((shop) => shop.id));
+  return shops.map(({ _count, ...shop }) => ({ ...shop, rating: ratings.get(shop.id) ?? null, pieces: _count.inventoryItems }));
 }
 
 const DETAIL_SELECT = {
@@ -219,11 +230,18 @@ const DETAIL_SELECT = {
   clarity: true,
   cut: true,
   onlineDescription: true,
-  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true } },
+  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true, tools: true, marketChecks: true, returnDays: true, returnShopPays: true, returnNote: true } },
 } as const satisfies Prisma.InventoryItemSelect;
 
-export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency"> & {
+export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency" | "choiceNames" | "choicePrices"> & {
   price: Price | null;
+  /** What a buyer picks from, for example the metal. Empty for most pieces. */
+  choices: Choice[];
+  /** What it is priced in, also when the price itself is on request. */
+  currency: CurrencyCode;
+  /** The shop has the page where orders are answered (src/lib/marketOrders.ts). */
+  takesOrders: boolean;
+  rating: Rating | null;
   certificates: PublicCertificate[];
 };
 
@@ -231,11 +249,17 @@ export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DE
 export async function publicItem(which: { id: string } | { businessId: string; sku: string }): Promise<PublicItem | null> {
   const row = await unscopedDb.inventoryItem.findFirst({ where: { ...PUBLIC_ITEM, ...which }, select: DETAIL_SELECT });
   if (!row) return null;
-  const { sellingPrice, sellingPriceCurrency, priceCurrency, ...item } = row;
-  const certificates = await publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]);
+  const { sellingPrice, sellingPriceCurrency, priceCurrency, choiceNames, choicePrices, ...item } = row;
+  const [certificates, ratings] = await Promise.all([publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]), shopRatings([item.businessId])]);
+  const asked = askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency));
+  const price = item.publicShowPrice ? asked : null;
   return {
     ...item,
-    price: item.publicShowPrice ? askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency)) : null,
+    price,
+    choices: choicesOf({ choiceNames, choicePrices }, price),
+    currency: asked.currency,
+    takesOrders: canOpen(item.business.tools, "/market-orders"),
+    rating: ratings.get(item.businessId) ?? null,
     certificates: certificates.get(item.id) ?? [],
   };
 }

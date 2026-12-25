@@ -4,7 +4,8 @@ import type { SupportTicket } from "@prisma/client";
 import { aiConfigured, supportAnswer } from "./ai";
 import { unscopedDb as db } from "./db";
 import { emailConfigured, sendEmail } from "./email";
-import { platformSuperadminStaffIds } from "./platformAdmin";
+import { publicTerms } from "./marketCheckout";
+import { tellPlatformOwner } from "./tellOwner";
 import { sendWebPush } from "./push";
 import {
   CLOSE_AFTER_DAYS,
@@ -13,6 +14,7 @@ import {
   MAX_CUSTOMER_MESSAGES,
   MAX_FAILED_TRIES,
   REMIND_AFTER_HOURS,
+  checkoutNotes,
   needsPersonFor,
   readAnswer,
   supportPrompt,
@@ -56,20 +58,7 @@ export async function ticketFromKey(key: string) {
 
 // --- Telling people ----------------------------------------------------------
 
-/** The bell and the phone of the platform owner. Never throws: a ticket is saved whether or not this works. */
-async function tellOwner(ticket: Pick<SupportTicket, "id" | "number" | "system" | "subject">, title: string, body: string) {
-  try {
-    const link = `/platform-admin/support/${ticket.id}`;
-    for (const staffId of await platformSuperadminStaffIds()) {
-      const staff = await db.staff.findUnique({ where: { id: staffId }, select: { businessId: true, pushSubscriptions: true } });
-      if (!staff) continue;
-      await db.notification.create({ data: { staffId, businessId: staff.businessId, type: "SYSTEM", title, body, link } });
-      await Promise.all(staff.pushSubscriptions.map((sub) => sendWebPush(sub, { title, body, link })));
-    }
-  } catch (err) {
-    console.error(`Support ticket ${ticket.number}: the owner could not be told`, err);
-  }
-}
+const tellOwner = (ticket: Pick<SupportTicket, "id">, title: string, body: string) => tellPlatformOwner({ title, body, link: `/platform-admin/support/${ticket.id}` });
 
 /**
  * Only fixed words and the private link: nothing a stranger typed on /help is
@@ -175,7 +164,9 @@ export async function answerTicket(ticketId: string): Promise<void> {
   let answer = null;
   try {
     const guide = await db.supportGuide.findUnique({ where: { system: system.key } });
-    const raw = await supportAnswer(supportPrompt(system, guide?.notes ?? null, ticket.subject, ticket.messages));
+    const terms = system.key === "gemlog-os" ? await publicTerms() : null;
+    const extra = [terms && checkoutNotes(terms), guide?.notes].filter(Boolean).join("\n\n") || null;
+    const raw = await supportAnswer(supportPrompt(system, extra, ticket.subject, ticket.messages));
     answer = raw ? readAnswer(raw) : null;
   } catch (err) {
     console.error(`Support ticket ${ticket.number}: the assistant failed`, err instanceof Error ? err.message : err);
