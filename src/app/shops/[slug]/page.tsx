@@ -18,7 +18,7 @@ const load = cache(async (slug: string) => ((await isMarketplaceHost()) ? ((awai
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shop = await load((await params).slug);
-  return shop ? { title: `${shop.name} on GemLog OS` } : { title: "Not found" };
+  return shop ? { title: `${shop.name} on GemLog Marketplace` } : { title: "Not found" };
 }
 
 export default async function MarketShopPage({ params, searchParams }: Props) {
@@ -39,7 +39,7 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
           <span className="border-4 border-white"><ShopLogo src={shop.logoUrl} size={88} /></span>
           <div className="min-w-0 flex-1 basis-52">
             <h1 className="text-3xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{shop.name}</h1>
-            <p className="mt-1 text-[15px] text-[#dbe6f7]">{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`} on GemLog OS</p>
+            <p className="mt-1 text-[15px] text-[#dbe6f7]">{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`} on GemLog Marketplace</p>
             <p className="mt-1 text-[15px]">{shop.rating ? <a href="#reviews" className="inline-flex min-h-[44px] items-center underline underline-offset-4 hover:no-underline"><RatingLine rating={shop.rating} /></a> : "No reviews yet"}</p>
             <CheckedSeller checks={shop.marketChecks} />
           </div>

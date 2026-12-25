@@ -13,10 +13,12 @@ import { requireBuyer } from "@/lib/buyer";
 import { asCurrency } from "@/lib/currency";
 import { NOTE_LENGTH, buyerMay, isOver, mayWrite, stateWords, type BuyerMove } from "@/lib/marketOrderRules";
 import { REVIEW_LENGTH, STARS, STAR_WORDS, mayReview, returnUntil } from "@/lib/marketTrustRules";
+import { checkPayments } from "@/lib/marketCheckout";
 import { buyerOrder } from "@/lib/marketOrders";
+import { DAYS_AFTER_SENDING } from "@/lib/marketPayRules";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { formatDate, formatMoney } from "@/lib/utils";
-import { moveMyOrder, reviewOrder, writeToShop } from "../actions";
+import { moveMyOrder, reviewOrder, somethingIsWrong, writeToShop } from "../actions";
 
 export const metadata: Metadata = { title: "My order", robots: { index: false } };
 
@@ -26,7 +28,10 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
   if (!(await isMarketplaceHost())) notFound();
   const { id } = await params;
   const buyer = await requireBuyer(`/my-orders/${id}`);
-  const [o, stocked, said] = await Promise.all([buyerOrder(buyer.id, id), marketplaceCategories(), searchParams]);
+  const [first, stocked, said] = await Promise.all([buyerOrder(buyer.id, id), marketplaceCategories(), searchParams]);
+  // Back from the payment page: look now, not at the next round of the timer.
+  const asked = first?.throughUs && first.payDraftId && !first.paidAt ? await checkPayments([id]) : null;
+  const o = asked ? await buyerOrder(buyer.id, id) : first;
   if (!o) notFound();
   const currency = asCurrency(o.currency);
   const now = stateWords(o, "BUYER");
@@ -34,7 +39,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
   const until = returnUntil(o);
   const { review } = o;
   const agreed = o.acceptedAt !== null && o.status !== "CANCELLED";
-  const chat = o.business.whatsappContactNumber ? `https://wa.me/${o.business.whatsappContactNumber}?text=${encodeURIComponent(`Hi, this is about order ${o.number} on GemLog OS: ${o.itemName}.`)}` : null;
+  const chat = o.business.whatsappContactNumber ? `https://wa.me/${o.business.whatsappContactNumber}?text=${encodeURIComponent(`Hi, this is about order ${o.number} on GemLog Marketplace: ${o.itemName}.`)}` : null;
   const button = (move: BuyerMove, label: string, look = `${PRIMARY} w-full sm:w-auto`) =>
     buyerMay(o, move) && (
       <FieldForm action={moveMyOrder.bind(null, o.id, move)} submit={label} pending="One moment…" buttonClassName={look} errorClassName={FORM_ERROR}>
@@ -60,10 +65,18 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
             <div className="mt-4 border-t border-paper-line pt-3">
               <h3 className="font-bold">How to pay {o.business.name}</h3>
               <p className="mt-1 whitespace-pre-line font-label leading-relaxed [overflow-wrap:anywhere]">{o.payInfo}</p>
-              <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">You pay the shop itself; GemLog OS can&apos;t get the money back for you. If you don&apos;t know this shop, ask for the lab report or a video first, and choose a way to pay that protects buyers.</p>
+              <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">You pay the shop itself; GemLog Marketplace can&apos;t get the money back for you. If you don&apos;t know this shop, ask for the lab report or a video first, and choose a way to pay that protects buyers.</p>
+            </div>
+          )}
+          {buyerMay(o, "pay") && (
+            <div className="mt-4 border-t border-paper-line pt-3">
+              <h3 className="font-bold">You pay GemLog Marketplace, not the shop</h3>
+              <p className="mt-1 leading-relaxed">The button opens the checkout of Baza Boutique, the company behind this marketplace. It shows the price in its own currency, at today&apos;s rate. We pay the shop after you tell us the piece has arrived, or {DAYS_AFTER_SENDING} days after it was sent. If something is wrong with it, tell us on this page before then, and we keep the money until it is settled.</p>
+              <p className="mt-2 text-[15px] leading-relaxed text-paper-muted">Never pay this shop another way for this order: then we can&apos;t help you.</p>
             </div>
           )}
           <div className="mt-4 flex flex-wrap gap-3 empty:hidden">
+            {button("pay", `Pay ${formatMoney(o.amount + (o.deliveryCost ?? 0), currency)}`)}
             {button("agree", `Agree, ${formatMoney(o.amount + (o.deliveryCost ?? 0), currency)}`)}
             {button("says-paid", "I have paid")}
             {button("arrived", "It has arrived")}
@@ -100,6 +113,20 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
               <p className="mb-3 text-[15px]">The shop is told, and the order is closed.</p>
               {button("cancel", o.status === "COUNTERED" ? "No, thank you" : "Yes, cancel it", SECONDARY)}
             </div>
+          </details>
+        )}
+
+        {buyerMay(o, "problem") && (
+          <details className="mt-4 border border-paper-line px-4 py-2">
+            <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">Something is wrong with this order</summary>
+            <p className="mb-3 mt-1 leading-relaxed">It never came, it is broken, or it isn&apos;t what the shop described. Tell us, and we keep the money until it is settled. The shop reads it too.</p>
+            <FieldForm action={somethingIsWrong.bind(null, o.id)} submit="Send it" pending="Sending…" className="mb-3 space-y-3" buttonClassName={SECONDARY} errorClassName={FORM_ERROR}>
+              <div>
+                <label className={LABEL} htmlFor="wrong">What is wrong?</label>
+                <textarea id="wrong" name="wrong" required rows={3} maxLength={NOTE_LENGTH} className={TEXTAREA} aria-describedby="wrong-problem" />
+                <FieldError name="wrong" className={PROBLEM} />
+              </div>
+            </FieldForm>
           </details>
         )}
 

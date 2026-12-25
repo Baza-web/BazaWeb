@@ -230,7 +230,7 @@ export async function updateLabSystemLink(formData: FormData) {
   );
 }
 
-/** "Show GemLog OS in the menu" — same rules as updateLabSystemLink above. */
+/** "Show GemLog Marketplace in the menu" — same rules as updateLabSystemLink above. */
 export async function updateGemLogLink(formData: FormData) {
   const session = await requireSessionOrRedirect();
   if (!canManageGemLogLink(session.roles)) throw new Error("Forbidden");
@@ -238,14 +238,14 @@ export async function updateGemLogLink(formData: FormData) {
   const show = formData.get("showGemLogLink") === "on";
   await db.business.update({ where: { id: session.businessId }, data: { showGemLogLink: show } });
   await logActivity(session, {
-    action: show ? "Turned on the GemLog OS menu link" : "Turned off the GemLog OS menu link",
+    action: show ? "Turned on the GemLog Marketplace menu link" : "Turned off the GemLog Marketplace menu link",
     entityType: "SETTINGS",
     entityId: session.businessId,
-    entityLabel: "GemLog OS",
-    summary: show ? "GemLog OS link is now shown in the menu" : "GemLog OS link is no longer shown in the menu",
+    entityLabel: "GemLog Marketplace",
+    summary: show ? "GemLog Marketplace link is now shown in the menu" : "GemLog Marketplace link is no longer shown in the menu",
   });
   revalidatePath("/", "layout");
-  redirect("/settings?success=" + encodeURIComponent(show ? "GemLog OS is now in the menu." : "GemLog OS has been removed from the menu."));
+  redirect("/settings?success=" + encodeURIComponent(show ? "GemLog Marketplace is now in the menu." : "GemLog Marketplace has been removed from the menu."));
 }
 
 function currencyResult(kind: "error" | "success", message: string): never {

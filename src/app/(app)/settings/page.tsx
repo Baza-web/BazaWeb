@@ -514,7 +514,7 @@ export default async function SettingsPage({
 
       {wholeSystem && (
       <div className="card">
-        <h2 className="mb-1 text-lg font-medium text-ink-900">GemLog OS</h2>
+        <h2 className="mb-1 text-lg font-medium text-ink-900">GemLog Marketplace</h2>
         <form action={updateGemLogLink}>
           <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2 text-sm text-ink-800">
             <input
@@ -524,18 +524,18 @@ export default async function SettingsPage({
               className="mt-0.5 h-5 w-5 shrink-0 rounded border-stone-300"
               aria-describedby="gemlog-link-help"
             />
-            <span>Show GemLog OS in the menu</span>
+            <span>Show GemLog Marketplace in the menu</span>
           </label>
           <p id="gemlog-link-help" className="text-xs text-stone-500">
-            Adds a &ldquo;GemLog OS&rdquo; link to the menu for people who can see Certification. It opens the
-            platform in a new tab: the marketplace, sign-in for traders and shops, and sign-in for gem labs such as Gem
+            Adds a &ldquo;GemLog Marketplace&rdquo; link to the menu for people who can see Certification. It opens
+            in a new tab: the public marketplace, sign-in for traders and shops, and sign-in for gem labs such as Gem
             Research Lab. It has its own sign-in.
           </p>
           {!gemLog && (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
               <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                This server doesn&apos;t have the GemLog OS address yet (<code>GEMLOG_OS_URL</code>, see{" "}
+                This server doesn&apos;t have the marketplace&apos;s address yet (<code>GEMLOG_OS_URL</code>, see{" "}
                 <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
               </span>
             </p>

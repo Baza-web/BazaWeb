@@ -15,6 +15,7 @@ import { onTrial } from "@/lib/upgradeRules";
 import { formatDateTime } from "@/lib/utils";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { clientsLate } from "@/lib/clientMoney";
+import { unsettledMoney } from "@/lib/marketCheckout";
 import { shopOrdersWaiting } from "@/lib/marketOrders";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
@@ -165,9 +166,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
-  const [late, newShops, reports, orders] = platformAdmin
-    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.business.count({ where: { askedPlan: { not: null } } })])
-    : [0, 0, 0, 0];
+  const [late, newShops, reports, orders, money] = platformAdmin
+    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.business.count({ where: { askedPlan: { not: null } } }), unsettledMoney()])
+    : [0, 0, 0, 0, null];
+  const marketMoney = money ? money.refund.length + money.held.length + money.due.length + money.problems.length : 0;
   const shopsWaiting = newShops + reports + orders;
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();
@@ -190,6 +192,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...roleFilteredNav,
         ...saasSystems(await oneLoginSystems(session)).map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
         { href: "/platform-admin/shops", label: shopsWaiting > 0 ? `Shops (${shopsWaiting} waiting)` : "Shops", iconKey: "marketplace" },
+        { href: "/platform-admin/marketplace-money", label: marketMoney > 0 ? `Marketplace money (${marketMoney} to do)` : "Marketplace money", iconKey: "clientMoney" },
         { href: "/platform-admin/clients", label: "Clients", iconKey: "clients" },
         { href: "/platform-admin/money", label: late > 0 ? `Money from clients (${late} late)` : "Money from clients", iconKey: "clientMoney" },
         { href: "/platform-admin/support", label: "Customer support", iconKey: "support" },
@@ -211,7 +214,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           external: true,
         })
       : nav;
-  // "GemLog OS": a link out to the platform's front page, shown on the same
+  // "GemLog Marketplace": a link out to the public marketplace, shown on the same
   // terms as the lab's above — an address, this business's own switch, and the
   // same people. It sits above the lab, which is a tenant of the platform.
   // The platform has its own sign-in. The platform owner already has it above.
@@ -220,7 +223,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ? insertAfter(navWithLab, "/certification", {
           href: gemLog,
           key: GEMLOG_NAV_KEY,
-          label: "GemLog OS",
+          label: "GemLog Marketplace",
           iconKey: "gemLog",
           external: true,
         })

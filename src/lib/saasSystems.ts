@@ -39,12 +39,19 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
   const slaps = externalAppUrl(process.env.SLAPS_URL);
   const systems: (Omit<SaasSystem, "links"> & { links: { label: string; href: string | null }[] })[] = [
     {
-      // Traders and shops: their stock, and the marketplace.
+      // Where the public looks for gems and buys them, and anybody can open a free shop.
+      key: "platform:gemlog-marketplace",
+      label: "GemLog Marketplace",
+      iconKey: "marketplace",
+      links: [{ label: "Open", href: gemLog }],
+    },
+    {
+      // The system traders and shops run their business in: stock, sales, accounts.
       key: "platform:gemlog-os",
       label: "GemLog OS",
       iconKey: "gemLog",
       links: [
-        { label: "Front page", href: gemLog },
+        { label: "Front page", href: page(gemLog, "/about") },
         { label: "Sign in", href: page(gemLog, "/login") },
       ],
     },

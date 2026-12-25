@@ -6,6 +6,8 @@ import { WhatsappLogo } from "@/components/icons";
 import { OrderNotes } from "@/components/market/OrderNotes";
 import { asCurrency } from "@/lib/currency";
 import { db } from "@/lib/db";
+import { payoutInfo, termsFor } from "@/lib/marketCheckout";
+import { DAYS_AFTER_ARRIVAL, DAYS_AFTER_SENDING, PAYOUT_LENGTH, payStage, payoutFrom, percent, shares } from "@/lib/marketPayRules";
 import { NOTE_LENGTH, isOver, mayWrite, sellerMay, shopSeesAddress, stateWords } from "@/lib/marketOrderRules";
 import { REVIEW_LENGTH, STAR_WORDS, returnUntil, returnWords } from "@/lib/marketTrustRules";
 import { shopOrder, writesInvoices } from "@/lib/marketOrders";
@@ -28,9 +30,11 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const [o, business] = await Promise.all([
     shopOrder(session.businessId, id),
-    db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { name: true, marketPayInfo: true } }),
+    db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, name: true, plan: true, marketPayInfo: true, marketPayoutEnc: true } }),
   ]);
   if (!o) notFound();
+  const [checkout, own] = [await termsFor(business), o.throughUs && !o.commissionRate && !o.cardRate];
+  const yours = checkout && shares(o.amount, { amount: o.amount, deliveryCost: 0 }, checkout, asCurrency(o.currency));
   const shopify = o.itemId ? await followsShopify(session.businessId, o.itemId) : null;
   const currency = asCurrency(o.currency);
   const now = stateWords(o, "SELLER");
@@ -54,7 +58,30 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
         </p>
         <FieldError name="deliveryCost" id={`${of}-delivery-problem`} />
       </div>
-      <div>
+      {checkout && <input type="hidden" name="terms" value={`${checkout.commission} ${checkout.cardRate}`} />}
+      {checkout?.own && <p className="text-sm leading-relaxed text-stone-700">The buyer pays in your own Shopify store. This is your own shop, so nothing is taken off here.</p>}
+      {checkout && !checkout.own && (
+        <>
+          <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-relaxed text-stone-700">
+            <p className="font-medium text-ink-900">The buyer pays GemLog Marketplace, and we pay you</p>
+            <p className="mt-1">
+              We keep {percent(checkout.commission)} of the price, and {percent(checkout.cardRate)} of everything the buyer pays goes to the card payment.
+              {of === "yes" && yours && ` Of ${price} you get about ${formatMoney(yours.shopShare, currency)}, and what is left of the delivery money.`} You get it {DAYS_AFTER_ARRIVAL} days after the buyer says the piece has arrived, or when the days for sending it back are over. If the buyer says nothing, {DAYS_AFTER_SENDING} days after you sent it.
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor={`${of}-payout`}>
+              Where we send your money
+            </label>
+            <textarea id={`${of}-payout`} name="payout" required rows={4} maxLength={PAYOUT_LENGTH} defaultValue={payoutInfo(business.marketPayoutEnc) ?? ""} className="input" aria-describedby={`${of}-payout-help ${of}-payout-problem`} />
+            <p id={`${of}-payout-help`} className="mt-1 text-sm text-stone-600">
+              Your bank, branch, account name and number. Only our team sees it, not the buyer. Never write a password or a card number.
+            </p>
+            <FieldError name="payout" id={`${of}-payout-problem`} />
+          </div>
+        </>
+      )}
+      {!checkout && <div>
         <label className="label" htmlFor={`${of}-pay`}>
           How the buyer pays you
         </label>
@@ -63,7 +90,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           For example your bank, account name and number, or PayPal. Only this buyer sees it, once you both agree. Never write a password or a card number.
         </p>
         <FieldError name="payInfo" id={`${of}-pay-problem`} />
-      </div>
+      </div>}
     </>
   );
 
@@ -186,6 +213,23 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
         </section>
       )}
 
+      {o.throughUs && o.paidAt && (
+        <section className="card" aria-labelledby="money">
+          <h2 id="money" className="section-title">
+            Your money
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-stone-700">{moneyWords(o, own)}</p>
+          {!own && o.payAmount !== null && o.payCurrency && (
+            <dl className="mt-3 text-sm">
+              <Row label="The buyer paid" value={formatMoney(o.payAmount, asCurrency(o.payCurrency))} />
+              <Row label={`We keep ${percent(o.commissionRate ?? 0)} of the price`} value={`− ${formatMoney(o.commission ?? 0, asCurrency(o.payCurrency))}`} />
+              <Row label={`Card payment, ${percent(o.cardRate ?? 0)}`} value={`− ${formatMoney(o.cardCost ?? 0, asCurrency(o.payCurrency))}`} />
+              <Row label="For you" value={formatMoney(o.shopPaidAmount ?? o.shopShare ?? 0, asCurrency(o.payCurrency))} strong />
+            </dl>
+          )}
+        </section>
+      )}
+
       {invoice && (
         <section className="card" aria-labelledby="invoice">
           <h2 id="invoice" className="section-title">
@@ -222,7 +266,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           {o.buyerCountry}
         </p>
         {seesAddress ? (
-          <a href={`https://wa.me/${o.buyerPhone}?text=${encodeURIComponent(`Hello, this is ${business.name} about order ${o.number} on GemLog OS: ${o.itemName}.`)}`} target="_blank" rel="noopener noreferrer" className={`${OTHER} mt-3 gap-2`}>
+          <a href={`https://wa.me/${o.buyerPhone}?text=${encodeURIComponent(`Hello, this is ${business.name} about order ${o.number} on GemLog Marketplace: ${o.itemName}.`)}`} target="_blank" rel="noopener noreferrer" className={`${OTHER} mt-3 gap-2`}>
             <WhatsappLogo size={18} aria-hidden="true" />
             WhatsApp +{o.buyerPhone}
           </a>
@@ -300,12 +344,25 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
               <input id="cancel-reason" name="reason" required maxLength={300} className="input" aria-describedby="cancel-reason-problem" />
               <FieldError name="reason" id="cancel-reason-problem" />
             </div>
-            <p className="text-sm text-stone-600">The piece goes back on sale. If the buyer has paid, send the money back.</p>
+            <p className="text-sm text-stone-600">The piece goes back on sale. {o.throughUs ? "If the buyer has paid, we give the money back." : "If the buyer has paid, send the money back."}</p>
           </FieldForm>
         </details>
       )}
     </div>
   );
+}
+
+/** When the shop gets its share, or that it has. */
+function moneyWords(o: Parameters<typeof payStage>[0] & { shopPaidHow: string | null }, own: boolean): string {
+  const stage = payStage(o);
+  if (stage === "refunded") return "The buyer got the money back.";
+  if (stage === "refund") return "The order is cancelled, so the buyer gets the money back from us.";
+  if (stage === "held") return "The buyer says something is wrong, so we keep it until that is settled.";
+  if (own) return "It is in your own Shopify store.";
+  if (stage === "done") return `We sent it to you on ${formatDate(o.shopPaidAt!)}${o.shopPaidHow ? `: ${o.shopPaidHow}` : "."}`;
+  if (stage === "due") return "We send it to you now. Allow a few working days.";
+  const from = payoutFrom(o);
+  return from ? `We send it to you from ${formatDate(from)}${o.receivedAt ? "." : ", or sooner once the buyer says that it has arrived."}` : "We have it. Send the piece; you get your part after it has arrived.";
 }
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {

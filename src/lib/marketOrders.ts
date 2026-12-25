@@ -14,7 +14,8 @@ import { canOpen } from "./tools";
 
 /**
  * Orders and offers on the marketplace. A buyer asks, the shop answers, and
- * the buyer pays the shop directly: no money passes through here.
+ * the buyer pays: the shop directly, or the marketplace's own checkout when it
+ * is switched on (marketCheckout.ts).
  *
  * Both sides work on the same row, so this uses the unscoped client, and every
  * query names the side it is for: the shop's with its businessId (from its
@@ -97,7 +98,7 @@ export async function tellBuyer(o: MarketOrder, title: string) {
 
 async function mail(to: string, number: number, title: string, url: string) {
   if (!emailConfigured()) return;
-  await sendEmail({ to, subject: `GemLog OS, order ${number}: ${title}`, html: `<p>Hello,</p><p>${title}. Everything about order ${number} is here:</p><p><a href="${url}">${url}</a></p>` }).catch((err) => console.error(`Order ${number}: e-mail failed`, err));
+  await sendEmail({ to, subject: `GemLog Marketplace, order ${number}: ${title}`, html: `<p>Hello,</p><p>${title}. Everything about order ${number} is here:</p><p><a href="${url}">${url}</a></p>` }).catch((err) => console.error(`Order ${number}: e-mail failed`, err));
 }
 
 // --- Asking ------------------------------------------------------------------
@@ -181,9 +182,14 @@ export const buyerOrders = (buyerId: string) => db.marketOrder.findMany({ where:
 
 // --- The shop's moves --------------------------------------------------------
 
+/** How the buyer will pay, settled when the shop answers. `payoutEnc`: where the shop's part goes, encrypted; null for the owner's own shop. */
+export type PayWay = { payInfo: string } | { commissionRate: number; cardRate: number; payoutEnc: string | null };
+const onOrder = (way: PayWay) => ("payInfo" in way ? { payInfo: way.payInfo, throughUs: false } : { payInfo: null, throughUs: true, commissionRate: way.commissionRate, cardRate: way.cardRate });
+const onShop = (way: PayWay) => ("payInfo" in way ? { marketPayInfo: way.payInfo } : way.payoutEnc ? { marketPayoutEnc: way.payoutEnc } : {});
+
 export type SellerInput =
-  | { move: "accept"; deliveryCost: number; payInfo: string }
-  | { move: "counter"; amount: number; deliveryCost: number; payInfo: string }
+  | { move: "accept"; deliveryCost: number; way: PayWay }
+  | { move: "counter"; amount: number; deliveryCost: number; way: PayWay }
   | { move: "decline" | "cancel"; reason: string }
   | { move: "sent"; how: string }
   | { move: "paid" };
@@ -198,16 +204,16 @@ export async function sellerMove(businessId: string, tools: readonly string[], i
       switch (input.move) {
         case "accept":
           await claimPiece(tx, o);
-          await change(tx, o, { status: "ACCEPTED", acceptedAt: now, deliveryCost: input.deliveryCost, payInfo: input.payInfo });
+          await change(tx, o, { status: "ACCEPTED", acceptedAt: now, deliveryCost: input.deliveryCost, ...onOrder(input.way) });
           await settlePiece(tx, o.itemId!);
-          await tx.business.update({ where: { id: businessId }, data: { marketPayInfo: input.payInfo } });
+          await tx.business.update({ where: { id: businessId }, data: onShop(input.way) });
           await event(tx, o, "SELLER", `Agreed: ${withDelivery(o, input.deliveryCost)}`);
           told = "The shop said yes";
           break;
         case "counter": {
           const next = { ...o, amount: input.amount };
-          await change(tx, o, { status: "COUNTERED", amount: input.amount, deliveryCost: input.deliveryCost, payInfo: input.payInfo, answerBy: inDays(ANSWER_DAYS) });
-          await tx.business.update({ where: { id: businessId }, data: { marketPayInfo: input.payInfo } });
+          await change(tx, o, { status: "COUNTERED", amount: input.amount, deliveryCost: input.deliveryCost, ...onOrder(input.way), answerBy: inDays(ANSWER_DAYS) });
+          await tx.business.update({ where: { id: businessId }, data: onShop(input.way) });
           await event(tx, o, "SELLER", `Named a price: ${withDelivery(next, input.deliveryCost)}`);
           told = "The shop named a price";
           break;
@@ -242,7 +248,7 @@ export async function sellerMove(businessId: string, tools: readonly string[], i
 
 // --- The buyer's moves -------------------------------------------------------
 
-export async function buyerMove(buyerId: string, id: string, move: BuyerMove): Promise<Outcome> {
+export async function buyerMove(buyerId: string, id: string, move: Exclude<BuyerMove, "pay" | "problem">): Promise<Outcome> {
   const o = await db.marketOrder.findFirst({ where: { id, buyerId } });
   if (!o || !buyerMay(o, move)) return { error: LATE };
   let told = "";

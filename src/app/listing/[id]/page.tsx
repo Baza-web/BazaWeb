@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const item = await load((await params).id);
   if (!item) return { title: "Not found" };
   const title = `${item.name} · ${item.business.name}`;
-  const description = item.onlineDescription?.slice(0, 160) || `Sold by ${item.business.name} on GemLog OS.`;
+  const description = item.onlineDescription?.slice(0, 160) || `Sold by ${item.business.name} on GemLog Marketplace.`;
   // The picture shown when the address is pasted into WhatsApp.
   const images = item.images.slice(0, 1);
   return { metadataBase: new URL(`https://${(await headers()).get("host") ?? "localhost"}`), title, description, openGraph: { title, description, images } };
@@ -65,7 +65,7 @@ export default async function ListingPage({ params }: Props) {
           </nav>
           {item.price && <ViewerCurrencySwitch current={viewer.currency} />}
         </div>
-        <ListingDetail item={item} viewer={viewer} shopHref={`/shops/${item.business.slug}`} saved={saved.includes(item.id)} seenOn="GemLog OS" ordering />
+        <ListingDetail item={item} viewer={viewer} shopHref={`/shops/${item.business.slug}`} saved={saved.includes(item.id)} seenOn="GemLog Marketplace" ordering />
         {row(`More from ${item.business.name}`, fromShop, false)}
         {row("From other shops", similar, true)}
       </div>

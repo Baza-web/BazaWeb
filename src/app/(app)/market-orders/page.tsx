@@ -35,7 +35,7 @@ export default async function MarketOrdersPage() {
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="page-title">Marketplace orders</h1>
-        <p className="mt-1 text-sm text-stone-600">Orders and offers from buyers on the marketplace. They pay you directly.</p>
+        <p className="mt-1 text-sm text-stone-600">Orders and offers from buyers on the marketplace.</p>
       </div>
       {orders.length === 0 ? (
         <p className="card text-sm leading-relaxed text-stone-700">No orders yet. When a buyer orders a piece or makes an offer, it appears here and you get a notice.</p>

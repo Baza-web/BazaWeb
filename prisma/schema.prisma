@@ -273,6 +273,8 @@ model Business {
   // answer, offered again with the next order. A buyer only ever sees the copy
   // on their own order, once it is agreed (src/lib/marketOrders.ts).
   marketPayInfo        String?
+  /// Encrypted (tokenCrypto): where the marketplace sends this shop's share of a sale that was paid at its checkout.
+  marketPayoutEnc      String?
   // What the platform owner has seen for themselves, as keys of SELLER_CHECKS
   // (src/lib/marketTrustRules.ts). Set ONLY from /platform-admin/shops. A new
   // WhatsApp number takes away the check of the old one.
@@ -4201,6 +4203,35 @@ model MarketOrder {
   /// When the piece left the stock list: on sending, or with the invoice (saleId).
   stockTakenAt    DateTime?
   saleId          String?   @unique
+
+  // Paid at the marketplace's own checkout instead of straight to the shop.
+  // Decided, with the two percentages, when the shop says yes or names a price.
+  throughUs      Boolean   @default(false)
+  commissionRate Float?
+  cardRate       Float?
+  /// The draft order in the checkout's Shopify store, and its payment page.
+  payDraftId     String?   @unique
+  payUrl         String?
+  payMadeAt      DateTime?
+  // What the checkout asks for, in the store's currency.
+  payAmount      Float?
+  payCurrency    String?
+  /// The Shopify order it became, for example "#1042". There before the money is when somebody pays by bank transfer.
+  payOrderName   String?
+  payProblem     String?
+  // Worked out once, when the money arrives. Same currency as payAmount.
+  commission     Float?
+  cardCost       Float?
+  shopShare      Float?
+  refundedAt     DateTime?
+  shopPaidAt     DateTime?
+  shopPaidAmount Float?
+  shopPaidHow    String?
+  /// The buyer says something is wrong: the shop isn't paid until the platform owner has settled it.
+  problemAt       DateTime?
+  problemText     String?
+  problemClosedAt DateTime?
+
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -4214,9 +4245,35 @@ model MarketOrder {
   @@index([businessId, status])
   @@index([buyerId, createdAt])
   @@index([itemId])
+  @@index([throughUs, shopPaidAt])
 }
 
 /// What happened, and what the two wrote to each other.
+/// The marketplace's own checkout: one row, "main", for the whole deployment.
+/// Off until the platform owner switches it on; then buyers pay in the owner's
+/// Shopify store and the shops are paid their share afterwards.
+model MarketCheckout {
+  id               String    @id @default("main")
+  on               Boolean   @default(false)
+  /// Percent of the price of the piece, for a free shop and for one that pays for the full system.
+  commission       Float     @default(3)
+  commissionPaying Float     @default(3)
+  /// Percent of everything the buyer pays: what the card company and Shopify take.
+  cardRate         Float     @default(5.5)
+  storeDomain      String?
+  clientId         String?
+  /// Encrypted (tokenCrypto).
+  clientSecretEnc  String?
+  storeName        String?
+  currency         String?
+  connectedAt      DateTime?
+  checkedAt        DateTime?
+  problem          String?
+  turnedOnAt       DateTime?
+  turnedOnByEmail  String?
+  updatedAt        DateTime  @updatedAt
+}
+
 model MarketOrderNote {
   id         String      @id @default(cuid())
   orderId    String

@@ -4,6 +4,8 @@ import { after } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "@/lib/gemlab";
+import { publicTerms } from "@/lib/marketCheckout";
+import { sellerCost } from "@/lib/marketPayRules";
 import { MARKET_CATEGORIES, type MarketCategory } from "@/lib/marketSearch";
 import { savedItemIds } from "@/lib/storefront";
 import { endTrials } from "@/lib/upgrade";
@@ -25,7 +27,7 @@ export async function MarketShell({
   stocked: { has(category: string): boolean };
   front?: boolean;
 }) {
-  const [session, buyer, saved] = await Promise.all([getSession(), getBuyer(), savedItemIds()]);
+  const [session, buyer, saved, terms] = await Promise.all([getSession(), getBuyer(), savedItemIds(), publicTerms()]);
   after(() => endTrials());
   const labSignInUrl = gemLabStaffAppUrl();
   const checkUrl = gemLabPublicUrl();
@@ -46,9 +48,12 @@ export async function MarketShell({
       </a>
       <header className="border-b border-paper-ink">
         <div className="mx-auto flex max-w-7xl items-center gap-x-7 px-4 py-2 sm:px-6">
-          <Link href="/" className="inline-flex min-h-[44px] items-center gap-2.5 whitespace-nowrap text-xl font-extrabold tracking-tight" aria-label="GemLog OS marketplace, front page">
+          <Link href="/" className="inline-flex min-h-[44px] items-center gap-2.5 whitespace-nowrap text-xl font-extrabold tracking-tight" aria-label="GemLog Marketplace, front page">
             <GemflowMark size={34} />
-            GemLog&nbsp;OS
+            <span className="flex flex-col leading-none">
+              GemLog
+              <span className="mt-0.5 text-[13px] font-semibold tracking-normal text-paper-muted">Marketplace</span>
+            </span>
           </Link>
           <nav aria-label="Marketplace" className="hidden flex-1 gap-6 lg:flex">
             {links.map((l) => <a key={l.label} href={l.href} className={link}>{l.label}</a>)}
@@ -94,15 +99,15 @@ export async function MarketShell({
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-[2fr_1fr_1fr] sm:px-6">
           <div>
             <p className="text-2xl font-bold tracking-tight">Do you sell gems or jewellery?</p>
-            <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-[#c9d3e0]">Open a shop in a few minutes. It is free, you need no card, and we take no commission.</p>
+            <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-[#c9d3e0]">Open a shop in a few minutes. It is free, and you need no card. {terms ? `You pay only when you sell: ${sellerCost(terms)}.` : "We take no commission."}</p>
             <Link href="/open-shop" className="mt-5 inline-flex min-h-[48px] items-center bg-white px-6 text-[15px] font-bold text-paper-ink hover:bg-paper-pale">
               Open a free shop
             </Link>
           </div>
           <FooterLinks title="Sign in" links={[{ href: "/my-orders", label: "Buyers: my orders" }, { href: "/login", label: "Traders and shops" }, ...(labSignInUrl ? [{ href: labSignInUrl, label: "Gem labs" }] : [])]} />
-          <FooterLinks title="GemLog OS" links={[{ href: "/about", label: "About" }, { href: "/open-shop", label: "Open a free shop" }, { href: "/pricing", label: "Stock system and prices" }, { href: "/help", label: "Help" }]} />
+          <FooterLinks title="GemLog Marketplace" links={[{ href: "/about", label: "About" }, { href: "/open-shop", label: "Open a free shop" }, { href: "/pricing", label: "Stock system and prices" }, { href: "/help", label: "Help" }]} />
         </div>
-        <p className="border-t border-white/20 px-4 py-5 text-center text-[13px] text-[#c9d3e0]">GemLog OS, a product of Baza Boutique.</p>
+        <p className="border-t border-white/20 px-4 py-5 text-center text-[13px] text-[#c9d3e0]">GemLog Marketplace, a product of Baza Boutique.</p>
       </footer>
     </div>
   );

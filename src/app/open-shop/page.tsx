@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { CURRENCY_CODES, CURRENCY_NAMES } from "@/lib/currency";
 import { getSession } from "@/lib/auth";
 import { unscopedDb } from "@/lib/db";
+import { publicTerms } from "@/lib/marketCheckout";
+import { sellerCost, type PayTerms } from "@/lib/marketPayRules";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { suggestedCurrency } from "@/lib/viewerCurrency";
@@ -15,15 +17,15 @@ import { FIELD, LINER, PRIMARY } from "@/components/market/look";
 import { openShop } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Open a free shop on GemLog OS",
-  description: "Sell gems and jewellery on the GemLog OS marketplace. Free to open, no commission. Buyers message you and pay you directly.",
+  title: "Open a free shop on GemLog Marketplace",
+  description: "Sell gems and jewellery on the GemLog Marketplace. Free to open, no card needed.",
 };
 
-const STEPS = [
+const steps = (terms: PayTerms | null) => [
   ["Open your shop", "Fill in this form. No card needed."],
   ["Add your pieces", `Take photos with your phone, then write the price and what you know about the stone. Up to ${FREE_SHOP_PIECES} pieces at a time.`],
   ["We look at it", "A person checks every new shop. After that, buyers can see it."],
-  ["Buyers write to you", "They message you on WhatsApp and pay you directly. We take no commission."],
+  terms ? ["Buyers order", `They pay on the marketplace, and we pay you after the piece has arrived. You pay only when you sell: ${sellerCost(terms)}.`] : ["Buyers write to you", "They message you on WhatsApp and pay you directly. We take no commission."],
 ];
 
 const LABEL = "mb-1.5 block text-[15px] font-bold";
@@ -34,7 +36,7 @@ const CHOICE = "flex min-h-[48px] cursor-pointer items-center gap-3 border borde
 /** Anyone can open a shop here, on the marketplace's own address only. */
 export default async function OpenShopPage() {
   if (!(await isMarketplaceHost())) notFound();
-  const [session, stocked, suggested] = await Promise.all([getSession(), marketplaceCategories(), suggestedCurrency()]);
+  const [session, stocked, suggested, terms] = await Promise.all([getSession(), marketplaceCategories(), suggestedCurrency(), publicTerms()]);
   const mine = session ? await unscopedDb.business.findUnique({ where: { id: session.businessId }, select: { tools: true, name: true } }) : null;
   if (mine && onlyFreeShop(mine.tools)) redirect("/my-shop");
 
@@ -43,7 +45,7 @@ export default async function OpenShopPage() {
       <div className="mx-auto grid max-w-7xl gap-x-14 gap-y-10 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:pt-12">
         <div className="min-w-0">
           <h1 className="text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">Open your shop, free</h1>
-          <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-paper-muted">For anyone who sells gems or jewellery, from one stone to a whole showcase. No card and no commission. We look at each new shop before buyers see it.</p>
+          <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-paper-muted">For anyone who sells gems or jewellery, from one stone to a whole showcase. {terms ? "No card needed, and nothing to pay until you sell." : "No card and no commission."} We look at each new shop before buyers see it.</p>
 
           {mine ? (
             <div className="mt-8 max-w-xl border border-paper-ink p-5">
@@ -126,7 +128,7 @@ export default async function OpenShopPage() {
           <div className="bg-white p-5 sm:p-6">
             <h2 className="text-xl font-bold tracking-tight">How it works</h2>
             <ol className="mt-2">
-              {STEPS.map(([title, text], i) => (
+              {steps(terms).map(([title, text], i) => (
                 <li key={title} className="flex gap-4 border-t border-paper-line py-3 first:border-0">
                   <span className="font-label text-2xl font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>
                   <div>
