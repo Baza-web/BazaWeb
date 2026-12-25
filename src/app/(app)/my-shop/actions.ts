@@ -157,7 +157,15 @@ export async function movePiece(itemId: string, what: "hide" | "show" | "sold" |
   const only = (status: "IN_STOCK" | "SOLD", data: Prisma.InventoryItemUpdateManyMutationInput) => db.inventoryItem.updateMany({ where: { id: item.id, status }, data });
 
   if (what === "hide") await only("IN_STOCK", { visibility: "SHOP" });
-  if (what === "show") await only("IN_STOCK", { visibility: "PUBLIC" });
+  if (what === "show") {
+    // After trying the whole system there can be more pieces than a free shop shows.
+    const limit = pieceLimit(session);
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "Business" WHERE "id" = ${session.businessId} FOR UPDATE`;
+      if (limit !== null && (await tx.inventoryItem.count({ where: { visibility: "PUBLIC", status: { not: "SOLD" }, id: { not: item.id } } })) >= limit) done = "full-show";
+      else await tx.inventoryItem.updateMany({ where: { id: item.id, status: "IN_STOCK" }, data: { visibility: "PUBLIC" } });
+    });
+  }
   if (what === "sold") {
     // The last one leaves the shop; of several, one less. Each asks the database again, so two taps are two sales and never less than none.
     const { count } = await db.inventoryItem.updateMany({ where: { id: item.id, status: "IN_STOCK", quantity: { gt: 1 } }, data: { quantity: { decrement: 1 } } });
@@ -176,7 +184,7 @@ export async function movePiece(itemId: string, what: "hide" | "show" | "sold" |
     }
   }
   const said = { hide: "Hid", show: "Showed", sold: "Marked as sold:", back: "Put back:" }[what];
-  if (done !== "full") await logActivity(session, { action: "SHOP_PIECE_MOVED", entityType: "INVENTORY", entityId: item.id, entityLabel: item.sku, summary: `${said} ${item.name}` });
+  if (!done.startsWith("full")) await logActivity(session, { action: "SHOP_PIECE_MOVED", entityType: "INVENTORY", entityId: item.id, entityLabel: item.sku, summary: `${said} ${item.name}` });
   revalidatePath("/my-shop", "layout");
   redirect(`/my-shop?done=${done}`);
 }

@@ -47,6 +47,7 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/reports", allowed: ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"] },
   { path: "/sales", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
   { path: "/settings", allowed: ["OWNER"] },
+  { path: "/settings/plan", allowed: ["OWNER"] },
   { path: "/staff", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   { path: "/targets", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES"] },
   // Role gate only; an unapproved business gets an explanation instead of stones (tests/marketplace.spec.ts).

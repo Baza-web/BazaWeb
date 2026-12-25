@@ -32,6 +32,7 @@ export function AppShell({
   practice,
   showPushNudge,
   waitingShop = false,
+  notice = null,
   children,
 }: {
   nav: NavItem[];
@@ -53,6 +54,8 @@ export function AppShell({
   showPushNudge: boolean;
   /** A free shop nobody has approved yet: the only news it waits for. */
   waitingShop?: boolean;
+  /** One line above every page, for example how long the free days last. */
+  notice?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -230,6 +233,7 @@ export function AppShell({
             <strong className="font-semibold">Practice account.</strong> The people, sales and amounts here are made up.
           </p>
         )}
+        {notice && <div className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-900 print:hidden sm:px-6">{notice}</div>}
         {showPushNudge && !nudgeDismissed && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden sm:px-6">
             <span>

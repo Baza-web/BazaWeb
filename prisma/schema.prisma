@@ -314,6 +314,19 @@ model Business {
   // /platform-admin. Never touches data: adding a tool back shows it again.
   tools String[] @default([])
 
+  // A free shop trying the whole system (src/lib/upgradeRules.ts). While
+  // trialEndsAt is ahead it has the whole system on trialPlan, although `tools`
+  // still says "shop": when the time is over it is a free shop again by itself.
+  // Once per business, so trialEndsAt is never cleared. trialClosedAt: the
+  // pieces over the free limit were hidden and the owner told.
+  trialPlan     Plan?
+  trialEndsAt   DateTime?
+  trialClosedAt DateTime?
+  // The plan its owner ordered. It charges nobody: the platform owner switches
+  // the plan on when the money has arrived (Platform Admin → Shops).
+  askedPlan     Plan?
+  askedPlanAt   DateTime?
+
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
   // Business phone number — NOT the human-readable number above, and not

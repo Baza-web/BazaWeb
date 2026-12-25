@@ -426,9 +426,9 @@ the Free plan, and signs its owner in. No card, no commission.
   WhatsApp number and open/closed. Up to 20 pieces that are not sold
   (`FREE_SHOP_PIECES`). Photos are made smaller in the browser, which also
   removes the place they were taken.
-- **When a shop wants more**, tick more tools (or the whole system) for it in
-  Platform Admin and set its plan. The pieces, their QR codes and the sign-in
-  stay, the 20-piece limit goes, and the business joins the Clients list.
+- **When a shop wants more**, its owner does it alone: see "From the free shop
+  to the full system" below. You can still tick more tools (or the whole
+  system) for it in Platform Admin.
 - Limits per server process: 8 new shops an hour from one address, 60 in all.
 - Once approved, the shop also answers on its own address,
   `<slug>.<suffix>/shop`, like every other public shop.
@@ -462,6 +462,27 @@ setting. It works for every shop that is on the marketplace, free or not.
 - Limits: 3 offers per buyer for one piece, 10 open orders per buyer, 40 messages
   from each side per order, and per server process 8 new buyers and 15 orders an
   hour from one address.
+
+### From the free shop to the full system
+
+Migration `20270104090000_shop_upgrade` (applied by the normal update); no new
+setting, no cron line, no Stripe. The owner of a free shop opens **Settings >
+Get the full system** (`/settings/plan`, Owner only).
+
+- **Free days**: `TRIAL_DAYS` (7) days of Starter or Growth, once per shop,
+  without a card, and only after you approved the shop. The pieces are in
+  Inventory at once. It ends by itself: the free shop is back, nothing is
+  deleted, and pieces over 20 are hidden, newest first. Pro is by order only,
+  because its AI parts cost you money for every use.
+- **An order takes no money.** You get a notice, and the order waits in **SaaS
+  Business > Shops** under "Want the full system". Agree the payment with them
+  outside the system. When it has arrived, press *Paid, switch it on*: the
+  whole system opens on that plan and the shop joins the Clients list.
+- **When a client stops paying**, set it back to only "Marketplace Shop" in
+  Platform Admin. Nothing is deleted. That does not hide pieces over 20.
+- What a business has at any moment is worked out by `accessNow` in
+  `src/lib/upgradeRules.ts`. New code must use it, never `Business.tools` or
+  `Business.plan` alone.
 
 ### Trust: checked sellers, returns, reviews, reports
 

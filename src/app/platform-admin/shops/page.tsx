@@ -8,7 +8,10 @@ import { formatDateTime, formatMoney } from "@/lib/utils";
 import { NoAccess, PlatformFrame } from "../PlatformFrame";
 import { SELLER_CHECKS, STAR_WORDS, isCheckedSeller, reportReason } from "@/lib/marketTrustRules";
 import { gemLogUrl } from "@/lib/externalApp";
-import { closeReport, decideShop, hideReview, putBack, saveSellerChecks, takeOff } from "./actions";
+import { PLAN_DETAILS } from "@/lib/stripe";
+import { endTrials } from "@/lib/upgrade";
+import { onTrial } from "@/lib/upgradeRules";
+import { closeOrder, closeReport, decideShop, hideReview, putBack, saveSellerChecks, switchPlanOn, takeOff } from "./actions";
 
 export const metadata = { title: "Shops" };
 
@@ -25,6 +28,9 @@ const SHOP = {
   whatsappContactNumber: true,
   storefrontEnabled: true,
   active: true,
+  tools: true,
+  trialPlan: true,
+  trialEndsAt: true,
   marketChecks: true,
   marketCheckedAt: true,
   marketReviews: { orderBy: { createdAt: "desc" }, take: 20, select: { id: true, stars: true, body: true, answer: true, hiddenAt: true, createdAt: true, order: { select: { number: true } } } },
@@ -38,17 +44,21 @@ const SHOP = {
 } as const satisfies Prisma.BusinessSelect;
 type Shop = Prisma.BusinessGetPayload<{ select: typeof SHOP }>;
 
+const ORDER = { id: true, name: true, askedPlan: true, askedPlanAt: true, tools: true, trialPlan: true, trialEndsAt: true, whatsappContactNumber: true, staffs: SHOP.staffs } as const satisfies Prisma.BusinessSelect;
+
 const MOST = 100;
 
 /** Every shop buyers can see, will see, or may not see, with the ones waiting for a yes first. */
 export default async function ShopsPage() {
   if (!(await isPlatformSuperadmin(await requireSessionOrRedirect()))) return <NoAccess />;
+  await endTrials();
   const find = (where: Prisma.BusinessWhereInput, orderBy: Prisma.BusinessOrderByWithRelationInput) => unscopedDb.business.findMany({ where: { practiceFilledAt: null, ...where }, select: SHOP, orderBy, take: MOST });
-  const [waiting, hidden, open, reports] = await Promise.all([
+  const [waiting, hidden, open, reports, orders] = await Promise.all([
     find({ marketStatus: "WAITING" }, { createdAt: "asc" }),
     find({ marketStatus: "HIDDEN" }, { marketDecidedAt: "desc" }),
     find({ marketStatus: "APPROVED", storefrontEnabled: true }, { createdAt: "desc" }),
     unscopedDb.marketReport.findMany({ where: { closedAt: null }, include: { business: { select: { name: true, whatsappContactNumber: true } }, item: { select: { id: true, images: true, marketBlockedNote: true } } }, orderBy: { createdAt: "asc" }, take: MOST }),
+    unscopedDb.business.findMany({ where: { askedPlan: { not: null } }, select: ORDER, orderBy: { askedPlanAt: "asc" }, take: MOST }),
   ]);
   return (
     <PlatformFrame title="Platform Admin: shops on the marketplace">
@@ -57,10 +67,58 @@ export default async function ShopsPage() {
         <p className="text-sm text-stone-600">Anyone can open a free shop on the marketplace. Buyers see it only after you say yes here.</p>
       </div>
       {reports.length > 0 && <Reports reports={reports} />}
+      {orders.length > 0 && <Orders orders={orders} />}
       <List title="Waiting for you" shops={waiting} empty="No shop is waiting." open />
       <List title="Buyers can see these" shops={open} empty="No shop is open yet." />
       <List title="Held back" shops={hidden} empty="None." />
     </PlatformFrame>
+  );
+}
+
+/** Free shops that ordered the whole system. Nothing has been paid yet: that is agreed with them outside the system. */
+function Orders({ orders }: { orders: Prisma.BusinessGetPayload<{ select: typeof ORDER }>[] }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="section-title">Want the full system ({orders.length === MOST ? `${MOST} or more` : orders.length})</h2>
+      {orders.map((o) => {
+        const plan = PLAN_DETAILS[o.askedPlan!];
+        const owner = o.staffs[0];
+        return (
+          <article key={o.id} className="card space-y-3">
+            <div className="text-sm">
+              <h3 className="text-base font-semibold text-ink-900 [overflow-wrap:anywhere]">{o.name}</h3>
+              <p className="font-medium text-ink-900">
+                {plan.label}, {plan.priceLabel}
+              </p>
+              <p className="text-stone-600">
+                Ordered {formatDateTime(o.askedPlanAt!)}. {onTrial(o) ? `Free days until ${formatDateTime(o.trialEndsAt!)}.` : o.trialEndsAt ? "The free days are over." : "Has not tried it."}
+              </p>
+              <p className="text-stone-600 [overflow-wrap:anywhere]">
+                {owner?.name}, {owner?.email}
+                {o.whatsappContactNumber && (
+                  <a href={`https://wa.me/${o.whatsappContactNumber}`} target="_blank" rel="noreferrer" className="ml-3 font-medium text-brand-700 underline">
+                    Write about paying
+                  </a>
+                )}
+              </p>
+            </div>
+            <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+              <SupportForm action={switchPlanOn.bind(null, o.id, o.askedPlan!)} submit={`Paid, switch ${plan.label} on`} pending="Switching on…">
+                <p className="text-sm text-stone-600">Press this when the money has arrived. The shop then joins Clients, where you write down its payments.</p>
+              </SupportForm>
+              <SupportForm action={closeOrder.bind(null, o.id)} submit="Close the order" pending="Saving…" secondary>
+                <div>
+                  <label className="label" htmlFor={`close-${o.id}`}>
+                    Or say why not. The shop will read this.
+                  </label>
+                  <textarea id={`close-${o.id}`} name="note" className="input" rows={2} maxLength={500} />
+                </div>
+              </SupportForm>
+            </div>
+          </article>
+        );
+      })}
+    </section>
   );
 }
 
@@ -136,6 +194,7 @@ function List({ title, shops, empty, open = false }: { title: string; shops: Sho
             <span className="text-sm text-stone-600">
               {shop.inventoryItems.length === 20 ? "20 or more" : shop.inventoryItems.length} {shop.inventoryItems.length === 1 ? "piece" : "pieces"}
             </span>
+            {onTrial(shop) && <span className="text-sm text-blue-800">Trying {PLAN_DETAILS[shop.trialPlan!].label} until {formatDateTime(shop.trialEndsAt!)}</span>}
             {isCheckedSeller(shop.marketChecks) && <span className="text-sm font-medium text-green-700">Checked seller</span>}
           </summary>
           <Details shop={shop} />

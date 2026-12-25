@@ -4,14 +4,12 @@ import { revalidatePath } from "next/cache";
 import { unscopedDb } from "@/lib/db";
 import { SELLER_CHECKS, isCheckedSeller } from "@/lib/marketTrustRules";
 import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
-import { tellAcross } from "@/lib/tellOwner";
+import { PLAN_DETAILS, isPaidPlan } from "@/lib/stripe";
+import { addToClients, tellOwners } from "@/lib/upgrade";
 
 const PAGE = "/platform-admin/shops";
 
-async function tellShopOwners(businessId: string, title: string, body: string) {
-  const owners = await unscopedDb.staff.findMany({ where: { businessId, role: "OWNER", active: true }, select: { id: true } });
-  await tellAcross(owners.map((o) => o.id), { title, body, link: "/my-shop" });
-}
+const tellShopOwners = (businessId: string, title: string, body: string, link = "/my-shop") => tellOwners(businessId, title, body, link);
 
 /** Lets buyers see a shop, or takes it away from them. Nothing in it changes; its owner gets a notice. */
 export async function decideShop(businessId: string, decision: "APPROVED" | "HIDDEN", formData: FormData): Promise<{ error?: string }> {
@@ -89,6 +87,33 @@ export async function closeReport(id: string): Promise<{ error?: string }> {
 export async function hideReview(id: string, hide: boolean): Promise<{ error?: string }> {
   const session = await requirePlatformSuperadmin();
   await unscopedDb.marketReview.updateMany({ where: { id }, data: hide === true ? { hiddenAt: new Date(), hiddenByEmail: session.email } : { hiddenAt: null, hiddenByEmail: null } });
+  revalidatePath(PAGE);
+  return {};
+}
+
+/** The money has arrived: the shop gets the whole system on the plan it ordered. `plan` is the one that was on the page, so a changed order is never switched on by mistake. */
+export async function switchPlanOn(businessId: string, plan: string): Promise<{ error?: string }> {
+  await requirePlatformSuperadmin();
+  if (!isPaidPlan(plan)) return { error: "That isn't a plan somebody can order." };
+  const { count } = await unscopedDb.business.updateMany({
+    where: { id: businessId, askedPlan: plan, tools: { equals: ["shop"] }, practiceFilledAt: null },
+    data: { tools: [], plan, subscriptionStatus: "ACTIVE", simpleMenu: true, askedPlan: null, askedPlanAt: null },
+  });
+  if (count === 0) return { error: "The shop changed its order, or has a plan already. Load this page again." };
+  await addToClients(businessId);
+  await tellShopOwners(businessId, `${PLAN_DETAILS[plan].label} is on`, "You have the full system now. Everything from your shop is in it.", "/dashboard");
+  revalidatePath(PAGE);
+  return {};
+}
+
+/** Closes an order without switching anything on. The shop is told and can order again. */
+export async function closeOrder(businessId: string, formData: FormData): Promise<{ error?: string }> {
+  await requirePlatformSuperadmin();
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500);
+  if (note.length < 5) return { error: "Write why, so the shop understands." };
+  const { count } = await unscopedDb.business.updateMany({ where: { id: businessId, askedPlan: { not: null } }, data: { askedPlan: null, askedPlanAt: null } });
+  if (count === 0) return { error: "That order is closed already." };
+  await tellShopOwners(businessId, "We closed your order for the full system", note, "/settings/plan");
   revalidatePath(PAGE);
   return {};
 }

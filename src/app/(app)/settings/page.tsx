@@ -1,4 +1,6 @@
-import { canOpen, TOOLS } from "@/lib/tools";
+import Link from "next/link";
+import { canOpen, onlyFreeShop, TOOLS } from "@/lib/tools";
+import { ACCESS, accessNow, onTrial } from "@/lib/upgradeRules";
 import { CurrencySettings } from "@/components/CurrencySettings";
 import { bookCurrencyLocked, ratesForBusiness } from "@/lib/exchangeRates";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -65,8 +67,8 @@ export default async function SettingsPage({
         showGemLogLink: true,
         simpleMenu: true,
         practiceFilledAt: true,
-        plan: true,
         grantedFree: true,
+        ...ACCESS,
       },
     }),
     db.branch.count(),
@@ -75,6 +77,8 @@ export default async function SettingsPage({
     bookCurrencyLocked(session.businessId),
   ]);
 
+  const plan = PLAN_DETAILS[business ? accessNow(business).plan : "FREE"];
+  const trying = business !== null && onTrial(business);
   const backup = connection ? driveBackupHealth(connection) : null;
   const backupTrouble = backup && healthText(backup);
   const labSystemUrl = gemLabStaffAppUrl();
@@ -106,19 +110,21 @@ export default async function SettingsPage({
             Plan &amp; usage
           </h2>
           <p className="mb-4 text-sm text-stone-500">
-            {!wholeSystem
+            {trying && business.trialEndsAt
+              ? `You are trying ${plan.label} free until ${formatDateTime(business.trialEndsAt)}.`
+              : !wholeSystem
               ? `You have ${TOOLS.filter((t) => session.tools.includes(t.key)).map((t) => t.name).join(", ")}, on the terms we agreed with you.`
               : business.grantedFree
-              ? `Free lifetime access on the ${PLAN_DETAILS[business.plan].label} plan — no seat or branch limits apply.`
-              : `You're on the ${PLAN_DETAILS[business.plan].label} plan (${PLAN_DETAILS[business.plan].priceLabel}).`}
+              ? `Free lifetime access on the ${plan.label} plan — no seat or branch limits apply.`
+              : `You're on the ${plan.label} plan (${plan.priceLabel}).`}
           </p>
           <div className="grid grid-cols-2 gap-4 sm:max-w-sm">
             <div>
               <p className="text-xs uppercase tracking-wide text-stone-400">Branches</p>
               <p className="text-lg font-medium text-ink-900">
                 {branchCount}
-                {!business.grantedFree && PLAN_DETAILS[business.plan].maxBranches !== null && (
-                  <span className="text-sm font-normal text-stone-500"> / {PLAN_DETAILS[business.plan].maxBranches}</span>
+                {!business.grantedFree && plan.maxBranches !== null && (
+                  <span className="text-sm font-normal text-stone-500"> / {plan.maxBranches}</span>
                 )}
               </p>
             </div>
@@ -126,13 +132,17 @@ export default async function SettingsPage({
               <p className="text-xs uppercase tracking-wide text-stone-400">Active staff</p>
               <p className="text-lg font-medium text-ink-900">
                 {staffCount}
-                {!business.grantedFree && PLAN_DETAILS[business.plan].maxStaff !== null && (
-                  <span className="text-sm font-normal text-stone-500"> / {PLAN_DETAILS[business.plan].maxStaff}</span>
+                {!business.grantedFree && plan.maxStaff !== null && (
+                  <span className="text-sm font-normal text-stone-500"> / {plan.maxStaff}</span>
                 )}
               </p>
             </div>
           </div>
-          {!business.grantedFree && (
+          {onlyFreeShop(business.tools) ? (
+            <Link href="/settings/plan" className={`${trying ? "btn-secondary" : "btn-primary"} mt-4 min-h-[44px]`}>
+              {trying ? "Keep the full system" : "Get the full system"}
+            </Link>
+          ) : !business.grantedFree && (
             <p className="mt-4 text-sm text-stone-500">
               Need more {wholeSystem ? "seats" : "staff"} or branches?{" "}
               {wholeSystem ? (

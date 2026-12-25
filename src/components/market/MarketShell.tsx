@@ -1,10 +1,12 @@
 import { GemflowMark } from "@/components/GemflowLogo";
 import Link from "next/link";
+import { after } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "@/lib/gemlab";
 import { MARKET_CATEGORIES, type MarketCategory } from "@/lib/marketSearch";
 import { savedItemIds } from "@/lib/storefront";
+import { endTrials } from "@/lib/upgrade";
 import { KeptLink } from "./KeptLink";
 import { FIELD, MARKET_PAGE } from "./look";
 
@@ -24,6 +26,7 @@ export async function MarketShell({
   front?: boolean;
 }) {
   const [session, buyer, saved] = await Promise.all([getSession(), getBuyer(), savedItemIds()]);
+  after(() => endTrials());
   const labSignInUrl = gemLabStaffAppUrl();
   const checkUrl = gemLabPublicUrl();
   const kinds = MARKET_CATEGORIES.filter((c) => stocked.has(c.category));

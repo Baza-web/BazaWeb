@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db, unscopedDb } from "@/lib/db";
@@ -9,6 +10,9 @@ import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
 import { canOpen, onlyFreeShop } from "@/lib/tools";
+import { endTrials } from "@/lib/upgrade";
+import { onTrial } from "@/lib/upgradeRules";
+import { formatDateTime } from "@/lib/utils";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { clientsLate } from "@/lib/clientMoney";
 import { shopOrdersWaiting } from "@/lib/marketOrders";
@@ -149,19 +153,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true, marketStatus: true, storefrontEnabled: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true, marketStatus: true, storefrontEnabled: true, tools: true, trialPlan: true, trialEndsAt: true, trialClosedAt: true, askedPlan: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
+
+  const trying = Boolean(business && onTrial(business));
+  if (business?.trialEndsAt && !trying && !business.trialClosedAt) await endTrials(session.businessId);
 
   // Platform Admin isn't a Role (it has to work the same no matter which
   // business the superadmin is currently logged into — see platformAdmin.ts),
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
-  const [late, newShops, reports] = platformAdmin
-    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } })])
-    : [0, 0, 0];
-  const shopsWaiting = newShops + reports;
+  const [late, newShops, reports, orders] = platformAdmin
+    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.business.count({ where: { askedPlan: { not: null } } })])
+    : [0, 0, 0, 0];
+  const shopsWaiting = newShops + reports + orders;
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
@@ -257,6 +264,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       businessLogoUrl={business?.logoUrl ?? null}
       practice={Boolean(business?.practiceFilledAt)}
       waitingShop={freeShop}
+      notice={
+        trying && business?.trialEndsAt && session.roles.includes("OWNER") ? (
+          <>
+            Your free days of the full system last until {formatDateTime(business.trialEndsAt)}.{" "}
+            <Link href="/settings/plan" className="font-medium underline">
+              {business.askedPlan ? "See your order" : "Keep it"}
+            </Link>
+          </>
+        ) : null
+      }
       showPushNudge={(!freeShop || business?.marketStatus === "WAITING") && !business?.practiceFilledAt && pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
     >
       <CurrencyProvider currency={session.currency}>{children}</CurrencyProvider>

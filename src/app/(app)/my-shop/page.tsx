@@ -3,6 +3,7 @@ import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { SubmitButton } from "@/components/SubmitButton";
 import { askingPrice, type Price } from "@/lib/currency";
+import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { db } from "@/lib/db";
 import { gemLogUrl } from "@/lib/externalApp";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
@@ -34,6 +35,7 @@ const DONE: Record<string, string> = {
 const NOT_DONE: Record<string, string> = {
   gone: "That piece can't be changed here any more.",
   full: "Your shop is full, so it can't come back yet. Mark another piece as sold first.",
+  "full-show": `A free shop shows ${FREE_SHOP_PIECES} pieces at a time. Hide another one first.`,
   "not-deleted": "This piece has records in your stock, so it can't be deleted. Hide it instead.",
 };
 
@@ -45,7 +47,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   const [business, items, count, kept] = await Promise.all([
     db.business.findUniqueOrThrow({
       where: { id: session.businessId },
-      select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true, returnDays: true },
+      select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true, returnDays: true, trialEndsAt: true, askedPlan: true },
     }),
     db.inventoryItem.findMany({
       where: { ...branchScope(session), status: { in: ["IN_STOCK", "SOLD"] }, saleItems: { none: {} } },
@@ -66,6 +68,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   const live = business.marketStatus === "APPROVED" && business.storefrontEnabled && !business.practiceFilledAt;
   const market = gemLogUrl();
   const full = limit !== null && count >= limit;
+  const owner = session.roles.includes("OWNER");
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -99,10 +102,27 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
       {full && (
         <p className="card text-sm text-stone-700">
           Your free shop is full. Mark a piece as sold or delete one to add another, or{" "}
-          <Link href="/help?product=gemlog-os" className="font-medium text-brand-700 underline">
-            write to us
-          </Link>{" "}
-          to have more.
+          {owner ? (
+            <Link href="/settings/plan" className="font-medium text-brand-700 underline">
+              get the full system
+            </Link>
+          ) : (
+            "ask the owner to get the full system"
+          )}
+          , where there is no limit.
+        </p>
+      )}
+
+      {owner && onlyFreeShop(session.tools) && !full && live && (
+        <p className="card text-sm text-stone-700">
+          {business.askedPlan
+            ? "We have your order for the full system, and write to you about paying. "
+            : business.trialEndsAt
+              ? "Your free days of the full system are over. Everything you wrote there is kept. "
+              : "Do you want to keep stock, print QR stickers and write invoices too? "}
+          <Link href="/settings/plan" className="font-medium text-brand-700 underline">
+            {business.askedPlan ? "See your order" : business.trialEndsAt ? "Open it again" : "Try the full system free"}
+          </Link>
         </p>
       )}
 
