@@ -29,8 +29,8 @@ export async function MarketShell({
   const links = [
     ...(kinds.length > 0 ? [{ href: "/?all=1", label: "Everything" }, { href: "/#colours", label: "By colour" }, { href: "/#shops", label: "Shops" }] : []),
     ...(checkUrl ? [{ href: checkUrl, label: "Check a report" }] : []),
+    ...(session ? [] : [{ href: "/open-shop", label: "Sell" }]),
   ];
-  const sell = session ? null : { href: "/open-shop", label: "Sell" };
   const account = session ? { href: "/dashboard", label: "My shop" } : { href: "/login", label: "Sign in" };
   const link = "inline-flex min-h-[44px] items-center whitespace-nowrap text-[15px] font-medium underline-offset-4 hover:underline";
 
@@ -49,7 +49,6 @@ export async function MarketShell({
             {links.map((l) => <a key={l.label} href={l.href} className={link}>{l.label}</a>)}
           </nav>
           <nav aria-label="Your account" className="ml-auto flex items-center gap-4 sm:gap-6">
-            {sell && <Link href={sell.href} className={link}>{sell.label}</Link>}
             <KeptLink initial={saved.length} className={`${link} underline decoration-paper-line hover:decoration-paper-ink`} />
             <Link href={account.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap bg-paper-ink px-4 text-[15px] font-semibold text-white hover:bg-paper-blue">
               {account.label}
