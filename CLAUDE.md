@@ -29,3 +29,7 @@ Work this codebase wearing all of these hats at once, every session, not just wh
 ## Production domain
 
 `operation.baza-boutique.com` — self-hosted VPS via Docker Compose, per `DEPLOY.md`. Not Vercel (an older `VERCEL_DEPLOY.md` exists from an earlier exploration but isn't the live deployment path).
+
+## Solutions offered on their own (owner's standing instruction, 25 Dec 2026)
+
+Tools built for the owner's own businesses may also be offered one by one on `aura.baza-boutique.com`. `docs/saas-solutions.md` holds the list, the exact words, the honesty labels and what must never be said. When something new here works and another business could use it, add a row there. The path is: finder → AGENT EDITOR (pictures) → AGENT LOOK & FEEL (website). Keep the Trading Lab off it.

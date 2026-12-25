@@ -1,0 +1,73 @@
+# Solutions we can offer on their own
+
+One list, used by everybody who works on the group's website (`sites/aura`,
+https://aura.baza-boutique.com). The owner's idea, 25 December 2026: we build
+tools for our own businesses; when somebody else wants just one of them, we set
+it up for them, host it, and charge a subscription or whatever we agree.
+
+Facts here were checked against the code. The website, the pictures and any
+advert may say less than this list, never more.
+
+## Words for the section
+
+- Heading: **Need only one part? Take only one part.**
+- Line under it: We built these tools to run our own shops, workshop and tea
+  business. Tell us which one you need, and we'll set it up for your business
+  and look after it.
+- Button on each: **Ask for this**. It opens the "Talk to us" form with "Use a
+  system in my business" chosen and the tool's name filled in (the form takes
+  at most 40 letters there).
+- Small print, close to the buttons: These aren't sold as separate products
+  yet. When you ask, we show you the working tool, agree the scope and the price
+  in writing, and then set up your own private account.
+
+## Labels
+
+- **Live in our own systems**: it is online in a system we run.
+- **Built, ready to show you**: it works, and we can show it with sample data.
+- **Built on request**: we don't have it yet. Say so before anything else.
+
+## The ten tools
+
+| Name | One line | What it does today | Label | Comes from |
+|---|---|---|---|---|
+| Books That Never Sleep | Your books, kept up to date day and night. Your accountant checks and signs. | Sales, expenses and payroll post themselves; photograph a receipt and it fills in the expense; see who owes you, profit and loss, and balance sheet | Live in our own systems | GemLog OS, Accounting |
+| People Desk | From the first shift of the week to payday. | Weekly roster; clock-in, with a check that the person is at the shop; leave; payroll worked out from both | Live in our own systems | GemLog OS, Team |
+| Message to Order | A customer writes. The order is ready for you to approve. | Reads the customer, items and date from a WhatsApp message; nothing is saved until a person approves; becomes a sale or a custom order | Built, ready to show you | GemLog OS, WhatsApp orders |
+| Stock Room | Know what you have, and where it is. | Stock in every branch; QR labels at the exact sticker size; transfers between branches | Live in our own systems | GemLog OS, Inventory |
+| Shop Counter | Every sale, instalment and rupee in the drawer. | Sales and invoices; part payments and instalments; cash drawer counted at the end of the shift | Live in our own systems | GemLog OS, Sales |
+| Customer Memory | Remember every customer, even on a busy day. | Purchases and notes in one place; best customers, and the ones slipping away; reward points and birthdays | Live in our own systems | GemLog OS, Customers |
+| Job Tracker | No job forgotten, no promise missed. | Repairs and custom orders; who has the job and when it is due; quality check before it leaves | Live in our own systems | GemLog OS, Orders |
+| Proof | A certificate anyone can check with a phone. | Certificates with their own QR code; the page behind the code shows if it is genuine; nobody can quietly change one that has been issued | Built, ready to show you | GemLab OS |
+| Help Desk 24/7 | Common questions answered at any hour. People take the rest. | An assistant that answers only from what you taught it; payments and problems always go to a person; every question on one page | Built, ready to show you | Customer support |
+| Online Shop | A shop that is open when you are closed. | Product pages, basket and orders; made for phones first | Live in our own systems | Ceylon Tea |
+
+Lead with Books That Never Sleep, People Desk and Message to Order: almost any
+business needs them.
+
+Built on request, for businesses in Sri Lanka: VAT invoices sent straight to the
+tax department's system. Not built yet.
+
+## Never
+
+- Say or suggest that a tool replaces an accountant, a lawyer or a doctor.
+- Invent customers, numbers, reviews, prices, delivery times or "trusted by".
+- Offer shares, returns, valuations or an investment.
+- Offer the Trading Lab, or anything that trades with money.
+- Show a real customer, a real certificate, a signature, or real figures.
+
+## Pictures
+
+Real screens with made-up names and figures are in `creatives/solutions/screens`.
+Finished pictures come from AGENT EDITOR, in `creatives/websites/solutions` on
+that chat's own branch.
+
+## How it moves
+
+1. **AGENT SAAS FINDER** looks through the projects every day for something new
+   that works and that another business could use. It checks the code, and adds a
+   row to this file on its own branch, `claude/saas-finder`.
+2. It sends **AGENT EDITOR** what is needed. The editor makes the picture.
+3. **AGENT LOOK & FEEL** puts the row and the picture on the website, on its
+   daily run, and brings this file up to date on the base branch.
+4. A request from the website arrives in the ERP under Customer support.
