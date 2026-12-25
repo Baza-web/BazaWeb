@@ -8,7 +8,9 @@ For https://tea.baza-boutique.com. Approved by the owner on 25 December 2026.
 | `tea-phone-1080x1350.webp` | Top of the page, phone | Same as above |
 | `tea-loop-1920x1080.mp4` | Moving version of the top picture: steam and light mist. 8 seconds, silent, repeats without a jump | Same as above |
 | `tea-loop-first-frame-1920x1080.webp` | Shows while the loop loads, and for people who turn motion off | Same as above |
-| `tea-share-1200x630.jpg` | Share picture (`og:image`) | Same as above |
+| `tea-share-1200x630.jpg` | Share picture (`og:image`) for the shop | Same as above |
+| `tea-share-without-milk-1200x630.jpg` | Share picture for the Without Milk tea page | A Ceylon Tea Without Milk pack beside a steaming cup of black tea on a wooden table, with green tea hills behind. |
+| `tea-share-with-milk-1200x630.jpg` | Share picture for the With Milk tea page | A Ceylon Tea With Milk pack beside a steaming cup of milky tea on a wooden table, with green tea hills behind. |
 
 **Placing it:** the calm space is on the left, and at the top on the phone version. The packs sit on the right, so keep them in view when cropping. For cream text, add a soft dark green (`#122118`) fade behind the words: the sky is bright near the sun.
 
