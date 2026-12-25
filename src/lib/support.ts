@@ -4,7 +4,7 @@ import type { SupportTicket } from "@prisma/client";
 import { aiConfigured, supportAnswer } from "./ai";
 import { unscopedDb as db } from "./db";
 import { emailConfigured, sendEmail } from "./email";
-import { platformSuperadminStaffIds } from "./platformAdmin";
+import { tellPlatformOwner } from "./tellOwner";
 import { sendWebPush } from "./push";
 import {
   CLOSE_AFTER_DAYS,
@@ -56,20 +56,7 @@ export async function ticketFromKey(key: string) {
 
 // --- Telling people ----------------------------------------------------------
 
-/** The bell and the phone of the platform owner. Never throws: a ticket is saved whether or not this works. */
-async function tellOwner(ticket: Pick<SupportTicket, "id" | "number" | "system" | "subject">, title: string, body: string) {
-  try {
-    const link = `/platform-admin/support/${ticket.id}`;
-    for (const staffId of await platformSuperadminStaffIds()) {
-      const staff = await db.staff.findUnique({ where: { id: staffId }, select: { businessId: true, pushSubscriptions: true } });
-      if (!staff) continue;
-      await db.notification.create({ data: { staffId, businessId: staff.businessId, type: "SYSTEM", title, body, link } });
-      await Promise.all(staff.pushSubscriptions.map((sub) => sendWebPush(sub, { title, body, link })));
-    }
-  } catch (err) {
-    console.error(`Support ticket ${ticket.number}: the owner could not be told`, err);
-  }
-}
+const tellOwner = (ticket: Pick<SupportTicket, "id">, title: string, body: string) => tellPlatformOwner({ title, body, link: `/platform-admin/support/${ticket.id}` });
 
 /**
  * Only fixed words and the private link: nothing a stranger typed on /help is

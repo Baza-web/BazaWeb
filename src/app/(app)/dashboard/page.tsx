@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { DriveBackupNotice } from "@/components/DriveBackupNotice";
 import { ToolsHome } from "@/components/ToolsHome";
 import { TodaysPrices } from "@/components/TodaysPrices";
+import { onlyFreeShop } from "@/lib/tools";
 import { CustodyTiles } from "@/components/custody/CustodyTiles";
 import {
   branchScope,
@@ -16,6 +18,7 @@ import {
   canManageRepairs,
   canManageBrokers,
   canAssignTasks,
+  canPublishItems,
 } from "@/lib/rbac";
 import { formatMoney, formatDate, round2 } from "@/lib/utils";
 import { Amount } from "@/components/Amount";
@@ -396,6 +399,7 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
 
 export default async function DashboardPage() {
   const session = await requireSessionOrRedirect();
+  if (onlyFreeShop(session.tools) && canPublishItems(session.roles)) redirect("/my-shop");
   if (session.tools.length > 0) {
     return (
       <>

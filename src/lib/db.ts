@@ -95,8 +95,9 @@ export const db = clients.scoped;
  * Rules for using it — there is no safety net here, so each one matters:
  *  - never from an authenticated (app) route or server action; use `db`.
  *    The exceptions are src/lib/trade.ts, whose whole purpose is showing
- *    one approved dealer another's stones, and which checks both sides, and
- *    src/lib/support.ts, whose tickets belong to the platform owner;
+ *    one approved dealer another's stones, and which checks both sides,
+ *    src/lib/support.ts, whose tickets belong to the platform owner, and
+ *    src/lib/tellOwner.ts and /platform-admin, which work across businesses;
  *  - every query filters by a globally unique key (a QR code) or by an
  *    explicit businessId that came from such a lookup — never by an id
  *    taken from the request alone;

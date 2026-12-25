@@ -80,7 +80,7 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
           <section className="mt-12 max-w-2xl">
             <h2 className={HEADING}>The first stones are on their way</h2>
             <p className="mt-2 text-lg leading-relaxed text-paper-muted">Shops are choosing what to show here. Have gems or jewellery to sell? Yours could be first.</p>
-            <Link href="/pricing" className={`${PRIMARY} mt-5`}>Open your shop</Link>
+            <Link href="/open-shop" className={`${PRIMARY} mt-5`}>Open a free shop</Link>
           </section>
         ) : (
           <section aria-label="Newest pieces" className="mt-12">

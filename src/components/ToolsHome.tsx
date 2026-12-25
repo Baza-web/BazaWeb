@@ -11,6 +11,7 @@ import {
   canManageInventory,
   canManagePayroll,
   canManageRepairs,
+  canPublishItems,
   canRecordSale,
   canReviewLeave,
   canUseNameNecklaces,
@@ -76,6 +77,11 @@ const canSell = (s: ActiveSession) => canManageAccounting(s.roles) || s.roles.in
 const salesOf = (s: ActiveSession) => (canManageAccounting(s.roles) ? branchScope(s) : { staffId: s.staffId });
 
 const CONTENT: Record<ToolKey, (s: ActiveSession) => Promise<Content>> = {
+  async shop(s) {
+    if (!canPublishItems(s.roles)) return { figures: [], links: [] };
+    const shown = await db.inventoryItem.count({ where: { ...branchScope(s), visibility: "PUBLIC", status: "IN_STOCK", quantity: { gt: 0 } } });
+    return { figures: [["Pieces to show", shown]], links: [["/my-shop", "My shop"], ["/my-shop/new", "Add a piece"]] };
+  },
   async books(s) {
     if (!canManageAccounting(s.roles)) return { figures: [], links: canSell(s) ? [["/sales/new", "Record a sale"]] : [] };
     const scope = branchScope(s);

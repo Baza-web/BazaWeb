@@ -4,10 +4,10 @@ import { isCurrencyCode } from "@/lib/currency";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db";
+import { db, unscopedDb } from "@/lib/db";
 import { deletePractice, fillPractice, NotPracticeError } from "@/lib/practice";
 import { firstBusinessId, requirePlatformSuperadmin } from "@/lib/platformAdmin";
-import { cleanTools } from "@/lib/tools";
+import { cleanTools, onlyFreeShop } from "@/lib/tools";
 import { BusinessHasDataError, BusinessSlugTakenError, deleteBusinessPermanently, provisionBusiness } from "@/lib/provisioning";
 
 const planSchema = z.enum(["FREE", "STARTER", "BASIC", "PRO"]);
@@ -131,6 +131,14 @@ export async function updateBusinessSubscription(businessId: string, formData: F
       subdomainEnabled,
     },
   });
+
+  // A free shop that takes something more becomes a client: it goes on the list where prices are written down.
+  if (!current.practiceFilledAt && !onlyFreeShop(tools)) {
+    const owner = await db.business.findUnique({ where: { id: businessId }, select: { platformClient: { select: { id: true } }, whatsappContactNumber: true, staffs: { where: { role: "OWNER" }, orderBy: { createdAt: "asc" }, take: 1, select: { name: true, email: true } } } });
+    if (owner && !owner.platformClient) {
+      await unscopedDb.platformClient.create({ data: { businessId, name, contactName: owner.staffs[0]?.name, email: owner.staffs[0]?.email, phone: owner.whatsappContactNumber ? `+${owner.whatsappContactNumber}` : null } });
+    }
+  }
 
   revalidatePath("/platform-admin");
 }
