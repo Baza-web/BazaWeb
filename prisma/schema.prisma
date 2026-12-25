@@ -229,6 +229,12 @@ model Business {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
+  // Set = a practice account: made-up records to show to people, and when they
+  // were last filled in (src/lib/practice.ts). Only ever set on creation in
+  // Platform Admin, never on an existing business, because "Fill it again" and
+  // "Delete" wipe everything in it. Its pieces are never shown publicly.
+  practiceFilledAt DateTime?
+
   // The one currency this business keeps its books in: every amount in every
   // table is in it unless the row carries its own currency column. Chosen at
   // sign-up, changeable in Settings only until the first record with money in
@@ -3903,6 +3909,52 @@ model PlatformClient {
 
   business Business?      @relation(fields: [businessId], references: [id], onDelete: SetNull)
   access   ClientAccess[]
+  fees     ClientFee[]
+}
+
+// What a client of the group pays the platform owner for one thing (a tool, a
+// system, setting it up). The owner's own record, not a tenant's: read and
+// write it only through src/lib/clientMoney.ts. The next due day isn't kept
+// here: it follows from firstDueOn and what has been paid for.
+model ClientFee {
+  id             String    @id @default(cuid())
+  clientId       String
+  what           String
+  amount         Float // per month, per year, or once, in `currency`
+  currency       String
+  every          String // a key of EVERY in src/lib/clientMoneyMath.ts
+  firstDueOn     DateTime  @db.Date
+  endedOn        DateTime? @db.Date
+  createdByEmail String
+  createdAt      DateTime  @default(now())
+
+  client   PlatformClient     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  payments ClientFeePayment[]
+
+  @@index([clientId])
+}
+
+// Money that arrived. Never deleted, because a receipt may have been sent: a
+// mistake is cancelled, with the reason, and keeps its number.
+model ClientFeePayment {
+  id               String    @id @default(cuid())
+  number           Int       @unique @default(autoincrement())
+  feeId            String
+  amount           Float // what really arrived, in the fee's currency
+  periods          Int       @default(1) // how many months or years it pays for
+  receivedOn       DateTime  @db.Date
+  method           String
+  note             String?
+  recordedByEmail  String
+  createdAt        DateTime  @default(now())
+  cancelledAt      DateTime?
+  cancelledByEmail String?
+  cancelReason     String?
+
+  fee ClientFee @relation(fields: [feeId], references: [id], onDelete: Restrict)
+
+  @@index([feeId])
+  @@index([receivedOn])
 }
 
 // One account in one of the other systems. clientId is null for an account a

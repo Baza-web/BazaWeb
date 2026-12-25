@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lineRevenue } from "@/lib/saleMoney";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, canViewReports, isCompanyWide } from "@/lib/rbac";
@@ -32,7 +33,7 @@ export default async function ReportsPage({
     await Promise.all([
       db.saleItem.findMany({
         where: { sale: { ...scope, createdAt: { gte: fromDate, lte: toDate } } },
-        include: { inventoryItem: true },
+        include: { inventoryItem: true, sale: { select: { subtotal: true, discount: true } } },
       }),
       db.sale.groupBy({
         by: ["staffId"],
@@ -74,7 +75,7 @@ export default async function ReportsPage({
   const totalSaleDues = saleDues.reduce((s, sale) => s + sale.balance, 0);
 
   // Aggregate best-sellers and profit margin in JS — revenue per line is
-  // priceEach * quantity, which Prisma's groupBy can't compute directly.
+  // its price less its share of the sale's discount, which Prisma's groupBy can't compute directly.
   const byItem = new Map<
     string,
     { name: string; sku: string; quantity: number; revenue: number; cost: number }
@@ -88,7 +89,7 @@ export default async function ReportsPage({
       cost: 0,
     };
     existing.quantity += line.quantity;
-    existing.revenue += line.priceEach * line.quantity;
+    existing.revenue += lineRevenue(line, line.sale);
     existing.cost += line.inventoryItem.costPrice * line.quantity;
     byItem.set(line.inventoryItemId, existing);
   }

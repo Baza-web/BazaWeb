@@ -30,6 +30,9 @@ export default async function PayrollPage({
   const periodEnd = peRaw ? new Date(peRaw) : defaults.periodEnd;
   periodEnd.setHours(23, 59, 59, 999);
 
+  // Whole days, kept in UTC: shown in the shop's own time, the period's last moment would already be the next day.
+  const period = [periodStart, periodEnd].map((d) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(d)).join(" – ");
+
   const runs = await db.payrollRun.findMany({
     where: { periodStart, periodEnd },
     include: { staff: { include: { brands: true } }, branch: true },
@@ -70,7 +73,7 @@ export default async function PayrollPage({
       </div>
 
       <div className="print-report-header">
-        <h2 className="font-display text-xl font-semibold">Payroll — {formatDate(periodStart)} – {formatDate(periodEnd)}</h2>
+        <h2 className="font-display text-xl font-semibold">Payroll — {period}</h2>
         <p className="text-sm text-stone-500">Printed {formatDate(new Date())} — {runs.length} run(s)</p>
       </div>
 
@@ -137,7 +140,7 @@ export default async function PayrollPage({
 
       <div id="payroll-table" className="card overflow-x-auto">
         <h2 className="mb-3 font-medium">
-          {formatDate(periodStart)} – {formatDate(periodEnd)}
+          {period}
         </h2>
         <table className="table-base">
           <thead>

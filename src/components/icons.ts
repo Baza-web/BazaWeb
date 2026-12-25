@@ -156,6 +156,7 @@ export const NAV_ICONS: Record<string, Icon> = {
   whatsapp: WhatsappLogo,
   platformAdmin: ShieldCheck,
   clients: AddressBook,
+  clientMoney: Money,
   support: Lifebuoy,
   activity: ClockCounterClockwise,
   certification: SealCheck,

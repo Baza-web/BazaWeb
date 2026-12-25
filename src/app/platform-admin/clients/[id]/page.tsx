@@ -4,11 +4,13 @@ import { SupportForm } from "@/components/support/SupportForm";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { clientName, connections, getClient } from "@/lib/clientAccess";
 import { CLIENT_SYSTEMS, connectionState } from "@/lib/clientSystems";
-import { firstBusinessId, isPlatformSuperadmin } from "@/lib/platformAdmin";
+import { listFees } from "@/lib/clientMoney";
+import { firstBusiness, isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { PLAN_DETAILS } from "@/lib/stripe";
 import { TOOLS } from "@/lib/tools";
 import { formatDateTime } from "@/lib/utils";
 import { NoAccess, PlatformFrame } from "../../PlatformFrame";
+import { FeeCard, NewFee } from "../../money/FeeForms";
 import { deleteClient, editClient, saveClientAccess } from "../actions";
 import { ClientFields } from "../ClientFields";
 
@@ -22,9 +24,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
   const client = await getClient((await params).id);
   if (!client) notFound();
-  const [connected, first] = await Promise.all([connections(), firstBusinessId()]);
+  const [connected, first, fees] = await Promise.all([connections(), firstBusiness(), listFees(client.id)]);
   const { business } = client;
-  const own = business?.id === first;
+  const own = business?.id === first?.id;
 
   return (
     <PlatformFrame title="Platform Admin: client">
@@ -92,6 +94,24 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </SupportForm>
       </section>
 
+      {!own && (
+        <section id="pays" className="card scroll-mt-4 space-y-4" aria-labelledby="pays-title">
+          <h2 id="pays-title" className="section-title">
+            What they pay
+          </h2>
+          <p className="text-sm text-stone-600">
+            The price you agreed and what has arrived. It charges nobody.{" "}
+            <Link href="/platform-admin/money" className="font-medium text-brand-700 underline">
+              See everyone
+            </Link>
+          </p>
+          {fees.map((f) => (
+            <FeeCard key={f.id} fee={f} from={first?.name ?? session.businessName} />
+          ))}
+          <NewFee clientId={client.id} first={fees.length === 0} />
+        </section>
+      )}
+
       <section className="card space-y-4" aria-labelledby="details">
         <h2 id="details" className="section-title">
           Details
@@ -110,7 +130,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </SupportForm>
       </section>
 
-      {!business && client.access.length === 0 && (
+      {!business && client.access.length === 0 && fees.length === 0 && (
         <SupportForm action={deleteClient.bind(null, client.id)} submit="Remove from the list" pending="Removing…" secondary>
           <p className="text-sm text-stone-600">This client has no system. You can take them off the list.</p>
         </SupportForm>

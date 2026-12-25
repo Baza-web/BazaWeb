@@ -53,8 +53,8 @@ export const updateClient = (id: string, data: ClientDetails) => unscopedDb.plat
 
 /** Only a client with nothing on it: removing one with accounts would lose what is switched off. */
 export async function removeClient(id: string): Promise<{ error?: string }> {
-  const { count } = await unscopedDb.platformClient.deleteMany({ where: { id, businessId: null, access: { none: {} } } });
-  return count ? {} : { error: "This client still has a system. Switch it off instead; that keeps them out and loses nothing." };
+  const { count } = await unscopedDb.platformClient.deleteMany({ where: { id, businessId: null, access: { none: {} }, fees: { none: {} } } });
+  return count ? {} : { error: "This client still has a system or a price written down. Switch the system off instead; that keeps them out and loses nothing." };
 }
 
 export type AccessChange = { system: string; allowed: boolean; account: string };

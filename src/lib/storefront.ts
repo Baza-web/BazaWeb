@@ -31,9 +31,9 @@ export async function resolveStorefrontBusiness(): Promise<StorefrontBusiness | 
 
   const business = await unscopedDb.business.findUnique({
     where: { slug: tenantSlug },
-    select: { id: true, name: true, slug: true, logoUrl: true, active: true, storefrontEnabled: true, whatsappContactNumber: true, currency: true },
+    select: { id: true, name: true, slug: true, logoUrl: true, active: true, storefrontEnabled: true, whatsappContactNumber: true, currency: true, practiceFilledAt: true },
   });
-  if (!business || !business.active || !business.storefrontEnabled) return null;
+  if (!business || !business.active || !business.storefrontEnabled || business.practiceFilledAt) return null;
 
   return { id: business.id, name: business.name, slug: business.slug, logoUrl: business.logoUrl, whatsappContactNumber: business.whatsappContactNumber, currency: asCurrency(business.currency) };
 }
@@ -60,7 +60,7 @@ export const PUBLIC_ITEM = {
   visibility: "PUBLIC",
   status: "IN_STOCK",
   quantity: { gt: 0 },
-  business: { active: true, storefrontEnabled: true },
+  business: { active: true, storefrontEnabled: true, practiceFilledAt: null }, // made-up pieces are never offered to the public
 } as const satisfies Prisma.InventoryItemWhereInput;
 
 /** The marketplace's own address only (GEMFLOW_HOME_HOST, see src/middleware.ts): its pages show every shop, so they don't exist on one shop's address. */

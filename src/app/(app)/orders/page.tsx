@@ -144,7 +144,7 @@ export default async function OrdersCommandCentrePage({
     byEmployee.set(empLabel, (byEmployee.get(empLabel) ?? 0) + 1);
     byStatus.set(ORDER_STATUS_LABELS[o.status], (byStatus.get(ORDER_STATUS_LABELS[o.status]) ?? 0) + 1);
 
-    const monthKey = o.createdAt.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    const monthKey = o.createdAt.toISOString().slice(0, 7);
     monthly.set(monthKey, (monthly.get(monthKey) ?? 0) + 1);
 
     if (o.status === "COMPLETED" && o.completedAt) {
@@ -162,7 +162,7 @@ export default async function OrdersCommandCentrePage({
   const monthlyRows = Array.from(monthly.entries())
     .sort((a, b) => (a[0] < b[0] ? -1 : 1))
     .slice(-12)
-    .map(([month, count]) => ({ month, count }));
+    .map(([month, count]) => ({ month: new Date(month).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }), count }));
 
   const onTimeVsDelayed = [
     { label: "On-time", value: onTime },

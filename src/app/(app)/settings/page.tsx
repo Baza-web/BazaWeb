@@ -64,6 +64,7 @@ export default async function SettingsPage({
         showGemLabStaffLink: true,
         showGemLogLink: true,
         simpleMenu: true,
+        practiceFilledAt: true,
         plan: true,
         grantedFree: true,
       },
@@ -315,7 +316,9 @@ export default async function SettingsPage({
           &quot;Feature online&quot;. No checkout yet — visitors enquire over WhatsApp.
         </p>
 
-        {!business?.subdomainEnabled ? (
+        {business?.practiceFilledAt ? (
+          <p className="rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-600">This is a practice account. Its made-up pieces are never shown to the public, so it has no public page.</p>
+        ) : !business?.subdomainEnabled ? (
           <p className="rounded-lg bg-stone-50 px-4 py-3 text-sm text-stone-500">
             Your business doesn&apos;t have its own subdomain set up yet — ask the platform operator to enable it
             first (Platform Admin &gt; Subdomain setup).

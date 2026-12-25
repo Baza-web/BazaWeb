@@ -2179,6 +2179,55 @@ system later stays closed for these accounts until it is put in that list. To
 check after an update: sign in as such a business and open `/travel` by typing
 the address; it must say "That page isn't part of your account".
 
+## Money from clients
+
+**SaaS Business → Money from clients** (`/platform-admin/money`): what each client
+pays you, who is late, and what has arrived, month by month. Only the platform
+owner (`PLATFORM_SUPERADMIN_EMAILS`) can open it. Nothing to configure: migration
+`20261228090000_client_fees` adds two tables and runs by itself when the updated
+app starts.
+
+- **Write down a price**: Clients → open the client → *What they pay*. For a free
+  first month, choose a first payment day one month from now.
+- **They paid**: the amount that really arrived, the day, and how many months it
+  pays for. That moves the next due day and makes a numbered receipt to print,
+  save as PDF, or mention on WhatsApp. Write it down when the whole amount is in.
+- **Late**: from the day after it was due. The menu shows how many clients are
+  late. *Remind* opens your own WhatsApp or email with the words filled in; you
+  send it. The phone number needs its country code.
+- **A mistake**: cancel the newest payment, with a reason. It stays, crossed out,
+  and its receipt number is never used again.
+- **Download for Excel** has every payment, for an accountant or a buyer.
+
+It charges nobody, switches nobody off (that is the tick in Clients), and does
+not touch the Accounting of your own shop. Clients who signed up by card through
+Stripe are charged there; write their price down here too if you want them in
+these totals.
+
+## Practice accounts
+
+An account to show to a customer instead of your real shop. It is filled with a
+made-up jewellery shop: two branches, five staff, 20 customers, stock, six
+months of sales, orders, payroll and accounts that balance. Nothing to
+configure: migration `20261229090000_practice_account` runs by itself when the
+updated app starts.
+
+- **Make one**: Platform Admin → *Create a business* → tick *Practice account, to
+  show to customers*. Choose *Only these tools* to show one tool by itself. Sign
+  in with the email and password typed there; use an email that is not your own
+  daily one.
+- **Fill it again**: on its card in Platform Admin. Puts the shop back with
+  records up to today. Do it on the day of a meeting. Everything typed into it
+  since is deleted.
+- **Delete it**: type its short name on the same card. Unlike a real business, it
+  can be deleted while it has records in it.
+
+Only an account created with the tick can ever be filled or emptied this way; a
+real business is refused. A yellow strip on every page says the records are made
+up. Its pieces are never shown in the marketplace, the trade room or a public
+shop, its staff cannot sign in, and it is not on Clients or Money from clients.
+Every customer email ends in `@example.com`, so nothing reaches a real person.
+
 ## Phone code and one login
 
 **Phone code**: anyone can switch on a second step for their own sign-in under

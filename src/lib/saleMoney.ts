@@ -61,6 +61,15 @@ export function saleMoney(input: SaleInput): SaleMoney {
   };
 }
 
+/**
+ * What one line really brought in, in the books: its price less its share of the discount given on the whole sale.
+ * The lines of a sale add up to its subtotal − discount, so a report by item agrees with the sales themselves.
+ */
+export function lineRevenue(line: { priceEach: number; quantity: number }, sale: { subtotal: number; discount: number }): number {
+  const full = line.priceEach * line.quantity;
+  return sale.subtotal > 0 ? full * Math.max(1 - sale.discount / sale.subtotal, 0) : full;
+}
+
 /** A stone's own price in the currency of a sale: exact when it was priced in that currency, converted otherwise. */
 export function ownPriceIn(item: { price: Price; sellingPrice: number }, currency: CurrencyCode, rate: number, book: CurrencyCode): number {
   if (item.price.currency === currency) return item.price.amount;

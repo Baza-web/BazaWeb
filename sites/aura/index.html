@@ -73,24 +73,18 @@ figure img{width:100%;height:auto;border-radius:12px;box-shadow:0 0 0 1px #fffff
 .parts{border-top:1px solid var(--line);padding-block:clamp(64px,8.5vw,130px)}
 .intro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px clamp(30px,6vw,90px);align-items:end}
 .intro h2 span{display:block}.intro p{color:var(--dim);font-size:18.5px}
-.mods{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;margin-top:clamp(32px,4.5vw,64px)}
-.mod{grid-column:6/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);background:var(--up);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.mod:first-child{grid-column:1/6;grid-row:1/3;display:flex;flex-direction:column}
+.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:clamp(32px,4.5vw,64px)}
+.mod{display:flex;flex-direction:column;background:var(--up);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .mod .in{padding:clamp(22px,2.3vw,34px)}
-.mod h3{font-size:clamp(24px,2.1vw,31px)}.mod:first-child h3{font-size:clamp(28px,2.8vw,40px)}
+.mod h3{font-size:clamp(25px,2.3vw,34px)}
 .one{margin:10px 0 16px;color:var(--c);font-size:17.5px;line-height:1.4}
 .mod li{padding:9px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.45;color:#d5dee9}
 .mod .now{margin:16px 0 18px}
-.see{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding-top:28px;background:radial-gradient(90% 80% at 70% 100%,color-mix(in srgb,var(--c) 30%,transparent),transparent 75%)}
-.mod:first-child .see{flex:1;padding:10px clamp(22px,2.3vw,34px) 0}
-.see img{width:100%;height:auto;border-radius:12px 0 0 0;box-shadow:0 0 0 1px #ffffff2e,0 20px 50px -10px #000}
-.mod:not(:first-child) .see img{height:270px;object-fit:cover;object-position:0 0}
-.mod:first-child .see img{border-radius:12px 12px 0 0}
-.bubble{align-self:flex-start;margin:0 22px 0 0;padding:12px 16px;border-radius:14px 14px 14px 3px;background:#edf2f8;color:var(--ink);font:400 15px/1.45 system-ui,'Helvetica Neue',Arial,sans-serif}
+.see{margin-top:auto}.see img{width:100%;height:auto}
 .deal{margin:26px 0 clamp(30px,4vw,56px);max-width:52em;color:var(--dim)}
-.rest li{display:grid;grid-template-columns:minmax(0,3.4fr) minmax(0,7fr) auto;gap:6px 32px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+.rest li{display:grid;grid-template-columns:clamp(200px,20vw,270px) minmax(0,3.2fr) minmax(0,6fr) auto;gap:6px clamp(22px,2.6vw,38px);align-items:center;padding:20px 0;border-top:1px solid var(--line)}
 .rest li:last-child{border-bottom:1px solid var(--line)}
-.rest h3{font-size:24px}.rest b{font-weight:600}.rest div{color:var(--dim);font-size:16.5px;line-height:1.5}.rest b{color:var(--tx)}
+.rest img{width:100%;height:auto;border-radius:10px;box-shadow:0 0 0 1px var(--line)}.rest h3{font-size:24px}.rest b{font-weight:600}.rest div{color:var(--dim);font-size:16.5px;line-height:1.5}.rest b{color:var(--tx)}
 .rest .now{margin-top:6px;color:var(--tx);font-size:15px}
 .rest a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 18px;border:1px solid #ffffff59;border-radius:8px;font-weight:560;text-decoration:none;transition:.2s}
 .rest a:hover{background:var(--c);border-color:var(--c);color:var(--ink)}
@@ -125,7 +119,7 @@ footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--dim)
  .still{position:relative;left:0;bottom:0;margin:0 0 10px clamp(18px,4.6vw,72px)}
  .sys .wrap,.sys:nth-of-type(even) .wrap,.intro,.talk .wrap{grid-template-columns:minmax(0,1fr)}.sys:nth-of-type(even) figure{order:0}
  .sys,.sys:nth-of-type(even){background:radial-gradient(110% 46% at 60% 84%,color-mix(in srgb,var(--c) 26%,transparent),transparent 75%)}
- .mod,.mod:first-child{grid-column:1/-1;grid-row:auto}
+ .mods{grid-template-columns:minmax(0,1fr)}.mod{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:end}
  .three{grid-template-columns:minmax(0,1fr)}
  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}.steps::before{display:none}
 }
@@ -133,7 +127,7 @@ footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--dim)
 @media(max-width:640px){
  body{font-size:16.5px}h1{font-size:clamp(35px,10.3vw,46px)}.words p{font-size:17.5px}
  .ends{grid-template-columns:minmax(0,1fr)}
- .mod{display:flex;flex-direction:column}.see{padding:0 0 0 22px}.mod:first-child .see{padding:0 22px}
+ .mod{display:flex;flex-direction:column}.rest img{margin-bottom:14px}
  .rest li{grid-template-columns:minmax(0,1fr);padding:22px 0}.rest a{justify-self:start;margin-top:10px}
  .steps{grid-template-columns:minmax(0,1fr);gap:0}
  .steps li{position:relative;display:grid;grid-template-columns:48px 1fr;column-gap:18px;padding-bottom:30px}
@@ -207,23 +201,23 @@ const S=[
 /* Single tools. The words, labels and what may be claimed: docs/saas-solutions.md */
 const LIVE='Live in our own systems',SHOW='Built, ready to show you';
 const P=[
-['Books That Never Sleep','#6C9BFF','Your books, kept up to date day and night. Your accountant checks and signs.',['Sales, expenses and payroll post themselves','Photograph a receipt and it fills in the expense','Who owes you, profit and loss, balance sheet'],LIVE,'books',1000,1030,'Income, expenses and net profit for the month'],
-['People Desk','#FFD98F','From the first shift of the week to payday.',['Weekly roster and leave','Clock-in, with a check that the person is at the shop','Payroll worked out from both'],LIVE,'people',1100,750,'A weekly roster with each person’s shifts'],
-['Message to Order','#35E0C8','A customer writes. The order is ready for you to approve.',['Reads the customer, items and date from a WhatsApp message','Nothing is saved until a person approves it'],SHOW,'message',960,520,'The same message as an order, waiting for approval']];
+['Books That Never Sleep','#6C9BFF','Your books, kept up to date day and night. Your accountant checks and signs.',['Sales, expenses and payroll post themselves','Photograph a receipt and it fills in the expense','Who owes you, profit and loss, balance sheet'],LIVE,'books','A six-month chart of income, expenses and profit, and a card showing net profit.'],
+['People Desk','#FFD98F','From the first shift of the week to payday.',['Weekly roster and leave','Clock-in, with a check that the person is at the shop','Payroll worked out from both'],LIVE,'people','A staff roster with shift times for two days, and one pay line waiting to be marked as paid.'],
+['Message to Order','#35E0C8','A customer writes. The order is ready for you to approve.',['Reads the customer, items and date from a WhatsApp message','Nothing is saved until a person approves it'],SHOW,'message','A customer’s message asking for two pairs of earrings, the order read from it, and three buttons: record sale, custom order or dismiss.']];
 const Q=[
-['Stock Room','#F8AE2E','Know what you have, and where it is.','Stock in every branch, QR labels at the exact sticker size, and transfers between branches.',LIVE],
-['Shop Counter','#FF8A70','Every sale, instalment and rupee in the drawer.','Invoices, part payments and a cash drawer counted at the end of the shift.',LIVE],
-['Customer Memory','#E57BC4','Remember every customer, even on a busy day.','Purchases and notes in one place, your best customers and the ones slipping away, reward points and birthdays.',LIVE],
-['Job Tracker','#7BD88F','No job forgotten, no promise missed.','Repairs and custom orders: who has the job, when it is due, and a quality check before it leaves.',LIVE],
-['Proof','#6C9BFF','A certificate anyone can check with a phone.','Each certificate has its own QR code, and nobody can quietly change one that has been issued.',SHOW],
-['Help Desk 24/7','#35E0C8','Common questions answered at any hour. People take the rest.','The assistant answers only from what you taught it. Payments and problems always go to a person.',SHOW],
-['Online Shop','#FFD98F','A shop that is open when you are closed.','Product pages, basket and orders, made for phones first.',LIVE]];
+['Stock Room','#F8AE2E','Know what you have, and where it is.','Stock in every branch, QR labels at the exact sticker size, and transfers between branches.',LIVE,'stock','A stock label with a QR code, and two stock lines showing which shop each piece is in.'],
+['Shop Counter','#FF8A70','Every sale, instalment and rupee in the drawer.','Invoices, part payments and a cash drawer counted at the end of the shift.',LIVE,'counter','Three sales marked unpaid, paid and partly paid, and a new sale button.'],
+['Customer Memory','#E57BC4','Remember every customer, even on a busy day.','Purchases and notes in one place, your best customers and the ones slipping away, reward points and birthdays.',LIVE,'customers','A note that two loyal customers have not bought for a while and are worth a call.'],
+['Job Tracker','#7BD88F','No job forgotten, no promise missed.','Repairs and custom orders: who has the job, when it is due, and a quality check before it leaves.',LIVE,'jobs','Counts of jobs due today, in 24 hours, in 48 hours and critical, with one repair job below.'],
+['Proof','#6C9BFF','A certificate anyone can check with a phone.','Each certificate has its own QR code, and nobody can quietly change one that has been issued.',SHOW,'proof','A phone scanning a QR code on a card, showing a green tick.'],
+['Help Desk 24/7','#35E0C8','Common questions answered at any hour. People take the rest.','The assistant answers only from what you taught it. Payments and problems always go to a person.',SHOW,'helpdesk','A customer asks how to print a sticker for each new piece, and the assistant answers.'],
+['Online Shop','#FFD98F','A shop that is open when you are closed.','Product pages, basket and orders, made for phones first.',LIVE,'shop','The Ceylon Tea shop open on a phone, next to the two tea packs.']];
 const $=i=>document.getElementById(i);
 const ask=(n,c='')=>`<a class="${c}" href="#talk" data-part="${n}" aria-label="Ask for ${n}">Ask for this</a>`;
 $('parts').innerHTML=`<div class="wrap"><div class="intro"><h2 id="ph"><span>Need only one part?</span> <span>Take only one part.</span></h2><p>We built these tools to run our own shops, workshop and tea business. Tell us which one you need, and we’ll set it up for your business and look after it.</p></div><div class="mods">`
-+P.map((p,i)=>`<article class="mod" style="--c:${p[1]}"><div class="in"><h3>${p[0]}</h3><p class="one">${p[2]}</p><ul>${p[3].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${p[4]}</p>${ask(p[0],'go')}</div><div class="see">${i===2?'<p class="bubble">Hi, can I order 2 Pearl Drop Earrings please? I sent 10,000 to the bank. Need them by 30 December.</p>':''}<img src="img/part-${p[5]}.webp" width="${p[6]}" height="${p[7]}" loading="lazy" alt="${p[8]}"></div></article>`).join('')
++P.map((p,i)=>`<article class="mod" style="--c:${p[1]}"><div class="in"><h3>${p[0]}</h3><p class="one">${p[2]}</p><ul>${p[3].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${p[4]}</p>${ask(p[0],'go')}</div><div class="see"><img src="img/part-${p[5]}.webp" srcset="img/part-${p[5]}-s.webp 600w, img/part-${p[5]}.webp 1120w" sizes="(max-width:640px) 94vw, 560px" width="1120" height="840" loading="lazy" alt="${p[6]}"></div></article>`).join('')
 +`</div><p class="deal">These aren’t sold as separate products yet. When you ask, we show you the working tool, agree the scope and the price in writing, and then set up your own private account.</p><ul class="rest">`
-+Q.map(q=>`<li style="--c:${q[1]}"><h3>${q[0]}</h3><div><b>${q[2]}</b> ${q[3]}<span class="now">${q[4]}</span></div>${ask(q[0])}</li>`).join('')+'</ul></div>';
++Q.map(q=>`<li style="--c:${q[1]}"><img src="img/part-${q[5]}-s.webp" width="600" height="450" loading="lazy" alt="${q[6]}"><h3>${q[0]}</h3><div><b>${q[2]}</b> ${q[3]}<span class="now">${q[4]}</span></div>${ask(q[0])}</li>`).join('')+'</ul></div>';
 $('ends').innerHTML=S.map(s=>`<a href="#${s[0]}" style="--c:${s[2]}"><b>${s[1]}</b><span>${s[3]}</span></a>`).join('');
 $('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]}"><div class="wrap"><div class="tell"><h2>${s[1]}</h2><p class="who">${s[4]}</p><ul>${s[5].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${s[6]}</p>${s[7]?`<p class="own">${s[7]}</p>`:''}<div class="acts"><a class="go" href="#talk" data-ask="${s[1]}">Ask about ${s[1]}</a>${s[8]?`<a href="${s[8]}">${s[9]}</a>`:''}</div></div><figure class="${s[0]==='content'?'phone':''}"><img src="img/${s[0]}.webp" alt="A screen from ${s[1]}" width="${s[0]==='content'?693:1500}" height="${s[0]==='content'?1500:938}" loading="lazy"></figure></div></section>`).join('');
 const opts=(l,a)=>`<optgroup label="${l}">${a.map(n=>`<option>${n}</option>`).join('')}</optgroup>`;

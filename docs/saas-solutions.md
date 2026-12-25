@@ -104,8 +104,12 @@ that chat's own branch.
 3. **AGENT LOOK & FEEL** puts the row and the picture on the website, on its
    daily run, and brings this file up to date on the base branch.
 4. A request from the website arrives in the ERP under Customer support.
+   To show the tool, open a practice account with made-up records, never the
+   owner's real shop (`DEPLOY.md`, "Practice accounts").
 5. When they say yes, the owner opens their account in Platform Admin and ticks
    only the tools they asked for (`DEPLOY.md`, "Accounts with only one tool, or a
    few"). This works for the seven that come from GemLog OS. Proof is a GemLab OS
    account; Help Desk 24/7 and Online Shop are still set up by hand.
-6. A new tool made from GemLog OS also needs its line in `src/lib/tools.ts`.
+6. The owner writes the agreed price down in Clients → *What they pay*, and each
+   payment as it arrives (`DEPLOY.md`, "Money from clients").
+7. A new tool made from GemLog OS also needs its line in `src/lib/tools.ts`.

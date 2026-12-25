@@ -24,10 +24,9 @@ function platformSuperadminEmails(): string[] {
     .filter(Boolean);
 }
 
-/** The business this deployment started with. */
-export const firstBusinessId = cache(async (): Promise<string | null> => {
-  return (await unscopedDb.business.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true } }))?.id ?? null;
-});
+/** The business this deployment started with: the platform owner's own. */
+export const firstBusiness = cache(() => unscopedDb.business.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, logoUrl: true } }));
+export const firstBusinessId = async (): Promise<string | null> => (await firstBusiness())?.id ?? null;
 
 export async function isPlatformSuperadmin(session: SessionPayload): Promise<boolean> {
   return (await platformSuperadminAccount(session)) !== null;

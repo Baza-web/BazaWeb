@@ -61,7 +61,7 @@ export default async function OrderReportsPage({
     byEmployee.set(o.primaryStaff.name, (byEmployee.get(o.primaryStaff.name) ?? 0) + 1);
     byDepartment.set(o.department?.trim() || "Unassigned", (byDepartment.get(o.department?.trim() || "Unassigned") ?? 0) + 1);
     byStatus.set(ORDER_STATUS_LABELS[o.status], (byStatus.get(ORDER_STATUS_LABELS[o.status]) ?? 0) + 1);
-    const monthKey = o.createdAt.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    const monthKey = o.createdAt.toISOString().slice(0, 7);
     monthly.set(monthKey, (monthly.get(monthKey) ?? 0) + 1);
 
     if (o.status === "COMPLETED" && o.completedAt) {
@@ -75,7 +75,7 @@ export default async function OrderReportsPage({
   const toRows = (m: Map<string, number>, limit = 10) =>
     Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, limit).map(([label, value]) => ({ label, value }));
 
-  const monthlyRows = Array.from(monthly.entries()).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-12).map(([month, count]) => ({ month, count }));
+  const monthlyRows = Array.from(monthly.entries()).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-12).map(([month, count]) => ({ month: new Date(month).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }), count }));
   const completedTotal = onTime + delayedCompletions;
   const onTimeRate = completedTotal > 0 ? Math.round((onTime / completedTotal) * 100) : 0;
   const avgCompletionDays = completionSamples > 0 ? (totalCompletionDays / completionSamples).toFixed(1) : "—";
