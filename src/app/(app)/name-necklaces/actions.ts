@@ -1,12 +1,14 @@
 "use server";
 
-import { requireSessionOrRedirect } from "@/lib/auth";
+import { revalidatePath } from "next/cache";
+import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canUseNameNecklaces } from "@/lib/rbac";
 import { MAX_NECKLACE_NAME, cleanNecklaceName, type NecklaceDesign } from "@/lib/nameNecklace";
 import { NECKLACE_DESIGN_NAMES, canDrawName, drawNecklaceDesign, drawNecklaceDesigns } from "@/lib/nameNecklaceOutlines";
 import { necklaceLists } from "@/lib/necklaceList";
-import { MAX_NECKLACE_LIST, readNecklaceEdit, readNecklaceRows, type NecklaceEdit, type NecklaceLists } from "@/lib/necklaceSheet";
+import { MAX_NECKLACE_LIST, MAX_NECKLACE_LIST_NOTE, readNecklaceEdit, readNecklaceRows, type NecklaceEdit, type NecklaceLists } from "@/lib/necklaceSheet";
+import { ordersTheyCanOpen } from "@/lib/orderAccess";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
 
 /**
@@ -15,7 +17,8 @@ import { requireCurrentBusinessId } from "@/lib/tenantContext";
  * the whole list as it is now. Refused people get nothing.
  */
 async function allowed() {
-  return canUseNameNecklaces((await requireSessionOrRedirect()).roles);
+  const session = await requireSessionOrRedirect();
+  return canUseNameNecklaces(session.roles) ? session : null;
 }
 
 const ids = (value: unknown) => (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string").slice(0, MAX_NECKLACE_LIST * 2);
@@ -25,13 +28,28 @@ const roomLeft = async () => MAX_NECKLACE_LIST - (await db.necklaceName.count({ 
 type Answer = { lists: NecklaceLists };
 
 export async function loadNecklaces(): Promise<Answer | null> {
-  if (!(await allowed())) return null;
-  return { lists: await necklaceLists() };
+  const session = await allowed();
+  if (!session) return null;
+  return { lists: await necklaceLists(session) };
 }
 
-/** Adds the names a design can write. `left` are the ones that could not be; `full` means there is no room and nothing was added. */
-export async function addNecklaces(names: string[]): Promise<(Answer & { added: number; left: string[]; full: boolean }) | null> {
-  if (!(await allowed()) || !Array.isArray(names)) return null;
+/** The browser keeps the order pages it has shown. After a change here it must ask for them again, or the order shows the old choice. */
+const ordersChanged = () => revalidatePath("/orders/[id]", "page");
+
+/** The one order with this id that the person may open. */
+async function orderFor(session: ActiveSession, orderId: unknown) {
+  const theirs = await ordersTheyCanOpen(session);
+  if (!theirs || typeof orderId !== "string") return null;
+  return db.order.findFirst({ where: { AND: [theirs, { id: orderId }] }, select: { id: true, customer: { select: { name: true } } } });
+}
+
+/** Adds the names a design can write, to an order when one is given. `left` are the ones that could not be; `full` means there is no room and nothing was added. */
+export async function addNecklaces(names: string[], orderId?: string): Promise<(Answer & { added: number; left: string[]; full: boolean }) | null> {
+  const session = await allowed();
+  if (!session || !Array.isArray(names)) return null;
+  const order = orderId === undefined ? null : await orderFor(session, orderId);
+  if (orderId !== undefined && !order) return null;
+  const forOrder = order ? { orderId: order.id, note: (order.customer?.name ?? "").slice(0, MAX_NECKLACE_LIST_NOTE) } : {};
   const asked = names.slice(0, MAX_NECKLACE_LIST + 1).map(String);
   const fits = (name: string) => canDrawName(cleanNecklaceName(name)) && Array.from(name).length <= MAX_NECKLACE_NAME;
   const good = asked.filter(fits);
@@ -39,41 +57,55 @@ export async function addNecklaces(names: string[]): Promise<(Answer & { added: 
   if (!full && good.length > 0) {
     const businessId = await requireCurrentBusinessId();
     const now = Date.now();
-    await db.necklaceName.createMany({ data: good.map((name, i) => ({ businessId, name: cleanNecklaceName(name), listedAt: new Date(now + i) })) });
+    await db.necklaceName.createMany({ data: good.map((name, i) => ({ businessId, name: cleanNecklaceName(name), ...forOrder, listedAt: new Date(now + i) })) });
+    if (order) ordersChanged();
   }
-  return { lists: await necklaceLists(), added: full ? 0 : good.length, left: full ? asked : asked.filter((n) => !fits(n)), full };
+  return { lists: await necklaceLists(session), added: full ? 0 : good.length, left: full ? asked : asked.filter((n) => !fits(n)), full };
 }
 
 /** Changes to one or many customers still on the list. One that a colleague removed or printed meanwhile is left alone. */
 export async function saveNecklaces(changes: { id: string; edit: NecklaceEdit }[]): Promise<Answer | null> {
-  if (!(await allowed()) || !Array.isArray(changes)) return null;
-  const updates = changes.slice(0, MAX_NECKLACE_LIST * 2).flatMap((change) => {
-    const { design, widthMm, ...rest } = readNecklaceEdit(change?.edit);
-    const data = { ...rest, ...(design === undefined ? {} : { design: knownDesign(design) }), ...(widthMm === undefined ? {} : { widthMm: Number(widthMm) }) };
+  const session = await allowed();
+  if (!session || !Array.isArray(changes)) return null;
+  const wanted = changes.slice(0, MAX_NECKLACE_LIST * 2).map((change) => ({ id: change?.id, edit: readNecklaceEdit(change?.edit) }));
+  const orders = new Set<string>();
+  for (const orderId of new Set(wanted.flatMap((w) => w.edit.orderId ?? []))) if (await orderFor(session, orderId)) orders.add(orderId);
+  const updates = wanted.flatMap((change) => {
+    const { design, widthMm, orderId, ...rest } = change.edit;
+    // An order they may not open changes nothing.
+    const data = { ...rest, ...(orderId === null || (orderId && orders.has(orderId)) ? { orderId } : {}), ...(design === undefined ? {} : { design: knownDesign(design) }), ...(widthMm === undefined ? {} : { widthMm: Number(widthMm) }) };
     return typeof change?.id === "string" && Object.keys(data).length > 0 ? [db.necklaceName.updateMany({ where: { id: change.id, printedAt: null }, data })] : [];
   });
   await Promise.all(updates);
-  return { lists: await necklaceLists() };
+  const lists = await necklaceLists(session);
+  if (wanted.some((w) => w.edit.orderId !== undefined || lists.rows.some((r) => r.id === w.id && r.orderId))) ordersChanged();
+  return { lists };
 }
 
 export async function markNecklacesPrinted(printed: string[]): Promise<Answer | null> {
-  if (!(await allowed())) return null;
+  const session = await allowed();
+  if (!session) return null;
   await db.necklaceName.updateMany({ where: { id: { in: ids(printed) }, printedAt: null }, data: { printedAt: new Date() } });
-  return { lists: await necklaceLists() };
+  ordersChanged();
+  return { lists: await necklaceLists(session) };
 }
 
 /** Back on the list, at the end. */
 export async function putNecklaceBack(id: string): Promise<(Answer & { full: boolean }) | null> {
-  if (!(await allowed())) return null;
+  const session = await allowed();
+  if (!session) return null;
   const full = (await roomLeft()) < 1;
   if (!full) await db.necklaceName.updateMany({ where: { id: { in: ids(id) }, printedAt: { not: null } }, data: { printedAt: null, listedAt: new Date() } });
-  return { lists: await necklaceLists(), full };
+  ordersChanged();
+  return { lists: await necklaceLists(session), full };
 }
 
 export async function removeNecklace(id: string): Promise<Answer | null> {
-  if (!(await allowed())) return null;
+  const session = await allowed();
+  if (!session) return null;
   await db.necklaceName.deleteMany({ where: { id: { in: ids(id) }, printedAt: null } });
-  return { lists: await necklaceLists() };
+  ordersChanged();
+  return { lists: await necklaceLists(session) };
 }
 
 /**
@@ -83,7 +115,8 @@ export async function removeNecklace(id: string): Promise<Answer | null> {
  * only those.
  */
 export async function bringNecklaces(kept: { rows: unknown; printed: unknown }): Promise<(Answer & { taken: string[] }) | null> {
-  if (!(await allowed())) return null;
+  const session = await allowed();
+  if (!session) return null;
   const businessId = await requireCurrentBusinessId();
   const now = Date.now();
   const toData = (r: ReturnType<typeof readNecklaceRows>[number], i: number) => ({ ...r, businessId, design: knownDesign(r.design), widthMm: Number(r.widthMm), listedAt: new Date(now + i) });
@@ -96,7 +129,7 @@ export async function bringNecklaces(kept: { rows: unknown; printed: unknown }):
     data: [...fitting.map(toData), ...printed.map((r, i) => ({ ...toData(r, i), printedAt: new Date(now - i) }))],
     skipDuplicates: true,
   });
-  return { lists: await necklaceLists(), taken: await known() };
+  return { lists: await necklaceLists(session), taken: await known() };
 }
 
 /** The chosen design of several names at once, in the order asked. */

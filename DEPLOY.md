@@ -2351,7 +2351,12 @@ and the size in mm, then print or download the PDF (exact size), SVG (editable) 
   that were on the sheet are moved, not one a colleague added since.
 - **Lists from before:** they were kept in each browser. The first time such a phone or computer opens the page, its
   names join the shared list by themselves. Open it once on every device that was used.
-- **Nothing is linked** to an order or a customer record. Keep the file or the printed sheet with the order.
+- **With a customer's order:** open the order → *Is this a name necklace? Add the name*. It goes on the shared list with
+  the customer's name. When the design is chosen there, the order shows the drawing, design number, size and whether it
+  is printed, to everyone who may open that order. A name already on the list is tied to an order with *Order
+  (optional)*. The order number is printed on the sheet. Someone who may not open an order gets only its number
+  and what is written in the note.
+  Migration `20261231090000_necklace_order` runs by itself.
 - **Printing:** choose "Actual size" or 100%, never "Fit to page". Every sheet has a line that must
   measure 50 mm; check it with a ruler the first time on each printer.
 - **English letters only.** Other alphabets get a message, not a wrong drawing.

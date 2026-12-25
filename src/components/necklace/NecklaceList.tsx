@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { CheckCircle, DownloadSimple, Plus, Printer, ShareNetwork, Trash } from "@phosphor-icons/react";
 import { addNecklaces, drawChosen, drawForClient, markNecklacesPrinted, putNecklaceBack, removeNecklace } from "@/app/(app)/name-necklaces/actions";
 import {
@@ -16,7 +17,7 @@ import {
   type NecklaceDesign,
   type NecklaceMaking,
 } from "@/lib/nameNecklace";
-import { MAX_NECKLACE_LIST, MAX_NECKLACE_LIST_NOTE, namesFromText, necklaceListPages, necklaceListSvg, type NecklaceLists, type NecklaceRow } from "@/lib/necklaceSheet";
+import { MAX_NECKLACE_LIST, MAX_NECKLACE_LIST_NOTE, namesFromText, necklaceListPages, necklaceListSvg, type NecklaceLists, type NecklaceOrder, type NecklaceRow } from "@/lib/necklaceSheet";
 import { formatDate } from "@/lib/utils";
 import { ListSheet } from "./ListSheet";
 import { NOT_SHARED, clientPicture, deliverFile, listPdf, sharesFiles } from "./necklacePictures";
@@ -31,10 +32,13 @@ export function NecklaceList({
   businessName,
   designNames,
   initial,
+  orders,
 }: {
   businessId: string;
   businessName: string;
   initial: NecklaceLists;
+  /** The open orders this person may put a necklace to. */
+  orders: NecklaceOrder[];
   designNames: { number: number; fontName: string }[];
 }) {
   const [drawings, setDrawings] = useState<Record<string, NecklaceDesign>>({});
@@ -59,6 +63,9 @@ export function NecklaceList({
   );
   const { rows, printed } = lists;
 
+  /** The order of a necklace; a choice made just now is only in `orders` yet. */
+  const orderOf = (row: NecklaceRow) => (row.orderId ? (lists.orders.find((o) => o.id === row.orderId) ?? orders.find((o) => o.id === row.orderId)) : undefined);
+
   useEffect(() => setCanShare(sharesFiles()), []);
 
   // Fetch the drawings that are chosen but not here yet.
@@ -82,7 +89,7 @@ export function NecklaceList({
   const entries = rows.flatMap((row, i) => {
     const design = drawingOf(row);
     if (skipped.has(row.id) || !design?.path) return [];
-    return [{ id: row.id, position: i + 1, name: row.name, design, making: row.making, widthMm: Number(row.widthMm), note: row.note.trim() }];
+    return [{ id: row.id, position: i + 1, name: row.name, design, making: row.making, widthMm: Number(row.widthMm), note: row.note.trim(), orderNumber: orderOf(row)?.number }];
   });
   const pages = necklaceListPages(entries);
   const waiting = rows.filter((r) => !r.design).length;
@@ -243,8 +250,9 @@ export function NecklaceList({
               const plain = drawingOf(row);
               const design = plain?.path ? designFor(plain, row.making) : null;
               const width = design ? necklaceWidthMm(design, "width", Number(row.widthMm)) : null;
+              const order = orderOf(row);
               return (
-                <li key={row.id} aria-label={`${i + 1}. ${row.name}`} className="grid gap-3 p-3 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,13rem)] lg:items-start">
+                <li key={row.id} id={`necklace-${row.id}`} aria-label={`${i + 1}. ${row.name}`} className="grid scroll-mt-20 target:bg-brand-50 gap-3 p-3 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,13rem)] lg:items-start">
                   <div className="space-y-2">
                     <p className="flex items-baseline gap-2">
                       <span className="text-sm tabular-nums text-stone-600">{i + 1}.</span>
@@ -304,6 +312,22 @@ export function NecklaceList({
                         onChange={(e) => change({ [row.id]: { note: e.target.value } }, 600)} placeholder="For example 18K yellow gold, Mrs Perera"
                       />
                     </div>
+                    {(orders.length > 0 || order) && (
+                      <div className="col-span-2 flex flex-wrap items-end gap-2 sm:col-span-3">
+                        <div className="min-w-0 flex-1 basis-48">
+                          <label htmlFor={`order-${row.id}`} className="label">Order (optional)</label>
+                          <select id={`order-${row.id}`} className="input min-h-[44px]" value={row.orderId ?? ""} onChange={(e) => change({ [row.id]: { orderId: e.target.value || null } })}>
+                            <option value="">No order</option>
+                            {order && !orders.some((o) => o.id === order.id) && <option value={order.id}>{order.label}</option>}
+                            {orders.map((o) => (
+                              <option key={o.id} value={o.id}>{o.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        {/* Never prefetched: the order would show the necklace as it was before the choice made here. */}
+                        {order?.open && <Link prefetch={false} href={`/orders/${order.id}`} className="btn-secondary min-h-[44px]">Open the order</Link>}
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -402,6 +426,11 @@ export function NecklaceList({
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0 break-words text-ink-900">
                   {row.name}, design {row.design}, {row.widthMm} mm{row.note && `, ${row.note}`}
+                  {orderOf(row) && (
+                    <>
+                      , {orderOf(row)!.open ? <Link prefetch={false} href={`/orders/${row.orderId}`} className="font-medium text-brand-700 underline">{orderOf(row)!.number}</Link> : orderOf(row)!.number}
+                    </>
+                  )}
                 </span>
                 <button type="button" className="btn-secondary min-h-[44px]" disabled={busy !== null} onClick={() => putBack(row)} aria-label={`Put ${row.name} back on the list`}>
                   Put back

@@ -484,7 +484,7 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
     ["Amaya", null, 40, "", null],
     ["Zara", 7, 42, "Silver, gold plated", -3],
     ["Nimal", 1, 38, "Silver", -8],
-  ] as const).map(([name, design, widthMm, note, printed], i) => ({ ...base, name, design, widthMm, note, listedAt: at((printed ?? -1) - 1, 15, i), printedAt: printed === null ? null : at(printed, 16) }));
+  ] as const).map(([name, design, widthMm, note, printed], i) => ({ ...base, orderId: name === "Zara" ? orders[4].id : null, name, design, widthMm, note, listedAt: at((printed ?? -1) - 1, 15, i), printedAt: printed === null ? null : at(printed, 16) }));
 
   const year = day(0).getUTCFullYear();
   const entitlements: Prisma.LeaveEntitlementCreateManyInput[] = staff.flatMap((s) => (["VACATION", "SICK"] as const).map((type) => ({ ...base, staffId: s.id!, type, year, daysAllotted: type === "VACATION" ? 14 : 7 })));
