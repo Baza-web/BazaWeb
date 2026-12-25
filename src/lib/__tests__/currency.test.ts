@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { askingPrice, crossRate, CURRENCY_CODES, dealerPrice, fromBook, isUsableRate, toBook } from "../currency";
 import { lookupIp, parseTable } from "../ipLookup";
 import { metalPrices, parseRateFile, pricedIn, withoutJumps, type RateTable } from "../rateMath";
-import { outstandingOf, paymentEffect, rateLooksWrong, saleMoney, type OpenSale } from "../saleMoney";
+import { lineRevenue, outstandingOf, paymentEffect, rateLooksWrong, saleMoney, type OpenSale } from "../saleMoney";
 
 const USD_RATES = { THB: 34.15, LKR: 333.56, EUR: 0.86 };
 
@@ -141,4 +141,13 @@ test("the address table lists currencies in the same order as CURRENCY_CODES, an
   assert.equal(currency("2001:4860:4860::8888"), "USD");
   for (const none of ["127.0.0.1", "10.1.2.3", "::1", "not an address", ""]) assert.equal(currency(none), null);
   assert.equal(parseTable(Buffer.from("nonsense")), null);
+});
+
+test("lineRevenue: the lines of a sale add up to what it brought in after its discount", () => {
+  const sale = { subtotal: 1000, discount: 100 };
+  const lines = [{ priceEach: 300, quantity: 2 }, { priceEach: 400, quantity: 1 }];
+  assert.deepEqual(lines.map((l) => Math.round(lineRevenue(l, sale) * 100) / 100), [540, 360]);
+  assert.equal(lineRevenue(lines[1], { subtotal: 1000, discount: 0 }), 400);
+  assert.equal(lineRevenue(lines[1], { subtotal: 0, discount: 0 }), 400);
+  assert.equal(lineRevenue(lines[1], { subtotal: 1000, discount: 1500 }), 0);
 });

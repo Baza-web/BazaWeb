@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lineRevenue } from "@/lib/saleMoney";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, canManageAccounting, isCompanyWide } from "@/lib/rbac";
@@ -53,7 +54,7 @@ export default async function StatementsPage({
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     db.saleItem.findMany({
       where: { sale: { ...scope, ...directBrandFilter, createdAt: { gte: fromDate, lte: toDate } } },
-      include: { inventoryItem: true },
+      include: { inventoryItem: true, sale: { select: { subtotal: true, discount: true } } },
     }),
     db.expense.findMany({ where: { ...scope, ...directBrandFilter, date: { gte: fromDate, lte: toDate } } }),
     db.ledgerEntry.findMany({ where: scope, select: { type: true, amount: true } }),
@@ -75,7 +76,7 @@ export default async function StatementsPage({
   ]);
 
   // --- Profit & Loss ---
-  const revenue = round2(saleItemsInRange.reduce((s, i) => s + i.priceEach * i.quantity, 0));
+  const revenue = round2(saleItemsInRange.reduce((s, i) => s + lineRevenue(i, i.sale), 0));
   const cogs = round2(saleItemsInRange.reduce((s, i) => s + i.inventoryItem.costPrice * i.quantity, 0));
   const grossProfit = round2(revenue - cogs);
   const grossMargin = revenue > 0 ? round2((grossProfit / revenue) * 100) : 0;

@@ -6,8 +6,9 @@ import { firstBusinessId, isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime } from "@/lib/utils";
 import { PLAN_DETAILS } from "@/lib/stripe";
 import { NoAccess, PlatformFrame } from "./PlatformFrame";
+import { SubmitButton } from "@/components/SubmitButton";
 import { ToolChoice } from "./ToolChoice";
-import { updateBusinessSubscription, createTenant, deleteBusiness } from "./actions";
+import { updateBusinessSubscription, createTenant, deleteBusiness, refillPractice } from "./actions";
 
 export default async function PlatformAdminPage({
   searchParams,
@@ -101,6 +102,15 @@ export default async function PlatformAdminPage({
             <div className="sm:col-span-2">
               <ToolChoice id="new" tools={[]} />
             </div>
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-stone-200 px-4 py-3 text-sm sm:col-span-2">
+              <input type="checkbox" name="practice" aria-describedby="new-business-practice-help" className="mt-0.5 h-5 w-5 shrink-0 rounded border-stone-300" />
+              <span>
+                <span className="block font-medium text-ink-900">Practice account, to show to customers</span>
+                <span id="new-business-practice-help" className="block text-xs text-stone-600">
+                  Fills it with a made-up jewellery shop: staff, stock, customers and half a year of sales. It has every page of what you chose above, whatever the plan. A real business can&apos;t be turned into one later.
+                </span>
+              </span>
+            </label>
             <div className="flex items-end">
               <label className="flex items-center gap-1.5 text-sm text-stone-600">
                 <input type="checkbox" name="subdomainEnabled" className="h-4 w-4 rounded border-stone-300" />
@@ -115,9 +125,9 @@ export default async function PlatformAdminPage({
               </p>
             </div>
             <div className="sm:col-span-2">
-              <button type="submit" className="btn-primary">
+              <SubmitButton className="btn-primary min-h-[44px]" pending="Creating…">
                 Create business
-              </button>
+              </SubmitButton>
             </div>
           </form>
         </div>
@@ -135,6 +145,9 @@ export default async function PlatformAdminPage({
                   <p className="mt-1 text-xs text-stone-400">
                     Slug (fixed once created, used in subdomain links): {b.slug}
                   </p>
+                  {b.practiceFilledAt && (
+                    <p className="mt-1 text-xs font-medium text-amber-800">Practice account. Made-up records up to {formatDateTime(b.practiceFilledAt)}.</p>
+                  )}
                   {!b.active && (
                     <p className="mt-1 text-xs font-medium text-red-700">
                       Switched off: nobody can sign in. Change it in{" "}
@@ -191,15 +204,17 @@ export default async function PlatformAdminPage({
                     Subdomain ({b.slug}
                     {subdomainSuffix})
                   </label>
-                  <label className="flex items-center gap-1.5 text-sm text-stone-600">
-                    <input
-                      type="checkbox"
-                      name="tradeApproved"
-                      defaultChecked={Boolean(b.tradeApprovedAt)}
-                      className="h-4 w-4 rounded border-stone-300"
-                    />
-                    Approved gem dealer (trade room)
-                  </label>
+                  {!b.practiceFilledAt && (
+                    <label className="flex items-center gap-1.5 text-sm text-stone-600">
+                      <input
+                        type="checkbox"
+                        name="tradeApproved"
+                        defaultChecked={Boolean(b.tradeApprovedAt)}
+                        className="h-4 w-4 rounded border-stone-300"
+                      />
+                      Approved gem dealer (trade room)
+                    </label>
+                  )}
                   <button type="submit" className="btn-primary text-sm">
                     Save
                   </button>
@@ -211,6 +226,23 @@ export default async function PlatformAdminPage({
                 )}
               </form>
 
+              {b.practiceFilledAt && (
+                <form action={refillPractice.bind(null, b.id)} className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-sm text-amber-900">
+                    <strong className="font-semibold">Fill it again</strong> puts back the made-up shop with records up to today. Everything typed into this practice account since then is deleted. Its sign-in stays the same.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-ink-900">
+                      <input type="checkbox" name="sure" required className="h-5 w-5 rounded border-stone-300" />
+                      Yes, delete what is in it now
+                    </label>
+                    <SubmitButton className="btn-secondary min-h-[44px]" pending="Filling…">
+                      Fill it again
+                    </SubmitButton>
+                  </div>
+                </form>
+              )}
+
               <form
                 action={deleteBusiness.bind(null, b.id)}
                 className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3 sm:flex-row sm:items-end sm:gap-3"
@@ -221,7 +253,9 @@ export default async function PlatformAdminPage({
                   </label>
                   <input className="input" name="confirmSlug" placeholder={b.slug} autoComplete="off" />
                   <p className="mt-1 text-xs text-red-700">
-                    Only works if this business is empty (no sales, inventory, orders, etc.) — refused otherwise.
+                    {b.practiceFilledAt
+                      ? "Deletes this practice account and everything in it."
+                      : "Only works if this business is empty (no sales, inventory, orders, etc.) — refused otherwise."}{" "}
                     Cannot be undone.
                   </p>
                 </div>

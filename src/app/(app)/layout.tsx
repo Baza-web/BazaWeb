@@ -148,7 +148,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
 
@@ -237,7 +237,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       currentBusinessId={session.businessId}
       businessName={session.businessName}
       businessLogoUrl={business?.logoUrl ?? null}
-      showPushNudge={pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
+      practice={Boolean(business?.practiceFilledAt)}
+      showPushNudge={!business?.practiceFilledAt && pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
     >
       <CurrencyProvider currency={session.currency}>{children}</CurrencyProvider>
     </AppShell>

@@ -50,8 +50,8 @@ export type TradeAccess = "ok" | "role" | "not_approved";
 
 export async function tradeAccess(session: SessionPayload): Promise<TradeAccess> {
   if (!canViewTradeRoom(session.roles)) return "role";
-  const business = await unscopedDb.business.findUnique({ where: { id: session.businessId }, select: { active: true, tradeApprovedAt: true } });
-  return business?.active && business.tradeApprovedAt ? "ok" : "not_approved";
+  const business = await unscopedDb.business.findUnique({ where: { id: session.businessId }, select: { active: true, tradeApprovedAt: true, practiceFilledAt: true } });
+  return business?.active && business.tradeApprovedAt && !business.practiceFilledAt ? "ok" : "not_approved";
 }
 
 function visibleTo(session: SessionPayload): Prisma.InventoryItemWhereInput {
@@ -60,7 +60,7 @@ function visibleTo(session: SessionPayload): Prisma.InventoryItemWhereInput {
     status: "IN_STOCK",
     quantity: { gt: 0 },
     businessId: { not: session.businessId },
-    business: { active: true, tradeApprovedAt: { not: null } },
+    business: { active: true, tradeApprovedAt: { not: null }, practiceFilledAt: null },
   };
 }
 

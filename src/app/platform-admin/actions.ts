@@ -5,6 +5,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { deletePractice, fillPractice, NotPracticeError } from "@/lib/practice";
 import { firstBusinessId, requirePlatformSuperadmin } from "@/lib/platformAdmin";
 import { cleanTools } from "@/lib/tools";
 import { BusinessHasDataError, BusinessSlugTakenError, deleteBusinessPermanently, provisionBusiness } from "@/lib/provisioning";
@@ -31,7 +32,9 @@ export async function createTenant(formData: FormData) {
   const branchName = String(formData.get("branchName") ?? "").trim() || undefined;
   const subdomainEnabled = formData.get("subdomainEnabled") === "on";
   const simpleMenu = formData.get("kind") === "TRADER";
-  const plan = planSchema.catch("FREE").parse(formData.get("plan"));
+  const practice = formData.get("practice") === "on";
+  // Every page open, so there is something to show. Which tools it has is still the choice below it.
+  const plan = practice ? "PRO" : planSchema.catch("FREE").parse(formData.get("plan"));
   const tools = chosenTools(formData);
   if (!tools) redirect("/platform-admin?error=" + encodeURIComponent(NO_TOOL_TICKED));
   const currency = formData.get("currency");
@@ -43,13 +46,26 @@ export async function createTenant(formData: FormData) {
 
   let result;
   try {
-    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled, simpleMenu, currency, tools, plan });
+    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled, simpleMenu, currency, tools, plan, practice });
   } catch (err) {
     const message = err instanceof BusinessSlugTakenError ? err.message : (err as Error).message;
     redirect("/platform-admin?error=" + encodeURIComponent(message));
   }
 
+  if (practice) {
+    try {
+      await fillPractice(result.business.id);
+    } catch (err) {
+      console.error("Filling a new practice account failed", err);
+      await deletePractice(result.business.id);
+      redirect("/platform-admin?error=" + encodeURIComponent("The practice account could not be filled, so it was not created. Try again."));
+    }
+  }
+
   revalidatePath("/platform-admin");
+  if (practice) {
+    redirect("/platform-admin?message=" + encodeURIComponent(`Practice account "${result.business.name}" is ready. Sign in as ${result.owner.email} with the password you just set.`));
+  }
   redirect(
     "/platform-admin?message=" +
       encodeURIComponent(
@@ -92,7 +108,10 @@ export async function updateBusinessSubscription(businessId: string, formData: F
   }
 
   // Keep the original approval date and approver when nothing changed.
-  const current = await db.business.findUniqueOrThrow({ where: { id: businessId }, select: { tradeApprovedAt: true } });
+  const current = await db.business.findUniqueOrThrow({ where: { id: businessId }, select: { tradeApprovedAt: true, practiceFilledAt: true } });
+  if (tradeApproved && current.practiceFilledAt) {
+    redirect("/platform-admin?error=" + encodeURIComponent(`"${name}" is a practice account. Real dealers must not see made-up stones, so it can't join the trade room.`));
+  }
   const tradeApproval =
     tradeApproved === Boolean(current.tradeApprovedAt)
       ? {}
@@ -120,7 +139,7 @@ export async function updateBusinessSubscription(businessId: string, formData: F
  * Permanently deletes a business — only reachable after typing its exact
  * slug as confirmation, and only actually succeeds if the business is empty
  * (see deleteBusinessPermanently's own doc comment for why that's enforced
- * by the database rather than hand-rolled here).
+ * by the database rather than hand-rolled here) or a practice account.
  */
 export async function deleteBusiness(businessId: string, formData: FormData) {
   await requirePlatformSuperadmin();
@@ -144,7 +163,7 @@ export async function deleteBusiness(businessId: string, formData: FormData) {
   }
 
   try {
-    await deleteBusinessPermanently(businessId);
+    await (business.practiceFilledAt ? deletePractice(businessId) : deleteBusinessPermanently(businessId));
   } catch (err) {
     const message = err instanceof BusinessHasDataError ? err.message : (err as Error).message;
     redirect("/platform-admin?error=" + encodeURIComponent(message));
@@ -152,4 +171,22 @@ export async function deleteBusiness(businessId: string, formData: FormData) {
 
   revalidatePath("/platform-admin");
   redirect("/platform-admin?message=" + encodeURIComponent(`"${business.name}" was permanently deleted.`));
+}
+
+/** Empties a practice account and fills it with records up to today. fillPractice refuses a real business. */
+export async function refillPractice(businessId: string, formData: FormData) {
+  await requirePlatformSuperadmin();
+  const business = await db.business.findUnique({ where: { id: businessId }, select: { name: true } });
+  const name = business?.name ?? "That business";
+  if (formData.get("sure") !== "on") redirect("/platform-admin?error=" + encodeURIComponent(`Tick the box to fill "${name}" again.`));
+
+  let problem: string | undefined;
+  try {
+    await fillPractice(businessId);
+  } catch (err) {
+    if (!(err instanceof NotPracticeError)) console.error("Filling a practice account again failed", err);
+    problem = err instanceof NotPracticeError ? err.message : `"${name}" could not be filled again, and nothing in it changed. Someone may be using it. Try again in a minute.`;
+  }
+  revalidatePath("/platform-admin");
+  redirect(problem ? "/platform-admin?error=" + encodeURIComponent(problem) : "/platform-admin?message=" + encodeURIComponent(`"${name}" is filled again with records up to today.`));
 }

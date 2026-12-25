@@ -71,6 +71,8 @@ that chat's own branch.
 3. **AGENT LOOK & FEEL** puts the row and the picture on the website, on its
    daily run, and brings this file up to date on the base branch.
 4. A request from the website arrives in the ERP under Customer support.
+   To show the tool, open a practice account with made-up records, never the
+   owner's real shop (`DEPLOY.md`, "Practice accounts").
 5. When they say yes, the owner opens their account in Platform Admin and ticks
    only the tools they asked for (`DEPLOY.md`, "Accounts with only one tool, or a
    few"). This works for the seven that come from GemLog OS. Proof is a GemLab OS

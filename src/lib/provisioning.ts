@@ -71,6 +71,8 @@ async function createBusinessRecord(params: {
   tools?: ToolKey[];
   /** Currency of the accounts; left out = the platform's default. The owner can change it in Settings until the first record. */
   currency?: CurrencyCode;
+  /** A practice account (src/lib/practice.ts). The only place that ever makes a business one. */
+  practice?: boolean;
 }) {
   const businessName = params.businessName.trim();
   const ownerEmail = params.ownerEmail.trim().toLowerCase();
@@ -91,8 +93,8 @@ async function createBusinessRecord(params: {
       subdomainEnabled: params.subdomainEnabled ?? false,
       simpleMenu: params.simpleMenu ?? false,
       tools: params.tools ?? [],
-      // On the platform owner's list of clients from the first day.
-      platformClient: { create: { name: businessName, contactName: ownerName, email: ownerEmail } },
+      // On the platform owner's list of clients from the first day. A practice account is nobody's.
+      ...(params.practice ? { practiceFilledAt: new Date() } : { platformClient: { create: { name: businessName, contactName: ownerName, email: ownerEmail } } }),
       ...(params.plan ? { plan: params.plan } : {}),
       ...(params.stripeCustomerId ? { stripeCustomerId: params.stripeCustomerId } : {}),
       ...(params.stripeSubscriptionId ? { stripeSubscriptionId: params.stripeSubscriptionId } : {}),
@@ -131,6 +133,7 @@ export async function provisionBusiness(params: {
   tools?: ToolKey[];
   plan?: Plan;
   currency?: CurrencyCode;
+  practice?: boolean;
 }) {
   assertStrongOwnerPassword(params.ownerPassword);
   const passwordHash = await hashPassword(params.ownerPassword);

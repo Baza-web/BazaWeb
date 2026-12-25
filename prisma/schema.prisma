@@ -229,6 +229,12 @@ model Business {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
+  // Set = a practice account: made-up records to show to people, and when they
+  // were last filled in (src/lib/practice.ts). Only ever set on creation in
+  // Platform Admin, never on an existing business, because "Fill it again" and
+  // "Delete" wipe everything in it. Its pieces are never shown publicly.
+  practiceFilledAt DateTime?
+
   // The one currency this business keeps its books in: every amount in every
   // table is in it unless the row carries its own currency column. Chosen at
   // sign-up, changeable in Settings only until the first record with money in

@@ -58,7 +58,7 @@ export default async function MarketplacePage({
       take: LIMIT,
     }),
     db.inventoryItem.groupBy({ by: ["visibility"], where: mine, _count: { _all: true } }),
-    db.business.findUnique({ where: { id: session.businessId }, select: { storefrontEnabled: true, tradeApprovedAt: true } }),
+    db.business.findUnique({ where: { id: session.businessId }, select: { storefrontEnabled: true, tradeApprovedAt: true, practiceFilledAt: true } }),
   ]);
 
   const countOf = (v: ItemVisibility) => counts.find((c) => c.visibility === v)?._count._all ?? 0;
@@ -85,12 +85,15 @@ export default async function MarketplacePage({
 
       {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {message && <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">{message}</p>}
-      {countOf("PUBLIC") > 0 && !business?.storefrontEnabled && (
+      {business?.practiceFilledAt && (
+        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">This is a practice account: you can try the buttons, but its pieces are never shown to the public or to dealers.</p>
+      )}
+      {countOf("PUBLIC") > 0 && !business?.practiceFilledAt && !business?.storefrontEnabled && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Your public shop page is switched off, so nobody outside can see your public stones yet. An Owner can turn it on in Settings.
         </p>
       )}
-      {countOf("TRADE") > 0 && !business?.tradeApprovedAt && (
+      {countOf("TRADE") > 0 && !business?.practiceFilledAt && !business?.tradeApprovedAt && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Your business isn&apos;t an approved dealer yet, so other dealers can&apos;t see your trade stones.
         </p>

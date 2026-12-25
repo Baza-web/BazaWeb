@@ -2204,6 +2204,30 @@ not touch the Accounting of your own shop. Clients who signed up by card through
 Stripe are charged there; write their price down here too if you want them in
 these totals.
 
+## Practice accounts
+
+An account to show to a customer instead of your real shop. It is filled with a
+made-up jewellery shop: two branches, five staff, 20 customers, stock, six
+months of sales, orders, payroll and accounts that balance. Nothing to
+configure: migration `20261229090000_practice_account` runs by itself when the
+updated app starts.
+
+- **Make one**: Platform Admin → *Create a business* → tick *Practice account, to
+  show to customers*. Choose *Only these tools* to show one tool by itself. Sign
+  in with the email and password typed there; use an email that is not your own
+  daily one.
+- **Fill it again**: on its card in Platform Admin. Puts the shop back with
+  records up to today. Do it on the day of a meeting. Everything typed into it
+  since is deleted.
+- **Delete it**: type its short name on the same card. Unlike a real business, it
+  can be deleted while it has records in it.
+
+Only an account created with the tick can ever be filled or emptied this way; a
+real business is refused. A yellow strip on every page says the records are made
+up. Its pieces are never shown in the marketplace, the trade room or a public
+shop, its staff cannot sign in, and it is not on Clients or Money from clients.
+Every customer email ends in `@example.com`, so nothing reaches a real person.
+
 ## Phone code and one login
 
 **Phone code**: anyone can switch on a second step for their own sign-in under

@@ -510,7 +510,8 @@ export default async function DashboardPage() {
     canViewAttendance(session.roles) ? db.staff.count({ where: { ...scope, active: true } }) : Promise.resolve(null),
     canManagePurchasing(session.roles) || canManageAccounting(session.roles)
       ? db.purchaseOrder.aggregate({
-          where: { ...scope, status: "ORDERED" },
+          // Received but not paid yet is owed just the same, as on Reports and the balance sheet.
+          where: { ...scope, status: { in: ["ORDERED", "RECEIVED"] } },
           _sum: { totalAmount: true, amountPaid: true },
         })
       : Promise.resolve(null),

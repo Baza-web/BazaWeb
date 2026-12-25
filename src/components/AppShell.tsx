@@ -29,6 +29,7 @@ export function AppShell({
   currentBusinessId,
   businessName,
   businessLogoUrl,
+  practice,
   showPushNudge,
   children,
 }: {
@@ -46,6 +47,8 @@ export function AppShell({
   currentBusinessId: string;
   businessName: string;
   businessLogoUrl: string | null;
+  /** A practice account: say so on every page, so nobody takes it for a real shop. */
+  practice: boolean;
   showPushNudge: boolean;
   children: React.ReactNode;
 }) {
@@ -219,6 +222,11 @@ export function AppShell({
             <LogoutButton logoutAction={logoutAction} />
           </div>
         </header>
+        {practice && (
+          <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 sm:px-6">
+            <strong className="font-semibold">Practice account.</strong> The people, sales and amounts here are made up.
+          </p>
+        )}
         {showPushNudge && !nudgeDismissed && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden sm:px-6">
             <span>
