@@ -17,8 +17,8 @@ export function NoAccess() {
  */
 export function PlatformFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-stone-50">
-      <div className="flex items-center justify-between gap-3 bg-ink-950 px-4 py-3 text-white sm:px-8">
+    <div className="min-h-screen bg-stone-50 print:min-h-0 print:bg-white">
+      <div className="flex items-center justify-between gap-3 bg-ink-950 px-4 py-3 text-white print:hidden sm:px-8">
         <div className="flex items-center gap-2">
           <ShieldCheck size={20} className="text-amber-400" aria-hidden="true" />
           <span className="text-sm font-semibold tracking-wide">{title}</span>
@@ -28,7 +28,7 @@ export function PlatformFrame({ title, children }: { title: string; children: Re
           Back to my business
         </Link>
       </div>
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-8">{children}</div>
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-8 print:max-w-none print:p-0">{children}</div>
     </div>
   );
 }

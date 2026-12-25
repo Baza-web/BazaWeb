@@ -182,8 +182,8 @@ export async function deleteBusinessPermanently(businessId: string) {
     await rawDb.$transaction(async (tx) => {
       await tx.staff.deleteMany({ where: { businessId } });
       await tx.branch.deleteMany({ where: { businessId } });
-      // A client who still uses another system stays on the list.
-      await tx.platformClient.deleteMany({ where: { businessId, access: { none: {} } } });
+      // A client who still uses another system, or has a price written down, stays on the list.
+      await tx.platformClient.deleteMany({ where: { businessId, access: { none: {} }, fees: { none: {} } } });
       await tx.business.delete({ where: { id: businessId } });
     });
   } catch (err) {

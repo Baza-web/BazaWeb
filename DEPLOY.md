@@ -2179,6 +2179,31 @@ system later stays closed for these accounts until it is put in that list. To
 check after an update: sign in as such a business and open `/travel` by typing
 the address; it must say "That page isn't part of your account".
 
+## Money from clients
+
+**SaaS Business → Money from clients** (`/platform-admin/money`): what each client
+pays you, who is late, and what has arrived, month by month. Only the platform
+owner (`PLATFORM_SUPERADMIN_EMAILS`) can open it. Nothing to configure: migration
+`20261228090000_client_fees` adds two tables and runs by itself when the updated
+app starts.
+
+- **Write down a price**: Clients → open the client → *What they pay*. For a free
+  first month, choose a first payment day one month from now.
+- **They paid**: the amount that really arrived, the day, and how many months it
+  pays for. That moves the next due day and makes a numbered receipt to print,
+  save as PDF, or mention on WhatsApp. Write it down when the whole amount is in.
+- **Late**: from the day after it was due. The menu shows how many clients are
+  late. *Remind* opens your own WhatsApp or email with the words filled in; you
+  send it. The phone number needs its country code.
+- **A mistake**: cancel the newest payment, with a reason. It stays, crossed out,
+  and its receipt number is never used again.
+- **Download for Excel** has every payment, for an accountant or a buyer.
+
+It charges nobody, switches nobody off (that is the tick in Clients), and does
+not touch the Accounting of your own shop. Clients who signed up by card through
+Stripe are charged there; write their price down here too if you want them in
+these totals.
+
 ## Phone code and one login
 
 **Phone code**: anyone can switch on a second step for their own sign-in under

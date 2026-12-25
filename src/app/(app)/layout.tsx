@@ -10,6 +10,7 @@ import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
 import { canOpen } from "@/lib/tools";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
+import { clientsLate } from "@/lib/clientMoney";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
@@ -156,6 +157,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
+  const late = platformAdmin ? await clientsLate() : 0;
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
@@ -171,6 +173,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...roleFilteredNav,
         ...saasSystems(await oneLoginSystems(session)).map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
         { href: "/platform-admin/clients", label: "Clients", iconKey: "clients" },
+        { href: "/platform-admin/money", label: late > 0 ? `Money from clients (${late} late)` : "Money from clients", iconKey: "clientMoney" },
         { href: "/platform-admin/support", label: "Customer support", iconKey: "support" },
         { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" },
       ]

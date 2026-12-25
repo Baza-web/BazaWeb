@@ -53,7 +53,7 @@ export async function createTenant(formData: FormData) {
   redirect(
     "/platform-admin?message=" +
       encodeURIComponent(
-        `"${result.business.name}" created. Give ${result.owner.email} the password you just set — they can sign in right away.`,
+        `"${result.business.name}" created. Give ${result.owner.email} the password you just set — they can sign in right away. Next: open them in Clients and write down what they pay.`,
       ),
   );
 }
