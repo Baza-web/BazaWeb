@@ -22,10 +22,10 @@ type Character = {
 };
 const GEM: Character = { files: "ceylon-gem-boutique", colour: "#35d6dd" };
 const SHOPS: Record<string, Character> = {
-  bazaboutique: { files: "baza-boutique", beside: "a green tray of gold rings, earrings, a bracelet and a pendant", colour: "#e6bd4f", line: "Ready-made jewellery. Choose it and wear it.", pieces: "Ready-made pieces" },
+  bazaboutique: { files: "baza-boutique", beside: "gold rings in a green tray", colour: "#e6bd4f", line: "Ready-made jewellery. Choose it and wear it.", pieces: "Ready-made pieces" },
   gemboutique: GEM,
   ceylongemboutique: GEM,
-  silverboutique: { files: "silver-boutique", beside: "a silver name necklace, an engraved bar and an initial on a disc", colour: "#cdd7e4", line: "Personalised jewellery, made for you.", personal: true },
+  silverboutique: { files: "silver-boutique", beside: "a silver name necklace", colour: "#cdd7e4", line: "Personalised jewellery, made for you.", personal: true },
   maisondor: { files: "maison-dor", beside: "a diamond necklace with a large pink stone", colour: "#f2b6c0", line: "Gems and high-end jewellery." },
   thailankagems: { files: "thailanka-gems", colour: "#6c9bff" },
   gemlogos: { files: "gemlog-os", colour: "#6c9bff" },
