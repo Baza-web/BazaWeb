@@ -22,7 +22,7 @@ const count = (n: number) => (n === 1 ? "1 piece" : `${n.toLocaleString("en-US")
 const HOW = (throughUs: boolean) => [
   { title: "Know the seller", text: "“Checked seller” means we have seen who runs the shop and spoken with them. Reviews come only from people who ordered there." },
   { title: "Read the label", text: "Weight, treatment, origin and report are written on every loose stone. If the seller left something out, the label says so." },
-  { title: "Ask the seller", text: throughUs ? "Every piece belongs to a shop. You ask them, agree the price and pay here. We pay the shop after the piece has arrived." : "Every piece belongs to a shop. You message them, agree the price and buy from them directly." },
+  { title: "Ask the seller", text: throughUs ? "Every piece belongs to a shop. You ask them, agree the price and pay here. We keep the money until the piece is on its way, and longer when the shop is new." : "Every piece belongs to a shop. You message them, agree the price and buy from them directly." },
   { title: "Check the report", text: "When a piece shows a lab certificate, you can open it on the lab's own page before you pay." },
 ];
 

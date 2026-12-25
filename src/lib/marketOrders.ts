@@ -182,10 +182,10 @@ export const buyerOrders = (buyerId: string) => db.marketOrder.findMany({ where:
 
 // --- The shop's moves --------------------------------------------------------
 
-/** How the buyer will pay, settled when the shop answers. `payoutEnc`: where the shop's part goes, encrypted; null for the owner's own shop. */
-export type PayWay = { payInfo: string } | { commissionRate: number; cardRate: number; payoutEnc: string | null };
+/** How the buyer will pay, settled when the shop answers. */
+export type PayWay = { payInfo: string } | { commissionRate: number; cardRate: number };
 const onOrder = (way: PayWay) => ("payInfo" in way ? { payInfo: way.payInfo, throughUs: false } : { payInfo: null, throughUs: true, commissionRate: way.commissionRate, cardRate: way.cardRate });
-const onShop = (way: PayWay) => ("payInfo" in way ? { marketPayInfo: way.payInfo } : way.payoutEnc ? { marketPayoutEnc: way.payoutEnc } : {});
+const onShop = (way: PayWay) => ("payInfo" in way ? { marketPayInfo: way.payInfo } : {});
 
 export type SellerInput =
   | { move: "accept"; deliveryCost: number; way: PayWay }

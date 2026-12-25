@@ -6,8 +6,9 @@ import { WhatsappLogo } from "@/components/icons";
 import { OrderNotes } from "@/components/market/OrderNotes";
 import { asCurrency } from "@/lib/currency";
 import { db } from "@/lib/db";
-import { payoutInfo, termsFor } from "@/lib/marketCheckout";
-import { DAYS_AFTER_ARRIVAL, DAYS_AFTER_SENDING, PAYOUT_LENGTH, payStage, payoutFrom, percent, shares } from "@/lib/marketPayRules";
+import { payPlans, termsFor, type ShopPlan } from "@/lib/marketCheckout";
+import { readAccount } from "@/lib/marketBank";
+import { DAYS_AFTER_SENDING, accountEnd, paidWhen, payStage, payoutFrom, percent, shares } from "@/lib/marketPayRules";
 import { NOTE_LENGTH, isOver, mayWrite, sellerMay, shopSeesAddress, stateWords } from "@/lib/marketOrderRules";
 import { REVIEW_LENGTH, STAR_WORDS, returnUntil, returnWords } from "@/lib/marketTrustRules";
 import { shopOrder, writesInvoices } from "@/lib/marketOrders";
@@ -34,6 +35,8 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
   ]);
   if (!o) notFound();
   const [checkout, own] = [await termsFor(business), o.throughUs && !o.commissionRate && !o.cardRate];
+  const plan = (await payPlans([session.businessId])).get(session.businessId)!;
+  const account = readAccount(business.marketPayoutEnc);
   const yours = checkout && shares(o.amount, { amount: o.amount, deliveryCost: 0 }, checkout, asCurrency(o.currency));
   const shopify = o.itemId ? await followsShopify(session.businessId, o.itemId) : null;
   const currency = asCurrency(o.currency);
@@ -66,19 +69,16 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
             <p className="font-medium text-ink-900">The buyer pays GemLog Marketplace, and we pay you</p>
             <p className="mt-1">
               We keep {percent(checkout.commission)} of the price, and {percent(checkout.cardRate)} of everything the buyer pays goes to the card payment.
-              {of === "yes" && yours && ` Of ${price} you get about ${formatMoney(yours.shopShare, currency)}, and what is left of the delivery money.`} You get it {DAYS_AFTER_ARRIVAL} days after the buyer says the piece has arrived, or when the days for sending it back are over. If the buyer says nothing, {DAYS_AFTER_SENDING} days after you sent it.
+              {of === "yes" && yours && ` Of ${price} you get about ${formatMoney(yours.shopShare, currency)}, and what is left of the delivery money.`}
             </p>
+            <p className="mt-1">You get it {paidWhen(plan, o.returnDays, "you")}.</p>
           </div>
-          <div>
-            <label className="label" htmlFor={`${of}-payout`}>
-              Where we send your money
-            </label>
-            <textarea id={`${of}-payout`} name="payout" required rows={4} maxLength={PAYOUT_LENGTH} defaultValue={payoutInfo(business.marketPayoutEnc) ?? ""} className="input" aria-describedby={`${of}-payout-help ${of}-payout-problem`} />
-            <p id={`${of}-payout-help`} className="mt-1 text-sm text-stone-600">
-              Your bank, branch, account name and number. Only our team sees it, not the buyer. Never write a password or a card number.
-            </p>
-            <FieldError name="payout" id={`${of}-payout-problem`} />
-          </div>
+          <p className="text-sm leading-relaxed text-stone-700">
+            {account ? `We send it to ${accountEnd(account)}. ` : "You haven't told us your bank account yet. You can say yes now, but we can't send money before you do. "}
+            <Link href="/market-orders#account" className="font-medium text-brand-700 underline underline-offset-4 hover:no-underline">
+              {account ? "Look at it" : "Write it down"}
+            </Link>
+          </p>
         </>
       )}
       {!checkout && <div>
@@ -204,7 +204,9 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
                 <label className="label" htmlFor="sent-how">
                   Courier and tracking number
                 </label>
-                <input id="sent-how" name="how" maxLength={300} autoComplete="off" className="input" />
+                <input id="sent-how" name="how" required={o.throughUs} maxLength={300} autoComplete="off" className="input" aria-describedby="sent-how-problem" />
+                <FieldError name="how" id="sent-how-problem" />
+                {o.throughUs && !own && <p className="mt-1 text-sm text-stone-600">The buyer reads it too. The days until you are paid count from {plan.trusted ? "today" : "the day the buyer says it has arrived"}.</p>}
                 {!o.paidAt && <p className="mt-1 text-sm font-medium text-amber-800">You haven&apos;t marked the money as arrived yet.</p>}
                 <p className="mt-1 text-sm text-stone-600">Gems that leave Sri Lanka need an export licence and papers from the NGJA. Other countries have their own rules.</p>
               </div>
@@ -218,7 +220,16 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           <h2 id="money" className="section-title">
             Your money
           </h2>
-          <p className="mt-1 text-sm leading-relaxed text-stone-700">{moneyWords(o, own)}</p>
+          <p className="mt-1 text-sm leading-relaxed text-stone-700">{moneyWords(o, own, plan)}</p>
+          {!own && !account && !o.shopPaidAt && !o.refundedAt && (
+            <p className="mt-2 rounded-lg bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+              We don&apos;t know your bank account yet.{" "}
+              <Link href="/market-orders#account" className="font-medium underline underline-offset-4 hover:no-underline">
+                Write it down
+              </Link>
+              , or we can&apos;t send it.
+            </p>
+          )}
           {!own && o.payAmount !== null && o.payCurrency && (
             <dl className="mt-3 text-sm">
               <Row label="The buyer paid" value={formatMoney(o.payAmount, asCurrency(o.payCurrency))} />
@@ -353,16 +364,18 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
 }
 
 /** When the shop gets its share, or that it has. */
-function moneyWords(o: Parameters<typeof payStage>[0] & { shopPaidHow: string | null }, own: boolean): string {
-  const stage = payStage(o);
+function moneyWords(o: Parameters<typeof payStage>[0] & { shopPaidHow: string | null; bankAskedTo: string | null }, own: boolean, plan: ShopPlan): string {
+  const stage = payStage(o, plan);
   if (stage === "refunded") return "The buyer got the money back.";
   if (stage === "refund") return "The order is cancelled, so the buyer gets the money back from us.";
-  if (stage === "held") return "The buyer says something is wrong, so we keep it until that is settled.";
+  if (stage === "held") return o.shopPaidAt ? `We sent it to you on ${formatDate(o.shopPaidAt)}, but the buyer says something is wrong. If the buyer gets the money back, you return your part to us.` : "The buyer says something is wrong, so we keep it until that is settled.";
   if (own) return "It is in your own Shopify store.";
   if (stage === "done") return `We sent it to you on ${formatDate(o.shopPaidAt!)}${o.shopPaidHow ? `: ${o.shopPaidHow}` : "."}`;
   if (stage === "due") return "We send it to you now. Allow a few working days.";
-  const from = payoutFrom(o);
-  return from ? `We send it to you from ${formatDate(from)}${o.receivedAt ? "." : ", or sooner once the buyer says that it has arrived."}` : "We have it. Send the piece; you get your part after it has arrived.";
+  if (stage === "asked") return `On ${formatDate(o.bankAskedAt!)} we asked our bank to send it to ${o.bankAskedTo}. Allow a few working days.`;
+  const from = payoutFrom(o, plan);
+  if (!from) return `We have it. Send the piece; you get your part ${paidWhen(plan, o.returnDays, "you")}.`;
+  return `Our bank is asked on ${formatDate(from)}${plan.trusted || o.receivedAt ? "" : `, ${DAYS_AFTER_SENDING} days after you sent it, or sooner once the buyer says that it has arrived`}. Allow a few working days after that.`;
 }
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {

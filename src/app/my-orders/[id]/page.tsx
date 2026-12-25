@@ -13,9 +13,9 @@ import { requireBuyer } from "@/lib/buyer";
 import { asCurrency } from "@/lib/currency";
 import { NOTE_LENGTH, buyerMay, isOver, mayWrite, stateWords, type BuyerMove } from "@/lib/marketOrderRules";
 import { REVIEW_LENGTH, STARS, STAR_WORDS, mayReview, returnUntil } from "@/lib/marketTrustRules";
-import { checkPayments } from "@/lib/marketCheckout";
+import { checkPayments, payPlans } from "@/lib/marketCheckout";
 import { buyerOrder } from "@/lib/marketOrders";
-import { DAYS_AFTER_SENDING } from "@/lib/marketPayRules";
+import { paidWhen } from "@/lib/marketPayRules";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { formatDate, formatMoney } from "@/lib/utils";
 import { moveMyOrder, reviewOrder, somethingIsWrong, writeToShop } from "../actions";
@@ -35,6 +35,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
   if (!o) notFound();
   const currency = asCurrency(o.currency);
   const now = stateWords(o, "BUYER");
+  const plan = o.throughUs ? (await payPlans([o.businessId])).get(o.businessId) : undefined;
   const known = o.deliveryCost !== null;
   const until = returnUntil(o);
   const { review } = o;
@@ -71,7 +72,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           {buyerMay(o, "pay") && (
             <div className="mt-4 border-t border-paper-line pt-3">
               <h3 className="font-bold">You pay GemLog Marketplace, not the shop</h3>
-              <p className="mt-1 leading-relaxed">The button opens the checkout of Baza Boutique, the company behind this marketplace. It shows the price in its own currency, at today&apos;s rate. We pay the shop after you tell us the piece has arrived, or {DAYS_AFTER_SENDING} days after it was sent. If something is wrong with it, tell us on this page before then, and we keep the money until it is settled.</p>
+              <p className="mt-1 leading-relaxed">The button opens the checkout of Baza Boutique, the company behind this marketplace. It shows the price in its own currency, at today&apos;s rate. {plan && `We pay the shop ${paidWhen(plan, o.returnDays, "the shop")}.`} If something is wrong, tell us on this page at once: money that hasn&apos;t gone to the shop yet stays with us until it is settled.</p>
               <p className="mt-2 text-[15px] leading-relaxed text-paper-muted">Never pay this shop another way for this order: then we can&apos;t help you.</p>
             </div>
           )}
@@ -119,7 +120,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         {buyerMay(o, "problem") && (
           <details className="mt-4 border border-paper-line px-4 py-2">
             <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">Something is wrong with this order</summary>
-            <p className="mb-3 mt-1 leading-relaxed">It never came, it is broken, or it isn&apos;t what the shop described. Tell us, and we keep the money until it is settled. The shop reads it too.</p>
+            <p className="mb-3 mt-1 leading-relaxed">It never came, it is broken, or it isn&apos;t what the shop described. {o.shopPaidAt || o.bankAskedAt ? "Tell us, and we talk to the shop." : "Tell us, and we keep the money until it is settled."} The shop reads it too.</p>
             <FieldForm action={somethingIsWrong.bind(null, o.id)} submit="Send it" pending="Sending…" className="mb-3 space-y-3" buttonClassName={SECONDARY} errorClassName={FORM_ERROR}>
               <div>
                 <label className={LABEL} htmlFor="wrong">What is wrong?</label>

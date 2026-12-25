@@ -15,6 +15,7 @@ import { onTrial } from "@/lib/upgradeRules";
 import { formatDateTime } from "@/lib/utils";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { clientsLate } from "@/lib/clientMoney";
+import { accountsToCheck } from "@/lib/marketBank";
 import { unsettledMoney } from "@/lib/marketCheckout";
 import { shopOrdersWaiting } from "@/lib/marketOrders";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
@@ -166,10 +167,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
-  const [late, newShops, reports, orders, money] = platformAdmin
-    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.business.count({ where: { askedPlan: { not: null } } }), unsettledMoney()])
-    : [0, 0, 0, 0, null];
-  const marketMoney = money ? money.refund.length + money.held.length + money.due.length + money.problems.length : 0;
+  const [late, newShops, reports, orders, money, accounts] = platformAdmin
+    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.business.count({ where: { askedPlan: { not: null } } }), unsettledMoney(), accountsToCheck()])
+    : [0, 0, 0, 0, null, []];
+  const marketMoney = money ? money.refund.length + money.held.length + money.due.length + money.problems.length + accounts.length : 0;
   const shopsWaiting = newShops + reports + orders;
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();

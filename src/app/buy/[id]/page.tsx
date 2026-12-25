@@ -180,7 +180,7 @@ async function Steps({ offering }: { offering: boolean }) {
   const steps = [
     offering ? "The shop says yes, names another price, or says no." : "The shop confirms your order and the delivery cost.",
     throughUs ? "The piece is kept for you, and you pay here on the marketplace." : "The piece is kept for you, and you see how to pay the shop.",
-    throughUs ? "We keep the money until the piece has arrived, then pay the shop." : "You pay the shop directly. GemLog Marketplace doesn't hold the money.",
+    throughUs ? "We keep the money until the piece is on its way, and longer when the shop is new." : "You pay the shop directly. GemLog Marketplace doesn't hold the money.",
     "The shop sends it, and you follow it under My orders.",
   ];
   return steps.map((text, i) => (

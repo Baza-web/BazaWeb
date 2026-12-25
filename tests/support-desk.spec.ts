@@ -133,7 +133,7 @@ test("the owner teaches the assistant, and the next answer uses it", async ({ br
   await loginAs(owner, "OWNER");
   await owner.goto("/platform-admin/support", { waitUntil: "networkidle" });
   await owner.locator("summary", { hasText: "GemLog OS" }).click();
-  await owner.getByLabel(/Your own notes for GemLog OS/).fill("We are closed on Fridays.");
+  await owner.getByLabel(/Your own notes for GemLog Marketplace and GemLog OS/).fill("We are closed on Fridays.");
   await owner.getByRole("button", { name: "Save" }).first().click();
   await expect(owner.getByText("Saved. The assistant uses it from now on.")).toBeVisible();
   const page = await visitor(browser);

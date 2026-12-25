@@ -10,10 +10,11 @@ import { NOTE_LENGTH, typedMoney } from "@/lib/marketOrderRules";
 import { answerReview } from "@/lib/marketTrust";
 import { RETURN_DAYS, RETURN_NOTE_LENGTH, REVIEW_LENGTH } from "@/lib/marketTrustRules";
 import { afterCancel, termsFor } from "@/lib/marketCheckout";
+import { saveAccount } from "@/lib/marketBank";
 import { sellerMove, shopOrder, writeNote, type PayWay, type SellerInput } from "@/lib/marketOrders";
-import { PAYOUT_LENGTH } from "@/lib/marketPayRules";
+import { accountEnd, typedAccount } from "@/lib/marketPayRules";
 import { canRunShop } from "@/lib/myShop";
-import { encryptToken } from "@/lib/tokenCrypto";
+import { canManageIntegrations } from "@/lib/rbac";
 import { tooMany } from "@/lib/visitorLimit";
 
 async function requireOrders() {
@@ -46,9 +47,7 @@ export async function answerOrder(id: string, move: SellerInput["move"], formDat
     if (deliveryCost === null) return { error: "Write what delivery costs. Write 0 if it is free.", field: "deliveryCost" };
     let way: PayWay;
     if (terms) {
-      const payout = words(formData, "payout", PAYOUT_LENGTH);
-      if (!terms.own && payout.length < 10) return { error: "Write where we send your money, for example your bank, account name and number.", field: "payout" };
-      way = { commissionRate: terms.commission, cardRate: terms.cardRate, payoutEnc: terms.own ? null : encryptToken(payout) };
+      way = { commissionRate: terms.commission, cardRate: terms.cardRate };
     } else {
       const payInfo = words(formData, "payInfo", 1000);
       if (payInfo.length < 10) return { error: "Write how the buyer pays you, for example your bank, account name and number.", field: "payInfo" };
@@ -60,7 +59,10 @@ export async function answerOrder(id: string, move: SellerInput["move"], formDat
     if (move === "cancel" && !reason) return { error: "Tell the buyer why, in a few words.", field: "reason" };
     input = { move, reason };
   } else if (move === "sent") {
-    input = { move, how: words(formData, "how", 300) };
+    const how = words(formData, "how", 300);
+    // The days until the shop is paid count from here, so there must be a parcel to look up.
+    if (order.throughUs && !/(\D*\d){4}/.test(how)) return { error: "Write the courier and the tracking number. Your money follows from the day you send it.", field: "how" };
+    input = { move, how };
   } else {
     input = { move: "paid" };
   }
@@ -103,5 +105,17 @@ export async function saveReturnRules(formData: FormData): Promise<FieldFormResu
   const note = words(formData, "returnNote", RETURN_NOTE_LENGTH);
   await db.business.update({ where: { id: session.businessId }, data: { returnDays: days, returnShopPays: days > 0 && formData.get("returnShopPays") === "on", returnNote: note || null } });
   await logActivity(session, { action: "RETURN_RULES_CHANGED", entityType: "BUSINESS", entityId: session.businessId, entityLabel: "Return rules", summary: `Return rules for marketplace buyers: ${days === 0 ? "no returns" : `${days} days`}` });
+  revalidatePath("/market-orders", "layout");
+}
+
+/** Where this shop's money goes. The Owner alone, because whoever can change it could take the money. */
+export async function saveBankAccount(formData: FormData): Promise<FieldFormResult> {
+  const session = await requireOrders();
+  if (!canManageIntegrations(session.roles)) return { error: "Only the Owner can change this." };
+  const account = typedAccount((name) => formData.get(name));
+  if ("error" in account) return account;
+  if (tooMany(`shop-bank:${session.businessId}`, 10)) return { error: "That's a lot of changes in a short time. Please wait a while and try again." };
+  const { changed } = await saveAccount(session.businessId, account);
+  if (changed) await logActivity(session, { action: "MARKET_ACCOUNT_CHANGED", entityType: "BUSINESS", entityId: session.businessId, entityLabel: "Bank account", summary: `Marketplace money goes to ${accountEnd(account)}` });
   revalidatePath("/market-orders", "layout");
 }
