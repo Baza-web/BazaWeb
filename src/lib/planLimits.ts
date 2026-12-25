@@ -96,3 +96,20 @@ export async function hasPlanFeature(feature: PlanFeature): Promise<boolean> {
   if (business.grantedFree) return true;
   return FEATURE_MIN_PLAN[feature].includes(business.plan);
 }
+
+/**
+ * Same check as hasPlanFeature, but for Server Actions rather than page
+ * rendering — throws instead of returning a boolean. The layout.tsx checks
+ * above only gate navigating to a gated route's pages; a Server Action
+ * bound to one of those pages is invoked directly (no layout re-render
+ * gates it), so a business that's downgraded off a feature, or never had
+ * it, could otherwise still run the feature's mutations as long as a staff
+ * member has the page open or replays the action request. Call this at the
+ * top of every exported action under a plan-gated route, the same way
+ * every action already calls requireSessionOrRedirect().
+ */
+export async function requirePlanFeature(feature: PlanFeature): Promise<void> {
+  if (!(await hasPlanFeature(feature))) {
+    throw new Error(`Your plan doesn't include ${feature}. Upgrade to ${FEATURE_MIN_PLAN_LABEL[feature]} to use it.`);
+  }
+}

@@ -9,6 +9,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessTravel, isCompanyWide } from "@/lib/rbac";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 
 function tourCode() {
   const random = crypto.randomBytes(4).toString("hex").toUpperCase();
@@ -85,6 +86,7 @@ function parseTourForm(formData: FormData) {
 
 export async function createTour(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   if (!canAccessTravel(session.roles)) throw new Error("Forbidden");
 
   const parsed = parseTourForm(formData);
@@ -128,6 +130,7 @@ async function requireTourAccess(tourId: string, session: { role: string; staffI
 
 export async function updateTour(tourId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   const tour = await requireTourAccess(tourId, session);
   if (tour.status === "ARCHIVED") throw new Error("This tour is archived — restore it before editing.");
 
@@ -161,6 +164,7 @@ export async function updateTour(tourId: string, formData: FormData) {
 
 export async function removeTourImage(tourId: string, imageUrl: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   const tour = await requireTourAccess(tourId, session);
 
   await db.tour.update({
@@ -173,6 +177,7 @@ export async function removeTourImage(tourId: string, imageUrl: string) {
 
 export async function submitTourForApproval(tourId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   const tour = await requireTourAccess(tourId, session);
   if (tour.status !== "DRAFT") throw new Error("Only a draft tour can be submitted for approval.");
 
@@ -184,6 +189,7 @@ export async function submitTourForApproval(tourId: string) {
 
 export async function approveTour(tourId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   const tour = await requireTourAccess(tourId, session);
   if (tour.status !== "PENDING_APPROVAL") throw new Error("Only a tour pending approval can be approved.");
 
@@ -198,6 +204,7 @@ export async function approveTour(tourId: string) {
 
 export async function sendTourBackToDraft(tourId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   const tour = await requireTourAccess(tourId, session);
   if (tour.status !== "PENDING_APPROVAL") throw new Error("Only a tour pending approval can be sent back.");
 
@@ -216,6 +223,7 @@ export async function sendTourBackToDraft(tourId: string, formData: FormData) {
 
 export async function archiveTour(tourId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   await requireTourAccess(tourId, session);
 
   await db.tour.update({ where: { id: tourId }, data: { status: "ARCHIVED", archivedAt: new Date() } });
@@ -226,6 +234,7 @@ export async function archiveTour(tourId: string) {
 
 export async function restoreTour(tourId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("travel");
   await requireTourAccess(tourId, session);
 
   await db.tour.update({ where: { id: tourId }, data: { status: "DRAFT", archivedAt: null } });

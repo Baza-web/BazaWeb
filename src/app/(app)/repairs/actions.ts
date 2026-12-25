@@ -8,6 +8,7 @@ import { canManageRepairs, canEditDeleteRepairs, isCompanyWide } from "@/lib/rba
 import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 
 const numOrUndef = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
@@ -35,6 +36,7 @@ const intakeSchema = z.object({
 
 export async function createRepairOrder(formData: FormData): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("repairs");
   if (!canManageRepairs(session.roles)) throw new Error("Forbidden");
 
   const branchId = isCompanyWide(session.roles)
@@ -104,6 +106,7 @@ const statusSchema = z.enum(["RECEIVED", "IN_PROGRESS", "READY", "COMPLETED", "C
 
 export async function updateRepairStatus(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("repairs");
 
   const order = await db.repairOrder.findUniqueOrThrow({
     where: { id: orderId },
@@ -151,6 +154,7 @@ export async function updateRepairStatus(orderId: string, formData: FormData) {
 
 export async function assignRepairOrder(orderId: string, formData: FormData): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("repairs");
   if (!canManageRepairs(session.roles)) throw new Error("Forbidden");
 
   const existing = await db.repairOrder.findUniqueOrThrow({ where: { id: orderId } });
@@ -186,6 +190,7 @@ export async function assignRepairOrder(orderId: string, formData: FormData): Pr
 
 export async function assignSalesRepairOrder(orderId: string, formData: FormData): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("repairs");
   if (!canManageRepairs(session.roles)) throw new Error("Forbidden");
 
   const existing = await db.repairOrder.findUniqueOrThrow({ where: { id: orderId } });
@@ -230,6 +235,7 @@ const editSchema = z.object({
 /** Owner/Admin only — tighter than day-to-day intake/assignment, which every repair-manager role can already do. */
 export async function updateRepairOrder(orderId: string, formData: FormData): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("repairs");
   if (!canEditDeleteRepairs(session.roles)) throw new Error("Forbidden");
 
   const existing = await db.repairOrder.findUniqueOrThrow({ where: { id: orderId } });
@@ -268,6 +274,7 @@ export async function updateRepairOrder(orderId: string, formData: FormData): Pr
 /** Owner/Admin only. A repair/custom order has no other record pointing at it, so this is a plain delete — nothing to reverse or refuse. */
 export async function deleteRepairOrder(orderId: string): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("repairs");
   if (!canEditDeleteRepairs(session.roles)) throw new Error("Forbidden");
 
   const existing = await db.repairOrder.findUniqueOrThrow({ where: { id: orderId } });

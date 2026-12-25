@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub } from "@/lib/rbac";
+import { requirePlanFeature } from "@/lib/planLimits";
 
 const voiceSchema = z.object({
   voiceTone: z.string().trim().max(500).optional(),
@@ -29,6 +30,7 @@ function emptyToNull(value: string | undefined): string | null {
  */
 export async function updateBrandVoice(brandId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   const parsed = voiceSchema.safeParse({

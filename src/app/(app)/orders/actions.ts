@@ -13,6 +13,7 @@ import { logActivity } from "@/lib/activityLog";
 import { assertDispatchAllowed } from "@/lib/qc";
 import { normalize, normalizePhone } from "@/lib/matching";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 import type { ExtractedOrder } from "@/lib/ai";
 import type { OrderStatus, OrderApprovalDecision } from "@prisma/client";
 
@@ -96,6 +97,7 @@ function parseOrderForm(formData: FormData) {
 
 export async function createOrder(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canCreateOrders(session.roles)) throw new Error("Forbidden");
 
   const parsed = parseOrderForm(formData);
@@ -210,6 +212,7 @@ const EMPTY_CUSTOM_ORDER_PREFILL: CustomOrderPrefill = {
  */
 export async function reviewWhatsAppOrderAsCustomOrder(whatsappOrderId: string, branchId: string): Promise<CustomOrderPrefill> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canCreateOrders(session.roles)) throw new Error("Forbidden");
 
   const order = await db.whatsAppInboundOrder.findUniqueOrThrow({ where: { id: whatsappOrderId } });
@@ -276,6 +279,7 @@ export async function reviewWhatsAppOrderAsCustomOrder(whatsappOrderId: string, 
 
 export async function updateOrder(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order } = await requireOrderAccess(orderId, session);
   if (!canManageOrdersScoped(session.roles)) throw new Error("Forbidden");
 
@@ -322,6 +326,7 @@ export async function updateOrder(orderId: string, formData: FormData) {
 
 export async function changeOrderStatus(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order, canManage } = await requireOrderAccess(orderId, session);
 
   const status = z
@@ -376,6 +381,7 @@ export async function changeOrderStatus(orderId: string, formData: FormData) {
 
 export async function updateProgress(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order } = await requireOrderAccess(orderId, session);
 
   const progressPercent = Math.max(0, Math.min(100, Number(formData.get("progressPercent")) || 0));
@@ -395,6 +401,7 @@ export async function updateProgress(orderId: string, formData: FormData) {
 
 export async function changeDeadline(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order, canManage } = await requireOrderAccess(orderId, session);
   if (!canManage) throw new Error("Forbidden");
 
@@ -432,6 +439,7 @@ const delayReasonSchema = z.enum([
 
 export async function reportDelay(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order } = await requireOrderAccess(orderId, session);
 
   const reasonType = delayReasonSchema.parse(formData.get("reasonType"));
@@ -462,6 +470,7 @@ export async function reportDelay(orderId: string, formData: FormData) {
 
 export async function addOrderComment(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order } = await requireOrderAccess(orderId, session);
 
   const body = z.string().min(1).parse(formData.get("body"));
@@ -487,6 +496,7 @@ export async function addOrderComment(orderId: string, formData: FormData) {
 
 export async function submitForApproval(orderId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order } = await requireOrderAccess(orderId, session);
 
   const approval = await db.orderApproval.create({
@@ -512,6 +522,7 @@ export async function submitForApproval(orderId: string) {
 
 export async function decideApproval(approvalId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canManageOrdersScoped(session.roles)) throw new Error("Forbidden");
 
   const approval = await db.orderApproval.findUniqueOrThrow({ where: { id: approvalId }, include: { order: true } });
@@ -563,6 +574,7 @@ export async function decideApproval(approvalId: string, formData: FormData) {
 
 export async function createLinkedTask(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order, canManage } = await requireOrderAccess(orderId, session);
   if (!canManage) throw new Error("Forbidden");
 
@@ -593,6 +605,7 @@ export async function createLinkedTask(orderId: string, formData: FormData) {
 
 export async function updatePrioritySettings(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canManageOrdersCompanyWide(session.roles)) throw new Error("Forbidden");
 
   const criticalHours = Math.max(1, Number(formData.get("criticalHours")) || 24);

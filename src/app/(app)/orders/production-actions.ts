@@ -8,6 +8,7 @@ import { isCompanyWide, canManageOrdersScoped, canPerformQCInspection, canEditQC
 import { requireIndependentInspector } from "@/lib/qc";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 import type { MetalType, QCDecision } from "@prisma/client";
 
 /**
@@ -43,6 +44,7 @@ function numOrUndef(value: FormDataEntryValue | null) {
 
 export async function addOrderMetalSpec(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   await requireOrderAccess(orderId, session);
 
   const metalType = z.enum(["GOLD", "SILVER", "PALLADIUM", "OTHER"]).parse(formData.get("metalType")) as MetalType;
@@ -64,6 +66,7 @@ export async function addOrderMetalSpec(orderId: string, formData: FormData) {
 
 export async function updateOrderMetalSpec(specId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const spec = await db.orderMetalSpec.findUniqueOrThrow({ where: { id: specId } });
   await requireOrderAccess(spec.orderId, session);
 
@@ -83,6 +86,7 @@ export async function updateOrderMetalSpec(specId: string, formData: FormData) {
 
 export async function deleteOrderMetalSpec(specId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const spec = await db.orderMetalSpec.findUniqueOrThrow({ where: { id: specId } });
   await requireOrderAccess(spec.orderId, session);
   await db.orderMetalSpec.delete({ where: { id: specId } });
@@ -93,6 +97,7 @@ export async function deleteOrderMetalSpec(specId: string) {
 
 export async function addOrderGemstoneSpec(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   await requireOrderAccess(orderId, session);
 
   const photoFiles = formData.getAll("photos").filter((f) => f instanceof File) as File[];
@@ -121,6 +126,7 @@ export async function addOrderGemstoneSpec(orderId: string, formData: FormData) 
 
 export async function updateOrderGemstoneSpec(specId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const spec = await db.orderGemstoneSpec.findUniqueOrThrow({ where: { id: specId } });
   await requireOrderAccess(spec.orderId, session);
 
@@ -144,6 +150,7 @@ export async function updateOrderGemstoneSpec(specId: string, formData: FormData
 
 export async function deleteOrderGemstoneSpec(specId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const spec = await db.orderGemstoneSpec.findUniqueOrThrow({ where: { id: specId } });
   await requireOrderAccess(spec.orderId, session);
   await db.orderGemstoneSpec.delete({ where: { id: specId } });
@@ -154,6 +161,7 @@ export async function deleteOrderGemstoneSpec(specId: string) {
 
 export async function addOrderComponent(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   await requireOrderAccess(orderId, session);
 
   await db.orderComponent.create({
@@ -172,6 +180,7 @@ export async function addOrderComponent(orderId: string, formData: FormData) {
 
 export async function deleteOrderComponent(componentId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const component = await db.orderComponent.findUniqueOrThrow({ where: { id: componentId } });
   await requireOrderAccess(component.orderId, session);
   await db.orderComponent.delete({ where: { id: componentId } });
@@ -182,6 +191,7 @@ export async function deleteOrderComponent(componentId: string) {
 
 export async function addQCChecklistTemplateItem(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canEditQCChecklistTemplate(session.roles)) throw new Error("Forbidden");
 
   const label = z.string().min(1).parse(formData.get("label"));
@@ -192,6 +202,7 @@ export async function addQCChecklistTemplateItem(formData: FormData) {
 
 export async function deactivateQCChecklistTemplateItem(templateId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canEditQCChecklistTemplate(session.roles)) throw new Error("Forbidden");
   await db.qCChecklistTemplate.update({ where: { id: templateId }, data: { active: false } });
   revalidatePath("/orders/qc-settings");
@@ -206,6 +217,7 @@ const DEFAULT_QC_CHECKLIST = [
 /** One-click starting point from the spec's own suggested checklist — editable afterward, never re-applied silently. */
 export async function seedDefaultQCChecklist() {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canEditQCChecklistTemplate(session.roles)) throw new Error("Forbidden");
   const existing = await db.qCChecklistTemplate.count();
   if (existing > 0) return;
@@ -232,6 +244,7 @@ const qcResultSchema = z.object({
  */
 export async function submitQCInspection(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canPerformQCInspection(session.roles)) throw new Error("Forbidden");
   const { order } = await requireOrderAccess(orderId, session);
   requireIndependentInspector(order, session.staffId);
@@ -307,6 +320,7 @@ export async function submitQCInspection(orderId: string, formData: FormData) {
 
 export async function addGoldCertificate(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order } = await requireOrderAccess(orderId, session);
 
   const documentFiles = formData.getAll("document").filter((f) => f instanceof File) as File[];
@@ -339,6 +353,7 @@ export async function addGoldCertificate(orderId: string, formData: FormData) {
 
 export async function reviewGoldCertificate(certificateId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canVerifyGoldCertificates(session.roles)) throw new Error("Forbidden");
 
   const decision = z.enum(["VERIFIED", "REJECTED"]).parse(formData.get("decision"));
@@ -356,6 +371,7 @@ export async function reviewGoldCertificate(certificateId: string, formData: For
 
 export async function deleteGoldCertificate(certificateId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   if (!canVerifyGoldCertificates(session.roles)) throw new Error("Forbidden");
   const cert = await db.goldCertificate.findUniqueOrThrow({ where: { id: certificateId } });
   await db.goldCertificate.delete({ where: { id: certificateId } });
@@ -366,6 +382,7 @@ export async function deleteGoldCertificate(certificateId: string) {
 
 export async function recordOrderHandover(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const { order } = await requireOrderAccess(orderId, session);
 
   const toStaffId = z.string().min(1).parse(formData.get("toStaffId"));
@@ -392,6 +409,7 @@ export async function recordOrderHandover(orderId: string, formData: FormData) {
 
 export async function acknowledgeHandover(handoverId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("orders");
   const handover = await db.orderHandover.findUniqueOrThrow({ where: { id: handoverId } });
   if (handover.toStaffId !== session.staffId) throw new Error("Only the receiving staff member can acknowledge this handover.");
   await db.orderHandover.update({ where: { id: handoverId }, data: { acknowledgedAt: new Date() } });

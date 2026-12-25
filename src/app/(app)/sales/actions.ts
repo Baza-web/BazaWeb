@@ -17,6 +17,7 @@ import { initiateEdit } from "@/lib/editRequests";
 import { postSaleJournalEntry, repostSaleJournalEntry } from "@/lib/ledger";
 import { earnRewardsForSale } from "@/lib/rewards";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 
 const EXT_TO_MEDIA_TYPE: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -166,6 +167,7 @@ export async function scanOrder(branchId: string, formData: FormData): Promise<S
  */
 export async function reviewWhatsAppOrder(whatsappOrderId: string, branchId: string): Promise<ScanOrderResult> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("whatsapp");
   if (!canRecordSale(session.roles)) throw new Error("Forbidden");
 
   const order = await db.whatsAppInboundOrder.findUniqueOrThrow({ where: { id: whatsappOrderId } });
@@ -185,6 +187,7 @@ export async function reviewWhatsAppOrder(whatsappOrderId: string, branchId: str
 /** Marks a pending WhatsApp order as not a real order (spam, a question, already handled elsewhere) without creating a sale. */
 export async function dismissWhatsAppOrder(whatsappOrderId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("whatsapp");
   if (!canRecordSale(session.roles)) throw new Error("Forbidden");
 
   await db.whatsAppInboundOrder.update({

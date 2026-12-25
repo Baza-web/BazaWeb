@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageIntegrations } from "@/lib/rbac";
+import { requirePlanFeature } from "@/lib/planLimits";
 import { decryptToken } from "@/lib/tokenCrypto";
 import { upsertBrandAccount } from "@/lib/brandSocialAccounts";
 import type { MetaConnectablePage } from "@/lib/metaOAuth";
@@ -35,6 +36,7 @@ export async function readPendingMetaConnect(): Promise<PendingPayload | null> {
  */
 export async function finalizeMetaConnect(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
 
   const pending = await readPendingMetaConnect();

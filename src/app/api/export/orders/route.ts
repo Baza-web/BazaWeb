@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
 import { isCompanyWide, canManageOrdersScoped } from "@/lib/rbac";
+import { hasPlanFeature } from "@/lib/planLimits";
 import { buildExportSheet, buildCsv, xlsxResponse, csvResponse, timestampedFilename, type ExportColumn } from "@/lib/xlsxExport";
 
 type Row = Awaited<ReturnType<typeof getOrders>>[number];
@@ -45,6 +46,9 @@ export async function GET(request: Request) {
     return new Response("Unauthenticated", { status: 401 });
   }
   if (!canManageOrdersScoped(session.roles)) {
+    return new Response("Forbidden", { status: 403 });
+  }
+  if (!(await hasPlanFeature("orders"))) {
     return new Response("Forbidden", { status: 403 });
   }
 

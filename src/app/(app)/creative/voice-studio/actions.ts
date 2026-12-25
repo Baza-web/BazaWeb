@@ -8,6 +8,7 @@ import { cloneVoice, textToSpeech, deleteVoice, DEFAULT_VOICE_SETTINGS, type Voi
 import { detectFileKind, saveUploadedFile, readUploadedFile } from "@/lib/uploads";
 import { extractYoutubeAudio } from "@/lib/youtubeAudio";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 
 const MAX_SCRIPT_CHARS = 5000;
 
@@ -28,6 +29,7 @@ function parseVoiceSettings(formData: FormData): VoiceSettings {
 
 async function requireCreativeAccess() {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
   return session;
 }

@@ -9,6 +9,7 @@ import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 import { AUTO_PUBLISHABLE_PLATFORMS, AUTO_PUBLISHABLE_PLATFORM_LABELS, autoPublishConfigured } from "@/lib/socialPublish";
 import { aiConfigured, draftSocialCaption, generateContentIdeas, CAPTION_FRAMEWORKS, type CaptionFramework, type BrandVoice, type ContentIdea, type CaptionDraft } from "@/lib/ai";
 
@@ -29,6 +30,7 @@ const messageSchema = z.object({ body: z.string().min(1) });
 
 export async function sendGroupMessage(groupId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   const group = await requireGroupAccess(groupId, session);
@@ -91,6 +93,7 @@ function assertAssigneesInGroup(assigneeIds: string[], group: GroupWithMembers) 
 
 export async function createSocialPost(groupId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   const group = await requireGroupAccess(groupId, session);
@@ -161,6 +164,7 @@ async function requirePostAccess(postId: string, session: SessionPayload) {
 
 export async function updateSocialPost(postId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   const post = await requirePostAccess(postId, session);
@@ -215,6 +219,7 @@ export async function updateSocialPost(postId: string, formData: FormData) {
 /** Owner/Admin only — required before an auto-publish post is eligible to actually post to Instagram. */
 export async function approveSocialPost(postId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canManageStaff(session.roles)) throw new Error("Forbidden");
 
   const post = await requirePostAccess(postId, session);
@@ -241,6 +246,7 @@ export async function approveSocialPost(postId: string) {
 
 export async function updateSocialPostStatus(postId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   await requirePostAccess(postId, session);
@@ -257,6 +263,7 @@ export async function updateSocialPostStatus(postId: string, formData: FormData)
 
 export async function deleteSocialPost(postId: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   await requirePostAccess(postId, session);
@@ -279,6 +286,7 @@ export async function draftCaption(
   topic: string,
 ): Promise<{ draft: CaptionDraft | null; error?: string }> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   if (!topic.trim()) return { draft: null, error: "Give it a topic to write about first." };
@@ -314,6 +322,7 @@ export async function draftCaption(
  */
 export async function generateIdeas(brandId: string): Promise<{ ideas: ContentIdea[] | null; error?: string }> {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   if (!aiConfigured()) {

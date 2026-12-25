@@ -9,6 +9,7 @@ import { canManageIntegrations } from "@/lib/rbac";
 import { upsertBrandAccount, removeBrandAccount } from "@/lib/brandSocialAccounts";
 import { packWordPressCredential } from "@/lib/wordpress";
 import { packShopifyCredential } from "@/lib/shopify";
+import { requirePlanFeature } from "@/lib/planLimits";
 
 const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "WORDPRESS", "SHOPIFY"]);
 
@@ -30,6 +31,7 @@ const EXTERNAL_ID_LABEL: Record<z.infer<typeof platformSchema>, string> = {
  */
 export async function connectChannel(brandId: string, platformRaw: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
 
   const platform = platformSchema.parse(platformRaw);
@@ -68,6 +70,7 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
 
 export async function disconnectChannel(brandId: string, platformRaw: string) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("creative");
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
 
   const platform = platformSchema.parse(platformRaw);

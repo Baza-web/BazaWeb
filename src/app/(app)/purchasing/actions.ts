@@ -10,6 +10,7 @@ import { notifyStaff } from "@/lib/notifications";
 import { round2 } from "@/lib/utils";
 import { postExpenseJournalEntry } from "@/lib/ledger";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
+import { requirePlanFeature } from "@/lib/planLimits";
 
 function emptyToUndefined(value: FormDataEntryValue | null) {
   if (value === null) return undefined;
@@ -28,6 +29,7 @@ const supplierSchema = z.object({
 
 export async function createSupplier(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("purchasing");
   if (!canManagePurchasing(session.roles)) throw new Error("Forbidden");
 
   const parsed = supplierSchema.parse({
@@ -64,6 +66,7 @@ function orderNumber() {
 
 export async function createPurchaseOrder(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("purchasing");
   if (!canManagePurchasing(session.roles)) throw new Error("Forbidden");
 
   const branchId = isCompanyWide(session.roles)
@@ -104,6 +107,7 @@ const statusSchema = z.enum(["DRAFT", "ORDERED", "RECEIVED", "CANCELLED"]);
 
 export async function updatePurchaseOrderStatus(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("purchasing");
   if (!canManagePurchasing(session.roles)) throw new Error("Forbidden");
 
   const order = await db.purchaseOrder.findUniqueOrThrow({
@@ -141,6 +145,7 @@ const paymentSchema = z.object({
 
 export async function recordPurchaseOrderPayment(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await requirePlanFeature("purchasing");
   if (!canManageAccounting(session.roles)) throw new Error("Forbidden");
 
   const order = await db.purchaseOrder.findUniqueOrThrow({
