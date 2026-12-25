@@ -114,6 +114,7 @@ import {
   Users,
   Megaphone,
   SlidersHorizontal,
+  Robot,
 } from "@phosphor-icons/react/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
@@ -167,6 +168,8 @@ export const NAV_ICONS: Record<string, Icon> = {
   slaps: UsersFour,
   realtyOs: Buildings,
   groupSite: Handshake,
+  agency: Robot,
+  growthCentre: Megaphone,
   trade: Diamond,
   marketplace: Storefront,
   // The headings of the grouped menu (src/lib/navSections.ts).

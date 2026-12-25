@@ -7,6 +7,10 @@ export const OWNER_SIGN_IN = "/owner-sign-in";
 /** The group's own website for partners and buyers (sites/aura). Its form posts to /api/platform/enquiry. */
 export const GROUP_SITE = "https://aura.baza-boutique.com";
 
+/** Two more systems of the owner's that answer at a fixed address, like the group's website. */
+export const AGENCY_SITE = "https://auralab.baza-boutique.com";
+export const GROWTH_CENTRE = "https://growth.baza-boutique.com";
+
 export type SystemLink = { label: string; href: string };
 export type SaasSystem = { key: string; label: string; iconKey: string; preview?: SystemLink[]; links: SystemLink[] };
 
@@ -133,6 +137,20 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       label: "Aura Trading Lab",
       iconKey: "tradingLab",
       links: [{ label: "Open", href: externalAppUrl(process.env.TRADING_LAB_URL) }],
+    },
+    {
+      // The AI agency's back office: clients, leads, websites and payments. No public front page.
+      key: "platform:aura-lab",
+      label: "Aura Lab (AI Agency)",
+      iconKey: "agency",
+      links: [{ label: "Sign in", href: page(AGENCY_SITE, "/login") }],
+    },
+    {
+      // Marketing for the group's own shops. The browser itself asks for its name and password.
+      key: "platform:growth-centre",
+      label: "Growth Centre (Marketing)",
+      iconKey: "growthCentre",
+      links: [{ label: "Open", href: page(GROWTH_CENTRE, "/") }],
     },
     {
       // Every system on one website, for partners and buyers. Nobody signs in
