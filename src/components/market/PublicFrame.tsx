@@ -17,11 +17,11 @@ export type StoneKey = (typeof SHOWPIECES)[number]["key"];
  *
  * `public-page` (globals.css) gives the ERP's shared form pieces the same look.
  */
-export async function PublicFrame({ stone, business = null, children }: { stone: StoneKey; /** On a business's own address: whose page it is. */ business?: { name: string; logoUrl: string | null } | null; children: React.ReactNode }) {
+export async function PublicFrame({ stone, business = null, signingIn = false, children }: { stone: StoneKey; signingIn?: boolean; /** On a business's own address: whose page it is. */ business?: { name: string; logoUrl: string | null } | null; children: React.ReactNode }) {
   const gem = GEM_FIELDS[SHOWPIECES.find((s) => s.key === stone)!.hue];
   if (await isMarketplaceHost()) {
     return (
-      <MarketShell stocked={await marketplaceCategories()} gem={gem}>
+      <MarketShell stocked={await marketplaceCategories()} gem={gem} signingIn={signingIn}>
         <div className="public-page">{children}</div>
       </MarketShell>
     );
@@ -48,17 +48,19 @@ export async function PublicFrame({ stone, business = null, children }: { stone:
   );
 }
 
-/** The top of such a page: what it is, on a stone's colour, as on the front page. */
+/**
+ * The top of such a page: what it is, on a stone's colour, as on the front page.
+ * On a phone the text under the title runs below the stone, so it gets the whole
+ * width; a `large` band shows its stone first, as big as the front page does.
+ */
 export function GemBand({ stone, title, children, large = false }: { stone: StoneKey; title: string; children?: React.ReactNode; large?: boolean }) {
   return (
     <section className="overflow-hidden bg-gem text-gem-ink">
-      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 sm:px-6 lg:gap-x-16">
-        <div className={large ? "py-12 lg:py-20" : "py-8 lg:py-12"}>
-          <h1 className={TITLE}>{title}</h1>
-          {children}
-        </div>
+      <div className={`mx-auto grid max-w-7xl items-center gap-x-4 px-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-6 lg:gap-x-16 ${large ? "pb-12 pt-6 sm:py-10 lg:py-16" : "grid-cols-[minmax(0,1fr)_auto] py-7 lg:py-10"}`}>
+        <h1 className={`${TITLE} ${large ? "sm:self-end" : children ? "sm:self-end" : ""}`}>{title}</h1>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/market/gem/${stone}.webp`} alt="" width={1000} height={1000} className={`-mr-10 h-auto drop-shadow-[0_24px_22px_rgba(0,0,0,.28)] sm:mr-0 ${large ? "w-[34vw] max-w-[420px]" : "w-[30vw] max-w-[250px]"}`} />
+        <img src={`/market/gem/${stone}.webp`} alt="" width={1000} height={1000} className={`h-auto drop-shadow-[0_24px_22px_rgba(0,0,0,.28)] sm:row-span-2 ${large ? "order-first mb-3 w-[60vw] justify-self-center sm:order-none sm:mb-0 sm:w-[34vw] sm:max-w-[420px]" : "w-[28vw] max-w-[250px]"}`} />
+        {children && <div className={large ? "sm:self-start" : "col-span-2 sm:col-span-1 sm:self-start"}>{children}</div>}
       </div>
     </section>
   );

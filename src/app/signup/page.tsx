@@ -28,11 +28,11 @@ export default async function SignupPage({
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {canceled && !error && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">
-              Checkout was canceled — no charge was made. You can try again below.
+              Checkout was canceled. No charge was made. You can try again below.
             </p>
           )}
           <p className="rounded-2xl bg-paper-pale px-4 py-3 text-[15px] leading-relaxed">
-            After this form, you&apos;ll be taken to Stripe&apos;s secure checkout to enter payment details — we
+            After this form, you&apos;ll be taken to Stripe&apos;s secure checkout to enter payment details. We
             never see or store your card number. You won&apos;t be charged for {TRIAL_DAYS} days, and can cancel
             anytime before then at no cost.
           </p>
@@ -62,7 +62,7 @@ export default async function SignupPage({
               <label className="label" htmlFor="businessName">
                 Business name
               </label>
-              <input className="input" id="businessName" name="businessName" required placeholder="Gem Boutique" />
+              <input className="input" id="businessName" name="businessName" required placeholder="Lotus Gems" />
             </div>
             <div>
               <label className="label" htmlFor="ownerName">
