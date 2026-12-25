@@ -40,7 +40,7 @@ export function GemflowLanding() {
         </nav>
       </header>
 
-      <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-8 sm:py-24">
+      <section className="mx-auto max-w-4xl px-4 pb-10 pt-12 text-center sm:px-8 sm:pb-14 sm:pt-20">
         <h1 className="text-balance font-display text-4xl font-semibold text-white sm:text-5xl">
           Run your whole jewellery business in one place
         </h1>
@@ -61,6 +61,20 @@ export function GemflowLanding() {
         </div>
         <p className="mt-4 text-xs text-ink-300">No permanent free tier — every plan starts with {TRIAL_DAYS} days free, cancel anytime.</p>
       </section>
+
+      {/* A real screen of a sample business. On a phone only its left part shows, so the words stay readable. */}
+      <figure className="mx-auto max-w-6xl px-4 pb-16 sm:px-8 sm:pb-24">
+        <div className="overflow-hidden rounded-2xl border border-brand-300/30 shadow-[0_0_90px_-10px_rgba(234,184,104,0.28)]">
+          <img
+            src="/about/inventory.webp"
+            alt="The inventory page: a search box, and a list of gems with their price and whether they are in stock. The menu on the left opens stock, certification, sales, workshop and money."
+            width={1280}
+            height={800}
+            className="block h-auto w-[190%] max-w-none sm:w-full"
+          />
+        </div>
+        <figcaption className="mt-4 text-center text-sm text-ink-300">The inventory page, with sample stock.</figcaption>
+      </figure>
 
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
