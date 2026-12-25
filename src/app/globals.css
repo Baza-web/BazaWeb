@@ -199,3 +199,27 @@ body {
     print-color-adjust: exact;
   }
 }
+
+/* The marketplace takes the colour of the stone being looked at (src/lib/gemField.ts). Registered, so a change can be a fade. */
+@property --gem {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2453f5;
+}
+@property --gem-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+/* For a browser too old to know @property. */
+:root {
+  --gem: #2453f5;
+  --gem-ink: #ffffff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    transition:
+      --gem 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+      --gem-ink 0.3s;
+  }
+}

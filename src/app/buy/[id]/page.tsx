@@ -7,7 +7,7 @@ import { PasswordBox } from "@/components/PasswordBox";
 import { MarketShell } from "@/components/market/MarketShell";
 import { ReturnPromise } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
-import { FIELD, LINER, PRIMARY } from "@/components/market/look";
+import { FIELD, LINER, PRIMARY, TITLE } from "@/components/market/look";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { ANSWER_DAYS, NOTE_LENGTH } from "@/lib/marketOrderRules";
@@ -41,10 +41,10 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   return (
     <MarketShell stocked={stocked}>
       <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-8 px-4 pt-6 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:pt-10">
-        <aside className={`self-start border border-paper-ink p-3 sm:p-5 lg:sticky lg:top-6 lg:order-2 ${LINER}`} aria-label="The piece">
-          <div className="bg-white p-4 sm:p-5">
+        <aside className={`self-start rounded-3xl p-3 sm:p-5 lg:sticky lg:top-6 lg:order-2 ${LINER}`} aria-label="The piece">
+          <div className="rounded-2xl bg-white p-4 text-paper-ink sm:p-5">
             <div className="flex gap-4">
-              <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden bg-paper-pale sm:h-28 sm:w-28">
+              <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper-pale sm:h-28 sm:w-28">
                 {item.images[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={photoAt(item.images[0], 300)} alt="" className="h-full w-full object-cover" />
@@ -68,9 +68,9 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
         </aside>
 
         <div className="min-w-0">
-          <h1 className="text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">{offering ? "Make an offer" : "Order this piece"}</h1>
+          <h1 className={TITLE}>{offering ? "Make an offer" : "Order this piece"}</h1>
           {stop ? (
-            <div className="mt-6 max-w-xl border border-paper-ink p-5">
+            <div className="mt-6 max-w-xl rounded-3xl border border-paper-line p-5">
               <p className="text-lg font-bold">{stop.title}</p>
               <p className="mt-2 leading-relaxed">{stop.text}</p>
               <Link href={stop.href} className={`${PRIMARY} mt-4`}>{stop.label}</Link>
@@ -108,7 +108,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                   </div>
                 )}
                 <fieldset className="space-y-5">
-                  <legend className="mb-4 w-full border-b border-paper-ink pb-1 text-xl font-bold">Where it goes</legend>
+                  <legend className="mb-4 w-full border-b border-paper-ink pb-2 font-caslon text-3xl">Where it goes</legend>
                   <div>
                     <label className={LABEL} htmlFor="name">Your name</label>
                     <input id="name" name="name" required maxLength={80} autoComplete="name" defaultValue={buyer?.name} className={FIELD} aria-describedby="name-problem" />
@@ -137,13 +137,13 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                     <FieldError name="words" className={PROBLEM} />
                   </div>
                 </fieldset>
-                <div className="border border-paper-line p-4">
+                <div className="rounded-2xl border border-paper-line p-5">
                   <p className="mb-1 font-bold">Sending it back</p>
                   <ReturnPromise rules={item.business} muted="text-paper-muted" />
                 </div>
                 {!buyer && (
                   <fieldset className="space-y-5">
-                    <legend className="mb-1 w-full border-b border-paper-ink pb-1 text-xl font-bold">Your account</legend>
+                    <legend className="mb-1 w-full border-b border-paper-ink pb-2 font-caslon text-3xl">Your account</legend>
                     <p className="text-[15px] leading-relaxed text-paper-muted">So you can come back, read the answer and follow the parcel.</p>
                     <div>
                       <label className={LABEL} htmlFor="email">Email</label>
@@ -183,7 +183,7 @@ function Steps({ offering }: { offering: boolean }) {
   ];
   return steps.map((text, i) => (
     <li key={text} className="flex gap-3 py-1.5">
-      <span className="font-label font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>
+      <span className="tabular-nums font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>
       {text}
     </li>
   ));

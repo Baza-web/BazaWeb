@@ -5,7 +5,7 @@ import { MarketResults } from "@/components/market/MarketResults";
 import { MarketShell } from "@/components/market/MarketShell";
 import { ShopLogo } from "@/components/market/ShopLogo";
 import { CheckedSeller, RatingLine, ReviewList } from "@/components/market/Trust";
-import { HEADING, SECONDARY } from "@/components/market/look";
+import { HEADING, ON_GEM, TITLE } from "@/components/market/look";
 import { WhatsappLogo } from "@/components/icons";
 import { parseMarketQuery } from "@/lib/marketSearch";
 import { shopReviews } from "@/lib/marketTrust";
@@ -34,17 +34,17 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
   const whatsappLink = buildShopWhatsAppLink(shop.whatsappContactNumber, shop.name);
   return (
     <MarketShell stocked={stocked}>
-      <div className="bg-paper-blue text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-5 gap-y-4 px-4 py-7 sm:px-6">
-          <span className="border-4 border-white"><ShopLogo src={shop.logoUrl} size={88} /></span>
+      <div className="bg-gem text-gem-ink">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-5 gap-y-4 px-4 py-10 sm:px-6 sm:py-14">
+          <ShopLogo src={shop.logoUrl} size={96} />
           <div className="min-w-0 flex-1 basis-52">
-            <h1 className="text-3xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{shop.name}</h1>
-            <p className="mt-1 text-[15px] text-[#dbe6f7]">{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`} on GemLog OS</p>
+            <h1 className={`${TITLE} [overflow-wrap:anywhere]`}>{shop.name}</h1>
+            <p className="mt-1 text-[17px]">{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`} on GemLog OS</p>
             <p className="mt-1 text-[15px]">{shop.rating ? <a href="#reviews" className="inline-flex min-h-[44px] items-center underline underline-offset-4 hover:no-underline"><RatingLine rating={shop.rating} /></a> : "No reviews yet"}</p>
             <CheckedSeller checks={shop.marketChecks} />
           </div>
           {whatsappLink && (
-            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={SECONDARY}>
+            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={ON_GEM}>
               <WhatsappLogo size={20} aria-hidden="true" />
               Message this shop
             </a>

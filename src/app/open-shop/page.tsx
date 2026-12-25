@@ -11,7 +11,9 @@ import { WHATSAPP_HELP } from "@/lib/whatsappNumber";
 import { FieldError, FieldForm } from "@/components/FieldForm";
 import { PasswordBox } from "@/components/PasswordBox";
 import { MarketShell } from "@/components/market/MarketShell";
-import { FIELD, LINER, PRIMARY } from "@/components/market/look";
+import { FIELD, HEADING, LINER, PRIMARY, TITLE } from "@/components/market/look";
+import { FORM_ERROR, HELP, LABEL, PROBLEM } from "@/components/market/form";
+import { GEM_FIELDS } from "@/lib/gemField";
 import { openShop } from "./actions";
 
 export const metadata: Metadata = {
@@ -26,10 +28,7 @@ const STEPS = [
   ["Buyers write to you", "They message you on WhatsApp and pay you directly. We take no commission."],
 ];
 
-const LABEL = "mb-1.5 block text-[15px] font-bold";
-const HELP = "mt-1.5 text-[14px] leading-snug text-paper-muted";
-const PROBLEM = "mt-1.5 text-[15px] font-bold text-paper-red";
-const CHOICE = "flex min-h-[48px] cursor-pointer items-center gap-3 border border-paper-line px-3 has-[:checked]:border-paper-ink has-[:checked]:bg-paper-pale";
+const CHOICE = "flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-paper-line px-4 has-[:checked]:border-paper-ink has-[:checked]:bg-paper-pale";
 
 /** Anyone can open a shop here, on the marketplace's own address only. */
 export default async function OpenShopPage() {
@@ -39,20 +38,20 @@ export default async function OpenShopPage() {
   if (mine && onlyFreeShop(mine.tools)) redirect("/my-shop");
 
   return (
-    <MarketShell stocked={stocked}>
+    <MarketShell stocked={stocked} gem={GEM_FIELDS.green} askSellers={false}>
       <div className="mx-auto grid max-w-7xl gap-x-14 gap-y-10 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:pt-12">
         <div className="min-w-0">
-          <h1 className="text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">Open your shop, free</h1>
-          <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-paper-muted">For anyone who sells gems or jewellery, from one stone to a whole showcase. No card and no commission. We look at each new shop before buyers see it.</p>
+          <h1 className={TITLE}>Open your shop, free</h1>
+          <p className="mt-3 max-w-xl text-lg leading-relaxed text-paper-muted">For anyone who sells gems or jewellery, from one stone to a whole showcase. No card and no commission. We look at each new shop before buyers see it.</p>
 
           {mine ? (
-            <div className="mt-8 max-w-xl border border-paper-ink p-5">
+            <div className="mt-8 max-w-xl rounded-3xl border border-paper-line p-6">
               <p className="text-lg font-bold">You are signed in as {mine.name}</p>
               <p className="mt-2 leading-relaxed">You already have a system with us, so you don&apos;t need a second one. Choose there which of your pieces buyers can see here.</p>
               <Link href="/dashboard" className={`${PRIMARY} mt-4`}>Go to {mine.name}</Link>
             </div>
           ) : (
-            <FieldForm action={openShop} submit="Open my shop" pending="Opening your shop…" className="mt-8 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName="border-l-4 border-paper-red bg-[#fbeeee] px-4 py-3 text-[15px] font-medium">
+            <FieldForm action={openShop} submit="Open my shop" pending="Opening your shop…" className="mt-8 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
               <div>
                 <label className={LABEL} htmlFor="shopName">Name of your shop</label>
                 <input id="shopName" name="shopName" required maxLength={60} autoComplete="organization" className={FIELD} aria-describedby="shopName-help shopName-problem" />
@@ -122,21 +121,18 @@ export default async function OpenShopPage() {
           )}
         </div>
 
-        <aside className={`self-start border border-paper-ink p-5 sm:p-8 lg:sticky lg:top-6 ${LINER}`}>
-          <div className="bg-white p-5 sm:p-6">
-            <h2 className="text-xl font-bold tracking-tight">How it works</h2>
-            <ol className="mt-2">
-              {STEPS.map(([title, text], i) => (
-                <li key={title} className="flex gap-4 border-t border-paper-line py-3 first:border-0">
-                  <span className="font-label text-2xl font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>
-                  <div>
-                    <h3 className="font-bold">{title}</h3>
-                    <p className="mt-0.5 text-[15px] leading-relaxed text-paper-muted">{text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+        <aside className={`self-start overflow-hidden rounded-3xl p-6 sm:p-10 lg:sticky lg:top-6 ${LINER}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/market/gem/emerald.webp" alt="" width={1000} height={1000} className="-mt-4 mb-2 ml-auto w-[46%] drop-shadow-[0_24px_24px_rgba(0,0,0,.35)] sm:-mt-6 sm:w-[52%]" />
+          <h2 className={HEADING}>How it works</h2>
+          <ol className="mt-5">
+            {STEPS.map(([title, text]) => (
+              <li key={title} className="border-t border-[color-mix(in_srgb,var(--gem-ink)_30%,transparent)] py-4 last:pb-0">
+                <h3 className="font-caslon text-[1.7rem] leading-tight">{title}</h3>
+                <p className="mt-1 text-[16px] leading-relaxed">{text}</p>
+              </li>
+            ))}
+          </ol>
         </aside>
       </div>
     </MarketShell>

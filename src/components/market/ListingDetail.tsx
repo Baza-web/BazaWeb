@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GemflowMark } from "@/components/GemflowLogo";
+import { GemlogMarkPlain } from "@/components/GemlogSign";
 import { PublicPrice } from "@/components/PublicPrice";
 import { PublicCertificateList } from "@/components/certification/PublicCertificate";
 import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
@@ -18,7 +18,7 @@ import { LINER, PRIMARY, SECONDARY } from "./look";
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <details open className="group border-t border-paper-ink">
-      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-lg font-bold [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 text-xl font-semibold [&::-webkit-details-marker]:hidden">
         {title}
         <CaretDown size={18} aria-hidden="true" className="transition-transform group-open:rotate-180" />
       </summary>
@@ -48,21 +48,21 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
   ].filter((r) => r.value);
 
   return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
-      <div className="min-w-0">
+    <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
+      <div className="min-w-0 md:sticky md:top-6 md:self-start">
         {item.images.length > 0 ? (
           <PhotoGallery images={item.images} name={item.name} />
         ) : (
-          <div className={`flex aspect-square w-full items-center justify-center border border-paper-ink ${LINER}`}>
-            <GemflowMark size={96} tone="light" />
+          <div className={`flex aspect-square w-full items-center justify-center rounded-3xl ${LINER}`}>
+            <GemlogMarkPlain size={120} />
           </div>
         )}
       </div>
 
       <div className="min-w-0">
-        <p className="font-label text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {item.sku}</p>
-        <h1 className="mt-1 text-3xl font-bold leading-[1.08] tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{item.name}</h1>
-        <div className="mt-4 text-2xl font-bold">{item.price ? <PublicPrice price={item.price} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
+        <p className="tabular-nums text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {item.sku}</p>
+        <h1 className="mt-1 font-caslon text-[2.6rem] leading-none tracking-[-0.015em] [overflow-wrap:anywhere] sm:text-6xl">{item.name}</h1>
+        <div className="mt-4 font-caslon text-4xl leading-none">{item.price ? <PublicPrice price={item.price} viewer={viewer} /> : PRICE_ON_REQUEST}</div>
         <p className="mt-1 text-[15px]">
           <Link href={shopHref} className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-4 hover:no-underline">{shop.name}</Link>
           {item.quantity === 1 && <span className="ml-3 text-paper-muted">Only 1 available</span>}
@@ -90,7 +90,7 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
               Message the seller on WhatsApp
             </a>
           ) : (
-            <p className="bg-paper-pale px-4 py-3 text-[15px]">This shop hasn&apos;t added a contact number yet.</p>
+            <p className="rounded-2xl bg-paper-pale px-4 py-3 text-[15px]">This shop hasn&apos;t added a contact number yet.</p>
           )}
           {saved !== undefined && <SaveButton itemId={item.id} name={item.name} initial={saved} wide />}
         </div>
@@ -100,11 +100,11 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
         <div className="mt-6 border-b border-paper-ink">
           {rows.length > 0 && (
             <Section title="Item details">
-              <dl className="font-label text-base">
+              <dl className="text-[17px]">
                 {rows.map((r) => (
-                  <div key={r.label} className="flex flex-wrap justify-between gap-x-4 border-t border-paper-line py-1.5">
+                  <div key={r.label} className="flex flex-wrap justify-between gap-x-4 border-t border-paper-line py-2.5">
                     <dt className="text-paper-muted">{r.label}</dt>
-                    <dd className={`ml-auto text-right font-bold [overflow-wrap:anywhere] ${r.look ? "text-paper-red" : ""}`}>{r.value}</dd>
+                    <dd className={`ml-auto text-right font-semibold [overflow-wrap:anywhere] ${r.look ? "text-paper-red" : ""}`}>{r.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -134,7 +134,7 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
           </Section>
         </div>
 
-        <div id="seller" className="mt-6 scroll-mt-4 border border-paper-ink p-4">
+        <div id="seller" className="mt-6 scroll-mt-4 rounded-3xl border border-paper-line p-5">
           <div className="flex items-center gap-4">
             <ShopLogo src={shop.logoUrl} size={56} />
             <div className="min-w-0 flex-1">
