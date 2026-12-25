@@ -27,7 +27,7 @@ advert may say less than this list, never more.
 - **Built, ready to show you**: it works, and we can show it with sample data.
 - **Built on request**: we don't have it yet. Say so before anything else.
 
-## The ten tools
+## The twelve tools
 
 | Name | One line | What it does today | Label | Comes from |
 |---|---|---|---|---|
@@ -41,9 +41,20 @@ advert may say less than this list, never more.
 | Proof | A certificate anyone can check with a phone. | Certificates with their own QR code; the page behind the code shows if it is genuine; nobody can quietly change one that has been issued | Built, ready to show you | GemLab OS |
 | Help Desk 24/7 | Common questions answered at any hour. People take the rest. | An assistant that answers only from what you taught it; payments and problems always go to a person; every question on one page | Built, ready to show you | Customer support |
 | Online Shop | A shop that is open when you are closed. | Product pages, basket and orders; made for phones first | Live in our own systems | Ceylon Tea |
+| Goods Out | Know who has your goods, and since when. | Write down what a buyer or an agent takes on approval; record what came back and what they kept, and the kept pieces become a sale; see what is late, by how many days | Built, ready to show you | GemLog OS, Brokers & memos |
+| Fair Stand | Take stock to a fair. Sell it there. Count it back in. | Packing list to print; sell from a phone by scanning the label, in the fair's own currency; the shop can't sell what is at the fair; the stand closes only when every item is sold or back | Built, ready to show you | GemLog OS, Booths |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
+
+Goods Out and Fair Stand were added on 25 December 2026, after both were run from
+start to finish on a test copy. They are for jewellers, gem dealers, craft makers
+and wholesalers. The screens still say "stones" and "memo", the jewellery trade's
+words, so don't promise another trade its own wording: agree it first. Both need
+a stock list, which comes with them. Selling at a fair needs the internet.
+
+Looked at and not ready: machine and vehicle care (Ceylon Tea; no list of what is
+due, no reminders) and tours (GemLog OS; no bookings).
 
 Built on request, for businesses in Sri Lanka: VAT invoices sent straight to the
 tax department's system. Not built yet.
