@@ -56,12 +56,12 @@ export function GemStage({ today, children }: { today: number; children: React.R
       {/* The day's colour is there before any script runs; a choice sets it on the page itself and wins. */}
       <style>{`:root{--gem:${start.field};--gem-ink:${start.ink}}`}</style>
       <Beam stage={stage} gem={box} ends={ends} colours={offered.map((i) => GEM_FIELDS[SHOWPIECES[i].hue].field)} lit={hot >= 0 ? hot : offered.indexOf(chosen)} resting={resting} />
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:grid lg:min-h-[min(calc(100svh-64px),860px)] lg:grid-cols-[minmax(0,1fr)_230px]">
-        <div className="pt-9 sm:pt-14 lg:col-start-1 lg:row-start-1 lg:max-w-[720px] lg:pt-[clamp(40px,8vh,96px)]">{children}</div>
-        <div ref={box} className="relative mx-auto mt-5 aspect-square w-[min(68vw,320px)] lg:absolute lg:bottom-[5%] lg:left-[52%] lg:mt-0 lg:w-[min(46vh,390px)] lg:-translate-x-1/2">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:grid lg:min-h-[min(calc(100svh-196px),820px)] lg:grid-cols-[minmax(0,1fr)_230px]">
+        <div className="pt-9 sm:pt-14 lg:col-start-1 lg:row-start-1 lg:max-w-[720px] lg:pt-[clamp(28px,6vh,84px)]">{children}</div>
+        <div ref={box} className="relative mx-auto mt-5 aspect-square w-[min(68vw,320px)] lg:absolute lg:bottom-[5%] lg:left-[52%] lg:mt-0 lg:w-[min(44vh,390px)] lg:-translate-x-1/2">
           <TurningGem key={stone.key} still={photo(stone.key)} turning={`/market/gem/${stone.key}-turn.webp`} small={`/market/gem/${stone.key}-s.webp`} alt={`A cut ${stone.name.toLowerCase()}`} first={chosen === today} resting={resting} className="h-full w-full" />
         </div>
-        <div ref={ends} role="group" aria-label="Choose the colour of the page" className="mt-16 grid grid-cols-7 pb-3 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:flex lg:flex-col lg:justify-between lg:py-[clamp(20px,5vh,56px)]">
+        <div ref={ends} role="group" aria-label="Choose the colour of the page" className="mt-16 grid grid-cols-7 pb-3 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:flex lg:flex-col lg:justify-between lg:py-[clamp(12px,3.5vh,48px)]">
           {offered.map((i, n) => {
             const s = SHOWPIECES[i];
             return (

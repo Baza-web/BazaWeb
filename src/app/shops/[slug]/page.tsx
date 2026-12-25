@@ -42,14 +42,14 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
   return (
     <MarketShell stocked={stocked} gem={house ? { field: house.colour, ink: "#0b1018" } : undefined}>
       {house && (
-        <picture>
+        <picture className="mx-auto block max-w-7xl md:px-6 md:pt-6">
           <source media="(min-width: 768px)" srcSet={house.computer} width={2400} height={800} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={house.phone} width={1080} height={720} alt={`${shop.name}'s logo beside large cut stones.`} fetchPriority="high" className="h-auto w-full md:max-h-[440px] md:object-cover" />
+          <img src={house.phone} width={1080} height={720} alt={`${shop.name}'s logo beside ${house.beside}.`} fetchPriority="high" className="h-auto w-full md:rounded-2xl" />
         </picture>
       )}
       <div className={`border-b border-paper-line ${house ? "" : "gem-glow"}`}>
-        <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-5 gap-y-4 px-4 py-10 sm:px-6 sm:py-14">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-5 gap-y-4 px-4 py-10 sm:px-6 sm:py-12">
           {!house && <ShopLogo src={shop.logoUrl} size={96} fill={shop.by !== null} />}
           <div className="min-w-0 flex-1 basis-52">
             <h1 className={`${TITLE} [overflow-wrap:anywhere]`}>{shop.name}</h1>

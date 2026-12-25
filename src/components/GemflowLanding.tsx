@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
-import { HEADING, ON_GEM, ON_GEM_QUIET, SECONDARY, TITLE } from "@/components/market/look";
+import { DAYLIGHT, HEADING, ON_GEM, ON_GEM_QUIET, SECONDARY, TITLE } from "@/components/market/look";
 import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
 
 const FEATURES: { title: string; blurb: string }[] = [
@@ -36,7 +36,8 @@ export function GemflowLanding() {
       </GemBand>
 
       {/* Real screens of a made-up business, by AGENT EDITOR. A phone gets the phone's own screen. */}
-      <div className="mx-auto max-w-7xl space-y-20 px-4 pt-14 sm:px-6 lg:space-y-32 lg:pt-28">
+      <div className={`${DAYLIGHT} py-14 lg:py-24`}>
+      <div className="mx-auto max-w-7xl space-y-20 px-4 sm:px-6 lg:space-y-28">
         {SCREENS.map(({ title, text, wide, phone, alt }, i) => (
           <section key={title} className="grid items-center gap-x-16 gap-y-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:even:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className={i % 2 ? "lg:order-last" : ""}>
@@ -46,11 +47,12 @@ export function GemflowLanding() {
             <picture>
               <source media="(max-width: 639px)" srcSet={`/about/${phone}.webp`} width={780} height={1600} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/about/${wide}.webp`} alt={alt} width={1600} height={1000} loading="lazy" className="mx-auto h-auto w-[72vw] rounded-2xl border border-paper-line shadow-[0_30px_60px_-30px_rgba(0,0,0,.9)] sm:w-full" />
+              <img src={`/about/${wide}.webp`} alt={alt} width={1600} height={1000} loading="lazy" className="mx-auto h-auto w-[72vw] rounded-2xl border border-paper-line shadow-[0_30px_60px_-30px_rgba(15,23,42,.45)] sm:w-full" />
             </picture>
           </section>
         ))}
         <p className="!mt-8 text-center text-[15px] text-paper-muted">Real screens, with made-up stock, people and prices.</p>
+      </div>
       </div>
 
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">

@@ -88,7 +88,7 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
         </div>
       </GemStage>
 
-      <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:pt-8">
+      <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6">
         <StoneRequest />
       </div>
 
