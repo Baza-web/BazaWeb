@@ -52,6 +52,24 @@ export const TOOLS = [
     about: "Orders, repairs, workshop and customers",
     paths: ["/orders", "/repairs", "/workshop", "/customers"],
   },
+  {
+    key: "goods",
+    name: "Goods Out",
+    about: "Goods on approval with buyers and agents (memos), with stock, sales and customers",
+    paths: ["/brokers", "/inventory", "/sales", "/customers"],
+  },
+  {
+    key: "fair",
+    name: "Fair Stand",
+    about: "Stock taken to a show, sold there and counted back in, with stock, sales and customers",
+    paths: ["/inventory/booths", "/inventory", "/sales", "/customers"],
+  },
+  {
+    key: "necklaces",
+    name: "Name Necklaces",
+    about: "12 designs for a name, the customer list, and printing at the exact size",
+    paths: ["/name-necklaces"],
+  },
 ] as const;
 
 export type ToolKey = (typeof TOOLS)[number]["key"];
@@ -72,7 +90,7 @@ const ALWAYS = [
   "/platform-admin", // has its own, stricter check
 ];
 
-/** Made for gem traders and jewellers. Only the whole system has them. */
+/** Made for gem traders and jewellers. Only the whole system has them, or a tool that names one itself. */
 const WHOLE_SYSTEM_ONLY = [
   "/inventory/where",
   "/inventory/recutting",
@@ -125,6 +143,8 @@ export function canOpen(tools: readonly string[], address: string): boolean {
     if (!under(path, "/api/export")) return true; // sign-in, notifications: each has its own check
     path = EXPORTS[path.split("/")[3] ?? ""] ?? "";
   }
-  if (WHOLE_SYSTEM_ONLY.some((p) => under(path, p))) return false;
-  return ALWAYS.some((p) => under(path, p)) || TOOLS.some((t) => tools.includes(t.key) && t.paths.some((p) => under(path, p)));
+  const theirs = TOOLS.filter((t) => tools.includes(t.key)).flatMap((t): readonly string[] => t.paths);
+  const special = WHOLE_SYSTEM_ONLY.find((p) => under(path, p));
+  if (special) return theirs.includes(special);
+  return [...ALWAYS, ...theirs].some((p) => under(path, p));
 }

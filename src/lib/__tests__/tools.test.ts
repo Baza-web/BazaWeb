@@ -23,6 +23,16 @@ test("two tools open both, and pages for gem traders stay with the whole system"
   assert.equal(canOpen(TOOLS.map((t) => t.key), "/inventory/lab-trips"), false);
 });
 
+test("a page for gem traders opens only with the tool made for it", () => {
+  assert.equal(canOpen(["fair"], "/inventory/booths/x/sell"), true);
+  assert.equal(canOpen(["fair"], "/inventory/%62ooths"), true);
+  for (const key of TOOLS.map((t) => t.key).filter((k) => k !== "fair")) assert.equal(canOpen([key], "/inventory/booths"), false, key);
+  for (const p of ["/inventory/where", "/inventory/lab-trips", "/inventory/marketplace", "/inventory/price-code", "/brokers"]) assert.equal(canOpen(["fair"], p), false, p);
+  assert.equal(canOpen(["goods"], "/brokers/buyers"), true);
+  assert.equal(canOpen(["necklaces"], "/name-necklaces/list"), true);
+  for (const p of ["/inventory", "/sales", "/customers", "/orders", "/api/export/sales"]) assert.equal(canOpen(["necklaces"], p), false, p);
+});
+
 test("an address written with encoded letters is the same page", () => {
   assert.equal(canOpen(["stock"], "/inventory/%62ooths"), false);
   assert.equal(canOpen(["stock"], "/inventory/%"), false);

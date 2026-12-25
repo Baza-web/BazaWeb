@@ -60,6 +60,8 @@ const ONE_OFFS: Piece[] = [
   ["LS-218", "Yellow Sapphire 3.05 ct", "LOOSE_STONE", 96_000, 158_000, { gemstoneType: "Yellow Sapphire", caratWeight: 3.05, cut: "Oval" }],
   ["LS-219", "Spinel 2.40 ct", "LOOSE_STONE", 72_000, 124_000, { gemstoneType: "Spinel", caratWeight: 2.4, cut: "Cushion" }],
   ["LS-220", "Blue Sapphire 2.12 ct", "LOOSE_STONE", 185_000, 296_000, { gemstoneType: "Blue Sapphire", caratWeight: 2.12, cut: "Oval" }],
+  ["LS-221", "Aquamarine 4.10 ct", "LOOSE_STONE", 58_000, 94_000, { gemstoneType: "Aquamarine", caratWeight: 4.1, cut: "Emerald" }],
+  ["LS-222", "Pink Tourmaline 1.85 ct", "LOOSE_STONE", 41_000, 69_000, { gemstoneType: "Tourmaline", caratWeight: 1.85, cut: "Pear" }],
 ];
 const ONE_OFFS_SOLD = 12;
 
@@ -79,6 +81,16 @@ const CUSTOMERS: { names: string[]; visits: number[]; oneOffs: number }[] = [
   { names: ["Nethmi Jayawardena", "Daniel Weber", "Aisha Rahman", "Shenal Dias"], visits: [17], oneOffs: 1 }, // new
 ];
 const LEADS = ["Grace Lim", "Dinesh Kumar"];
+
+/** A gem fair that is on now: what was sold there on each day, and what is still on the table. All from the main shop. */
+const FAIR = { name: "City Gem Fair", place: "Hall 2, stand 14", sold: [["LS-221", -2, 14], ["LS-222", -1, 16]] as [sku: string, day: number, hour: number][], there: ["GR-213", "LS-218", "LS-219"] };
+
+/** Goods on approval: with whom, days since they left, days until they are due back, and the lines. Main shop only. */
+const ON_APPROVAL: { broker?: number; customer?: number; out: number; due: number; lines: [sku: string, quantity: number, returned: number][] }[] = [
+  { broker: 0, out: -26, due: -5, lines: [["GN-217", 1, 0]] }, // late
+  { broker: 1, out: -8, due: 6, lines: [["SS-101", 10, 3]] },
+  { customer: 2, out: -3, due: 4, lines: [["GP-214", 1, 0]] },
+];
 
 const MONTHLY_BILLS: [category: string, description: string, day: number, amount: number][] = [
   ["Rent", "Shop rent", 1, 85_000],
@@ -178,7 +190,7 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
   const payments: Prisma.SalePaymentCreateManyInput[] = [];
   const ledger: Prisma.LedgerEntryCreateManyInput[] = [];
   const movements: Prisma.StockMovementCreateManyInput[] = [];
-  type Basket = { when: Date; customer?: Prisma.CustomerCreateManyInput; pieces: [Prisma.InventoryItemCreateManyInput, number][]; paidShare: number; discount: number };
+  type Basket = { when: Date; customer?: Prisma.CustomerCreateManyInput; pieces: [Prisma.InventoryItemCreateManyInput, number][]; paidShare: number; discount: number; boothId?: string };
   const baskets: Basket[] = [];
   // Today's sales are between opening and now, so there are some to show once the shop has been open for a while.
   const openFor = Math.min((now.getTime() - at(0, 9, 30).getTime()) / 60_000, 480);
@@ -215,6 +227,9 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
     const saturday = day(offset).getUTCDay() === 6;
     for (let i = between(saturday ? 2 : 1, saturday ? 5 : 3); i > 0; i--) baskets.push({ when: shopTime(offset), pieces: smallThings(chance() < 0.7 ? mainBranchId : secondBranchId), paidShare: 1, discount: 0 });
   }
+  const boothId = newId();
+  const oneOff = (sku: string) => oneOffs.find((i) => i.sku === sku)!;
+  for (const [sku, offset, hour] of FAIR.sold) baskets.push({ when: at(offset, hour), pieces: [[oneOff(sku), 1]], paidShare: 1, discount: 0, boothId });
   // Some customers still owe: one for a long time, the others lately.
   const big = baskets.filter((b) => b.customer && toMoney(b) > money(100_000)).sort((a, b) => a.when.getTime() - b.when.getTime());
   function toMoney(b: Basket) {
@@ -233,7 +248,7 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
     const total = round2(subtotal - discount);
     const amountPaid = round2(b.paidShare === 1 ? total : Math.floor(total * b.paidShare));
     const method = pick(total > money(60_000) ? (["BANK_TRANSFER", "CARD"] as const) : (["CASH", "CASH", "CARD", "MOBILE_MONEY"] as const));
-    sales.push({ ...base, id, invoiceNumber, customerId: b.customer?.id ?? null, branchId, staffId, subtotal, discount, total, amountPaid, paymentStatus: amountPaid === total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID", paymentMethod: method, createdAt: b.when });
+    sales.push({ ...base, id, invoiceNumber, customerId: b.customer?.id ?? null, branchId, staffId, subtotal, discount, total, amountPaid, paymentStatus: amountPaid === total ? "PAID" : amountPaid > 0 ? "PARTIAL" : "UNPAID", paymentMethod: method, boothId: b.boothId ?? null, createdAt: b.when });
     if (amountPaid > 0) payments.push({ ...base, saleId: id, amount: amountPaid, method, recordedById: staffId, paidAt: b.when, createdAt: b.when });
     let cost = 0;
     for (const [item, quantity] of b.pieces) {
@@ -341,6 +356,44 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
   const openingCash = money(1_600_000);
   post(at(start, 8), "Money and stock at the start", [[ACCOUNTS_USED.cash, openingCash, 0], [ACCOUNTS_USED.stock, openingStock, 0], [ACCOUNTS_USED.capital, 0, openingCash + openingStock]], {});
   entries.sort((a, b) => (a.date as Date).getTime() - (b.date as Date).getTime()).forEach((e, i) => (e.entryNumber = `JE-${String(i + 1).padStart(6, "0")}`));
+
+  // ---- Goods out of the shop: on approval, and at the fair. They are still ours, so the books don't change.
+  const bySku = new Map(items.map((i) => [i.sku, i]));
+  const brokers: Prisma.BrokerCreateManyInput[] = [
+    { ...base, id: newId(), name: "Imran Saleem", company: "Harbour Gem Traders", phone: `+1 202 555 0${phone++}`, email: "imran.harbour@example.com", branchId: mainBranchId, createdById: ownerId, createdAt: at(start, 10) },
+    { ...base, id: newId(), name: "Elena Petrova", company: "Petrova Fine Jewels", phone: `+1 202 555 0${phone++}`, email: "elena.petrova@example.com", branchId: mainBranchId, createdById: ownerId, createdAt: at(start, 10) },
+  ];
+  const memos: Prisma.BrokerMemoCreateManyInput[] = [];
+  const memoItems: Prisma.BrokerMemoItemCreateManyInput[] = [];
+  ON_APPROVAL.forEach((m, i) => {
+    const id = newId();
+    const memoNumber = `MEMO-${String(i + 1).padStart(4, "0")}`;
+    const issuedAt = at(openDay(m.out), 12);
+    const [broker, buyer] = [m.broker === undefined ? null : brokers[m.broker], m.customer === undefined ? null : customers[m.customer]];
+    const back = m.lines.some(([, , returned]) => returned > 0);
+    memos.push({ ...base, id, memoNumber, brokerId: broker?.id ?? null, customerId: buyer?.id ?? null, branchId: mainBranchId, status: back ? "PARTIALLY_RETURNED" : "OPEN", issuedAt, expectedReturnAt: day(m.due), createdById: ownerId, createdAt: issuedAt, updatedAt: issuedAt });
+    for (const [sku, quantity, returned] of m.lines) {
+      const item = bySku.get(sku)!;
+      memoItems.push({ ...base, memoId: id, inventoryItemId: item.id!, quantity, returnedQuantity: returned, valueEach: item.sellingPrice });
+      item.quantity = item.quantity! - quantity + returned;
+      if (item.quantity === 0) item.status = "CONSIGNMENT";
+      const source = { itemId: item.id!, sourceType: "BROKER_MEMO", sourceId: id, sourceRef: memoNumber, staffId: ownerId };
+      const backAt = new Date(issuedAt.getTime() + 3 * DAY);
+      movements.push({ ...base, ...source, type: "MEMO_OUT", occurredAt: issuedAt, createdAt: issuedAt, quantity, amount: round2(item.sellingPrice * quantity), ...(buyer ? { holderType: "BUYER", holderName: buyer.name, holderCustomerId: buyer.id } : { holderType: "BROKER", holderName: broker!.name, holderBrokerId: broker!.id }) });
+      if (returned > 0) movements.push({ ...base, ...source, type: "MEMO_RETURNED", occurredAt: backAt, createdAt: backAt, quantity: returned, holderType: "SHOP", holderBranchId: mainBranchId });
+    }
+  });
+
+  const packed = at(-3, 17);
+  const booths: Prisma.BoothCreateManyInput[] = [{ ...base, id: boothId, branchId: mainBranchId, name: FAIR.name, place: FAIR.place, currency, startsOn: day(-2), endsOn: day(2), createdById: manager, createdAt: packed }];
+  const boothStones: Prisma.BoothStoneCreateManyInput[] = [];
+  for (const sku of [...FAIR.there, ...FAIR.sold.map(([s]) => s)]) {
+    const item = bySku.get(sku)!;
+    const there = FAIR.there.includes(sku);
+    boothStones.push({ ...base, boothId, inventoryItemId: item.id!, quantity: 1, status: there ? "OUT" : "SOLD", takenAt: packed });
+    movements.push({ ...base, itemId: item.id!, type: "SENT_TO_BOOTH", occurredAt: packed, createdAt: packed, holderType: "BOOTH", holderName: FAIR.name, holderBranchId: mainBranchId, quantity: 1, sourceType: "BOOTH", sourceId: boothId, sourceRef: FAIR.name, staffId: manager });
+    if (there) item.status = "AT_BOOTH";
+  }
 
   // ---- Orders, repairs and messages that are open now.
   const orders: Prisma.OrderCreateManyInput[] = [];
@@ -455,7 +508,7 @@ export function practiceData({ businessId, ownerId, mainBranchId, currency, now,
   const short = money(200);
   const drawers: Prisma.CashDrawerSessionCreateManyInput[] = [{ ...base, branchId: mainBranchId, openedById: kasun, openedAt: opened, openingFloat, closedById: manager, closedAt, expectedCash, countedCash: round2(expectedCash - short), variance: -short, notes: "Counted twice" }];
 
-  return { branches, staff, customers, suppliers, items, sales, saleItems, payments, expenses, ledger, entries, movements, purchaseOrders, purchaseItems, leave, entitlements, clockIns, payroll, roster, necklaces, orders, history, repairs, messages, notes, tasks, budgets, targets, drawers };
+  return { branches, staff, customers, suppliers, items, sales, saleItems, payments, expenses, ledger, entries, movements, purchaseOrders, purchaseItems, leave, entitlements, clockIns, payroll, roster, necklaces, brokers, memos, memoItems, booths, boothStones, orders, history, repairs, messages, notes, tasks, budgets, targets, drawers };
 }
 
 export type PracticeData = ReturnType<typeof practiceData>;

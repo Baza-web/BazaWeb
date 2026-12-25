@@ -2168,10 +2168,13 @@ data. Your own business always has the whole system.
 | Shop Counter | Sales, customers, stock, cash drawer |
 | Customer Memory | Customers, email, sales, stock |
 | Job Tracker | Orders, repairs, workshop, customers |
+| Goods Out | Brokers & memos, stock, sales, customers (memos are for the Owner and Admin only) |
+| Fair Stand | Booths, stock, sales, customers |
+| Name Necklaces | Name Necklace fonts and its list of names |
 
 Everyone also has their start page, staff, branches, settings, inbox and the
-activity log. Proof, Help Desk 24/7 and Online Shop are other systems and are not
-opened here.
+activity log. Proof, Help Desk 24/7, Online Shop, Weigh & Pay, Repeat Orders and
+Photo Desk are other systems and are not opened here.
 
 How it is enforced: the list is `src/lib/tools.ts`, checked in `src/lib/auth.ts`
 on every signed-in page and download, not only in the menu. A page added to the
