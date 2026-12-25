@@ -11,6 +11,7 @@ import {
   Storefront,
 } from "@/components/icons";
 import { GemflowLogo } from "@/components/GemflowLogo";
+import { marketUrl } from "@/lib/externalApp";
 import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
 
 const FEATURES: { icon: typeof Package; title: string; blurb: string }[] = [
@@ -26,11 +27,15 @@ const FEATURES: { icon: typeof Package; title: string; blurb: string }[] = [
 ];
 
 export function GemflowLanding() {
+  const market = marketUrl() ?? "/";
   return (
     <div className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)]">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 sm:px-8">
         <GemflowLogo size={32} wordmarkClassName="text-lg" />
         <nav className="flex items-center gap-4 text-sm">
+          <a href={market} className="hidden min-h-[44px] items-center text-ink-300 hover:text-white sm:inline-flex">
+            Marketplace
+          </a>
           <Link href="/pricing" className="inline-flex min-h-[44px] items-center text-ink-300 hover:text-white">
             Pricing
           </Link>
@@ -90,7 +95,10 @@ export function GemflowLanding() {
       </section>
 
       <footer className="border-t border-white/10 py-8 text-center text-xs text-ink-300">
-        GemLog OS, a product of Baza Boutique.
+        <a href={market} className="mb-2 inline-flex min-h-[44px] items-center text-sm text-white underline underline-offset-4 hover:no-underline">
+          Looking for a gem or a piece of jewellery? Open GemLog Marketplace
+        </a>
+        <p>GemLog OS, a product of Baza Boutique.</p>
       </footer>
     </div>
   );

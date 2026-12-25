@@ -5,7 +5,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { db, unscopedDb } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
@@ -173,7 +173,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const marketMoney = money ? money.refund.length + money.held.length + money.due.length + money.problems.length + accounts.length : 0;
   const shopsWaiting = newShops + reports + orders;
   const labSystemUrl = gemLabStaffAppUrl();
-  const gemLog = gemLogUrl();
+  const gemLog = marketUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
   const singleTools = session.tools.length > 0;
   const roleFilteredNav: NavEntry[] = NAV.filter((item) => (!item.roles || item.roles.some((r) => session.roles.includes(r))) && canOpen(session.tools, item.href));

@@ -15,7 +15,7 @@ import {
 } from "@/lib/gemlab";
 import { ConnectedLabBlock } from "@/components/certification/ConnectedLabBlock";
 import { formatDateTime } from "@/lib/utils";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { db } from "@/lib/db";
 import {
   disconnectGoogleDrive,
@@ -82,7 +82,7 @@ export default async function SettingsPage({
   const backup = connection ? driveBackupHealth(connection) : null;
   const backupTrouble = backup && healthText(backup);
   const labSystemUrl = gemLabStaffAppUrl();
-  const gemLog = gemLogUrl();
+  const gemLog = marketUrl();
   const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
   const storefrontUrl = business ? `https://${business.slug}${suffix}/shop` : null;
 
@@ -528,14 +528,13 @@ export default async function SettingsPage({
           </label>
           <p id="gemlog-link-help" className="text-xs text-stone-500">
             Adds a &ldquo;GemLog Marketplace&rdquo; link to the menu for people who can see Certification. It opens
-            in a new tab: the public marketplace, sign-in for traders and shops, and sign-in for gem labs such as Gem
-            Research Lab. It has its own sign-in.
+            in a new tab: the public marketplace, where buyers see your public pieces.
           </p>
           {!gemLog && (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
               <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                This server doesn&apos;t have the marketplace&apos;s address yet (<code>GEMLOG_OS_URL</code>, see{" "}
+                This server doesn&apos;t have the marketplace&apos;s address yet (<code>MARKET_HOST</code>, see{" "}
                 <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
               </span>
             </p>

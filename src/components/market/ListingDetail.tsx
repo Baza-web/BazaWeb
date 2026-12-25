@@ -158,6 +158,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
             <div className="min-w-0 flex-1">
               <p className="text-[13px] text-paper-muted">Sold by</p>
               <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{shop.name}</p>
+              {item.shop.by && <p className="text-[15px] text-paper-muted [overflow-wrap:anywhere]">A {item.shop.by} brand</p>}
             </div>
             <Link href={shopHref} className={`${SECONDARY} shrink-0`}>View shop</Link>
           </div>

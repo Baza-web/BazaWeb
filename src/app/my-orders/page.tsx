@@ -8,7 +8,7 @@ import { PRIMARY, SECONDARY, TITLE } from "@/components/market/look";
 import { requireBuyer } from "@/lib/buyer";
 import { asCurrency } from "@/lib/currency";
 import { stateWords } from "@/lib/marketOrderRules";
-import { buyerOrders } from "@/lib/marketOrders";
+import { buyerOrders, orderShopName } from "@/lib/marketOrders";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { formatDate, formatMoney } from "@/lib/utils";
 import { signOut } from "./actions";
@@ -45,7 +45,7 @@ export default async function MyOrdersPage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold leading-snug [overflow-wrap:anywhere]">{o.itemName}</span>
-                      <span className="block text-[15px] text-paper-muted [overflow-wrap:anywhere]">{o.business.name}, {formatDate(o.createdAt)}</span>
+                      <span className="block text-[15px] text-paper-muted [overflow-wrap:anywhere]">{orderShopName(o)}, {formatDate(o.createdAt)}</span>
                       <span className="block text-[15px]">
                         <strong>{formatMoney(o.amount, asCurrency(o.currency))}</strong>
                         <span className={`ml-3 ${now.tone === "act" ? "font-bold text-paper-red" : ""}`}>{now.title}</span>

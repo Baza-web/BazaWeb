@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { askingPrice, type Price } from "@/lib/currency";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { db } from "@/lib/db";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { PROMISED } from "@/lib/marketStock";
 import { countPieces, pieceLimit, shopSession } from "@/lib/myShop";
@@ -66,7 +66,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   const sold = items.filter((i) => i.status === "SOLD");
   const shown = forSale.filter((i) => i.visibility === "PUBLIC" && i.quantity > 0 && i.marketBlockedNote === null).length;
   const live = business.marketStatus === "APPROVED" && business.storefrontEnabled && !business.practiceFilledAt;
-  const market = gemLogUrl();
+  const market = marketUrl();
   const full = limit !== null && count >= limit;
   const owner = session.roles.includes("OWNER");
 

@@ -11,7 +11,7 @@ import { priceSeen } from "@/lib/choices";
 import { roundMoney } from "@/lib/currency";
 import { unscopedDb } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { NOTE_LENGTH, typedMoney, type BuyerMove } from "@/lib/marketOrderRules";
 import { afterCancel, payPageFor, reportWrong } from "@/lib/marketCheckout";
 import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
@@ -164,7 +164,7 @@ export async function signOut(): Promise<FieldFormResult> {
 
 /** Says the same whether or not there is such an account. */
 export async function askNewPassword(formData: FormData): Promise<FieldFormResult> {
-  const base = gemLogUrl();
+  const base = marketUrl();
   if (!(await isMarketplaceHost()) || !base || !emailConfigured()) return { error: "We can't send emails at the moment. Please write to us on the Help page." };
   const email = emailBox.safeParse(String(formData.get("email") ?? ""));
   if (!email.success) return { error: email.error.issues[0].message, field: "email" };

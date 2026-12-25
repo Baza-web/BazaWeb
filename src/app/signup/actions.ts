@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { hashPassword } from "@/lib/auth";
 import { assertStrongOwnerPassword, slugify } from "@/lib/provisioning";
-import { db } from "@/lib/db";
+import { db, unscopedDb } from "@/lib/db";
 import { getStripe, priceIdForPlan, TRIAL_DAYS, PAID_PLANS } from "@/lib/stripe";
 
 const planSchema = z.enum(PAID_PLANS);
@@ -58,7 +58,7 @@ export async function signup(formData: FormData) {
 
   // Check early so a doomed signup never reaches Stripe Checkout at all.
   const slug = slugify(businessName);
-  const existing = await db.business.findUnique({ where: { slug } });
+  const existing = (await db.business.findUnique({ where: { slug }, select: { id: true } })) ?? (await unscopedDb.brand.findUnique({ where: { marketSlug: slug }, select: { id: true } }));
   if (existing) {
     redirect(
       `/signup?plan=${plan}&error=` +
