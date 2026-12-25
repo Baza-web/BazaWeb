@@ -27,7 +27,7 @@ advert may say less than this list, never more.
 - **Built, ready to show you**: it works, and we can show it with sample data.
 - **Built on request**: we don't have it yet. Say so before anything else.
 
-## The ten tools
+## The sixteen tools
 
 | Name | One line | What it does today | Label | Comes from |
 |---|---|---|---|---|
@@ -41,9 +41,51 @@ advert may say less than this list, never more.
 | Proof | A certificate anyone can check with a phone. | Certificates with their own QR code; the page behind the code shows if it is genuine; nobody can quietly change one that has been issued | Built, ready to show you | GemLab OS |
 | Help Desk 24/7 | Common questions answered at any hour. People take the rest. | An assistant that answers only from what you taught it; payments and problems always go to a person; every question on one page | Built, ready to show you | Customer support |
 | Online Shop | A shop that is open when you are closed. | Product pages, basket and orders; made for phones first | Live in our own systems | Ceylon Tea |
+| Goods Out | Know who has your goods, and since when. | Write down what a buyer or an agent takes on approval; record what came back and what they kept, and the kept pieces become a sale; see what is late, by how many days | Live in our own systems | GemLog OS, Brokers & memos |
+| Fair Stand | Take stock to a fair. Sell it there. Count it back in. | Packing list to print; sell from a phone by scanning the label, in the fair's own currency; the shop can't sell what is at the fair; the stand closes only when every item is sold or back | Live in our own systems | GemLog OS, Booths |
+| Weigh & Pay | Weigh it, take off the water, know what to pay. | Weight in, container and deductions off, today's rate applied and the amount worked out on the spot; a rate for everyone or one per supplier; every delivery on a daily list; what you owe goes into your books | Live in our own systems | Ceylon Tea, Green leaf |
+| Repeat Orders | They choose how often. The next order makes itself. | Customers pick a product and how often they want it; each order is made on its day; cash on delivery; they can cancel at any time | Live in our own systems | Ceylon Tea shop, Subscribe |
+| Photo Desk | Clean product photos, without sending them anywhere. | Takes the background out and puts in white or any colour; removes dust, fixes light, enlarges; a one-press shot for jewellery; the work is done on your own phone or computer | Built, ready to show you | Content Engine, Photo editor |
+| Name Necklaces | Type the name. Send 12 designs. Print the one they choose. | One picture with 12 numbered designs to send to the customer; the chosen one printed at its exact size for the workshop, for cutting or engraving; a file for laser software; many customers' names on one A4 page | Built, ready to show you | GemLog OS, Name Necklace fonts |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
+
+Goods Out and Fair Stand were added on 25 December 2026, after both were run from
+start to finish on a test copy. The owner confirmed the same day that our own shop
+uses both. They are for jewellers, gem dealers, craft makers
+and wholesalers. The screens still say "stones" and "memo", the jewellery trade's
+words, so don't promise another trade its own wording: agree it first. Both need
+a stock list, which comes with them. Selling at a fair needs the internet.
+
+Weigh & Pay, Repeat Orders and Photo Desk were added the same day, also after a
+run on test copies.
+- Weigh & Pay is for small tea factories and for people who buy spices, rubber or
+  other crops by weight. The screens say "green leaf": agree the wording first.
+  The weight is typed in; it is not connected to a scale.
+  The owner confirmed on 25 December 2026 that our own factory uses it.
+- Repeat Orders needs an online shop, ours or one we set up. Cash on delivery
+  only: never say that a card is charged by itself, or that repeat orders cost less.
+- Photo Desk: the screens say "free"; keep that word out of pictures. Parts of it
+  are open-source software, so offer it as a service, not as code to buy. The first
+  use downloads about 91 MB. Say "cleans the background", not "perfect".
+  Only the background part was run; the rest was read in the code. Try each one
+  before showing it to a customer.
+
+Name Necklaces was added on 25 December 2026 to make sixteen, after its tests and a
+run on a test copy. It is for jewellers and for shops selling personal gifts. English
+letters only. It draws flat outlines, not 3D models. Nothing is saved to an order:
+the file or the printed sheet is kept with it.
+
+The list is full at sixteen. From here a new tool replaces a weaker one.
+
+Works, but not listed because SLAPS already offers it on the same page: yearly
+member fees.
+
+Looked at and not ready: machine and vehicle care (Ceylon Tea; no list of what is
+due, no reminders), tours (GemLog OS; no bookings), the parts of
+DineFlow (still being built), and buying requests and orders (Ceylon Tea; still to be
+finished).
 
 Built on request, for businesses in Sri Lanka: VAT invoices sent straight to the
 tax department's system. Not built yet.
@@ -72,11 +114,15 @@ that chat's own branch.
    daily run, and brings this file up to date on the base branch.
 4. A request from the website arrives in the ERP under Customer support.
    To show the tool, open a practice account with made-up records, never the
-   owner's real shop (`DEPLOY.md`, "Practice accounts").
+   owner's real shop (`DEPLOY.md`, "Practice accounts"). It has something in it
+   for each of the ten: goods out on approval, one of them late; a gem fair that is
+   on now; and names waiting to be printed.
 5. When they say yes, the owner opens their account in Platform Admin and ticks
    only the tools they asked for (`DEPLOY.md`, "Accounts with only one tool, or a
-   few"). This works for the seven that come from GemLog OS. Proof is a GemLab OS
-   account; Help Desk 24/7 and Online Shop are still set up by hand.
+   few"). This works for the ten that come from GemLog OS: the first seven, Goods
+   Out, Fair Stand and Name Necklaces. Proof is a GemLab OS account. Help Desk
+   24/7, Online Shop, Weigh & Pay, Repeat Orders and Photo Desk are still set up
+   by hand.
 6. The owner writes the agreed price down in Clients → *What they pay*, and each
    payment as it arrives (`DEPLOY.md`, "Money from clients").
 7. A new tool made from GemLog OS also needs its line in `src/lib/tools.ts`.

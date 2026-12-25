@@ -54,9 +54,7 @@ export default async function BrokersPage() {
         <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 print:hidden">
           <WarningCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p>
-            Email isn&apos;t configured yet, so brokers won&apos;t automatically receive their statement by
-            email. Memos still work — set <code className="font-mono">RESEND_API_KEY</code> in your
-            deployment&apos;s environment variables to enable it.
+            Email isn&apos;t set up yet, so brokers don&apos;t get their statement by email. Memos work as usual.
           </p>
         </div>
       )}

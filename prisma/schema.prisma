@@ -385,6 +385,7 @@ model Business {
   onboardingTasks           OnboardingTask[]
   attendanceLogs            AttendanceLog[]
   rosterShifts              RosterShift[]
+  necklaceNames             NecklaceName[]
   repairOrders              RepairOrder[]
   suppliers                 Supplier[]
   purchaseOrders            PurchaseOrder[]
@@ -1519,6 +1520,33 @@ model AttendanceLog {
 // strings (not DateTime) since a shift is a time-of-day repeated across
 // many dates/staff, not a single timestamp — simpler to build/display on a
 // weekly grid and avoids day-boundary arithmetic for ordinary shifts.
+/// One customer's name on the Name Necklace list, which everyone in the business who sells or makes them shares.
+model NecklaceName {
+  id         String    @id @default(uuid())
+  businessId String
+  name       String
+  /// The number the customer answered with (src/lib/nameNecklaceOutlines.ts). Null until they choose.
+  design     Int?
+  widthMm    Float     @default(40)
+  /// "crafting" or "engraving" (NECKLACE_MAKING).
+  making     String    @default("crafting")
+  note       String    @default("")
+  /// Its place in the list: the order they were added or put back.
+  listedAt   DateTime  @default(now())
+  /// Set when it is taken off the list as printed.
+  printedAt  DateTime?
+  /// The customer's order it is made for, if there is one.
+  orderId    String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  order    Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, printedAt, listedAt])
+  @@index([orderId])
+}
+
 model RosterShift {
   id          String   @id @default(cuid())
   businessId  String
@@ -2865,6 +2893,7 @@ model Order {
   goldCertificates          GoldCertificate[]
   handovers                 OrderHandover[]
   supplyIssues              SupplyIssue[]
+  necklaces                 NecklaceName[]
   whatsappOrder             WhatsAppInboundOrder?  @relation("WhatsAppCreatedOrder")
   whatsappUpdateSuggestions WhatsAppInboundOrder[] @relation("WhatsAppTargetOrder")
   business                  Business               @relation(fields: [businessId], references: [id])

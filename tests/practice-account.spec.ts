@@ -58,7 +58,7 @@ test("one tick makes a shop full of made-up records, on nobody's client list", a
   expect(await db.platformClient.count({ where: { businessId: b.id } })).toBe(0);
   const c = await counts(b.id);
   expect(c.sales).toBeGreaterThan(200);
-  expect(c.items).toBe(30);
+  expect(c.items).toBe(32);
   expect(c.staff).toBe(6);
   await expect(cardOf(SLUG)).toContainText("Practice account. Made-up records up to");
   await expect(cardOf(SLUG).getByText("Approved gem dealer")).toHaveCount(0);
@@ -77,7 +77,7 @@ test("its pages open, say it is practice, and the books are in order", async ({ 
   const pages: [path: string, shows: string | RegExp][] = [
     ["/dashboard", /.+/], ["/inventory", "Silver Stud Earrings"], ["/customers", "Amaya Wickramasinghe"], ["/sales", /INV-0\d\d\d/], ["/accounting", "Rent"],
     ["/accounting/payroll", "Nadeesha Perera"], ["/accounting/ar-aging", /INV-\d+|Tharindu|Amaya/], ["/accounting/cash-drawer", /.+/], ["/accounting/balance-sheet", /.+/],
-    ["/purchasing", "PO-0004"], ["/orders", /.+/], ["/orders/all", "ORD-0003"], ["/repairs", "Two claws worn"], ["/roster", "Kasun Fernando"], ["/attendance", /.+/], ["/leave", "Ishara Silva"],
+    ["/purchasing", "PO-0004"], ["/orders", /.+/], ["/orders/all", "ORD-0003"], ["/repairs", "Two claws worn"], ["/brokers", "Imran Saleem"], ["/brokers/buyers", "Alexandrite Pendant"], ["/inventory/booths", "City Gem Fair"], ["/inventory/where", /.+/], ["/name-necklaces/list", "Priya"], ["/roster", "Kasun Fernando"], ["/attendance", /.+/], ["/leave", "Ishara Silva"],
     ["/staff", "Chamara Bandara"], ["/tasks", "Count the silver display"], ["/targets", "Kasun Fernando"], ["/reports", /.+/], ["/reports/insights", /.+/], ["/whatsapp-orders", "Pearl Drop Earrings"], ["/settings", "This is a practice account."],
   ];
   for (const [path, shows] of pages) {
@@ -103,12 +103,28 @@ test("its pages open, say it is practice, and the books are in order", async ({ 
   await expect(shop.locator("main")).toContainText(new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(to)));
   await expect(shop.locator("tbody tr").filter({ hasText: "Kasun Fernando" })).toContainText("PAID");
   await tw.shot(shop, "practice-payroll-paid", 1280, 900);
-  for (const [path, name] of [["/dashboard", "dashboard"], ["/accounting", "accounting"], ["/customers", "customers"], ["/orders", "orders"], ["/reports", "reports"], ["/whatsapp-orders", "messages"], ["/accounting/payroll", "payroll"]]) {
+  for (const [path, name] of [["/dashboard", "dashboard"], ["/accounting", "accounting"], ["/customers", "customers"], ["/orders", "orders"], ["/reports", "reports"], ["/whatsapp-orders", "messages"], ["/accounting/payroll", "payroll"], ["/brokers", "goods"], ["/inventory/booths", "fair"]]) {
     if (!process.env.SHOTS_DIR) break;
     await shop.goto(path, { waitUntil: "networkidle" });
     await tw.shot(shop, `practice-${name}`, 1280, 900);
     await tw.shot(shop, `practice-${name}-phone`, 390, 844);
   }
+});
+
+test("shown with only the jewellers' three tools, each has something in it", async () => {
+  const b = await practice();
+  await db.business.update({ where: { id: b.id }, data: { tools: ["goods", "fair", "necklaces"] } });
+  await shop.goto("/dashboard", { waitUntil: "networkidle" });
+  const figure = (label: string) => shop.locator("dl > div").filter({ hasText: label }).locator("dd");
+  for (const [label, value] of [["Pieces out", "9"], ["Late to come back", "1"], ["Stands open now", "1"], ["Items there", "3"], ["Names on the list", "4"], ["Design not chosen yet", "2"]]) await expect(figure(label), label).toHaveText(value);
+  await expect(figure("Sold there")).toContainText("163,000");
+  await tw.shot(shop, "three-tools", 1280, 800);
+  await tw.shot(shop, "three-tools-phone", 390, 844);
+  await shop.getByRole("link", { name: "Sell at City Gem Fair" }).click();
+  await expect(shop.locator("main")).toContainText("3 stones at this booth.");
+  await shop.getByLabel(/type a stock number/).fill("cornflower");
+  await expect(shop.locator("main")).toContainText("Cornflower Sapphire Ring");
+  await db.business.update({ where: { id: b.id }, data: { tools: [] } });
 });
 
 test("an expense typed by hand goes on top of the made-up books", async () => {

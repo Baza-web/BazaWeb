@@ -34,6 +34,7 @@ import {
 } from "../production-actions";
 import { QCInspectionPanel } from "@/components/orders/QCInspectionPanel";
 import { GoldCertificatePanel } from "@/components/orders/GoldCertificatePanel";
+import { OrderNecklaces } from "@/components/necklace/OrderNecklaces";
 import { StatusChangeForm } from "@/components/orders/StatusChangeForm";
 import { WarningCircle, Trash, ChatText, ClipboardText } from "@/components/icons";
 
@@ -189,6 +190,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         />
         <InfoTile label="Progress" value={`${order.progressPercent}%`} />
       </div>
+
+      <OrderNecklaces orderId={order.id} session={session} />
 
       <div className="card">
         <h2 className="section-title mb-3">Actions</h2>

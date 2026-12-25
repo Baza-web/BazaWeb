@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { CheckCircle, DownloadSimple, Plus, Printer, ShareNetwork, Trash } from "@phosphor-icons/react";
-import { drawChosen, drawForClient, drawableNames } from "@/app/(app)/name-necklaces/actions";
+import { addNecklaces, drawChosen, drawForClient, markNecklacesPrinted, putNecklaceBack, removeNecklace } from "@/app/(app)/name-necklaces/actions";
 import {
   MAX_NECKLACE_NAME,
   NECKLACE_MAKING,
   NECKLACE_MM,
-  cleanNecklaceName,
   designFor,
   formatMm,
   necklaceFileName,
@@ -17,78 +17,56 @@ import {
   type NecklaceDesign,
   type NecklaceMaking,
 } from "@/lib/nameNecklace";
-import { MAX_NECKLACE_LIST, MAX_NECKLACE_LIST_NOTE, namesFromText, necklaceListPages, necklaceListSvg } from "@/lib/necklaceSheet";
+import { MAX_NECKLACE_LIST, MAX_NECKLACE_LIST_NOTE, namesFromText, necklaceListPages, necklaceListSvg, type NecklaceLists, type NecklaceOrder, type NecklaceRow } from "@/lib/necklaceSheet";
 import { formatDate } from "@/lib/utils";
 import { ListSheet } from "./ListSheet";
 import { NOT_SHARED, clientPicture, deliverFile, listPdf, sharesFiles } from "./necklacePictures";
+import { useNecklaceList } from "./useNecklaceList";
 
-type Row = { id: string; name: string; design: number | null; widthMm: string; making: NecklaceMaking; note: string; include: boolean };
-type Saved = { rows: Row[]; printed: Row[] };
-
-const KEEP_PRINTED = 60;
 const drawingKey = (name: string, design: number) => `${design} ${name}`;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** The list as this browser kept it. Anything that isn't a row we wrote is left out. */
-function readSaved(key: string): Saved {
-  const rows = (value: unknown): Row[] =>
-    (Array.isArray(value) ? value : [])
-      .filter((r) => r && typeof r.id === "string" && typeof r.name === "string" && cleanNecklaceName(r.name))
-      .slice(0, MAX_NECKLACE_LIST)
-      .map((r) => ({
-        id: r.id,
-        name: cleanNecklaceName(r.name),
-        design: Number.isInteger(r.design) ? r.design : null,
-        widthMm: String(r.widthMm ?? NECKLACE_MM.default),
-        making: r.making === "engraving" ? "engraving" : "crafting",
-        note: String(r.note ?? "").slice(0, MAX_NECKLACE_LIST_NOTE),
-        include: r.include !== false,
-      }));
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(key) ?? "null");
-    return { rows: rows(saved?.rows), printed: rows(saved?.printed) };
-  } catch {
-    return { rows: [], printed: [] };
-  }
-}
+const FULL = `The list holds ${MAX_NECKLACE_LIST} names. Print or remove some first.`;
 
 export function NecklaceList({
   businessId,
   businessName,
   designNames,
+  initial,
+  orders,
 }: {
   businessId: string;
   businessName: string;
+  initial: NecklaceLists;
+  /** The open orders this person may put a necklace to. */
+  orders: NecklaceOrder[];
   designNames: { number: number; fontName: string }[];
 }) {
-  const storageKey = `necklace-list:${businessId}`;
-  // Null until this browser's list has been read.
-  const [saved, setSaved] = useState<Saved | null>(null);
   const [drawings, setDrawings] = useState<Record<string, NecklaceDesign>>({});
   const [typed, setTyped] = useState("");
   const [allWidth, setAllWidth] = useState(String(NECKLACE_MM.default));
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "bad" | "good"; text: string } | null>(null);
   const [canShare, setCanShare] = useState(false);
+  /** Left out of this print, on this screen only: a colleague may be printing them. */
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  /** What this screen last printed or saved as a file, so one added since is never marked as printed. */
+  const [lastSheet, setLastSheet] = useState<ReadonlySet<string> | null>(null);
   const pictures = useRef(new Map<string, Blob>());
 
-  useEffect(() => {
-    setSaved(readSaved(storageKey));
-    setCanShare(sharesFiles());
-  }, [storageKey]);
-  useEffect(() => {
-    if (!saved) return;
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(saved));
-    } catch {
-      setMessage({ tone: "bad", text: "This browser does not let the list be kept. Print it before you close the page." });
-    }
-  }, [saved, storageKey]);
+  const { lists, state, ask, change, type, isTyping } = useNecklaceList(initial, businessId, (names, stillHere) =>
+    setMessage({
+      tone: stillHere > 0 ? "bad" : "good",
+      text: `${names > 0 ? `${count(names, "name")} kept on this device ${names === 1 ? "is" : "are"} now on the shared list. ` : ""}${
+        stillHere > 0 ? `${count(stillHere, "name")} did not fit and ${stillHere === 1 ? "is" : "are"} still kept on this device. Print or remove some, then open this page again.` : ""
+      }`.trim(),
+    }),
+  );
+  const { rows, printed } = lists;
 
-  const rows = useMemo(() => saved?.rows ?? [], [saved]);
-  const printed = saved?.printed ?? [];
-  const change = (id: string, part: Partial<Row>) =>
-    setSaved((s) => s && { ...s, rows: s.rows.map((r) => (r.id === id ? { ...r, ...part } : r)) });
+  /** The order of a necklace; a choice made just now is only in `orders` yet. */
+  const orderOf = (row: NecklaceRow) => (row.orderId ? (lists.orders.find((o) => o.id === row.orderId) ?? orders.find((o) => o.id === row.orderId)) : undefined);
+
+  useEffect(() => setCanShare(sharesFiles()), []);
 
   // Fetch the drawings that are chosen but not here yet.
   const missing = useMemo(
@@ -107,11 +85,11 @@ export function NecklaceList({
     draw(wanted).catch(() => setMessage({ tone: "bad", text: "Some designs could not be drawn. Check the connection and reload the page. Your list is kept." }));
   }, [missing, draw]);
 
-  const drawingOf = (row: Row) => (row.design ? drawings[drawingKey(row.name, row.design)] : undefined);
+  const drawingOf = (row: NecklaceRow) => (row.design ? drawings[drawingKey(row.name, row.design)] : undefined);
   const entries = rows.flatMap((row, i) => {
     const design = drawingOf(row);
-    if (!row.include || !design?.path) return [];
-    return [{ id: row.id, position: i + 1, name: row.name, design, making: row.making, widthMm: Number(row.widthMm), note: row.note.trim() }];
+    if (skipped.has(row.id) || !design?.path) return [];
+    return [{ id: row.id, position: i + 1, name: row.name, design, making: row.making, widthMm: Number(row.widthMm), note: row.note.trim(), orderNumber: orderOf(row)?.number }];
   });
   const pages = necklaceListPages(entries);
   const waiting = rows.filter((r) => !r.design).length;
@@ -119,12 +97,20 @@ export function NecklaceList({
   const drawing = missing !== "[]";
   const ready = entries.length > 0 && !drawing;
   const sheet = { pages, businessName, printedOn: formatDate(new Date()) };
+  const sheetIds = useRef<string[]>([]);
+  sheetIds.current = entries.map((e) => e.id);
+  const done = entries.filter((e) => !lastSheet || lastSheet.has(e.id)).map((e) => e.id);
 
   // Printing this page prints only the sheet (see "Label print jobs" in globals.css).
   useEffect(() => {
     if (!ready) return;
+    const remember = () => setLastSheet(new Set(sheetIds.current));
     document.documentElement.classList.add("label-print-mode");
-    return () => document.documentElement.classList.remove("label-print-mode");
+    window.addEventListener("beforeprint", remember);
+    return () => {
+      document.documentElement.classList.remove("label-print-mode");
+      window.removeEventListener("beforeprint", remember);
+    };
   }, [ready]);
 
   async function run(what: string, job: () => Promise<void>) {
@@ -146,25 +132,16 @@ export function NecklaceList({
     run("add", async () => {
       const names = namesFromText(typed);
       if (names.length === 0) return setMessage({ tone: "bad", text: "Type at least one name, each on its own line." });
-      if (rows.length + names.length > MAX_NECKLACE_LIST) {
-        return setMessage({ tone: "bad", text: `The list holds ${MAX_NECKLACE_LIST} names. Print or remove some first.` });
-      }
-      const drawable = await drawableNames(names);
-      const fits = (name: string, i: number) => drawable[i] && Array.from(name).length <= MAX_NECKLACE_NAME;
-      const good = names.filter(fits);
-      const left = names.filter((name, i) => !fits(name, i));
-      const added = good.map((name): Row => ({
-        id: crypto.randomUUID(), name: cleanNecklaceName(name), design: null, widthMm: String(NECKLACE_MM.default), making: "crafting", note: "", include: true,
-      }));
-      setSaved((s) => s && { ...s, rows: [...s.rows, ...added] });
+      const { added, left, full } = await ask(() => addNecklaces(names));
+      if (full) return setMessage({ tone: "bad", text: FULL });
       // What could not be added stays in the box, to be corrected.
       setTyped(left.join("\n"));
       if (left.length > 0) {
         setMessage({ tone: "bad", text: `Not added: ${left.join(", ")}. Use English letters without symbols, ${MAX_NECKLACE_NAME} letters at most.` });
-      } else setMessage({ tone: "good", text: `${count(good.length, "name")} added.` });
+      } else setMessage({ tone: "good", text: `${count(added, "name")} added.` });
     });
 
-  const sendPicture = (row: Row, how: "download" | "share") =>
+  const sendPicture = (row: NecklaceRow, how: "download" | "share") =>
     run(row.id, async () => {
       let blob = pictures.current.get(row.name);
       if (!blob) {
@@ -178,26 +155,33 @@ export function NecklaceList({
 
   const sheetFile = (kind: "pdf" | "svg", how: "download" | "share") =>
     run(kind, async () => {
+      const onSheet = new Set(sheetIds.current);
       const blob = kind === "pdf" ? await listPdf(sheet) : new Blob([necklaceListSvg(pages)], { type: "image/svg+xml" });
       if (!(await deliverFile(blob, `name-necklaces-${entries.length}.${kind}`, how))) setMessage({ tone: "good", text: NOT_SHARED });
+      setLastSheet(onSheet);
     });
 
-  function finishPrinted() {
-    const done = new Set(entries.map((e) => e.id));
-    setSaved((s) => s && { rows: s.rows.filter((r) => !done.has(r.id)), printed: [...s.rows.filter((r) => done.has(r.id)), ...s.printed].slice(0, KEEP_PRINTED) });
-    setMessage({ tone: "good", text: `${count(done.size, "necklace")} moved to Printed, at the bottom of this page.` });
-  }
-  function putBack(row: Row) {
-    if (rows.length >= MAX_NECKLACE_LIST) return setMessage({ tone: "bad", text: `The list holds ${MAX_NECKLACE_LIST} names. Print or remove some first.` });
-    setSaved((s) => s && { rows: [...s.rows, { ...row, include: true }], printed: s.printed.filter((r) => r.id !== row.id) });
-    setMessage({ tone: "good", text: `${row.name} is back on the list.` });
-  }
-  function remove(row: Row) {
-    if (!window.confirm(`Remove ${row.name} from the list?`)) return;
-    setSaved((s) => s && { ...s, rows: s.rows.filter((r) => r.id !== row.id) });
-  }
-
-  if (!saved) return <p className="text-sm text-stone-600">Opening your list…</p>;
+  const finishPrinted = () =>
+    run("printed", async () => {
+      await ask(() => markNecklacesPrinted(done));
+      setLastSheet(null);
+      setMessage({ tone: "good", text: `${count(done.length, "necklace")} moved to Printed, at the bottom of this page.` });
+    });
+  const putBack = (row: NecklaceRow) =>
+    run(row.id, async () => {
+      const { full } = await ask(() => putNecklaceBack(row.id));
+      setMessage(full ? { tone: "bad", text: FULL } : { tone: "good", text: `${row.name} is back on the list.` });
+    });
+  const remove = (row: NecklaceRow) => {
+    if (window.confirm(`Remove ${row.name} from the list, for everyone?`)) void run(row.id, async () => void (await ask(() => removeNecklace(row.id))));
+  };
+  const skip = (id: string, out: boolean) =>
+    setSkipped((s) => {
+      const next = new Set(s);
+      if (out) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   return (
     <div className="space-y-5">
@@ -218,7 +202,7 @@ export function NecklaceList({
             aria-describedby="list-names-help"
           />
           <p id="list-names-help" className="mt-1.5 text-sm text-stone-600">
-            Capital and small letters are drawn as you type them. The list is kept on this phone or computer only.
+            Capital and small letters are drawn as you type them. Everyone in your shop who sells or makes necklaces sees this same list.
           </p>
         </div>
         <button type="button" className="btn-primary min-h-[44px]" onClick={add} disabled={busy !== null}>
@@ -239,6 +223,9 @@ export function NecklaceList({
               <p className="mt-1 text-sm text-stone-600">
                 {waiting === 0 ? "Every customer has a design." : `${waiting} still to choose a design.`}
               </p>
+              <p className={`mt-1 text-sm ${state === "failed" ? "font-medium text-red-700" : "text-stone-600"}`} role="status">
+                {state === "failed" ? "No connection. Trying again…" : state === "saving" ? "Saving…" : "Saved for everyone in your shop."}
+              </p>
             </div>
             <div className="flex items-end gap-2">
               <div>
@@ -252,7 +239,7 @@ export function NecklaceList({
                 type="button"
                 className="btn-secondary min-h-[44px]"
                 disabled={!(Number(allWidth) >= NECKLACE_MM.min && Number(allWidth) <= NECKLACE_MM.max)}
-                onClick={() => setSaved((s) => s && { ...s, rows: s.rows.map((r) => ({ ...r, widthMm: allWidth })) })}
+                onClick={() => change(Object.fromEntries(rows.map((r) => [r.id, { widthMm: allWidth }])))}
               >
                 Use for all
               </button>
@@ -263,8 +250,9 @@ export function NecklaceList({
               const plain = drawingOf(row);
               const design = plain?.path ? designFor(plain, row.making) : null;
               const width = design ? necklaceWidthMm(design, "width", Number(row.widthMm)) : null;
+              const order = orderOf(row);
               return (
-                <li key={row.id} aria-label={`${i + 1}. ${row.name}`} className="grid gap-3 p-3 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,13rem)] lg:items-start">
+                <li key={row.id} id={`necklace-${row.id}`} aria-label={`${i + 1}. ${row.name}`} className="grid scroll-mt-20 target:bg-brand-50 gap-3 p-3 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,13rem)] lg:items-start">
                   <div className="space-y-2">
                     <p className="flex items-baseline gap-2">
                       <span className="text-sm tabular-nums text-stone-600">{i + 1}.</span>
@@ -291,7 +279,7 @@ export function NecklaceList({
                         id={`design-${row.id}`}
                         className="input min-h-[44px]"
                         value={row.design ?? ""}
-                        onChange={(e) => change(row.id, { design: e.target.value ? Number(e.target.value) : null })}
+                        onChange={(e) => change({ [row.id]: { design: e.target.value ? Number(e.target.value) : null } })}
                       >
                         <option value="">Not chosen yet</option>
                         {designNames.map((d) => (
@@ -305,13 +293,13 @@ export function NecklaceList({
                         id={`width-${row.id}`} type="number" inputMode="decimal" step="any" min={NECKLACE_MM.min} max={NECKLACE_MM.max}
                         className="input min-h-[44px]"
                         value={row.widthMm}
-                        onChange={(e) => change(row.id, { widthMm: e.target.value })}
-                        onBlur={() => change(row.id, { widthMm: formatMm(width ?? necklaceWidthMm({ width: 1, height: 1 }, "width", Number(row.widthMm))) })}
+                        onChange={(e) => type(row.id, { widthMm: e.target.value })}
+                        onBlur={() => isTyping(row.id) && change({ [row.id]: { widthMm: formatMm(width ?? necklaceWidthMm({ width: 1, height: 1 }, "width", Number(row.widthMm))) } })}
                       />
                     </div>
                     <div>
                       <label htmlFor={`making-${row.id}`} className="label">Made by</label>
-                      <select id={`making-${row.id}`} className="input min-h-[44px]" value={row.making} onChange={(e) => change(row.id, { making: e.target.value as NecklaceMaking })}>
+                      <select id={`making-${row.id}`} className="input min-h-[44px]" value={row.making} onChange={(e) => change({ [row.id]: { making: e.target.value as NecklaceMaking } })}>
                         {(Object.keys(NECKLACE_MAKING) as NecklaceMaking[]).map((key) => (
                           <option key={key} value={key}>{NECKLACE_MAKING[key].label}</option>
                         ))}
@@ -321,9 +309,25 @@ export function NecklaceList({
                       <label htmlFor={`note-${row.id}`} className="label">Customer or note (optional)</label>
                       <input
                         id={`note-${row.id}`} className="input min-h-[44px]" maxLength={MAX_NECKLACE_LIST_NOTE} value={row.note}
-                        onChange={(e) => change(row.id, { note: e.target.value })} placeholder="For example 18K yellow gold, Mrs Perera"
+                        onChange={(e) => change({ [row.id]: { note: e.target.value } }, 600)} placeholder="For example 18K yellow gold, Mrs Perera"
                       />
                     </div>
+                    {(orders.length > 0 || order) && (
+                      <div className="col-span-2 flex flex-wrap items-end gap-2 sm:col-span-3">
+                        <div className="min-w-0 flex-1 basis-48">
+                          <label htmlFor={`order-${row.id}`} className="label">Order (optional)</label>
+                          <select id={`order-${row.id}`} className="input min-h-[44px]" value={row.orderId ?? ""} onChange={(e) => change({ [row.id]: { orderId: e.target.value || null } })}>
+                            <option value="">No order</option>
+                            {order && !orders.some((o) => o.id === order.id) && <option value={order.id}>{order.label}</option>}
+                            {orders.map((o) => (
+                              <option key={o.id} value={o.id}>{o.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        {/* Never prefetched: the order would show the necklace as it was before the choice made here. */}
+                        {order?.open && <Link prefetch={false} href={`/orders/${order.id}`} className="btn-secondary min-h-[44px]">Open the order</Link>}
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -345,7 +349,7 @@ export function NecklaceList({
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-ink-900">
-                        <input type="checkbox" className="h-5 w-5 accent-ink-900" checked={row.include} onChange={(e) => change(row.id, { include: e.target.checked })} />
+                        <input type="checkbox" className="h-5 w-5 accent-ink-900" checked={!skipped.has(row.id)} onChange={(e) => skip(row.id, !e.target.checked)} />
                         Print this one
                       </label>
                       <button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-stone-600 transition hover:bg-red-50 hover:text-red-700" onClick={() => remove(row)} aria-label={`Remove ${row.name}`}>
@@ -403,11 +407,11 @@ export function NecklaceList({
               ))}
             </div>
           )}
-          {ready && (
+          {ready && done.length > 0 && (
             <div>
-              <button type="button" className="btn-secondary min-h-[44px]" onClick={finishPrinted}>
+              <button type="button" className="btn-secondary min-h-[44px]" disabled={busy !== null} onClick={finishPrinted}>
                 <CheckCircle size={18} aria-hidden="true" />
-                Printed, take {entries.length === 1 ? "it" : `these ${entries.length}`} off the list
+                Printed, take {done.length === 1 ? "it" : `these ${done.length}`} off the list
               </button>
             </div>
           )}
@@ -422,8 +426,13 @@ export function NecklaceList({
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0 break-words text-ink-900">
                   {row.name}, design {row.design}, {row.widthMm} mm{row.note && `, ${row.note}`}
+                  {orderOf(row) && (
+                    <>
+                      , {orderOf(row)!.open ? <Link prefetch={false} href={`/orders/${row.orderId}`} className="font-medium text-brand-700 underline">{orderOf(row)!.number}</Link> : orderOf(row)!.number}
+                    </>
+                  )}
                 </span>
-                <button type="button" className="btn-secondary min-h-[44px]" onClick={() => putBack(row)} aria-label={`Put ${row.name} back on the list`}>
+                <button type="button" className="btn-secondary min-h-[44px]" disabled={busy !== null} onClick={() => putBack(row)} aria-label={`Put ${row.name} back on the list`}>
                   Put back
                 </button>
               </li>

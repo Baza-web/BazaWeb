@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { testDb } from "./support/gemlab";
@@ -8,7 +9,7 @@ const db = testDb();
 const t = throwaway("tools", db);
 type Made = Awaited<ReturnType<typeof t.makeBusiness>>;
 let people: Made, shop: Made, whole: Made;
-let itemId: string, customerId: string, orderId: string;
+let itemId: string, customerId: string, orderId: string, brokerId: string, boothId: string;
 
 const with_ = (id: string, tools: string[]) => db.business.update({ where: { id }, data: { tools, plan: "FREE", grantedFree: true } });
 const menu = (page: Page) => page.locator("aside nav a").evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute("href")!))]);
@@ -25,6 +26,12 @@ test.beforeAll(async () => {
   itemId = (await db.inventoryItem.create({ data: { name: "Blue mug", sku: `MUG-${t.run}`, category: "OTHER", quantity: 5, sellingPrice: 1500, costPrice: 700, ...at } })).id;
   customerId = (await db.customer.create({ data: { name: "Test Customer", email: "test.customer@example.com", ...at } })).id;
   const sale = await db.sale.create({ data: { invoiceNumber: `T-${t.run}`, subtotal: 1500, total: 1500, customerId, staffId: shop.staff.OWNER, ...at } });
+  // Two mugs with an agent, one ring at a fair.
+  const by = { createdById: shop.staff.OWNER };
+  brokerId = (await db.broker.create({ data: { name: "Test Agent", ...by, ...at } })).id;
+  await db.brokerMemo.create({ data: { memoNumber: `M-${t.run}`, brokerId, expectedReturnAt: new Date(Date.now() - 3 * 86400000), ...by, ...at, items: { create: { inventoryItemId: itemId, quantity: 2, valueEach: 1500, businessId: shop.id } } } });
+  const ring = await db.inventoryItem.create({ data: { name: "Silver ring", sku: `RING-${t.run}`, category: "RING", quantity: 1, sellingPrice: 9000, costPrice: 4000, status: "AT_BOOTH", ...at } });
+  boothId = (await db.booth.create({ data: { name: "Winter Fair", currency: "LKR", ...by, ...at, stones: { create: { inventoryItemId: ring.id, quantity: 1, businessId: shop.id } } } })).id;
   const due = new Date(Date.now() + 86400000);
   orderId = (await db.order.create({ data: { orderNumber: `O-${t.run}`, orderType: "Custom", productOrService: "Mug with a name", customerId, primaryStaffId: shop.staff.OWNER, createdById: shop.staff.OWNER, originalDeadline: due, currentDeadline: due, relatedSaleId: sale.id, ...at } })).id;
 });
@@ -101,6 +108,9 @@ const PAGES: Record<string, string[]> = {
   counter: ["/sales/new", "/accounting/cash-drawer"],
   customers: ["/email"],
   jobs: ["/orders/new", "/repairs", "/workshop"],
+  goods: ["/brokers", "/brokers/buyers", "/inventory/new"],
+  fair: ["/inventory/booths", "/inventory/labels", "/sales/new"],
+  necklaces: ["/name-necklaces/list"],
 };
 
 for (const [tool, extra] of Object.entries(PAGES)) {
@@ -115,6 +125,8 @@ for (const [tool, extra] of Object.entries(PAGES)) {
     if (has("/inventory")) pages.push(`/inventory/${itemId}`);
     if (has("/customers")) pages.push(`/customers/${customerId}`);
     if (has("/orders")) pages.push(`/orders/${orderId}`);
+    if (has("/brokers")) pages.push(`/brokers/${brokerId}`);
+    if (has("/inventory/booths")) pages.push(...["", "/take", "/back", "/sell", "/list"].map((p) => `/inventory/booths/${boothId}${p}`));
     const tried = new Set<string>();
     for (const path of [...new Set(pages)]) {
       const res = await page.goto(path);
@@ -128,6 +140,49 @@ for (const [tool, extra] of Object.entries(PAGES)) {
     }
   });
 }
+
+test("goods, fair and necklaces: right numbers, for the right people, and nothing of each other", async ({ browser }) => {
+  await with_(shop.id, ["goods"]);
+  const owner = await t.signIn(browser, "shop");
+  const seller = await t.signIn(browser, "shop", "SALES");
+  const figure = (page: Page, label: string) => page.locator("dl > div").filter({ hasText: label }).locator("dd");
+  await owner.goto("/dashboard");
+  await expect(figure(owner, "Pieces out")).toHaveText("2");
+  await expect(figure(owner, "What they are worth")).toContainText("3,000");
+  await expect(figure(owner, "Late to come back")).toHaveText("1");
+  await seller.goto("/dashboard");
+  await expect(seller.getByText("Pieces out")).toHaveCount(0);
+  await expect(seller.getByRole("link", { name: "Record a sale" })).toBeVisible();
+  for (const path of ["/brokers", "/brokers/buyers", `/brokers/${brokerId}`]) {
+    await seller.goto(path);
+    await expect(seller.getByText("Test Agent"), path).toHaveCount(0); // open to the business, not to this role
+  }
+  for (const path of ["/inventory/booths", `/inventory/booths/${boothId}`, "/name-necklaces", "/accounting"]) {
+    await owner.goto(path);
+    expect(new URL(owner.url()).pathname, path).toBe("/not-included");
+  }
+
+  await with_(shop.id, ["fair"]);
+  await seller.goto("/dashboard");
+  await expect(figure(seller, "Items there")).toHaveText("1");
+  await seller.getByRole("link", { name: "Sell at Winter Fair" }).click();
+  await expect(seller).toHaveURL(new RegExp(`/inventory/booths/${boothId}/sell`));
+  for (const path of ["/brokers", "/inventory/where", "/inventory/lab-trips", "/inventory/marketplace"]) {
+    await owner.goto(path);
+    expect(new URL(owner.url()).pathname, path).toBe("/not-included");
+  }
+
+  await with_(shop.id, ["necklaces"]);
+  await db.necklaceName.create({ data: { id: crypto.randomUUID(), businessId: shop.id, name: "Zara" } });
+  await seller.goto("/dashboard");
+  await expect(figure(seller, "Design not chosen yet")).toHaveText("1");
+  await seller.getByRole("link", { name: "Print many names" }).click();
+  await expect(seller.locator("main")).toContainText("Zara");
+  for (const path of ["/inventory", "/sales", "/customers", "/orders", "/brokers", "/inventory/booths"]) {
+    await owner.goto(path);
+    expect(new URL(owner.url()).pathname, path).toBe("/not-included");
+  }
+});
 
 test("a real change still saves, and a big photo arrives whole", async ({ browser }) => {
   const page = await t.signIn(browser, "people");

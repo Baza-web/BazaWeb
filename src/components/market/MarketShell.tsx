@@ -1,3 +1,4 @@
+import { GemflowMark } from "@/components/GemflowLogo";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "@/lib/gemlab";
@@ -39,7 +40,8 @@ export async function MarketShell({
       </a>
       <header className="border-b border-paper-ink">
         <div className="mx-auto flex max-w-7xl items-center gap-x-7 px-4 py-2 sm:px-6">
-          <Link href="/" className="inline-flex min-h-[44px] items-center whitespace-nowrap text-xl font-extrabold tracking-tight" aria-label="GemLog OS marketplace, front page">
+          <Link href="/" className="inline-flex min-h-[44px] items-center gap-2.5 whitespace-nowrap text-xl font-extrabold tracking-tight" aria-label="GemLog OS marketplace, front page">
+            <GemflowMark size={34} />
             GemLog&nbsp;OS
           </Link>
           <nav aria-label="Marketplace" className="hidden flex-1 gap-6 lg:flex">
