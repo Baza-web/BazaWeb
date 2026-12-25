@@ -58,8 +58,8 @@ h1{font-size:clamp(35px,4.9vw,92px);max-width:14.2em}
 .sys h2{font-size:clamp(33px,4.2vw,56px)}
 .sys .who{font-size:20px;font-weight:600;line-height:1.35;margin:12px 0 16px}
 .sys ul{margin:0 0 20px;padding:0;list-style:none}.sys li{padding:9px 0;border-top:1px solid color-mix(in srgb,currentColor 38%,transparent)}
-.now{font-weight:700}.sys .acts{margin-top:8px}.sys .acts a{font-weight:700;padding:11px 0}
-figure{margin:0}figure img{width:100%;border-radius:8px;box-shadow:0 22px 50px #0004}
+.now{font-weight:700}.sys .acts{margin-top:18px}.sys .acts a{font-weight:700;padding:11px 0}.sys .acts .go{background:var(--t);color:var(--c);padding:13px 20px}
+figure{margin:0}figure img{width:100%;height:auto;border-radius:8px;box-shadow:0 22px 50px #0004}
 figure.phone{display:flex;justify-content:center;gap:24px}figure.phone img{width:min(300px,72vw);border-radius:22px}
 .ways{padding-block:clamp(44px,6vw,90px)}
 .ways h2,.talk h2{font-size:clamp(32px,4.2vw,54px);max-width:17em}
@@ -143,8 +143,10 @@ const S=[
 ['slaps','SLAPS','#6B1F47','#fff','Associations and member clubs','Members, meetings and money, ready for the annual meeting.',['Member directory, groups and committee history','Yearly dues, payments and who is late','Events, attendance and tasks','Full accounts with a balance sheet to print'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/slaps','Open the preview']];
 const $=i=>document.getElementById(i);
 $('bands').innerHTML=S.map(s=>`<a href="#${s[0]}" style="--c:${s[2]};--t:${s[3]};--i:url(img/${s[0]}.webp)"><i></i><b>${s[1]}</b><span>${s[4]}</span></a>`).join('');
-$('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]};--t:${s[3]}"><div class="wrap"><div><h2>${s[1]}</h2><p class="who">${s[5]}</p><ul>${s[6].map(x=>`<li>${x}</li>`).join('')}</ul><p><span class="now">${s[7]}.</span> ${s[8]}</p>${s[9]?`<div class="acts"><a href="${s[9]}">${s[10]}</a></div>`:''}</div><figure class="${s[0]==='content'?'phone':''}"><img src="img/${s[0]}.webp" alt="A screen from ${s[1]}" loading="lazy"></figure></div></section>`).join('');
+$('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]};--t:${s[3]}"><div class="wrap"><div><h2>${s[1]}</h2><p class="who">${s[5]}</p><ul>${s[6].map(x=>`<li>${x}</li>`).join('')}</ul><p><span class="now">${s[7]}.</span> ${s[8]}</p><div class="acts"><a class="go" href="#talk" data-ask="${s[1]}">Ask about ${s[1]}</a>${s[9]?`<a href="${s[9]}">${s[10]}</a>`:''}</div></div><figure class="${s[0]==='content'?'phone':''}"><img src="img/${s[0]}.webp" alt="A screen from ${s[1]}" width="${s[0]==='content'?693:1500}" height="${s[0]==='content'?1500:938}" loading="lazy"></figure></div></section>`).join('');
 $('s').insertAdjacentHTML('beforeend',S.map(s=>`<option>${s[1]}</option>`).join(''));
+/* "Ask about ..." goes to the form with that system already chosen. */
+$('systems').addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a)$('s').value=a.dataset.ask});
 const L=[...$('bands').children],pick=a=>L.forEach(x=>x.classList.toggle('on',x===a));
 L.forEach(a=>{a.addEventListener('pointerenter',e=>e.pointerType==='mouse'&&pick(a));a.addEventListener('focus',()=>pick(a));a.addEventListener('blur',()=>pick())});
 $('bands').addEventListener('pointerleave',()=>pick());
