@@ -5,6 +5,7 @@ import { PublicPrice } from "@/components/PublicPrice";
 import { PublicCertificateLine } from "@/components/certification/PublicCertificate";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { stonePaperRows } from "@/lib/gemDetails";
+import { photoAt } from "@/lib/shopifyStones";
 import type { MarketplaceListing } from "@/lib/storefront";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { LINER } from "./look";
@@ -48,7 +49,7 @@ export function ListingCard({
           {listing.image ? (
             // A photo lies on the paper as a print: laid under the blue, it would change the stone's colour.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={listing.image} alt="" loading="lazy" decoding="async" className="aspect-square w-full border-4 border-white object-cover shadow-[0_8px_14px_rgba(20,33,61,.32)] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+            <img src={photoAt(listing.image, 500)} alt="" loading="lazy" decoding="async" className="aspect-square w-full border-4 border-white object-cover shadow-[0_8px_14px_rgba(20,33,61,.32)] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
           ) : (
             <span className="flex flex-col items-center gap-2 text-center text-[13px] font-semibold">
               <GemflowMark size={44} tone="light" />

@@ -1,14 +1,19 @@
 import { ShieldCheck, Star } from "@/components/icons";
-import { CHECK_LIMIT, checksForBuyers, ratingWords, returnWords, STAR_WORDS, type Rating, type ReturnRules } from "@/lib/marketTrustRules";
+import { CHECK_LIMIT, checksForBuyers, ratingWords, returnWords, STAR_WORDS, starFill, type Rating, type ReturnRules } from "@/lib/marketTrustRules";
 import type { PublicReview } from "@/lib/marketTrust";
 import { formatDate } from "@/lib/utils";
 
-/** Five stars with so many filled. Always next to the same thing in words. */
+/** Five stars, the last one filled only as far as the rating goes. Always next to the same thing in words. */
 export function Stars({ of, size = 18 }: { of: number; size?: number }) {
   return (
     <span className="inline-flex shrink-0 gap-0.5" aria-hidden="true">
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} size={size} weight={n <= Math.round(of) ? "fill" : "regular"} />
+        <span key={n} className="relative">
+          <Star size={size} />
+          <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${starFill(of, n)}%` }}>
+            <Star size={size} weight="fill" className="max-w-none" />
+          </span>
+        </span>
       ))}
     </span>
   );

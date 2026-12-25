@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { photoAt } from "@/lib/shopifyStones";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { TRADE_LIST_LIMIT, listTradeStones, tradeAccess } from "@/lib/trade";
 import { formatMoney } from "@/lib/utils";
@@ -45,7 +46,7 @@ export default async function TradeRoomPage({ searchParams }: { searchParams: Pr
                 <span className="flex aspect-square items-center justify-center bg-stone-100 text-stone-300">
                   {stone.images[0] ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={stone.images[0]} alt={stone.name} loading="lazy" className="h-full w-full object-cover" />
+                    <img src={photoAt(stone.images[0], 500)} alt={stone.name} loading="lazy" className="h-full w-full object-cover" />
                   ) : (
                     <GemflowMark size={40} />
                   )}

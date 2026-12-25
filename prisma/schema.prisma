@@ -412,6 +412,8 @@ model Business {
   performanceReviews        PerformanceReview[]
   disciplinaryRecords       DisciplinaryRecord[]
   inventoryItems            InventoryItem[]
+  shopifyShelf              ShopifyShelf?
+  shopifyStones             ShopifyStone[]
   inventoryAttributeOptions InventoryAttributeOption[]
   customers                 Customer[]
   customerNotes             CustomerNote[]
@@ -539,6 +541,7 @@ model Branch {
 
   staff              Staff[]
   inventoryItems     InventoryItem[]
+  shopifyShelves     ShopifyShelf[]
   customers          Customer[]
   sales              Sale[]
   expenses           Expense[]
@@ -968,6 +971,7 @@ model InventoryItem {
   gemLabSubmissions      GemLabSubmission[]
   marketOrders           MarketOrder[]
   marketReports          MarketReport[]
+  shopifyStone           ShopifyStone?
   business               Business                @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
@@ -4277,4 +4281,77 @@ model MarketReport {
   @@index([closedAt, createdAt])
   @@index([businessId])
   @@index([itemId])
+}
+
+// ---------------------------------------------------------------------------
+// Shopify collection on the marketplace (src/lib/shopifyShelf.ts)
+// ---------------------------------------------------------------------------
+
+/// One Shopify collection whose pieces this business shows on the marketplace.
+/// Read from the store's public pages every few minutes, so there is no key or
+/// password to keep. One way only: nothing is ever written to Shopify.
+model ShopifyShelf {
+  id              String    @id @default(cuid())
+  businessId      String    @unique
+  /// Host name only, e.g. "www.example.com".
+  store           String
+  collection      String
+  collectionTitle String
+  /// The store's own currency when it was connected. If the store answers in
+  /// another one, nothing is changed: the same number would mean another price.
+  currency        String
+  branchId        String
+  /// false = paused: the pieces stay as they are, nothing is read.
+  active          Boolean   @default(true)
+  /// Set while a run is busy, so two never work at the same time.
+  runningSince    DateTime?
+  checkedAt       DateTime?
+  /// The last time everything went well.
+  updatedAt       DateTime?
+  problem         String?
+  /// This many pieces would have left the marketplace in one go. Nothing was
+  /// changed; the owner has to say that it is right.
+  heldCount       Int?
+  createdAt       DateTime  @default(now())
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch         @relation(fields: [branchId], references: [id])
+  stones   ShopifyStone[]
+
+  @@index([active])
+}
+
+/// Which stock item is which piece in Shopify.
+model ShopifyStone {
+  id         String          @id @default(cuid())
+  businessId String
+  shelfId    String
+  productId  String
+  variantId  String
+  handle     String
+  /// Null = the item was deleted here on purpose; it is not brought in again.
+  itemId     String?         @unique
+  /// Stone details as Shopify last gave them. A detail is written to the item
+  /// only when Shopify changes it, so a weight after recutting stays.
+  seen       Json
+  /// What Shopify says in two different ways (a weight in the name and another
+  /// in the text): left out here, and shown to the owner to put right there.
+  doubts     String[]        @default([])
+  /// What the item said before it was joined to Shopify (it was in stock under
+  /// the same code already). Put back when the shelf is taken away.
+  before     Json?
+  /// Off the marketplace because Shopify no longer offers it, and who could
+  /// see it until then. Both null = nothing was done by us.
+  offAt      DateTime?
+  offWhy     String?
+  offFrom    ItemVisibility?
+  /// First time it was missing from the collection. It goes off the second time.
+  missedAt   DateTime?
+
+  shelf    ShopifyShelf   @relation(fields: [shelfId], references: [id], onDelete: Cascade)
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([shelfId, variantId])
+  @@index([businessId])
 }

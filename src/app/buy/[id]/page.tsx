@@ -15,6 +15,7 @@ import { openOrderFor } from "@/lib/marketOrders";
 import { returnPromise } from "@/lib/marketTrustRules";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { isMarketplaceHost, marketplaceCategories, publicItem } from "@/lib/storefront";
+import { photoAt } from "@/lib/shopifyStones";
 import { formatMoney } from "@/lib/utils";
 import { WHATSAPP_HELP } from "@/lib/whatsappNumber";
 import { sendOrder } from "../../my-orders/actions";
@@ -46,7 +47,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
               <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden bg-paper-pale sm:h-28 sm:w-28">
                 {item.images[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.images[0]} alt="" className="h-full w-full object-cover" />
+                  <img src={photoAt(item.images[0], 300)} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <GemflowMark size={36} tone="light" />
                 )}

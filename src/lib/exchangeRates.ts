@@ -10,7 +10,7 @@ import { metalPrices, parseRateFile, readHeld, readUsdRates, withoutJumps, type 
  * (ExchangeRateDay), plus each business's own typed rates, which win
  * (BusinessExchangeRate). Nothing here calls the internet except
  * refreshPublishedRates, run by the app itself through the day
- * (src/instrumentation.ts), by the Owner's "Update now" and by the cron route:
+ * (src/lib/timers.ts), by the Owner's "Update now" and by the cron route:
  * no other page waits for a rate, and if the source is down the last good day
  * stays in use, always shown with its date.
  *

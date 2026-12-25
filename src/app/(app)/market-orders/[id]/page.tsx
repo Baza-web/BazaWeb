@@ -10,6 +10,7 @@ import { NOTE_LENGTH, isOver, mayWrite, sellerMay, shopSeesAddress, stateWords }
 import { REVIEW_LENGTH, STAR_WORDS, returnUntil, returnWords } from "@/lib/marketTrustRules";
 import { shopOrder, writesInvoices } from "@/lib/marketOrders";
 import { ordersSession } from "@/lib/myShop";
+import { followsShopify } from "@/lib/shopifyShelf";
 import { canRecordSale } from "@/lib/rbac";
 import { formatDate, formatMoney } from "@/lib/utils";
 import { answerBuyerReview, answerOrder, writeToBuyer } from "../actions";
@@ -30,6 +31,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
     db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { name: true, marketPayInfo: true } }),
   ]);
   if (!o) notFound();
+  const shopify = o.itemId ? await followsShopify(session.businessId, o.itemId) : null;
   const currency = asCurrency(o.currency);
   const now = stateWords(o, "SELLER");
   const until = returnUntil(o);
@@ -79,6 +81,16 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
         <p className="mt-1 text-sm leading-relaxed text-stone-700">{now.text}</p>
         {(o.status === "ASKED" || o.status === "COUNTERED") && !isOver(o) && <p className="mt-1 text-sm text-stone-600">Open until {formatDate(o.answerBy)}.</p>}
       </section>
+
+      {shopify && !isOver(o) && (
+        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+          This piece is in your Shopify shop too. When you say yes, take it off{" "}
+          <a href={shopify.link} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4 hover:no-underline">
+            there
+          </a>{" "}
+          as well, so that it isn&apos;t sold twice.
+        </p>
+      )}
 
       <section className="card" aria-label="The piece">
         <div className="flex items-center gap-4">

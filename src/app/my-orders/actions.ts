@@ -16,6 +16,7 @@ import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
 import { saveReview } from "@/lib/marketTrust";
 import { REVIEW_LENGTH, returnPromise } from "@/lib/marketTrustRules";
 import { assertStrongOwnerPassword } from "@/lib/provisioning";
+import { stillInShopify } from "@/lib/shopifyShelf";
 import { isMarketplaceHost, publicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
 import { tooMany, visitor } from "@/lib/visitorLimit";
@@ -79,6 +80,8 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
     who = { email: email.data, passwordHash: await hashBuyerPassword(password) };
   }
   if (tooMany(`order:${await visitor()}`, 15)) return { error: WAIT };
+
+  if (!(await stillInShopify(item.id))) return { error: "Sorry, this piece has just been sold. It is off the marketplace now." };
 
   let placed;
   try {

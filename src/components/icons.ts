@@ -168,7 +168,6 @@ export const NAV_ICONS: Record<string, Icon> = {
   dineFlow: ForkKnife,
   slaps: UsersFour,
   realtyOs: Buildings,
-  groupSite: Handshake,
   agency: Robot,
   growthCentre: Megaphone,
   trade: Diamond,

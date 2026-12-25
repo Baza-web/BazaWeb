@@ -2044,9 +2044,8 @@ is no switch in Settings:
 | DineFlow | Front page, Sign in. Shows one button, Preview, until its address is set | `DINEFLOW_URL=https://dineflow.baza-boutique.com`, only once that site is hosted |
 | SLAPS | Sign in, Member sign in, Manage associations. Shows one button, Preview, until its address is set | `SLAPS_URL=…`, only once it is hosted |
 | Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |
-| Aura Lab (AI Agency) | Sign in (the agency's back office) | always; its address is `AGENCY_SITE` in `src/lib/saasSystems.ts` |
+| Aura Lab AI Agency | Front page (every system on one website, for partners and buyers), Sign in (the agency's back office) | always; the addresses are `GROUP_SITE` and `AGENCY_SITE` in `src/lib/saasSystems.ts` |
 | Growth Centre (Marketing) | Open (the browser asks for its own name and password) | always; its address is `GROWTH_CENTRE` in the same file |
-| Aura website | Front page (every system on one website, for partners and buyers) | always; its address is `GROUP_SITE` in `src/lib/saasSystems.ts` |
 | Platform Admin | | always |
 
 Leave an address blank until that system answers there. After a change in `.env`:
@@ -2200,7 +2199,7 @@ another currency; the rate used is saved with the sale.
    when `/api/setup` creates it. `EXCHANGE_RATE_URL` is optional; leave it
    empty to use the default free daily source (no key needed).
 3. The app fetches the rates itself: a few seconds after it starts, then
-   whenever the last ones are half a day old (`src/instrumentation.ts`). No cron
+   whenever the last ones are half a day old (`src/lib/timers.ts`). No cron
    job is needed; an existing `exchange-rates` line in the crontab does no harm.
    An Owner can press **Update now** in Settings. The server must be able to
    reach `cdn.jsdelivr.net` or `latest.currency-api.pages.dev`; to see how the
@@ -2503,3 +2502,28 @@ the normal `prisma migrate deploy` step. The page is **Booths** in the menu (`/i
   roles as recording a sale. A booth is limited to the staff of its branch, plus Owner and Admin.
 - A voided booth sale puts the stone back on the booth while the booth is open, and into the shop once it is closed.
 - A booth can only be closed when every stone is sold or back, so a missing stone stays on the list.
+
+## A Shopify collection on the marketplace
+
+Nothing to configure and no key. Migration `20270105090000_shopify_shelf` runs by itself on deploy. An Owner or Admin
+opens **Inventory → Marketplace → Bring in a collection from Shopify**, types the shop's address, chooses the collection,
+looks at what comes in and presses the button. **Settings → Public storefront** must be on for buyers to see the pieces.
+
+- **How it stays up to date:** the running app reads the shop's public pages every 10 minutes (`src/lib/timers.ts`), so
+  no cron job is needed. "Check now" on the page does it at once. The server must be able to reach the shop's address
+  over HTTPS. By hand: `curl "https://operation.baza-boutique.com/api/cron/shopify-shelf?token=$CRON_TOKEN"`.
+- **Shopify leads** for the name, photos, description, price and "still for sale". Cost, notes, certificate and place are
+  this system's own and are never touched. Cost starts at 0: Shopify's public pages don't say it.
+- **One way only.** Nothing is ever written to Shopify. A piece sold here is listed on the page until it is off there; a
+  piece sold there leaves the marketplace, and its sale still has to be written down here.
+- **Same code, same piece:** a piece in stock with the same stock number is joined, not doubled. "Disconnect" gives it
+  back the name, photos and price it had. Pieces that came from Shopify stay in stock, seen by the shop only.
+- **When something is odd, nothing changes:** a closed shop, an error, half a list or another currency leaves everything
+  as it is. If many pieces are gone at once they stay until someone presses "That's right, take them off".
+- **When a buyer orders,** Shopify is asked once more whether that piece is still for sale. No answer within 4 seconds
+  lets the order through; the shop says yes or no to every order anyway.
+- **Whose shop is it?** The platform's own owner is trusted. Any other shop first adds the tag shown on the page to one of
+  its products in Shopify.
+- `SHOPIFY_STANDIN_URL` is for tests only. Never set it on the server.
+
+To see whether it had trouble: `docker compose logs app | grep Shopify`.
