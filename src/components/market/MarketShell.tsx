@@ -29,6 +29,7 @@ export async function MarketShell({
   const links = [
     ...(kinds.length > 0 ? [{ href: "/?all=1", label: "Everything" }, { href: "/#colours", label: "By colour" }, { href: "/#shops", label: "Shops" }] : []),
     ...(checkUrl ? [{ href: checkUrl, label: "Check a report" }] : []),
+    ...(session ? [] : [{ href: "/open-shop", label: "Sell" }]),
   ];
   const account = session ? { href: "/dashboard", label: "My shop" } : { href: "/login", label: "Sign in" };
   const link = "inline-flex min-h-[44px] items-center whitespace-nowrap text-[15px] font-medium underline-offset-4 hover:underline";
@@ -88,13 +89,13 @@ export async function MarketShell({
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-[2fr_1fr_1fr] sm:px-6">
           <div>
             <p className="text-2xl font-bold tracking-tight">Do you sell gems or jewellery?</p>
-            <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-[#c9d3e0]">Keep your stock in GemLog OS and choose, piece by piece, what buyers can see here. Everything else stays private.</p>
-            <Link href="/pricing" className="mt-5 inline-flex min-h-[48px] items-center bg-white px-6 text-[15px] font-bold text-paper-ink hover:bg-paper-pale">
-              Open your shop
+            <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-[#c9d3e0]">Open a shop in a few minutes. It is free, you need no card, and we take no commission.</p>
+            <Link href="/open-shop" className="mt-5 inline-flex min-h-[48px] items-center bg-white px-6 text-[15px] font-bold text-paper-ink hover:bg-paper-pale">
+              Open a free shop
             </Link>
           </div>
           <FooterLinks title="Sign in" links={[{ href: "/login", label: "Traders and shops" }, ...(labSignInUrl ? [{ href: labSignInUrl, label: "Gem labs" }] : [])]} />
-          <FooterLinks title="GemLog OS" links={[{ href: "/about", label: "About" }, { href: "/pricing", label: "Pricing" }, { href: "/help", label: "Help" }]} />
+          <FooterLinks title="GemLog OS" links={[{ href: "/about", label: "About" }, { href: "/open-shop", label: "Open a free shop" }, { href: "/pricing", label: "Stock system and prices" }, { href: "/help", label: "Help" }]} />
         </div>
         <p className="border-t border-white/20 px-4 py-5 text-center text-[13px] text-[#c9d3e0]">GemLog OS, a product of Baza Boutique.</p>
       </footer>

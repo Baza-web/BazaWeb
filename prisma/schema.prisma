@@ -213,6 +213,12 @@ enum OrderApprovalDecision {
   REJECTED
 }
 
+enum MarketStatus {
+  WAITING
+  APPROVED
+  HIDDEN
+}
+
 model Business {
   id        String   @id @default(cuid())
   name      String
@@ -249,6 +255,20 @@ model Business {
   // "Enquire on WhatsApp" if this is blank.
   storefrontEnabled     Boolean @default(false)
   whatsappContactNumber String?
+
+  // May buyers see this shop? A shop opened by itself on the marketplace
+  // (src/app/open-shop) starts as WAITING until the platform owner has looked
+  // at it; every other business is APPROVED unless the owner hides it. Set
+  // ONLY from /platform-admin/shops. Part of PUBLIC_ITEM (src/lib/storefront.ts),
+  // so it holds on every public page at once.
+  marketStatus         MarketStatus @default(APPROVED)
+  // What the shop is told when it is hidden: what is missing or wrong.
+  marketNote           String?
+  marketDecidedAt      DateTime?
+  marketDecidedByEmail String?
+  // What the seller answered about a gem dealer's licence when opening the
+  // shop. Their own words, not checked by us, never shown to buyers.
+  gemLicence           String?
 
   // Approved gem dealer: may open the trade room and see other approved
   // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
@@ -468,6 +488,8 @@ model Business {
 
   supportTickets SupportTicket[]
   platformClient PlatformClient?
+
+  @@index([marketStatus])
 }
 
 model Branch {

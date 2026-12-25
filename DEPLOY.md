@@ -405,6 +405,32 @@ ask shops to fill those in. GemLog OS takes no
 payments: buyers agree everything with the shop. The marketing pitch is at
 `/about`, linked from the footer.
 
+### Free shops anyone can open (`/open-shop`)
+
+Migration `20270101090000_free_shops` (applied by the normal update); no new
+setting. On the marketplace's own address only, **Open a free shop** makes a
+business with one tool, "Marketplace Shop" (`shop` in `src/lib/tools.ts`), on
+the Free plan, and signs its owner in. No card, no commission.
+
+- **Nothing is public until you say yes.** Every new shop waits in **SaaS
+  Business > Shops** (`/platform-admin/shops`, only for
+  `PLATFORM_SUPERADMIN_EMAILS`). You get a notice for each one. *Not yet* or
+  *Hold it back* asks for a reason, which the shop reads. Businesses that were
+  here before the migration, and those you or Stripe make, count as approved.
+- Check before you say yes: message the WhatsApp number (neither it nor the
+  email is verified by the system), the photos, the treatment, the licence
+  answer. The answer is the seller's own statement.
+- The seller works on **My shop**: add, change, hide, sold, back, delete, the
+  WhatsApp number and open/closed. Up to 20 pieces that are not sold
+  (`FREE_SHOP_PIECES`). Photos are made smaller in the browser, which also
+  removes the place they were taken.
+- **When a shop wants more**, tick more tools (or the whole system) for it in
+  Platform Admin and set its plan. The pieces, their QR codes and the sign-in
+  stay, the 20-piece limit goes, and the business joins the Clients list.
+- Limits per server process: 8 new shops an hour from one address, 60 in all.
+- Once approved, the shop also answers on its own address,
+  `<slug>.<suffix>/shop`, like every other public shop.
+
 ### The trade room (approved gem dealers only)
 
 Items set to **Trade** are visible only to other businesses on the platform

@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { SubmitButton } from "@/components/SubmitButton";
+import { askingPrice } from "@/lib/currency";
+import { itemPriceRates } from "@/lib/itemPriceForm";
+import { findPiece, shopSession } from "@/lib/myShop";
+import { deletePiece } from "../actions";
+import { NotForYou } from "../NotForYou";
+import { PieceForm } from "../PieceForm";
+
+export const metadata = { title: "Change a piece" };
+
+export default async function EditPiecePage({ params }: { params: Promise<{ id: string }> }) {
+  const session = await shopSession();
+  if (!session) return <NotForYou />;
+  const [item, rates] = await Promise.all([findPiece(session, (await params).id), itemPriceRates(session)]);
+  if (!item) notFound();
+  const { id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm } = item;
+  return (
+    <div className="max-w-2xl space-y-5">
+      <div>
+        <Link href="/my-shop" className="inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 hover:underline">
+          Back to my shop
+        </Link>
+        <h1 className="page-title [overflow-wrap:anywhere]">{name}</h1>
+      </div>
+      <PieceForm
+        rates={rates}
+        piece={{ id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm, sold: item.status === "SOLD", price: askingPrice(item, session.currency) }}
+      />
+      <details className="card">
+        <summary className="min-h-[44px] cursor-pointer py-2.5 text-sm font-medium text-red-700">Delete this piece</summary>
+        <form action={deletePiece.bind(null, id)} className="space-y-3 pt-2">
+          <p className="text-sm text-stone-600">It is gone for good. If you sold it, mark it as sold instead.</p>
+          <SubmitButton className="btn-danger min-h-[44px]" pending="Deleting…">
+            Yes, delete it
+          </SubmitButton>
+        </form>
+      </details>
+    </div>
+  );
+}
