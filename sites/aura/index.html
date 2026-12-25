@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aura business systems</title>
-<meta name="description" content="Complete business software for seven trades, built by one team. Open to sales partners, distributors and software buyers.">
+<meta name="description" content="Complete business software for seven trades, built by one team. Open to sales partners, distributors and software buyers. Need only one part? Ask for a single tool.">
 <link rel="canonical" href="https://aura.baza-boutique.com/">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#15131A">
+<meta name="theme-color" content="#080B11">
+<link rel="preload" href="fonts/hubot-sans.woff2" as="font" type="font/woff2" crossorigin>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://aura.baza-boutique.com/">
 <meta property="og:title" content="Software for seven trades. Looking for people who can sell it.">
@@ -15,122 +16,161 @@
 <meta property="og:image" content="https://aura.baza-boutique.com/img/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-@font-face{font-family:Anybody;src:url(fonts/anybody.woff2) format('woff2');font-weight:500 900;font-stretch:75% 125%;font-display:swap}
-@font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:400 700;font-display:swap}
-:root{color-scheme:light;--ink:#15131A;--wide:'Anybody','Arial Black',Arial,sans-serif}
+@font-face{font-family:Hubot;src:url(fonts/hubot-sans.woff2) format('woff2');font-weight:200 900;font-stretch:75% 125%;font-display:swap}
+:root{color-scheme:dark;--bg:#080b11;--up:#10161f;--tx:#edf2f8;--dim:#a6b3c4;--line:#ffffff24;--lab:#e8edf2;--ink:#0b1018}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:0}
-body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 Figtree,'Helvetica Neue',Arial,sans-serif;overflow-x:clip}
-a{color:inherit}img{display:block;max-width:100%}
-h1,h2,h3{font-family:var(--wide);font-stretch:112%;font-weight:800;letter-spacing:-.025em;line-height:1.02;margin:0;text-wrap:balance}
-p{margin:0}
-.wrap{padding-inline:max(5vw,16px)}
-header{display:flex;align-items:center;gap:8px 28px;padding-block:14px}
-header strong{font:800 25px/1 var(--wide);font-stretch:125%;letter-spacing:-.03em;margin-right:auto}
-header a{font-weight:600;text-decoration:none;padding:11px 0}
-.go{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:4px}
-/* The words stand in the picture's empty top left. Its seven blocks run into the seven bands below. */
-.hero{display:grid}.hero>*{grid-area:1/1}
-.hero .words{z-index:1;padding-top:clamp(14px,1.6vw,30px);justify-self:start}
-h1{font-size:clamp(35px,4.9vw,92px);max-width:14.2em}
-.lead{width:min(41vw,600px)}
-.hero p{font-size:clamp(17px,1.35vw,22px);margin-block:18px 16px}
-.scene{position:relative;margin-top:clamp(24px,calc(150px - 5vw),100px);aspect-ratio:2400/1240;overflow:hidden}
-.scene img,.scene video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
-.scene video{opacity:0;transition:opacity .5s}.scene video.on{opacity:1}
-.scene::after{content:'';position:absolute;inset:auto 0 0;height:4%;background:linear-gradient(90deg,#1C4FA3 16.8%,#35E0C8 0 30.75%,#1E4633 0 44.75%,#FFD08A 0 58.65%,#F59E0B 0 72.7%,#F2896B 0 86.6%,#6B1F47 0);-webkit-mask:linear-gradient(transparent,#000);mask:linear-gradient(transparent,#000)}
-.still{position:absolute;right:max(1.6vw,14px);top:0;z-index:1;min-height:44px;padding:0 16px;border:1px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);font:600 15px Figtree,Arial,sans-serif;cursor:pointer}
-.acts{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}.acts a:last-child{font-weight:700;padding:12px 0}
-/* seven bands: as wide as the blocks above them */
-.bands{display:flex;height:clamp(220px,20vw,320px)}
-.bands a{--g:13.95;flex:var(--g) 1 0;position:relative;overflow:hidden;background:var(--c);color:var(--t);text-decoration:none;transition:flex-grow .45s cubic-bezier(.2,.8,.2,1)}
-.bands a:first-child{--g:16.8}.bands a:last-child{--g:13.4}
-.bands a.on{--g:34}
-.bands b{position:absolute;left:clamp(12px,1.5vw,26px);top:14px;width:calc(13.4vw - clamp(16px,1.9vw,32px));font:800 clamp(16px,1.6vw,28px)/1.08 var(--wide);font-stretch:100%;letter-spacing:-.02em}
-.bands .on b{white-space:nowrap}
-.bands span{position:absolute;left:clamp(12px,1.5vw,26px);top:48px;font-weight:600;font-size:17px;line-height:1.3;opacity:0;width:380px;max-width:calc(100% - 40px)}
-.bands i{position:absolute;left:clamp(12px,1.5vw,26px);top:104px;width:620px;height:460px;opacity:0;background:var(--i) 0 0/cover no-repeat;border-radius:6px 0 0 0;box-shadow:0 14px 40px #0004}
-.bands .on span,.bands .on i{opacity:1;transition:opacity .3s .16s}
-/* systems */
-.sys{background:var(--c);color:var(--t);padding-block:clamp(38px,5vw,76px)}
-.sys .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px clamp(28px,5vw,76px);align-items:center;max-width:1440px;margin-inline:auto}
-.sys:nth-of-type(even) .wrap{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.sys:nth-of-type(even) figure{order:-1}
-.sys h2{font-size:clamp(33px,4.2vw,56px)}
-.sys .who{font-size:20px;font-weight:600;line-height:1.35;margin:12px 0 16px}
-.sys ul{margin:0 0 20px;padding:0;list-style:none}.sys li{padding:9px 0;border-top:1px solid color-mix(in srgb,currentColor 38%,transparent)}
-.now{font-weight:700}.sys .acts{margin-top:18px}.sys .acts a{font-weight:700;padding:11px 0}.sys .acts .go{background:var(--t);color:var(--c);padding:13px 20px}
-figure{margin:0}figure img{width:100%;height:auto;border-radius:8px;box-shadow:0 22px 50px #0004}
-figure.phone{display:flex;justify-content:center;gap:24px}figure.phone img{width:min(300px,72vw);border-radius:22px}
-.ways{padding-block:clamp(44px,6vw,90px)}
-.ways h2,.talk h2{font-size:clamp(32px,4.2vw,54px);max-width:17em}
-.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px clamp(24px,4vw,56px);margin-top:34px}
-.three h3{font-size:25px;margin-bottom:10px}.three div{border-top:8px solid var(--c);padding-top:18px}.three p+p{margin-top:10px}
-.start{padding-block:0 clamp(44px,6vw,90px)}.start h2{font-size:clamp(32px,4.2vw,54px)}
-/* four steps that rise like the blocks in the first picture */
-.steps{list-style:none;margin:clamp(26px,3vw,40px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
-.steps li{background:var(--c);color:var(--t);padding:clamp(18px,1.8vw,28px);min-height:calc(230px + var(--up)*46px)}
-.steps b{display:block;font:800 clamp(40px,4.4vw,64px)/1 var(--wide);font-stretch:112%}
-.steps h3{font-size:23px;margin:12px 0 8px}
-.who2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px clamp(24px,4vw,56px);margin-top:clamp(34px,4vw,56px)}
-.who2 h3{font-size:25px;margin-bottom:12px}.who2 ul{margin:0;padding:0;list-style:none}.who2 li{padding:11px 0;border-top:1px solid #15131a40;font-size:18px}
-.truth{margin-top:44px;font-size:19px;max-width:46em}
-.talk{background:var(--ink);color:#fff;padding-block:clamp(44px,6vw,84px)}
-.talk .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:30px clamp(30px,6vw,90px)}
-.talk .say{margin-top:18px;font-size:18px;max-width:30em}
+html{scroll-behavior:smooth;scroll-padding-top:68px}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 17px/1.6 Hubot,'Helvetica Neue',Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}img{display:block;max-width:100%}p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,h3{margin:0;font-weight:560;font-stretch:112%;letter-spacing:-.025em;line-height:1.06;text-wrap:balance}
+h2{font-size:clamp(32px,4vw,58px)}
+.wrap{width:min(1360px,100% - 2*clamp(18px,4.6vw,72px));margin-inline:auto}
 [hidden]{display:none!important}
-.send{background:#F59E0B;color:var(--ink)}
-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-label{display:grid;gap:6px;font-weight:600}.full{grid-column:1/-1}
-input,select,textarea{width:100%;min-height:50px;font:400 17px Figtree,Arial,sans-serif;color:var(--ink);background:#fff;border:0;border-radius:4px;padding:12px 14px}
-textarea{min-height:120px;resize:vertical}
-form button{min-height:52px;border:0;border-radius:4px;background:#F59E0B;color:var(--ink);font:700 18px Figtree,Arial,sans-serif;cursor:pointer;padding:0 26px;justify-self:start}
-footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:none}
-:focus-visible{outline:3px solid #F59E0B;outline-offset:3px}
-.talk :focus-visible{outline-color:#fff}
-@media(max-width:1100px){
- .hero>*{grid-area:auto}.hero .words{padding-bottom:22px}h1{font-size:clamp(35px,5.6vw,62px)}.lead{width:auto;max-width:36em}.hero p{font-size:18px}
- .scene{margin-top:0;width:100%}
+:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;border-radius:8px;background:var(--tx);color:var(--ink);font-weight:620;text-decoration:none;transition:background .2s}
+.go:hover{background:var(--c,#fff)}
+.acts{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+.acts a:not(.go){display:inline-flex;align-items:center;min-height:44px;font-weight:560;text-underline-offset:6px;text-decoration-thickness:1px}
+/* online, or built: a small lamp in the colour of the system */
+.now{display:flex;align-items:center;gap:10px;font-weight:560;font-size:15.5px}
+.now::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c)}
+header{position:sticky;top:0;z-index:5;background:#080b11e6;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:30px;height:68px}
+.logo{display:flex;min-height:44px;align-items:center;gap:11px;margin-right:auto;font-size:23px;font-weight:640;font-stretch:118%;letter-spacing:-.03em;text-decoration:none}
+header nav{display:flex;gap:28px}header nav a{padding:12px 0;font-size:16px;color:var(--dim);text-decoration:none;transition:color .2s}header nav a:hover{color:#fff}
+header .go{min-height:44px;padding:8px 18px}
+/* one beam, seven systems */
+.hero{position:relative;overflow:hidden}
+#light{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);column-gap:24vw;min-height:min(860px,calc(100svh - 68px));align-items:start}
+.words{grid-area:1/1;width:min(58vw,820px);padding-top:clamp(40px,7.5vh,92px)}
+h1{font-size:clamp(38px,min(4.7vw,8.4vh),76px);max-width:12.2em}
+.words p{margin:24px 0 28px;max-width:31em;font-size:18.5px;color:var(--dim)}
+.gap{display:none}
+.ends{grid-area:1/2;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;padding-block:clamp(36px,8vh,84px) clamp(36px,7vh,70px)}
+.ends a{display:block;padding:7px 0 7px 22px;text-decoration:none}
+.ends b{display:block;font-size:21px;font-weight:580;font-stretch:108%;letter-spacing:-.015em;line-height:1.25;transition:color .2s}
+.ends span{display:block;font-size:15px;line-height:1.35;color:var(--dim)}
+.ends a:hover b,.ends a:focus-visible b{color:var(--c)}
+.still{position:absolute;left:max(18px,calc((100% - 1360px)/2),4.6vw);bottom:14px;min-height:44px;padding:0;border:0;background:none;color:var(--dim);font:inherit;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#ffffff40}
+/* the systems, each in its own light */
+.sys{position:relative;overflow:hidden;border-top:1px solid var(--line);padding-block:clamp(56px,8vw,120px);background:radial-gradient(52% 74% at 82% 50%,color-mix(in srgb,var(--c) 24%,transparent),transparent 72%)}
+.sys .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:36px clamp(36px,6vw,96px);align-items:center}
+.sys:nth-of-type(even){background:radial-gradient(52% 74% at 18% 50%,color-mix(in srgb,var(--c) 24%,transparent),transparent 72%)}
+.sys:nth-of-type(even) .wrap{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}.sys:nth-of-type(even) figure{order:-1}
+.who{margin:14px 0 22px;font-size:21px;line-height:1.4;color:var(--c);text-wrap:balance}
+.tell li{padding:11px 0;border-top:1px solid var(--line);color:#d5dee9}.tell li:last-child{border-bottom:1px solid var(--line)}
+.tell .now{margin-top:22px}.own{margin-top:4px;color:var(--dim);font-size:16px}.tell .acts{margin-top:24px}
+figure{perspective:1700px}
+figure img{width:100%;height:auto;border-radius:12px;box-shadow:0 0 0 1px #ffffff2e,0 40px 90px -20px #000,0 0 120px -30px var(--c);--ry:-13deg}
+.sys:nth-of-type(even) figure img{--ry:13deg}
+.phone{display:grid;place-items:center}.phone img{width:min(310px,72vw);border-radius:30px}
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference) and (min-width:901px){
+ figure img{animation:turn linear both;animation-timeline:view();animation-range:entry 20% cover 48%}
+ @keyframes turn{from{transform:rotateY(var(--ry)) rotateX(5deg) scale(.93)}to{transform:none}}
+}}
+/* single tools */
+.parts{border-top:1px solid var(--line);padding-block:clamp(64px,8.5vw,130px)}
+.intro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px clamp(30px,6vw,90px);align-items:end}
+.intro h2 span{display:block}.intro p{color:var(--dim);font-size:18.5px}
+.mods{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;margin-top:clamp(32px,4.5vw,64px)}
+.mod{grid-column:6/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);background:var(--up);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.mod:first-child{grid-column:1/6;grid-row:1/3;display:flex;flex-direction:column}
+.mod .in{padding:clamp(22px,2.3vw,34px)}
+.mod h3{font-size:clamp(24px,2.1vw,31px)}.mod:first-child h3{font-size:clamp(28px,2.8vw,40px)}
+.one{margin:10px 0 16px;color:var(--c);font-size:17.5px;line-height:1.4}
+.mod li{padding:9px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.45;color:#d5dee9}
+.mod .now{margin:16px 0 18px}
+.see{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding-top:28px;background:radial-gradient(90% 80% at 70% 100%,color-mix(in srgb,var(--c) 30%,transparent),transparent 75%)}
+.mod:first-child .see{flex:1;padding:10px clamp(22px,2.3vw,34px) 0}
+.see img{width:100%;height:auto;border-radius:12px 0 0 0;box-shadow:0 0 0 1px #ffffff2e,0 20px 50px -10px #000}
+.mod:not(:first-child) .see img{height:270px;object-fit:cover;object-position:0 0}
+.mod:first-child .see img{border-radius:12px 12px 0 0}
+.bubble{align-self:flex-start;margin:0 22px 0 0;padding:12px 16px;border-radius:14px 14px 14px 3px;background:#edf2f8;color:var(--ink);font:400 15px/1.45 system-ui,'Helvetica Neue',Arial,sans-serif}
+.deal{margin:26px 0 clamp(30px,4vw,56px);max-width:52em;color:var(--dim)}
+.rest li{display:grid;grid-template-columns:minmax(0,3.4fr) minmax(0,7fr) auto;gap:6px 32px;align-items:center;padding:20px 0;border-top:1px solid var(--line)}
+.rest li:last-child{border-bottom:1px solid var(--line)}
+.rest h3{font-size:24px}.rest b{font-weight:600}.rest div{color:var(--dim);font-size:16.5px;line-height:1.5}.rest b{color:var(--tx)}
+.rest .now{margin-top:6px;color:var(--tx);font-size:15px}
+.rest a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 18px;border:1px solid #ffffff59;border-radius:8px;font-weight:560;text-decoration:none;transition:.2s}
+.rest a:hover{background:var(--c);border-color:var(--c);color:var(--ink)}
+/* the bench: working together, in daylight */
+.lab{background:var(--lab);color:var(--ink);padding-block:clamp(64px,8vw,124px)}
+.lab :focus-visible{outline-color:var(--ink)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px clamp(28px,4.5vw,72px);margin-top:clamp(30px,4vw,56px)}
+.three h3,.who2 h3{font-size:25px;margin-bottom:12px}.three p{color:#3c4756}.three p+p{margin-top:12px}
+.start{margin-top:clamp(64px,8vw,120px)}
+.steps{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px clamp(22px,3vw,48px);margin-top:clamp(34px,4.5vw,64px)}
+.steps::before{content:'';position:absolute;left:0;right:0;top:25px;height:3px;border-radius:2px;background:linear-gradient(90deg,#3f74e8,#12a894,#3fa75b,#d99a1c,#f0691f,#d9508f)}
+.steps b{position:relative;display:grid;place-items:center;width:52px;height:52px;margin-bottom:20px;border-radius:50%;background:var(--ink);color:#fff;font-size:21px;font-weight:600;box-shadow:0 0 0 9px var(--lab)}
+.steps h3{font-size:23px;margin-bottom:8px}.steps p{color:#3c4756}
+.who2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px clamp(28px,5vw,80px);margin-top:clamp(48px,6vw,88px)}
+.who2 li{padding:13px 0;border-top:1px solid #0b101833;font-size:18px}
+.truth{margin-top:clamp(36px,4vw,56px);max-width:44em;font-size:19px}
+.talk{padding-block:clamp(64px,8vw,124px)}
+.talk .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px clamp(36px,6vw,100px)}
+.say{margin-top:18px;max-width:30em;font-size:18px;color:var(--dim)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+label{display:grid;gap:8px;font-weight:560;font-size:16px}.full{grid-column:1/-1}
+input,select,textarea{width:100%;min-height:54px;padding:13px 15px;border:1px solid #7e8da1;border-radius:8px;background:var(--up);color:var(--tx);font:400 17px Hubot,Arial,sans-serif}
+textarea{min-height:140px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #fff;outline-offset:0;border-color:transparent}
+form button{min-height:54px;padding:0 34px;justify-self:start;border:0;border-radius:8px;background:var(--tx);color:var(--ink);font:620 17px Hubot,Arial,sans-serif;cursor:pointer}
+form button:disabled{opacity:.6}
+footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--dim);font-size:15.5px}footer p{max-width:62em}footer p+p{margin-top:8px}
+@media(max-width:1000px){
+ .hero .wrap{display:block;min-height:0}.words{width:auto;max-width:640px;padding-top:44px}.gap{display:block;height:250px}
+ .ends{padding:0 0 26px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}.ends a{padding:12px 0 12px 16px;border-top:1px solid var(--line);position:relative}
+ .ends a::before{content:'';position:absolute;left:0;top:18px;width:4px;height:18px;border-radius:2px;background:var(--c)}
+ .still{position:relative;left:0;bottom:0;margin:0 0 10px clamp(18px,4.6vw,72px)}
+ .sys .wrap,.sys:nth-of-type(even) .wrap,.intro,.talk .wrap{grid-template-columns:minmax(0,1fr)}.sys:nth-of-type(even) figure{order:0}
+ .sys,.sys:nth-of-type(even){background:radial-gradient(110% 46% at 60% 84%,color-mix(in srgb,var(--c) 26%,transparent),transparent 75%)}
+ .mod,.mod:first-child{grid-column:1/-1;grid-row:auto}
+ .three{grid-template-columns:minmax(0,1fr)}
+ .steps{grid-template-columns:repeat(2,minmax(0,1fr))}.steps::before{display:none}
 }
-@media(max-width:820px){
- .scene{aspect-ratio:1080/650}.scene img{object-position:50% 63%}
- header a:not(.go){display:none}header .go{padding:11px 16px}
- .sys .wrap,.sys:nth-of-type(even) .wrap,.three,.talk .wrap,.steps,.who2{grid-template-columns:minmax(0,1fr)}
- .steps li{min-height:0;display:grid;grid-template-columns:52px 1fr;column-gap:12px}.steps b{grid-row:1/3;font-size:44px}.steps h3{margin:4px 0 6px}
- .sys:nth-of-type(even) figure{order:0}
- .bands{display:block;height:auto}.bands a,.bands a.on{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:8px 16px}
- .bands b,.bands .on b{position:static;width:auto;font-size:21px}
- .bands span,.bands .on span{position:static;opacity:1;width:auto;max-width:none;font-size:15px;text-align:right;flex:0 1 48%}.bands i{display:none}
+@media(max-width:820px){header nav{display:none}}
+@media(max-width:640px){
+ body{font-size:16.5px}h1{font-size:clamp(35px,10.3vw,46px)}.words p{font-size:17.5px}
+ .ends{grid-template-columns:minmax(0,1fr)}
+ .mod{display:flex;flex-direction:column}.see{padding:0 0 0 22px}.mod:first-child .see{padding:0 22px}
+ .rest li{grid-template-columns:minmax(0,1fr);padding:22px 0}.rest a{justify-self:start;margin-top:10px}
+ .steps{grid-template-columns:minmax(0,1fr);gap:0}
+ .steps li{position:relative;display:grid;grid-template-columns:48px 1fr;column-gap:18px;padding-bottom:30px}
+ .steps li:not(:last-child)::before{content:'';position:absolute;left:23px;top:48px;bottom:0;width:2px;background:#0b101833}
+ .steps b{grid-row:1/3;width:48px;height:48px;margin:0;box-shadow:none}.steps h3{margin:10px 0 6px}
+ .who2,form{grid-template-columns:minmax(0,1fr)}form button{width:100%}
 }
-@media(max-width:480px){form{grid-template-columns:minmax(0,1fr)}form button{width:100%}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.bands a,.bands span,.bands i,.scene video{transition:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
 <body>
-<header class="wrap"><strong>Aura</strong><a href="#systems">The systems</a><a href="#ways">Work with us</a><a class="go" href="#talk">Talk to us</a></header>
-<main>
-<div class="hero">
-<div class="words wrap"><h1>Software for seven trades. Looking for people who can sell it.</h1>
-<div class="lead"><p>We build complete business systems and look after them. You know the customers in your trade or your country. Let’s put the two together.</p>
-<div class="acts"><a class="go" href="#talk">Become a sales partner</a><a href="#systems">See the seven systems</a></div></div></div>
-<div class="scene" id="scene"><picture><source media="(max-width:820px)" srcset="img/hero-phone.webp" width="1080" height="1350"><img src="img/hero-wide.webp" width="2400" height="1350" fetchpriority="high" alt="Seven coloured blocks, each with one object on top: a sapphire, a phone, a cup of tea, a block of flats, a serving dish, a magnifying glass and a gavel."></picture></div>
-</div>
-<nav class="bands" id="bands" aria-label="The seven systems"></nav>
+<header><div class="wrap"><a class="logo" href="#top" aria-label="Aura, to the top"><img src="img/icon.svg" width="30" height="30" alt="">Aura</a><nav aria-label="Main"><a href="#systems">The systems</a><a href="#parts">Single tools</a><a href="#ways">Work with us</a></nav><a class="go" href="#talk">Talk to us</a></div></header>
+<main id="top">
+<div class="hero" id="hero"><canvas id="light" aria-hidden="true"></canvas>
+<div class="wrap"><div class="words"><h1>Software for seven trades. Looking for people who can sell it.</h1>
+<p>We build complete business systems and look after them. You know the customers in your trade or your country. Let’s put the two together.</p>
+<div class="acts"><a class="go" href="#talk">Become a sales partner</a><a href="#systems">See the seven systems</a></div></div>
+<div class="gap" id="gap"></div>
+<nav class="ends" id="ends" aria-label="The seven systems"></nav></div>
+<button type="button" class="still" id="still" hidden>Stop movement</button></div>
 <div id="systems"></div>
-<div class="ways wrap" id="ways">
+<section class="parts" id="parts" aria-labelledby="ph"></section>
+<div class="lab"><div class="ways wrap" id="ways">
 <h2>Three ways to work with us</h2>
 <div class="three">
-<div style="--c:#1C4FA3"><h3>Sell it with us</h3><p>You find the customers and open the door. We give the demo with you, set the customer up, host the system and support it.</p><p>You earn a commission on the money received.</p></div>
-<div style="--c:#1E4633"><h3>Take it to your country</h3><p>You already serve hotels, factories, agencies or laboratories. Offer one of these systems as part of what you do.</p><p>We adapt the language, currency and tax settings with you, and train your team.</p></div>
-<div style="--c:#6B1F47"><h3>Buy a system</h3><p>Some of the systems may be available to buy outright, with the code, the setup guide and a handover period.</p><p>Tell us which one interests you and we will tell you what is included.</p></div>
+<div><h3>Sell it with us</h3><p>You find the customers and open the door. We give the demo with you, set the customer up, host the system and support it.</p><p>You earn a commission on the money received.</p></div>
+<div><h3>Take it to your country</h3><p>You already serve hotels, factories, agencies or laboratories. Offer one of these systems as part of what you do.</p><p>We adapt the language, currency and tax settings with you, and train your team.</p></div>
+<div><h3>Buy a system</h3><p>Some of the systems may be available to buy outright, with the code, the setup guide and a handover period.</p><p>Tell us which one interests you and we will tell you what is included.</p></div>
 </div>
 </div>
 <div class="start wrap" id="start">
 <h2>How selling with us starts</h2>
 <ol class="steps">
-<li style="--c:#1C4FA3;--t:#fff;--up:0"><b aria-hidden="true">1</b><h3>Write to us</h3><p>Tell us what you sell, and to whom. Two or three lines are enough.</p></li>
-<li style="--c:#1E4633;--t:#fff;--up:1"><b aria-hidden="true">2</b><h3>See it live</h3><p>We reply with the system that fits best and a time for a live demo.</p></li>
-<li style="--c:#F59E0B;--t:#15131A;--up:2"><b aria-hidden="true">3</b><h3>Try one system</h3><p>We start with one system and a short trial, so both sides can see if it works.</p></li>
-<li style="--c:#F2896B;--t:#15131A;--up:3"><b aria-hidden="true">4</b><h3>Sell and earn</h3><p>You bring in the customers. You earn a commission on the money received.</p></li>
+<li><b aria-hidden="true">1</b><h3>Write to us</h3><p>Tell us what you sell, and to whom. Two or three lines are enough.</p></li>
+<li><b aria-hidden="true">2</b><h3>See it live</h3><p>We reply with the system that fits best and a time for a live demo.</p></li>
+<li><b aria-hidden="true">3</b><h3>Try one system</h3><p>We start with one system and a short trial, so both sides can see if it works.</p></li>
+<li><b aria-hidden="true">4</b><h3>Sell and earn</h3><p>You bring in the customers. You earn a commission on the money received.</p></li>
 </ol>
 <div class="who2">
 <div><h3>What you do</h3><ul><li>Find the customers in your trade or your country</li><li>Introduce us to them</li><li>Give the demo together with us</li></ul></div>
@@ -138,8 +178,9 @@ footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:non
 </div>
 <p class="truth">We are early, and we say so. Each system above is marked <b>online</b> or <b>built, preview open</b>. Ask us who uses it today and you will get a straight answer before you decide anything.</p>
 </div>
+</div>
 <div class="talk" id="talk"><div class="wrap">
-<div><h2>Tell us what you sell, and to whom.</h2><p class="say">Two or three lines are enough. We reply with the system that fits best and a time for a live demo.</p></div>
+<div><h2 id="th">Tell us what you sell, and to whom.</h2><p class="say" id="ts">Two or three lines are enough. We reply with the system that fits best and a time for a live demo.</p></div>
 <div>
 <div id="desk"><p class="say">Write to us on our message page. Choose “Selling with us, or buying a system”, or “Something else” if you don’t see it. The answer comes to the same page.</p><p style="margin-top:22px"><a class="go send" href="https://operation.baza-boutique.com/help">Write to us</a></p></div>
 <form id="f" hidden>
@@ -152,38 +193,107 @@ footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:non
 <button>Send</button><p class="full" id="ok" role="status"></p>
 </form></div></div></div>
 </main>
-<footer class="wrap"><p>Aura is part of Baza Group. Names and figures inside the business screens are made up. Status of each system checked on 24 December 2026.</p><p>This page describes software. It is not an offer of shares or of any investment.</p></footer>
+<footer class="wrap"><p>Aura is part of Baza Group. Names and figures inside the business screens are made up. Status of each system checked on 24 December 2026, and of each single tool on 25 December 2026.</p><p>This page describes software. It is not an offer of shares or of any investment.</p></footer>
 <script>
 {
 const S=[
-['gemlog','GemLog OS','#1C4FA3','#fff','Gem traders and jewellery shops','Every stone, from the safe to the show booth to the buyer.',['Stock by carat, colour, origin, treatment and certificate','See which stones are at the lab, with a broker or on a stand','Sell in dollars, baht or rupees','Choose which stones the public can see in the marketplace'],'Online','The same software runs our own jewellery boutique.','https://gemlog.baza-boutique.com','Visit GemLog OS'],
-['content','Content Engine','#35E0C8','#15131A','Brands that post video every day','AI drafts it. A person approves it. Then it goes out.',['Many brands and channels in one place','Drafts captions, edits clips and plans the schedule','Nothing is posted until somebody says yes','Works from a phone'],'Online, by invitation','We run our own channels on it.','',''],
-['tea','Ceylon Tea','#1E4633','#fff','Tea factories and tea brands','From the green leaf to the customer’s cup.',['Weigh and pay for green leaf','Production stages, yield and stock','Auction results and broker payments','An online tea shop fed by the same stock'],'Online','','https://tea.baza-boutique.com','Visit the tea shop'],
-['realty','RealtyOS','#FFD08A','#15131A','Landlords, agencies, developers and builders','One system from the first key to the fortieth floor.',['Homes, reservations, agreements and handover','Instalments, what is due and what is late','Building stages and purchasing','Own address and own database for each client'],'Online','','https://realtysaas.baza-boutique.com','Visit RealtyOS'],
-['dineflow','DineFlow','#F59E0B','#15131A','Food stalls, restaurants, hotels and franchises','Start with one cart. Keep it for the tenth outlet.',['Orders, kitchen, tables and cash drawer','Guests order by scanning a code','Ingredients, purchasing and food cost','Hotel rooms, bookings and franchise royalties'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/dineflow','Open the preview'],
-['gemlab','GemLab OS','#F2896B','#15131A','Gem testing laboratories','Test the stone. Print the certificate. Let anyone check it.',['Intake, testing and issued certificates','Three certificate designs, with a QR code on each','A public page to check a certificate','Finds and reprints a lost certificate'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/gemlab-os/home.html','Open the preview'],
-['slaps','SLAPS','#6B1F47','#fff','Associations and member clubs','Members, meetings and money, ready for the annual meeting.',['Member directory, groups and committee history','Yearly dues, payments and who is late','Events, attendance and tasks','Full accounts with a balance sheet to print'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/slaps','Open the preview']];
+['gemlog','GemLog OS','#6C9BFF','Gem traders and jewellery shops','Every stone, from the safe to the show booth to the buyer.',['Stock by carat, colour, origin, treatment and certificate','See which stones are at the lab, with a broker or on a stand','Sell in dollars, baht or rupees','Choose which stones the public can see in the marketplace'],'Online','The same software runs our own jewellery boutique.','https://gemlog.baza-boutique.com','Visit GemLog OS'],
+['content','Content Engine','#35E0C8','Brands that post video every day','AI drafts it. A person approves it. Then it goes out.',['Many brands and channels in one place','Drafts captions, edits clips and plans the schedule','Nothing is posted until somebody says yes','Works from a phone'],'Online, by invitation','We run our own channels on it.','',''],
+['tea','Ceylon Tea','#7BD88F','Tea factories and tea brands','From the green leaf to the customer’s cup.',['Weigh and pay for green leaf','Production stages, yield and stock','Auction results and broker payments','An online tea shop fed by the same stock'],'Online','','https://tea.baza-boutique.com','Visit the tea shop'],
+['realty','RealtyOS','#FFD98F','Landlords, agencies, developers and builders','One system from the first key to the fortieth floor.',['Homes, reservations, agreements and handover','Instalments, what is due and what is late','Building stages and purchasing','Own address and own database for each client'],'Online','','https://realtysaas.baza-boutique.com','Visit RealtyOS'],
+['dineflow','DineFlow','#F8AE2E','Food stalls, restaurants, hotels and franchises','Start with one cart. Keep it for the tenth outlet.',['Orders, kitchen, tables and cash drawer','Guests order by scanning a code','Ingredients, purchasing and food cost','Hotel rooms, bookings and franchise royalties'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/dineflow','Open the preview'],
+['gemlab','GemLab OS','#FF8A70','Gem testing laboratories','Test the stone. Print the certificate. Let anyone check it.',['Intake, testing and issued certificates','Three certificate designs, with a QR code on each','A public page to check a certificate','Finds and reprints a lost certificate'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/gemlab-os/home.html','Open the preview'],
+['slaps','SLAPS','#E57BC4','Associations and member clubs','Members, meetings and money, ready for the annual meeting.',['Member directory, groups and committee history','Yearly dues, payments and who is late','Events, attendance and tasks','Full accounts with a balance sheet to print'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/slaps','Open the preview']];
+/* Single tools. The words, labels and what may be claimed: docs/saas-solutions.md */
+const LIVE='Live in our own systems',SHOW='Built, ready to show you';
+const P=[
+['Books That Never Sleep','#6C9BFF','Your books, kept up to date day and night. Your accountant checks and signs.',['Sales, expenses and payroll post themselves','Photograph a receipt and it fills in the expense','Who owes you, profit and loss, balance sheet'],LIVE,'books',1000,1030,'Income, expenses and net profit for the month'],
+['People Desk','#FFD98F','From the first shift of the week to payday.',['Weekly roster and leave','Clock-in, with a check that the person is at the shop','Payroll worked out from both'],LIVE,'people',1100,750,'A weekly roster with each person’s shifts'],
+['Message to Order','#35E0C8','A customer writes. The order is ready for you to approve.',['Reads the customer, items and date from a WhatsApp message','Nothing is saved until a person approves it'],SHOW,'message',960,520,'The same message as an order, waiting for approval']];
+const Q=[
+['Stock Room','#F8AE2E','Know what you have, and where it is.','Stock in every branch, QR labels at the exact sticker size, and transfers between branches.',LIVE],
+['Shop Counter','#FF8A70','Every sale, instalment and rupee in the drawer.','Invoices, part payments and a cash drawer counted at the end of the shift.',LIVE],
+['Customer Memory','#E57BC4','Remember every customer, even on a busy day.','Purchases and notes in one place, your best customers and the ones slipping away, reward points and birthdays.',LIVE],
+['Job Tracker','#7BD88F','No job forgotten, no promise missed.','Repairs and custom orders: who has the job, when it is due, and a quality check before it leaves.',LIVE],
+['Proof','#6C9BFF','A certificate anyone can check with a phone.','Each certificate has its own QR code, and nobody can quietly change one that has been issued.',SHOW],
+['Help Desk 24/7','#35E0C8','Common questions answered at any hour. People take the rest.','The assistant answers only from what you taught it. Payments and problems always go to a person.',SHOW],
+['Online Shop','#FFD98F','A shop that is open when you are closed.','Product pages, basket and orders, made for phones first.',LIVE]];
 const $=i=>document.getElementById(i);
-$('bands').innerHTML=S.map(s=>`<a href="#${s[0]}" style="--c:${s[2]};--t:${s[3]};--i:url(img/${s[0]}.webp)"><i></i><b>${s[1]}</b><span>${s[4]}</span></a>`).join('');
-$('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]};--t:${s[3]}"><div class="wrap"><div><h2>${s[1]}</h2><p class="who">${s[5]}</p><ul>${s[6].map(x=>`<li>${x}</li>`).join('')}</ul><p><span class="now">${s[7]}.</span> ${s[8]}</p><div class="acts"><a class="go" href="#talk" data-ask="${s[1]}">Ask about ${s[1]}</a>${s[9]?`<a href="${s[9]}">${s[10]}</a>`:''}</div></div><figure class="${s[0]==='content'?'phone':''}"><img src="img/${s[0]}.webp" alt="A screen from ${s[1]}" width="${s[0]==='content'?693:1500}" height="${s[0]==='content'?1500:938}" loading="lazy"></figure></div></section>`).join('');
-$('s').insertAdjacentHTML('beforeend',S.map(s=>`<option>${s[1]}</option>`).join(''));
+const ask=(n,c='')=>`<a class="${c}" href="#talk" data-part="${n}" aria-label="Ask for ${n}">Ask for this</a>`;
+$('parts').innerHTML=`<div class="wrap"><div class="intro"><h2 id="ph"><span>Need only one part?</span> <span>Take only one part.</span></h2><p>We built these tools to run our own shops, workshop and tea business. Tell us which one you need, and we’ll set it up for your business and look after it.</p></div><div class="mods">`
++P.map((p,i)=>`<article class="mod" style="--c:${p[1]}"><div class="in"><h3>${p[0]}</h3><p class="one">${p[2]}</p><ul>${p[3].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${p[4]}</p>${ask(p[0],'go')}</div><div class="see">${i===2?'<p class="bubble">Hi, can I order 2 Pearl Drop Earrings please? I sent 10,000 to the bank. Need them by 30 December.</p>':''}<img src="img/part-${p[5]}.webp" width="${p[6]}" height="${p[7]}" loading="lazy" alt="${p[8]}"></div></article>`).join('')
++`</div><p class="deal">These aren’t sold as separate products yet. When you ask, we show you the working tool, agree the scope and the price in writing, and then set up your own private account.</p><ul class="rest">`
++Q.map(q=>`<li style="--c:${q[1]}"><h3>${q[0]}</h3><div><b>${q[2]}</b> ${q[3]}<span class="now">${q[4]}</span></div>${ask(q[0])}</li>`).join('')+'</ul></div>';
+$('ends').innerHTML=S.map(s=>`<a href="#${s[0]}" style="--c:${s[2]}"><b>${s[1]}</b><span>${s[3]}</span></a>`).join('');
+$('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]}"><div class="wrap"><div class="tell"><h2>${s[1]}</h2><p class="who">${s[4]}</p><ul>${s[5].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${s[6]}</p>${s[7]?`<p class="own">${s[7]}</p>`:''}<div class="acts"><a class="go" href="#talk" data-ask="${s[1]}">Ask about ${s[1]}</a>${s[8]?`<a href="${s[8]}">${s[9]}</a>`:''}</div></div><figure class="${s[0]==='content'?'phone':''}"><img src="img/${s[0]}.webp" alt="A screen from ${s[1]}" width="${s[0]==='content'?693:1500}" height="${s[0]==='content'?1500:938}" loading="lazy"></figure></div></section>`).join('');
+const opts=(l,a)=>`<optgroup label="${l}">${a.map(n=>`<option>${n}</option>`).join('')}</optgroup>`;
+$('s').insertAdjacentHTML('beforeend',opts('Complete systems',S.map(s=>s[1]))+opts('Single tools',[...P,...Q].map(p=>p[0])));
 /* "Ask about ..." goes to the form with that system already chosen. */
-$('systems').addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a)$('s').value=a.dataset.ask});
-const L=[...$('bands').children],pick=a=>L.forEach(x=>x.classList.toggle('on',x===a));
-L.forEach(a=>{a.addEventListener('pointerenter',e=>e.pointerType==='mouse'&&pick(a));a.addEventListener('focus',()=>pick(a));a.addEventListener('blur',()=>pick())});
-$('bands').addEventListener('pointerleave',()=>pick());
-/* The picture moves on a computer, once the page is ready, unless the visitor asked for less motion or less data. */
+/* "Ask for this" does the same for a single tool, and speaks to a business instead of a sales partner. */
+const say0=[$('th').textContent,$('ts').textContent];
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#talk"]');if(!a)return;const{part,ask}=a.dataset;
+if(part||ask)$('s').value=part||ask;
+if(part)$('w').value='Use a system in my business';
+[$('th').textContent,$('ts').textContent]=part?[`${part}, for your business.`,'Tell us what your business does and what this tool should solve. Two or three lines are enough. We reply with a time to see it working.']:say0});
+/* The picture at the top, drawn here: one beam meets a crystal and leaves it as seven rays, one to each system.
+   It stands still for people who asked for less motion, and rests when it is out of sight. */
+{
+const cv=$('light'),g=cv.getContext('2d'),hero=$('hero'),ends=[...$('ends').children],still=$('still');
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
-addEventListener('load',()=>{
-if(calm.matches||!matchMedia('(min-width:1101px)').matches||navigator.connection?.saveData)return;
-const v=Object.assign(document.createElement('video'),{muted:true,loop:true,playsInline:true,src:'img/hero-loop.mp4'}),b=document.createElement('button');
-v.setAttribute('aria-hidden','true');b.type='button';b.className='still';
-const say=()=>b.textContent=v.paused?'Play movement':'Stop movement';
-b.onclick=()=>v.paused?v.play():v.pause();v.onplay=v.onpause=say;
-v.addEventListener('playing',()=>{v.classList.add('on');say();$('scene').append(b)},{once:true});
-calm.addEventListener('change',()=>calm.matches&&v.pause());
-$('scene').append(v);v.play().catch(()=>v.remove());
-});
+let W,H,off,core,rays,wide,seen=true,stop=false,raf=0,t=6,last=0,hot=-1;
+const heat=S.map(()=>0),rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)).join();
+function size(){
+const o=hero.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+wide=getComputedStyle($('gap')).display==='none';
+const b=$('gap').getBoundingClientRect();off=wide?0:Math.max(0,b.top-o.top-60);W=o.width;H=wide?o.height:b.height+64;cv.style.top=off+'px';cv.style.height=H+'px';cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+if(wide)core={x:W*.5,y:H*.815,h:Math.min(76,H*.09)};
+else core={x:W*.5,y:128,h:46};
+rays=S.map((s,i)=>{const e=ends[i].getBoundingClientRect(),c=rgb(s[2]);
+const to=wide?[e.left-o.left+6,e.top-o.top+21]:[W*(.08+.84*i/6),H];
+const f=g.createLinearGradient(core.x,core.y,to[0],to[1]);f.addColorStop(0,'rgba(255,255,255,.95)');f.addColorStop(.16,`rgba(${c},.95)`);f.addColorStop(1,`rgba(${c},.75)`);
+return{to,c,f}});
+}
+const at=(p,u)=>{const v=1-u,a=v*v*v,b=3*v*v*u,c=3*v*u*u,d=u*u*u;return[a*p[0]+b*p[2]+c*p[4]+d*p[6],a*p[1]+b*p[3]+c*p[5]+d*p[7]]};
+function path(i,k){
+const{to}=rays[i],x=core.x+(wide?core.h*.2:(i-3)*core.h*.09),y=core.y+(wide?(i-3)*core.h*.13:core.h*.5),dx=to[0]-x,dy=to[1]-y,w=Math.sin(t*.5+i*1.3+k*.55)*6+k*(wide?5:3);
+return wide?[x,y,x+dx*.42,y+w*1.6,to[0]-dx*.46,to[1]+w,to[0],to[1]]:[x,y,x+dx*.1+w,y+dy*.5,to[0]+w,to[1]-dy*.62,to[0],to[1]];
+}
+const line=p=>{g.beginPath();g.moveTo(p[0],p[1]);g.bezierCurveTo(...p.slice(2));g.stroke()};
+function draw(){
+g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';g.lineCap='round';
+const some=hot>=0;
+/* the beam coming in */
+for(const[w,a]of[[26,.035],[12,.07],[4,.2],[1.6,.95]]){const f=g.createLinearGradient(0,0,core.x,0);f.addColorStop(0,'rgba(200,220,255,0)');f.addColorStop(.55,`rgba(215,230,255,${a*.6})`);f.addColorStop(1,`rgba(255,255,255,${a})`);g.strokeStyle=f;g.lineWidth=w;g.beginPath();g.moveTo(0,core.y);g.lineTo(core.x,core.y);g.stroke()}
+const n=wide?5:2;
+rays.forEach((r,i)=>{heat[i]+=((hot===i?1:0)-heat[i])*.12;const h=heat[i],dim=some?.34+.66*h:1;
+g.strokeStyle=r.f;
+g.globalAlpha=.05*dim+.09*h;g.lineWidth=20;line(path(i,0));
+for(let k=-n;k<=n;k++){g.globalAlpha=(k?.3-.035*Math.abs(k):.95)*dim+(k?.25*h:0);g.lineWidth=k?.8:1.7+h;line(path(i,k))}
+/* what travels along it */
+for(let j=0;j<3;j++){const u0=(t*.085+j/3+i*.137)%1,p=path(i,(j-1)*n*.6);
+for(let q=0;q<9;q++){const u=u0-q*.0085;if(u<0)break;const[x,y]=at(p,u);g.globalAlpha=(1-q/9)*.9*dim;g.fillStyle=q<2?'#fff':`rgb(${r.c})`;g.beginPath();g.arc(x,y,1.9-q*.13,0,7);g.fill()}}
+g.globalAlpha=(.55+.45*h)*dim;g.fillStyle=`rgb(${r.c})`;if(wide){g.beginPath();g.arc(r.to[0],r.to[1],3.4+h*1.6,0,7);g.fill()}
+g.globalAlpha=1});
+/* the crystal */
+const{x,y,h}=core,w=h*.42,a=[[x,y-h],[x+w,y-h*.45],[x+w,y+h*.45],[x,y+h],[x-w,y+h*.45],[x-w,y-h*.45]];
+const halo=g.createRadialGradient(x,y,0,x,y,h*3);halo.addColorStop(0,'rgba(190,215,255,.4)');halo.addColorStop(.3,'rgba(190,215,255,.14)');halo.addColorStop(.65,'rgba(190,215,255,.035)');halo.addColorStop(1,'rgba(190,215,255,0)');g.fillStyle=halo;g.fillRect(x-h*3,y-h*3,h*6,h*6);
+g.globalCompositeOperation='source-over';
+const face=(pts,f)=>{g.fillStyle=f;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fill()};
+const m=[x-w*.28,y-h*.38],o=[x-w*.28,y+h*.38];
+face([a[0],a[1],m],'#cfe0fb');face([a[0],m,a[5]],'#f7faff');face([a[5],m,o,a[4]],'#dfe9f9');face([m,a[1],a[2],o],'#93abd0');face([a[4],o,a[3]],'#aebfdc');face([o,a[2],a[3]],'#5f7599');
+g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1;g.beginPath();a.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.stroke();
+}
+function go(now){raf=0;if(!last||now-last>100)last=now-16;t+=(now-last)/1000;last=now;draw();run()}
+function run(){if(!raf&&seen&&!stop&&!document.hidden&&!calm.matches)raf=requestAnimationFrame(go)}
+const again=()=>{size();draw();run()};
+again();new ResizeObserver(again).observe(hero);document.fonts?.ready.then(again);
+new IntersectionObserver(e=>{seen=e[0].isIntersecting;run()}).observe(hero);
+document.addEventListener('visibilitychange',run);
+const kind=()=>{still.hidden=calm.matches;draw();run()};kind();calm.addEventListener('change',kind);
+still.onclick=()=>{stop=!stop;still.textContent=stop?'Start movement':'Stop movement';run()};
+const pick=i=>{hot=i;if(calm.matches||stop){heat.forEach((_,k)=>heat[k]=k===i?1:0);draw()}};
+ends.forEach((a,i)=>{a.addEventListener('pointerenter',e=>e.pointerType==='mouse'&&pick(i));a.addEventListener('pointerleave',()=>pick(-1));a.addEventListener('focus',()=>pick(i));a.addEventListener('blur',()=>pick(-1))});
+}
 /* The form is shown only when the message desk answers; until then, or while it is being updated, the plain link stays. */
 const DESK='https://operation.baza-boutique.com',API=DESK+'/api/platform/enquiry',f=$('f'),ok=$('ok');
 fetch(API).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.open){$('desk').hidden=true;f.hidden=false}}).catch(()=>{});
