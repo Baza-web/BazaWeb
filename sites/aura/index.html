@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aura business systems</title>
-<meta name="description" content="Complete business software for seven trades, built by one team. Open to sales partners, distributors and software buyers.">
+<meta name="description" content="Complete business software for seven trades, built by one team. Open to sales partners, distributors and software buyers. Need only one part? Ask for a single tool.">
 <link rel="canonical" href="https://aura.baza-boutique.com/">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#15131A">
@@ -61,6 +61,26 @@ h1{font-size:clamp(35px,4.9vw,92px);max-width:14.2em}
 .now{font-weight:700}.sys .acts{margin-top:18px}.sys .acts a{font-weight:700;padding:11px 0}.sys .acts .go{background:var(--t);color:var(--c);padding:13px 20px}
 figure{margin:0}figure img{width:100%;height:auto;border-radius:8px;box-shadow:0 22px 50px #0004}
 figure.phone{display:flex;justify-content:center;gap:24px}figure.phone img{width:min(300px,72vw);border-radius:22px}
+/* single tools: a wall of blocks with one pulled up out of it */
+.parts{padding-top:clamp(44px,6vw,90px)}
+.pull{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto 1fr}
+.intro{grid-column:1/3;padding-bottom:clamp(30px,3.6vw,54px);padding-right:clamp(28px,4vw,64px)}
+.intro h2{font-size:clamp(33px,3.95vw,64px)}.intro h2 span{display:block}.intro p{margin-top:16px;font-size:clamp(17px,1.35vw,20px);max-width:33em}
+.part{display:flex;flex-direction:column;background:var(--c);color:var(--t);overflow:hidden}
+.part .in{padding:clamp(22px,2.4vw,38px) clamp(20px,2.4vw,38px) 24px}
+.part h3{font-size:clamp(27px,2.5vw,37px)}.part .one{font-size:19px;font-weight:600;line-height:1.35;margin-top:10px}
+.part ul{margin:16px 0;padding:0;list-style:none}.part li{padding:8px 0;border-top:1px solid color-mix(in srgb,currentColor 38%,transparent)}
+.part .go{margin-top:16px;background:var(--t);color:var(--c);padding:13px 20px}
+.part figure{margin:auto 0 0 clamp(20px,2.4vw,38px)}.part img{width:100%;height:auto;border-radius:8px 0 0 0;box-shadow:0 14px 40px #0004}
+.part.up{grid-column:3;grid-row:1/3}.part.up h3{font-size:clamp(33px,3.7vw,56px)}.part.up .in{padding-top:clamp(28px,3vw,48px)}
+.part.up figure{margin-inline:clamp(20px,5vw,90px)}.part.up img{border-radius:18px 18px 0 0}
+.bubble{margin:0 24px 14px clamp(20px,2.4vw,38px);background:#fff;color:var(--ink);border-radius:18px 18px 18px 4px;padding:12px 16px;font-size:16px;line-height:1.4;max-width:21em}
+.deal{background:var(--ink);color:#fff;padding-block:20px}.deal p{max-width:62em;font-size:17px}
+.rest{list-style:none;margin:0;padding:0}
+.rest li{display:grid;grid-template-columns:max(5vw,16px) minmax(0,3.2fr) minmax(0,6fr) auto;column-gap:clamp(18px,2.4vw,38px);align-items:center;padding-right:max(5vw,16px);border-bottom:1px solid #15131a30}
+.rest li::before{content:'';background:var(--c);align-self:stretch;margin-bottom:-1px}
+.rest h3{font-size:clamp(24px,2.3vw,33px)}.rest div{padding-block:20px}.rest b{display:block;font-size:18px;line-height:1.35}.rest small{display:block;margin-top:6px;font-size:15px;font-weight:600}
+.rest a{font-weight:700;padding:12px 0;white-space:nowrap}
 .ways{padding-block:clamp(44px,6vw,90px)}
 .ways h2,.talk h2{font-size:clamp(32px,4.2vw,54px);max-width:17em}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px clamp(24px,4vw,56px);margin-top:34px}
@@ -97,6 +117,9 @@ footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:non
  .sys .wrap,.sys:nth-of-type(even) .wrap,.three,.talk .wrap,.steps,.who2{grid-template-columns:minmax(0,1fr)}
  .steps li{min-height:0;display:grid;grid-template-columns:52px 1fr;column-gap:12px}.steps b{grid-row:1/3;font-size:44px}.steps h3{margin:4px 0 6px}
  .sys:nth-of-type(even) figure{order:0}
+ .pull{display:block}.intro{padding-right:max(5vw,16px)}.part.up figure{margin-inline:max(5vw,16px)}
+ .rest li{grid-template-columns:16px minmax(0,1fr);column-gap:16px;padding-right:16px}.rest li::before{grid-row:1/4}
+ .rest h3{padding-top:20px}.rest div{padding-block:8px 2px}.rest a{grid-column:2;justify-self:start;padding-bottom:18px}
  .bands{display:block;height:auto}.bands a,.bands a.on{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:8px 16px}
  .bands b,.bands .on b{position:static;width:auto;font-size:21px}
  .bands span,.bands .on span{position:static;opacity:1;width:auto;max-width:none;font-size:15px;text-align:right;flex:0 1 48%}.bands i{display:none}
@@ -106,7 +129,7 @@ footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:non
 </style>
 </head>
 <body>
-<header class="wrap"><strong>Aura</strong><a href="#systems">The systems</a><a href="#ways">Work with us</a><a class="go" href="#talk">Talk to us</a></header>
+<header class="wrap"><strong>Aura</strong><a href="#systems">The systems</a><a href="#parts">Single tools</a><a href="#ways">Work with us</a><a class="go" href="#talk">Talk to us</a></header>
 <main>
 <div class="hero">
 <div class="words wrap"><h1>Software for seven trades. Looking for people who can sell it.</h1>
@@ -116,6 +139,7 @@ footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:non
 </div>
 <nav class="bands" id="bands" aria-label="The seven systems"></nav>
 <div id="systems"></div>
+<section class="parts" id="parts" aria-labelledby="ph"></section>
 <div class="ways wrap" id="ways">
 <h2>Three ways to work with us</h2>
 <div class="three">
@@ -139,7 +163,7 @@ footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:non
 <p class="truth">We are early, and we say so. Each system above is marked <b>online</b> or <b>built, preview open</b>. Ask us who uses it today and you will get a straight answer before you decide anything.</p>
 </div>
 <div class="talk" id="talk"><div class="wrap">
-<div><h2>Tell us what you sell, and to whom.</h2><p class="say">Two or three lines are enough. We reply with the system that fits best and a time for a live demo.</p></div>
+<div><h2 id="th">Tell us what you sell, and to whom.</h2><p class="say" id="ts">Two or three lines are enough. We reply with the system that fits best and a time for a live demo.</p></div>
 <div>
 <div id="desk"><p class="say">Write to us on our message page. Choose “Selling with us, or buying a system”, or “Something else” if you don’t see it. The answer comes to the same page.</p><p style="margin-top:22px"><a class="go send" href="https://operation.baza-boutique.com/help">Write to us</a></p></div>
 <form id="f" hidden>
@@ -152,7 +176,7 @@ footer{padding-block:26px 34px;font-size:15px;display:grid;gap:8px;max-width:non
 <button>Send</button><p class="full" id="ok" role="status"></p>
 </form></div></div></div>
 </main>
-<footer class="wrap"><p>Aura is part of Baza Group. Names and figures inside the business screens are made up. Status of each system checked on 24 December 2026.</p><p>This page describes software. It is not an offer of shares or of any investment.</p></footer>
+<footer class="wrap"><p>Aura is part of Baza Group. Names and figures inside the business screens are made up. Status of each system checked on 24 December 2026, and of each single tool on 25 December 2026.</p><p>This page describes software. It is not an offer of shares or of any investment.</p></footer>
 <script>
 {
 const S=[
@@ -163,12 +187,37 @@ const S=[
 ['dineflow','DineFlow','#F59E0B','#15131A','Food stalls, restaurants, hotels and franchises','Start with one cart. Keep it for the tenth outlet.',['Orders, kitchen, tables and cash drawer','Guests order by scanning a code','Ingredients, purchasing and food cost','Hotel rooms, bookings and franchise royalties'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/dineflow','Open the preview'],
 ['gemlab','GemLab OS','#F2896B','#15131A','Gem testing laboratories','Test the stone. Print the certificate. Let anyone check it.',['Intake, testing and issued certificates','Three certificate designs, with a QR code on each','A public page to check a certificate','Finds and reprints a lost certificate'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/gemlab-os/home.html','Open the preview'],
 ['slaps','SLAPS','#6B1F47','#fff','Associations and member clubs','Members, meetings and money, ready for the annual meeting.',['Member directory, groups and committee history','Yearly dues, payments and who is late','Events, attendance and tasks','Full accounts with a balance sheet to print'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/slaps','Open the preview']];
+/* Single tools. The words, labels and what may be claimed: docs/saas-solutions.md */
+const LIVE='Live in our own systems',SHOW='Built, ready to show you';
+const P=[
+['Books That Never Sleep','#1C4FA3','#fff','Your books, kept up to date day and night. Your accountant checks and signs.',['Sales, expenses and payroll post themselves','Photograph a receipt and it fills in the expense','Who owes you, profit and loss, balance sheet'],LIVE,'books',1000,1030,'Income, expenses and net profit for the month'],
+['People Desk','#FFD08A','#15131A','From the first shift of the week to payday.',['Weekly roster and leave','Clock-in, with a check that the person is at the shop','Payroll worked out from both'],LIVE,'people',1100,750,'A weekly roster with each person’s shifts'],
+['Message to Order','#35E0C8','#15131A','A customer writes. The order is ready for you to approve.',['Reads the customer, items and date from a WhatsApp message','Nothing is saved until a person approves it'],SHOW,'message',960,520,'The same message as an order, waiting for approval']];
+const Q=[
+['Stock Room','#F59E0B','Know what you have, and where it is.','Stock in every branch, QR labels at the exact sticker size, and transfers between branches.',LIVE],
+['Shop Counter','#F2896B','Every sale, instalment and rupee in the drawer.','Invoices, part payments and a cash drawer counted at the end of the shift.',LIVE],
+['Customer Memory','#6B1F47','Remember every customer, even on a busy day.','Purchases and notes in one place, your best customers and the ones slipping away, reward points and birthdays.',LIVE],
+['Job Tracker','#1E4633','No job forgotten, no promise missed.','Repairs and custom orders: who has the job, when it is due, and a quality check before it leaves.',LIVE],
+['Proof','#1C4FA3','A certificate anyone can check with a phone.','Each certificate has its own QR code, and nobody can quietly change one that has been issued.',SHOW],
+['Help Desk 24/7','#35E0C8','Common questions answered at any hour. People take the rest.','The assistant answers only from what you taught it. Payments and problems always go to a person.',SHOW],
+['Online Shop','#FFD08A','A shop that is open when you are closed.','Product pages, basket and orders, made for phones first.',LIVE]];
 const $=i=>document.getElementById(i);
+const ask=(n,c='')=>`<a class="${c}" href="#talk" data-part="${n}" aria-label="Ask for ${n}">Ask for this</a>`;
+$('parts').innerHTML=`<div class="pull"><div class="intro wrap"><h2 id="ph"><span>Need only one part?</span> <span>Take only one part.</span></h2><p>We built these tools to run our own shops, workshop and tea business. Tell us which one you need, and we’ll set it up for your business and look after it.</p></div>`
++P.map((p,i)=>`<article class="part${i?'':' up'}" style="--c:${p[1]};--t:${p[2]}"><div class="in"><h3>${p[0]}</h3><p class="one">${p[3]}</p><ul>${p[4].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${p[5]}.</p>${ask(p[0],'go')}</div>${i===2?'<p class="bubble">Hi, can I order 2 Pearl Drop Earrings please? I sent 10,000 to the bank. Need them by 30 December.</p>':''}<figure><img src="img/part-${p[6]}.webp" width="${p[7]}" height="${p[8]}" loading="lazy" alt="${p[9]}"></figure></article>`).join('')
++`</div><div class="deal wrap"><p>These aren’t sold as separate products yet. When you ask, we show you the working tool, agree the scope and the price in writing, and then set up your own private account.</p></div><ul class="rest">`
++Q.map(q=>`<li style="--c:${q[1]}"><h3>${q[0]}</h3><div><b>${q[2]}</b>${q[3]}<small>${q[4]}</small></div>${ask(q[0])}</li>`).join('')+'</ul>';
 $('bands').innerHTML=S.map(s=>`<a href="#${s[0]}" style="--c:${s[2]};--t:${s[3]};--i:url(img/${s[0]}.webp)"><i></i><b>${s[1]}</b><span>${s[4]}</span></a>`).join('');
 $('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]};--t:${s[3]}"><div class="wrap"><div><h2>${s[1]}</h2><p class="who">${s[5]}</p><ul>${s[6].map(x=>`<li>${x}</li>`).join('')}</ul><p><span class="now">${s[7]}.</span> ${s[8]}</p><div class="acts"><a class="go" href="#talk" data-ask="${s[1]}">Ask about ${s[1]}</a>${s[9]?`<a href="${s[9]}">${s[10]}</a>`:''}</div></div><figure class="${s[0]==='content'?'phone':''}"><img src="img/${s[0]}.webp" alt="A screen from ${s[1]}" width="${s[0]==='content'?693:1500}" height="${s[0]==='content'?1500:938}" loading="lazy"></figure></div></section>`).join('');
-$('s').insertAdjacentHTML('beforeend',S.map(s=>`<option>${s[1]}</option>`).join(''));
+const opts=(l,a)=>`<optgroup label="${l}">${a.map(n=>`<option>${n}</option>`).join('')}</optgroup>`;
+$('s').insertAdjacentHTML('beforeend',opts('Complete systems',S.map(s=>s[1]))+opts('Single tools',[...P,...Q].map(p=>p[0])));
 /* "Ask about ..." goes to the form with that system already chosen. */
-$('systems').addEventListener('click',e=>{const a=e.target.closest('[data-ask]');if(a)$('s').value=a.dataset.ask});
+/* "Ask for this" does the same for a single tool, and speaks to a business instead of a sales partner. */
+const say0=[$('th').textContent,$('ts').textContent];
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#talk"]');if(!a)return;const{part,ask}=a.dataset;
+if(part||ask)$('s').value=part||ask;
+if(part)$('w').value='Use a system in my business';
+[$('th').textContent,$('ts').textContent]=part?[`${part}, for your business.`,'Tell us what your business does and what this tool should solve. Two or three lines are enough. We reply with a time to see it working.']:say0});
 const L=[...$('bands').children],pick=a=>L.forEach(x=>x.classList.toggle('on',x===a));
 L.forEach(a=>{a.addEventListener('pointerenter',e=>e.pointerType==='mouse'&&pick(a));a.addEventListener('focus',()=>pick(a));a.addEventListener('blur',()=>pick())});
 $('bands').addEventListener('pointerleave',()=>pick());
