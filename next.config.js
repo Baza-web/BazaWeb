@@ -3,7 +3,7 @@ const nextConfig = {
   output: "standalone",
   // Read from disk at runtime by src/lib/ipCurrency.ts and src/lib/nameNecklaceOutlines.ts,
   // so they have to be named to end up in the standalone build.
-  outputFileTracingIncludes: { "/**": ["./src/data/ip-currency.bin"], "/name-necklaces": ["./src/data/necklace-fonts/**/*"], "/orders/*": ["./src/data/necklace-fonts/**/*"] },
+  outputFileTracingIncludes: { "/**": ["./src/data/ip-currency.bin"], "/name-necklaces": ["./src/data/necklace-fonts/**/*"], "/orders/*": ["./src/data/necklace-fonts/**/*"], "/shops/*": ["./src/data/necklace-fonts/**/*"] },
   // Reads its own data files at start-up, which bundling breaks.
   serverExternalPackages: ["fontkit"],
   // Server Actions default to a 1MB request body limit, which a phone

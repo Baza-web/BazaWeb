@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { cache } from "react";
+import { MadeForYou } from "@/components/market/MadeForYou";
 import { MarketResults } from "@/components/market/MarketResults";
 import { MarketShell } from "@/components/market/MarketShell";
 import { ShopLogo } from "@/components/market/ShopLogo";
@@ -26,7 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function MarketShopPage({ params, searchParams }: Props) {
   const shop = await load((await params).slug);
   if (!shop) notFound();
-  const query = parseMarketQuery(await searchParams);
+  const asked = await searchParams;
+  const query = parseMarketQuery(asked);
   const [listings, stocked, viewer, reviews, others] = await Promise.all([
     listMarketplaceListings({ shop: { businessId: shop.id, brandId: shop.brandId }, q: query.q, category: query.category }),
     marketplaceCategories(),
@@ -35,22 +37,23 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
     // The other shops of the same business.
     marketplaceShops({ businessId: shop.id }).then((all) => all.filter((s) => s.slug !== shop.slug)),
   ]);
-  const cover = houseShop(shop.id, shop.name);
+  const house = houseShop(shop.id, shop.name);
   const whatsappLink = buildShopWhatsAppLink(shop.whatsappContactNumber, shop.name);
   return (
-    <MarketShell stocked={stocked}>
-      {cover && (
+    <MarketShell stocked={stocked} gem={house ? { field: house.colour, ink: "#0b1018" } : undefined}>
+      {house && (
         <picture>
-          <source media="(min-width: 768px)" srcSet={cover.computer} width={2400} height={800} />
+          <source media="(min-width: 768px)" srcSet={house.computer} width={2400} height={800} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={cover.phone} width={1080} height={720} alt={`${shop.name}'s logo beside large cut stones.`} fetchPriority="high" className="h-auto w-full md:max-h-[440px] md:object-cover" />
+          <img src={house.phone} width={1080} height={720} alt={`${shop.name}'s logo beside large cut stones.`} fetchPriority="high" className="h-auto w-full md:max-h-[440px] md:object-cover" />
         </picture>
       )}
-      <div className={`border-b border-paper-line ${cover ? "" : "gem-glow"}`}>
+      <div className={`border-b border-paper-line ${house ? "" : "gem-glow"}`}>
         <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-5 gap-y-4 px-4 py-10 sm:px-6 sm:py-14">
-          {!cover && <ShopLogo src={shop.logoUrl} size={96} fill={shop.by !== null} />}
+          {!house && <ShopLogo src={shop.logoUrl} size={96} fill={shop.by !== null} />}
           <div className="min-w-0 flex-1 basis-52">
             <h1 className={`${TITLE} [overflow-wrap:anywhere]`}>{shop.name}</h1>
+            {house?.line && <p className="mt-2 text-xl font-medium text-gem sm:text-2xl">{house.line}</p>}
             <p className="mt-1 text-[17px]">{shop.by && <>A {shop.by} brand. </>}{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`} on GemLog Marketplace</p>
             {shop.about && <p className="mt-3 max-w-2xl whitespace-pre-line text-[17px] leading-relaxed [overflow-wrap:anywhere]">{shop.about}</p>}
             <p className="mt-1 text-[15px]">{shop.rating ? <a href="#reviews" className="inline-flex min-h-[44px] items-center underline underline-offset-4 hover:no-underline"><RatingLine rating={shop.rating} /></a> : "No reviews yet"}</p>
@@ -64,6 +67,7 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
           )}
         </div>
       </div>
+      {house?.personal && shop.whatsappContactNumber && <MadeForYou asked={[asked.name].flat()[0] ?? ""} base={`/shops/${shop.slug}`} whatsappNumber={shop.whatsappContactNumber} shopName={shop.name} />}
       <div className="mx-auto max-w-7xl px-4 pt-9 sm:px-6">
         {others.length > 0 && (
           <nav aria-label="Shops of the same business" className="mb-9 flex flex-wrap items-center gap-3">
@@ -73,7 +77,7 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
             ))}
           </nav>
         )}
-        {shop.pieces > 0 && <MarketResults title="All pieces" base={`/shops/${shop.slug}`} query={query} listings={listings} viewer={viewer} showShop={false} />}
+        {shop.pieces > 0 && <MarketResults title={house?.pieces ?? "All pieces"} base={`/shops/${shop.slug}`} query={query} listings={listings} viewer={viewer} showShop={false} />}
         {reviews.length > 0 && (
           <section id="reviews" className="mt-16 scroll-mt-4">
             <h2 className={`${HEADING} border-b border-paper-ink pb-3`}>What buyers say{shop.by && ` about ${shop.by}`}</h2>

@@ -114,7 +114,8 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
           <h2 className={`${TITLE} mb-8`}>Shops</h2>
           <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {shops.map((shop) => {
-              const cover = houseShop(shop.id, shop.name)?.phone;
+              const house = houseShop(shop.id, shop.name);
+              const cover = house?.phone;
               return (
                 <li key={shop.slug}>
                   <Link href={`/shops/${shop.slug}`} prefetch={false} className="group block">
@@ -127,6 +128,7 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
                       <span className="min-w-0 font-gem text-2xl leading-tight underline-offset-4 [overflow-wrap:anywhere] group-hover:underline">{shop.name}</span>
                       <span className="shrink-0 text-base text-paper-muted">{count(shop.pieces)}</span>
                     </span>
+                    {house?.line && <span className="mt-1 block text-[17px]">{house.line}</span>}
                     {(shop.by || shop.rating || isCheckedSeller(shop.marketChecks)) && (
                       <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px] text-paper-muted">
                         {shop.by && <span className="[overflow-wrap:anywhere]">A {shop.by} brand</span>}

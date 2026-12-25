@@ -1,25 +1,40 @@
 /**
- * Covers and logos made for the owner's own shops (public/market/shops). Only
+ * The character of each of the owner's own shops: cover, logo (public/market/shops), colour and what it is for. Only
  * for the business that runs the platform: another trader whose shop has the
  * same name never gets them. A logo the owner uploads comes before these.
  * The covers show the shop's logo themselves, so no logo goes on top of one.
  */
 const HOUSE = "default-business"; // made by the migration 20261126010000_multi_tenant_business
-const PICTURES: Record<string, string> = {
-  bazaboutique: "baza-boutique",
-  gemboutique: "ceylon-gem-boutique",
-  ceylongemboutique: "ceylon-gem-boutique",
-  silverboutique: "silver-boutique",
-  maisondor: "maison-dor",
-  thailankagems: "thailanka-gems",
-  gemlogos: "gemlog-os",
+
+type Character = {
+  /** Its files in public/market/shops. */
+  files: string;
+  /** Its own colour, for the light on its page. Read with dark writing on it. */
+  colour: string;
+  /** What the shop is for, in the owner's words of 25 Dec 2026. Shops without any have none. */
+  line?: string;
+  /** Over its pieces, instead of "All pieces". */
+  pieces?: string;
+  /** Makes pieces to order: buyers see their own name as a necklace. */
+  personal?: true;
+};
+const GEM: Character = { files: "ceylon-gem-boutique", colour: "#35d6dd" };
+const SHOPS: Record<string, Character> = {
+  bazaboutique: { files: "baza-boutique", colour: "#e6bd4f", line: "Ready-made jewellery. Choose it and wear it.", pieces: "Ready-made pieces" },
+  gemboutique: GEM,
+  ceylongemboutique: GEM,
+  silverboutique: { files: "silver-boutique", colour: "#cdd7e4", line: "Personalised jewellery, made for you.", personal: true },
+  maisondor: { files: "maison-dor", colour: "#f2b6c0", line: "Gems and high-end jewellery." },
+  thailankagems: { files: "thailanka-gems", colour: "#6c9bff" },
+  gemlogos: { files: "gemlog-os", colour: "#6c9bff" },
 };
 
-export type HouseShop = { computer: string; phone: string; logo: string };
+export type HouseShop = Omit<Character, "files"> & { computer: string; phone: string; logo: string };
 
 export function houseShop(businessId: string, shopName: string): HouseShop | null {
   const key = shopName.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (businessId !== HOUSE || !Object.hasOwn(PICTURES, key)) return null;
-  const at = `/market/shops/${PICTURES[key]}`;
-  return { computer: `${at}-cover-computer.webp`, phone: `${at}-cover-phone.webp`, logo: `${at}-logo.webp` };
+  if (businessId !== HOUSE || !Object.hasOwn(SHOPS, key)) return null;
+  const { files, ...character } = SHOPS[key];
+  const at = `/market/shops/${files}`;
+  return { ...character, computer: `${at}-cover-computer.webp`, phone: `${at}-cover-phone.webp`, logo: `${at}-logo.webp` };
 }

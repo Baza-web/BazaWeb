@@ -493,6 +493,14 @@ seller: WhatsApp number, reviews, checks and payment are the same for all its
 shops, and buyers read "A <business> brand". Choosing a brand when a Shopify
 collection is brought in opens that brand's shop. Nothing to switch on.
 
+**The owner's own shops** (`src/lib/houseShops.ts`, only for the business
+`default-business`): a brand shop named Baza Boutique, Gem Boutique, Silver
+Boutique, Maison D'or, ThaiLanka Gems or GemLogOS gets its own cover, logo,
+colour and line by itself. A logo that was uploaded comes before the built-in
+one. At Silver Boutique buyers type a name, see it as a necklace and ask for it
+on WhatsApp with the design number of Name Necklace fonts. That part shows once
+the business has a WhatsApp number in Settings. Nothing else to switch on.
+
 ### From the free shop to the full system
 
 Migration `20270104090000_shop_upgrade` (applied by the normal update); no new

@@ -172,3 +172,33 @@ test("a salesperson can't look at or change the shops", async ({ browser }) => {
   await expect(page.getByRole("link", { name: "Brand shops" })).toHaveCount(0);
   await page.context().close();
 });
+
+/** Only the platform's own business has one (src/lib/houseShops.ts), so this borrows it and puts everything back. */
+test("at the shop for personal pieces a buyer sees their own name, and asks for that design", async ({ page, baseURL }) => {
+  const house = await prisma.business.findUniqueOrThrow({ where: { id: "default-business" }, select: { whatsappContactNumber: true, branches: { take: 1, select: { id: true } } } });
+  const silver = await prisma.brand.create({ data: { businessId: "default-business", name: `Silver ${run}`, marketName: "Silver Boutique", marketOn: true, marketSlug: slug("personal") } });
+  const piece = await prisma.inventoryItem.create({ data: { businessId: "default-business", branchId: house.branches[0].id, brandId: silver.id, sku: `BR-P-${run}`, name: `Personal ${run}`, category: "NECKLACE", costPrice: 1, sellingPrice: 100, visibility: "PUBLIC" } });
+  await prisma.business.update({ where: { id: "default-business" }, data: { whatsappContactNumber: "94770000000" } });
+  try {
+    await page.goto(market(baseURL, `/shops/${slug("personal")}`));
+    await expect(page.getByText("Personalised jewellery, made for you.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "A sample name as a necklace, design 1" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Ask for design/ })).toHaveCount(0);
+    await page.getByLabel("Name on the necklace").fill("Amina");
+    await page.getByRole("button", { name: "Show it" }).click();
+    await expect(page.getByRole("img", { name: "Amina as a necklace, design 1" })).toBeVisible();
+    await page.getByRole("radio", { name: /^Design 4,/ }).check({ force: true });
+    const ask = page.getByRole("link", { name: "Ask for design 4" });
+    expect(decodeURIComponent((await ask.getAttribute("href"))!)).toBe("https://wa.me/94770000000?text=Hi Silver Boutique, I would like a name necklace. Name: Amina. Design 4.");
+    await shot(page, "silver-name");
+    await page.goto(market(baseURL, `/shops/${slug("personal")}?name=${encodeURIComponent("愛")}`));
+    await expect(page.locator("#necklace-problem")).toContainText("can't draw these letters");
+    // Nobody else's shop has it.
+    await page.goto(market(baseURL, `/shops/${slug("gem")}`));
+    await expect(page.getByLabel("Name on the necklace")).toHaveCount(0);
+  } finally {
+    await prisma.business.update({ where: { id: "default-business" }, data: { whatsappContactNumber: house.whatsappContactNumber } });
+    await prisma.inventoryItem.delete({ where: { id: piece.id } });
+    await prisma.brand.delete({ where: { id: silver.id } });
+  }
+});
