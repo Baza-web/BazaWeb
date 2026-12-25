@@ -21,7 +21,7 @@ export default async function FavouritesPage() {
         <h1 className={HEADING}>Kept aside</h1>
         <p className="mb-6 mt-1 text-paper-muted">Remembered on this device only; the seller is not told. A piece that is sold or taken down leaves this list.</p>
         {listings.length === 0 ? (
-          <div className="rounded-3xl border border-paper-line px-5 py-10">
+          <div className="rounded-2xl border border-paper-line px-5 py-10">
             <p className="text-lg font-bold">Nothing here yet</p>
             <p className="mt-1 text-paper-muted">Tap “Keep aside” on a piece you like and it will wait for you here.</p>
             <Link href="/" className={`${SECONDARY} mt-5`}>Look around</Link>

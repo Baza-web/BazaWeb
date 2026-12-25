@@ -9,11 +9,12 @@ const config: Config = {
         display: ["var(--font-display)", "ui-serif", "Georgia", "serif"],
         // The public marketplace only (src/components/market/look.ts).
         market: ["var(--font-market)", "Helvetica Neue", "Arial", "sans-serif"],
-        caslon: ["var(--font-caslon)", "Georgia", "serif"],
+        gem: ["var(--font-market)", "Helvetica Neue", "Arial", "sans-serif"],
       },
       colors: {
-        // The marketplace: white pages, and the colour of the stone (--gem, set in globals.css) wherever there is colour.
-        paper: { ink: "#101318", muted: "#555c68", line: "#d5d9e0", pale: "#f1f3f7", liner: "#e3e8f1", blue: "#2453f5", red: "#b0131f" },
+        // The marketplace: a dark stage and light in the colour of a stone (--gem), like the group's own website. The values
+        // are in globals.css, because one section of a page can be in daylight.
+        paper: { ink: "var(--p-ink)", muted: "var(--p-muted)", line: "var(--p-line)", pale: "var(--p-pale)", page: "var(--p-page)", field: "var(--p-field)", blue: "var(--p-blue)", red: "var(--p-red)" },
         gem: { DEFAULT: "var(--gem)", ink: "var(--gem-ink)" },
         brand: {
           50: "#fdf7ed",

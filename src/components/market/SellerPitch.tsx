@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { sellerCost, type PublicTerms } from "@/lib/marketPayRules";
 import { FREE_SHOP_PIECES } from "@/lib/tools";
-import { SECONDARY, TITLE } from "./look";
+import { PRIMARY, TITLE } from "./look";
 
 const reasons = (terms: PublicTerms | null) => [
   { title: "Keep your stones in one place", text: "Photo, weight, colour, treatment and price of each piece, on your phone. Show the ones you want to sell and hide the rest." },
@@ -14,22 +14,22 @@ const reasons = (terms: PublicTerms | null) => [
 /** Why a gem owner should open a shop. High on the page while the marketplace is still empty: sellers come before buyers. */
 export function SellerPitch({ terms, first = false }: { /** What a sale costs the shop; null while buyers pay the shop itself. */ terms: PublicTerms | null; first?: boolean }) {
   return (
-    <section id="sell" className={`scroll-mt-4 overflow-hidden bg-paper-ink text-white ${first ? "" : "mt-20 lg:mt-32"}`}>
+    <section id="sell" className={`scroll-mt-4 gem-glow overflow-hidden border-y border-paper-line ${first ? "mt-14 lg:mt-20" : "mt-20 lg:mt-32"}`}>
       <div className="mx-auto grid max-w-7xl gap-x-20 gap-y-14 px-4 py-20 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:py-28">
         <div className="min-w-0">
           <h2 className={TITLE}>{first ? "Your stones could be the first ones here" : "Your stones belong here too"}</h2>
-          <p className="mt-4 max-w-lg text-lg leading-relaxed text-[#c3c9d4]">Open a shop in a few minutes. It is free for up to {FREE_SHOP_PIECES} pieces, for a trader with one good stone or a whole showcase.</p>
+          <p className="mt-4 max-w-lg text-lg leading-relaxed text-paper-muted">Open a shop in a few minutes. It is free for up to {FREE_SHOP_PIECES} pieces, for a trader with one good stone or a whole showcase.</p>
           <ul className="mt-9">
             {reasons(terms).map((r) => (
-              <li key={r.title} className="border-t border-[#3a404c] py-5">
-                <h3 className="font-caslon text-3xl leading-tight">{r.title}</h3>
-                <p className="mt-1.5 max-w-lg text-[17px] leading-relaxed text-[#c3c9d4]">{r.text}</p>
+              <li key={r.title} className="border-t border-paper-line py-5">
+                <h3 className="font-gem text-2xl leading-tight">{r.title}</h3>
+                <p className="mt-1.5 max-w-lg text-[17px] leading-relaxed text-paper-muted">{r.text}</p>
               </li>
             ))}
           </ul>
-          <Link href="/open-shop" className={`${SECONDARY} mt-4 min-h-[56px] w-full border-white px-8 text-lg sm:w-auto`}>Open a free shop</Link>
-          <p className="mt-4 text-[15px] leading-relaxed text-[#c3c9d4]">
-            More than {FREE_SHOP_PIECES} pieces, or staff and branches? <Link href="/pricing" className="inline-flex min-h-[44px] items-center font-semibold text-white underline underline-offset-4 hover:no-underline">See the full stock system</Link>
+          <Link href="/open-shop" className={`${PRIMARY} mt-4 min-h-[56px] w-full px-8 text-lg sm:w-auto`}>Open a free shop</Link>
+          <p className="mt-4 text-[15px] leading-relaxed text-paper-muted">
+            More than {FREE_SHOP_PIECES} pieces, or staff and branches? <Link href="/pricing" className="inline-flex min-h-[44px] items-center font-semibold text-paper-ink underline underline-offset-4 hover:no-underline">See the full stock system</Link>
           </p>
         </div>
         <figure className="mx-auto w-full max-w-[520px]">
@@ -37,7 +37,7 @@ export function SellerPitch({ terms, first = false }: { /** What a sale costs th
             <Phone src="/market/sell-shop.webp" className="w-[56%]" />
             <Phone src="/market/sell-listing.webp" className="absolute bottom-0 right-0 w-[50%]" />
           </div>
-          <figcaption className="mt-6 text-center text-[15px] text-[#c3c9d4]">Your shop on your phone, and what buyers see. The pieces are samples.</figcaption>
+          <figcaption className="mt-6 text-center text-[15px] text-paper-muted">Your shop on your phone, and what buyers see. The pieces are samples.</figcaption>
         </figure>
       </div>
     </section>

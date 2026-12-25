@@ -36,8 +36,8 @@ export function ListingCard({
 }) {
   return (
     <article className="relative flex flex-col" style={gemStyle(gemField(gemColour(listing)?.hue))}>
-      <Link href={href} prefetch={false} className="group block flex-1 rounded-3xl outline-offset-4">
-        <span className={`grid aspect-square place-items-center overflow-hidden rounded-3xl p-[7%] ${LINER}`}>
+      <Link href={href} prefetch={false} className="group block flex-1 rounded-2xl outline-offset-4">
+        <span className={`grid aspect-square place-items-center overflow-hidden rounded-2xl p-[7%] ${LINER}`}>
           {listing.image ? (
             // The photo lies on the colour as a print and is never tinted: the stone must look as the shop photographed it.
             // eslint-disable-next-line @next/next/no-img-element
@@ -50,8 +50,8 @@ export function ListingCard({
           )}
         </span>
         <span className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="min-w-0 text-xl font-semibold leading-snug [overflow-wrap:anywhere] group-hover:underline">{listing.name}</h3>
-          <span className="font-caslon text-[1.7rem] leading-none">{listing.price ? <PublicPrice price={listing.price} viewer={viewer} from={listing.from} /> : PRICE_ON_REQUEST}</span>
+          <h3 className="min-w-0 text-lg font-semibold leading-snug [overflow-wrap:anywhere] group-hover:underline">{listing.name}</h3>
+          <span className="font-gem text-[1.3rem] leading-tight">{listing.price ? <PublicPrice price={listing.price} viewer={viewer} from={listing.from} /> : PRICE_ON_REQUEST}</span>
         </span>
         <span className="mt-3 block border-t border-paper-line">
           {stonePaperRows(listing).map((r) => (

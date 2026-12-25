@@ -27,7 +27,7 @@ export function ColourChart({ listings, query, chosen = null, preview = false }:
               </span>
             ))}
           </div>
-          <div className="relative overflow-hidden rounded-3xl border border-paper-line">
+          <div className="daylight relative overflow-hidden rounded-2xl border border-paper-line bg-paper-field">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/market/colour-chart.webp" alt="" width={2040} height={510} className="block h-auto w-full" />
             <ul className="absolute inset-0 grid grid-cols-12 grid-rows-3">
@@ -45,7 +45,7 @@ export function ColourChart({ listings, query, chosen = null, preview = false }:
                           className={`block h-full w-full outline-offset-[-4px] ${here ? "ring-4 ring-inset ring-paper-ink" : "hover:ring-4 hover:ring-inset hover:ring-paper-blue"}`}
                         />
                       ) : (
-                        !preview && <span className="block h-full w-full bg-white/75" />
+                        !preview && <span className="block h-full w-full bg-[#ffffffbf]" />
                       )}
                     </li>
                   );

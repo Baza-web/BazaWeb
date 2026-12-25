@@ -34,16 +34,16 @@ export async function PublicFrame({ stone, business = null, signingIn = false, c
           // eslint-disable-next-line @next/next/no-img-element
           <img src={business.logoUrl} alt={business.name} className="h-14 w-auto max-w-[60%] object-contain" />
         ) : business ? (
-          <span className="inline-flex min-h-[48px] items-center font-caslon text-3xl [overflow-wrap:anywhere]">{business.name}</span>
+          <span className="inline-flex min-h-[48px] items-center font-gem text-2xl [overflow-wrap:anywhere]">{business.name}</span>
         ) : (
           <span className="inline-flex min-h-[48px] items-center">
-            <GemlogLogo size={36} light />
+            <GemlogLogo size={36} />
           </span>
         )}
         <Link href="/help?product=gemlog-os" className={link}>Help</Link>
       </header>
       <main className="public-page flex-1">{children}</main>
-      <footer className="mt-20 bg-gem px-4 py-6 text-center text-[14px] text-gem-ink">GemLog OS, a product of Baza Boutique.</footer>
+      <footer className="gem-glow mt-20 border-t border-paper-line px-4 py-6 text-center text-[14px]">GemLog OS, a product of Baza Boutique.</footer>
     </div>
   );
 }
@@ -55,15 +55,15 @@ export async function PublicFrame({ stone, business = null, signingIn = false, c
  */
 export function GemBand({ stone, title, children, large = false }: { stone: StoneKey; title: string; children?: React.ReactNode; large?: boolean }) {
   return (
-    <section className="overflow-hidden bg-gem text-gem-ink">
+    <section className="gem-glow gem-ray relative overflow-hidden border-b border-paper-line">
       <div className={`mx-auto grid max-w-7xl items-center gap-x-4 px-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-6 lg:gap-x-16 ${large ? "pb-12 pt-6 sm:py-10 lg:py-16" : "grid-cols-[minmax(0,1fr)_auto] py-7 lg:py-10"}`}>
         <h1 className={`${TITLE} ${large ? "sm:self-end" : children ? "sm:self-end" : ""}`}>{title}</h1>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/market/gem/${stone}.webp`} alt="" width={1000} height={1000} className={`h-auto drop-shadow-[0_24px_22px_rgba(0,0,0,.28)] sm:row-span-2 ${large ? "order-first mb-3 w-[60vw] justify-self-center sm:order-none sm:mb-0 sm:w-[34vw] sm:max-w-[420px]" : "w-[28vw] max-w-[250px]"}`} />
+        <img src={`/market/gem/${stone}.webp`} alt="" width={1000} height={1000} className={`h-auto relative drop-shadow-[0_22px_26px_rgba(0,0,0,.55)] sm:row-span-2 ${large ? "order-first mb-3 w-[60vw] justify-self-center sm:order-none sm:mb-0 sm:w-[34vw] sm:max-w-[420px]" : "w-[28vw] max-w-[250px]"}`} />
         {children && <div className={large ? "sm:self-start" : "col-span-2 sm:col-span-1 sm:self-start"}>{children}</div>}
       </div>
     </section>
   );
 }
 /** The line under a GemBand's title. */
-export const BAND_TEXT = "mt-3 max-w-xl text-[17px] leading-relaxed sm:text-lg";
+export const BAND_TEXT = "mt-3 max-w-xl text-[17px] leading-relaxed text-paper-muted sm:text-lg";

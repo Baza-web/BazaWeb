@@ -42,7 +42,7 @@ export async function MarketResults({
         <ViewerCurrencySwitch current={viewer.currency} />
       </div>
       {found.length === 0 ? (
-        <div className="rounded-3xl border border-paper-line px-6 py-12">
+        <div className="rounded-2xl border border-paper-line px-6 py-12">
           <p className="text-lg font-bold">No pieces match that yet.</p>
           <p className="mt-1 text-paper-muted">Try fewer words, a wider price range, or take a filter off.</p>
           <Link href={base === "/" ? "/?all=1" : base} className={`${SECONDARY} mt-5`}>See everything</Link>

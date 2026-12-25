@@ -53,13 +53,13 @@ export async function MarketShell({
 
   return (
     <div className={`${MARKET_PAGE} flex flex-col`} style={gem && gemStyle(gem)}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-20 focus:bg-white focus:px-4 focus:py-2 focus:outline focus:outline-2 focus:outline-paper-blue">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-20 focus:bg-paper-field focus:px-4 focus:py-2 focus:outline focus:outline-2 focus:outline-paper-blue">
         Skip to the pieces
       </a>
-      <header className={front ? "bg-gem text-gem-ink" : "border-b border-paper-line"}>
+      <header className="relative z-[2] border-b border-paper-line">
         <div className="mx-auto flex max-w-7xl items-center gap-x-7 px-4 py-2 sm:px-6">
           <Link href="/" className="inline-flex min-h-[48px] items-center" aria-label="GemLog Marketplace, front page">
-            <GemlogLogo size={38} light={!front} plain={front} market />
+            <GemlogLogo size={38} market />
           </Link>
           <nav aria-label="Marketplace" className="hidden flex-1 gap-6 lg:flex">
             {links.map((l) => <a key={l.label} href={l.href} className={link}>{l.label}</a>)}
@@ -69,7 +69,7 @@ export async function MarketShell({
             {signingIn && !session ? (
               <Link href={account.href} className={link}><span className="sm:hidden">For buyers</span><span className="hidden sm:inline">Buyers: my orders</span></Link>
             ) : (
-            <Link href={account.href} className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-5 text-[15px] font-semibold ${front ? "bg-gem-ink text-gem hover:opacity-90" : "bg-paper-ink text-white hover:bg-black"}`}>
+            <Link href={account.href} className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-5 text-[15px] font-semibold bg-paper-ink text-paper-page hover:bg-gem hover:text-gem-ink`}>
               {account.label}
             </Link>
             )}
@@ -81,7 +81,7 @@ export async function MarketShell({
             {!front && (
               <form action="/" role="search" className="flex max-w-3xl">
                 <input key={q} type="search" name="q" defaultValue={q} maxLength={80} aria-label="Search gems and jewellery" placeholder="A stone, colour, origin or shop" className={`${FIELD} min-w-0 flex-1 rounded-r-none border-r-0 placeholder:text-paper-muted`} />
-                <button type="submit" className="h-12 shrink-0 rounded-r-xl bg-paper-ink px-5 text-[15px] font-semibold text-white hover:bg-black">Search</button>
+                <button type="submit" className="h-12 shrink-0 rounded-r-xl bg-paper-ink px-5 text-[15px] font-semibold text-paper-page hover:bg-gem hover:text-gem-ink">Search</button>
               </form>
             )}
             {links.length > 0 && (
@@ -106,7 +106,7 @@ export async function MarketShell({
         {children}
       </main>
 
-      <footer className="mt-20 overflow-hidden bg-gem text-gem-ink">
+      <footer className="gem-glow mt-20 overflow-hidden border-t border-paper-line">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-6 pt-14 sm:grid-cols-[2fr_1fr_1fr] sm:px-6">
           <div>
             {askSellers && <>
@@ -119,7 +119,7 @@ export async function MarketShell({
           <FooterLinks title="GemLog Marketplace" links={[{ href: "/about", label: "About" }, { href: "/open-shop", label: "Open a free shop" }, { href: "/pricing", label: "Stock system and prices" }, { href: "/help", label: "Help" }]} />
         </div>
         <p className="px-4 py-4 text-center text-[14px]">GemLog Marketplace, a product of Baza Boutique.</p>
-        <p aria-hidden="true" className="-mb-[.05em] select-none whitespace-nowrap text-center font-caslon text-[27vw] leading-[.8] tracking-[-0.04em]">GemLog</p>
+        <p aria-hidden="true" className="gem-word font-gem -mb-[.12em] select-none whitespace-nowrap text-center text-[20vw] leading-[.98]">GemLog</p>
       </footer>
     </div>
   );

@@ -47,15 +47,15 @@ export default function PricingPage() {
               SUPPORT_LABEL[plan],
             ];
             return (
-              <div key={plan} className={`flex flex-col rounded-3xl p-6 sm:p-8 ${chosen ? "bg-gem text-gem-ink" : "border border-paper-line"}`}>
-                <h2 className="font-caslon text-4xl leading-none">{details.label}</h2>
+              <div key={plan} className={`flex flex-col rounded-2xl p-6 sm:p-8 ${chosen ? "gem-tile" : "border border-paper-line bg-paper-field"}`}>
+                <h2 className="font-gem text-3xl leading-tight">{details.label}</h2>
                 <p className="mt-4 text-2xl font-semibold">
                   {details.priceLabel}
                   <span className="text-[15px] font-normal"> after trial</span>
                 </p>
                 <ul className="mb-7 mt-6 flex-1 text-[16px] leading-snug">
                   {lines.map((line) => (
-                    <li key={line} className={`flex items-start gap-3 border-t py-3 ${chosen ? "border-[color-mix(in_srgb,var(--gem-ink)_30%,transparent)]" : "border-paper-line"}`}>
+                    <li key={line} className={`flex items-start gap-3 border-t py-3 ${chosen ? "border-[color-mix(in_srgb,var(--gem)_30%,transparent)]" : "border-paper-line"}`}>
                       <Check size={18} weight="bold" className="mt-0.5 shrink-0" aria-hidden />
                       {line}
                     </li>

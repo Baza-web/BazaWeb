@@ -8,12 +8,12 @@ import { LINER } from "./look";
 export function PhotoGallery({ images, name }: { images: string[]; name: string }) {
   const [at, setAt] = useState(0);
   const go = (by: number) => setAt((n) => (n + by + images.length) % images.length);
-  const arrow = "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white text-paper-ink shadow-lg hover:bg-paper-pale";
+  const arrow = "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-paper-field text-paper-ink shadow-lg hover:bg-paper-pale";
   return (
     <div className="flex flex-col gap-3 md:flex-row-reverse">
-      <div className={`relative aspect-square min-w-0 flex-1 rounded-3xl p-4 sm:p-8 ${LINER}`}>
+      <div className={`relative aspect-square min-w-0 flex-1 rounded-2xl p-4 sm:p-8 ${LINER}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photoAt(images[at], 1400)} alt={images.length > 1 ? `${name}, photo ${at + 1} of ${images.length}` : name} className="h-full w-full rounded-2xl bg-white object-contain shadow-[0_24px_40px_rgba(0,0,0,.26)]" />
+        <img src={photoAt(images[at], 1400)} alt={images.length > 1 ? `${name}, photo ${at + 1} of ${images.length}` : name} className="h-full w-full rounded-2xl bg-paper-field object-contain shadow-[0_24px_40px_rgba(0,0,0,.26)]" />
         {images.length > 1 && (
           <>
             <button type="button" onClick={() => go(-1)} aria-label="Previous photo" className={`${arrow} left-3`}><CaretLeft size={20} aria-hidden="true" /></button>

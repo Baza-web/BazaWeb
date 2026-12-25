@@ -44,8 +44,8 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   return (
     <MarketShell stocked={stocked}>
       <div className="mx-auto grid max-w-6xl gap-x-14 gap-y-8 px-4 pt-6 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:pt-10">
-        <aside className={`self-start rounded-3xl p-3 sm:p-5 lg:sticky lg:top-6 lg:order-2 ${LINER}`} aria-label="The piece">
-          <div className="rounded-2xl bg-white p-4 text-paper-ink sm:p-5">
+        <aside className={`self-start rounded-2xl p-3 sm:p-5 lg:sticky lg:top-6 lg:order-2 ${LINER}`} aria-label="The piece">
+          <div className="rounded-2xl bg-paper-field p-4 text-paper-ink sm:p-5">
             <div className="flex gap-4">
               <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper-pale sm:h-28 sm:w-28">
                 {item.images[0] ? (
@@ -73,7 +73,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
         <div className="min-w-0">
           <h1 className={TITLE}>{offering ? "Make an offer" : "Order this piece"}</h1>
           {stop ? (
-            <div className="mt-6 max-w-xl rounded-3xl border border-paper-line p-5">
+            <div className="mt-6 max-w-xl rounded-2xl border border-paper-line p-5">
               <p className="text-lg font-bold">{stop.title}</p>
               <p className="mt-2 leading-relaxed">{stop.text}</p>
               <Link href={stop.href} className={`${PRIMARY} mt-4`}>{stop.label}</Link>
@@ -121,7 +121,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                   </div>
                 )}
                 <fieldset className="space-y-5">
-                  <legend className="mb-4 w-full border-b border-paper-ink pb-2 font-caslon text-3xl">Where it goes</legend>
+                  <legend className="mb-4 w-full border-b border-paper-ink pb-2 font-gem text-2xl">Where it goes</legend>
                   <div>
                     <label className={LABEL} htmlFor="name">Your name</label>
                     <input id="name" name="name" required maxLength={80} autoComplete="name" defaultValue={buyer?.name} className={FIELD} aria-describedby="name-problem" />
@@ -156,7 +156,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                 </div>
                 {!buyer && (
                   <fieldset className="space-y-5">
-                    <legend className="mb-1 w-full border-b border-paper-ink pb-2 font-caslon text-3xl">Your account</legend>
+                    <legend className="mb-1 w-full border-b border-paper-ink pb-2 font-gem text-2xl">Your account</legend>
                     <p className="text-[15px] leading-relaxed text-paper-muted">So you can come back, read the answer and follow the parcel.</p>
                     <div>
                       <label className={LABEL} htmlFor="email">Email</label>

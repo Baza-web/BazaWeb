@@ -34,7 +34,7 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
   const whatsappLink = buildShopWhatsAppLink(shop.whatsappContactNumber, shop.name);
   return (
     <MarketShell stocked={stocked}>
-      <div className="bg-gem text-gem-ink">
+      <div className="gem-glow border-b border-paper-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-start gap-x-5 gap-y-4 px-4 py-10 sm:px-6 sm:py-14">
           <ShopLogo src={shop.logoUrl} size={96} />
           <div className="min-w-0 flex-1 basis-52">

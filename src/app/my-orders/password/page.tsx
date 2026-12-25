@@ -47,7 +47,7 @@ export default async function NewPasswordPage({ searchParams }: { searchParams: 
             </FieldForm>
           </>
         ) : (
-          <div className="mt-6 rounded-3xl border border-paper-line p-5">
+          <div className="mt-6 rounded-2xl border border-paper-line p-5">
             <p className="leading-relaxed">Write to us, and a person from our team helps you back in. Tell us the email you ordered with and your order number, never a password.</p>
             <Link href="/help?product=gemlog-os" className={`${PRIMARY} mt-4`}>Write to us</Link>
           </div>

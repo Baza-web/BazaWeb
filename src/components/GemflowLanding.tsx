@@ -46,7 +46,7 @@ export function GemflowLanding() {
             <picture>
               <source media="(max-width: 639px)" srcSet={`/about/${phone}.webp`} width={780} height={1600} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/about/${wide}.webp`} alt={alt} width={1600} height={1000} loading="lazy" className="mx-auto h-auto w-[72vw] rounded-3xl border border-paper-line shadow-[0_30px_60px_-30px_rgba(16,19,24,.45)] sm:w-full" />
+              <img src={`/about/${wide}.webp`} alt={alt} width={1600} height={1000} loading="lazy" className="mx-auto h-auto w-[72vw] rounded-2xl border border-paper-line shadow-[0_30px_60px_-30px_rgba(0,0,0,.9)] sm:w-full" />
             </picture>
           </section>
         ))}
@@ -58,7 +58,7 @@ export function GemflowLanding() {
         <ul className="mt-8 border-t-2 border-paper-ink sm:grid sm:grid-cols-2 sm:gap-x-14 lg:grid-cols-3">
           {FEATURES.map(({ title, blurb }) => (
             <li key={title} className="border-b border-paper-line py-6">
-              <h3 className="font-caslon text-3xl leading-tight">{title}</h3>
+              <h3 className="font-gem text-2xl leading-tight">{title}</h3>
               <p className="mt-1.5 text-[17px] leading-relaxed text-paper-muted">{blurb}</p>
             </li>
           ))}
@@ -70,7 +70,7 @@ export function GemflowLanding() {
         <dl className="mt-8 border-t-2 border-paper-ink">
           {(["STARTER", "BASIC", "PRO"] as const).map((plan) => (
             <div key={plan} className="flex items-baseline justify-between gap-6 border-b border-paper-line py-4">
-              <dt className="font-caslon text-3xl">{PLAN_DETAILS[plan].label}</dt>
+              <dt className="font-gem text-2xl">{PLAN_DETAILS[plan].label}</dt>
               <dd className="text-right text-xl font-semibold">{PLAN_DETAILS[plan].priceLabel}</dd>
             </div>
           ))}

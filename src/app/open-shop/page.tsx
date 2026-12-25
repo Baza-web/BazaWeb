@@ -47,7 +47,7 @@ export default async function OpenShopPage() {
           <p className="mt-3 max-w-xl text-lg leading-relaxed text-paper-muted">For anyone who sells gems or jewellery, from one stone to a whole showcase. {terms ? "No card needed, and nothing to pay until you sell." : "No card and no commission."} We look at each new shop before buyers see it.</p>
 
           {mine ? (
-            <div className="mt-8 max-w-xl rounded-3xl border border-paper-line p-6">
+            <div className="mt-8 max-w-xl rounded-2xl border border-paper-line p-6">
               <p className="text-lg font-bold">You are signed in as {mine.name}</p>
               <p className="mt-2 leading-relaxed">You already have a system with us, so you don&apos;t need a second one. Choose there which of your pieces buyers can see here.</p>
               <Link href="/dashboard" className={`${PRIMARY} mt-4`}>Go to {mine.name}</Link>
@@ -123,14 +123,14 @@ export default async function OpenShopPage() {
           )}
         </div>
 
-        <aside className={`self-start overflow-hidden rounded-3xl p-6 sm:p-10 lg:sticky lg:top-6 ${LINER}`}>
+        <aside className={`self-start overflow-hidden rounded-2xl p-6 sm:p-10 lg:sticky lg:top-6 ${LINER}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/market/gem/emerald.webp" alt="" width={1000} height={1000} className="-mt-4 mb-2 ml-auto w-[46%] drop-shadow-[0_24px_24px_rgba(0,0,0,.35)] sm:-mt-6 sm:w-[52%]" />
           <h2 className={HEADING}>How it works</h2>
           <ol className="mt-5">
             {steps(terms).map(([title, text]) => (
-              <li key={title} className="border-t border-[color-mix(in_srgb,var(--gem-ink)_30%,transparent)] py-4 last:pb-0">
-                <h3 className="font-caslon text-[1.7rem] leading-tight">{title}</h3>
+              <li key={title} className="border-t border-[color-mix(in_srgb,var(--gem)_30%,transparent)] py-4 last:pb-0">
+                <h3 className="font-gem text-xl leading-tight">{title}</h3>
                 <p className="mt-1 text-[16px] leading-relaxed">{text}</p>
               </li>
             ))}

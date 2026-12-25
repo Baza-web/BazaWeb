@@ -57,7 +57,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
         {item.images.length > 0 ? (
           <PhotoGallery images={item.images} name={item.name} />
         ) : (
-          <div className={`flex aspect-square w-full items-center justify-center rounded-3xl ${LINER}`}>
+          <div className={`flex aspect-square w-full items-center justify-center rounded-2xl ${LINER}`}>
             <GemlogMarkPlain size={120} />
           </div>
         )}
@@ -65,8 +65,8 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
 
       <div className="min-w-0">
         <p className="tabular-nums text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {item.sku}</p>
-        <h1 className={`mt-1 font-caslon tracking-[-0.015em] [overflow-wrap:anywhere] ${item.name.length > 34 ? "text-[2rem] leading-[1.08] sm:text-[2.6rem]" : "text-[2.6rem] leading-none sm:text-6xl"}`}>{item.name}</h1>
-        <div className="mt-4 font-caslon text-4xl leading-none">{item.price ? <PublicPrice price={item.price} viewer={viewer} from={startsAt(item.choices)} /> : PRICE_ON_REQUEST}</div>
+        <h1 className={`mt-1 font-gem  [overflow-wrap:anywhere] ${item.name.length > 34 ? "text-[1.6rem] leading-[1.1] sm:text-3xl" : "text-[2.1rem] leading-[1.06] sm:text-5xl"}`}>{item.name}</h1>
+        <div className="mt-4 font-gem text-3xl leading-tight">{item.price ? <PublicPrice price={item.price} viewer={viewer} from={startsAt(item.choices)} /> : PRICE_ON_REQUEST}</div>
         <p className="mt-1 text-[15px]">
           <Link href={shopHref} className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-4 hover:no-underline">{shop.name}</Link>
           {item.quantity === 1 && item.choices.length === 0 && <span className="ml-3 text-paper-muted">Only 1 available</span>}
@@ -152,7 +152,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
           </Section>
         </div>
 
-        <div id="seller" className="mt-6 scroll-mt-4 rounded-3xl border border-paper-line p-5">
+        <div id="seller" className="mt-6 scroll-mt-4 rounded-2xl border border-paper-line p-5">
           <div className="flex items-center gap-4">
             <ShopLogo src={shop.logoUrl} size={56} />
             <div className="min-w-0 flex-1">

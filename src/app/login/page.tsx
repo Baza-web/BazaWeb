@@ -43,7 +43,7 @@ export default async function LoginPage({
             <>
               <a
                 href="/api/auth/google"
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-paper-ink bg-white px-4 py-3 text-base font-semibold transition-colors hover:bg-paper-pale"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-paper-ink bg-paper-field px-4 py-3 text-base font-semibold transition-colors hover:bg-paper-pale"
               >
                 <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
                   <path

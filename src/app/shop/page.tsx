@@ -36,14 +36,14 @@ export default async function StorefrontPage() {
           <header className="flex min-w-0 items-center gap-4">
             <ShopLogo src={business.logoUrl} size={72} />
             <div className="min-w-0">
-              <h1 className="font-caslon text-4xl leading-none [overflow-wrap:anywhere] sm:text-5xl">{business.name}</h1>
+              <h1 className="font-gem text-3xl leading-tight [overflow-wrap:anywhere] sm:text-5xl">{business.name}</h1>
               <p className="text-paper-muted">Browse our collection</p>
             </div>
           </header>
           <ViewerCurrencySwitch current={viewer.currency} />
         </div>
         {listings.length === 0 ? (
-          <p className="rounded-3xl border border-paper-line px-4 py-12 text-center text-paper-muted">Nothing here right now. Please check back soon.</p>
+          <p className="rounded-2xl border border-paper-line px-4 py-12 text-center text-paper-muted">Nothing here right now. Please check back soon.</p>
         ) : (
           <ListingGrid>
             {listings.map((l) => (

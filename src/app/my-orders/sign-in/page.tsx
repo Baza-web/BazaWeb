@@ -36,7 +36,7 @@ export default async function BuyerSignInPage({ searchParams }: { searchParams: 
             <Link href="/my-orders/password" className="inline-flex min-h-[44px] items-center text-[15px] underline underline-offset-4 hover:no-underline">I forgot my password</Link>
           </p>
         </div>
-        <aside className="self-start rounded-3xl border border-paper-line p-5">
+        <aside className="self-start rounded-2xl border border-paper-line p-5">
           <h2 className="text-xl font-bold">Do you have a shop here?</h2>
           <p className="mt-2 leading-relaxed">Shops and traders have their own sign-in.</p>
           <div className="mt-4 flex flex-wrap gap-3">

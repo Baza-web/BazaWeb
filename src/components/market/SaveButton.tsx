@@ -32,9 +32,9 @@ export function SaveButton({ itemId, name, initial, wide = false, refresh = fals
       onClick={toggle}
       aria-pressed={saved}
       aria-label={`Keep aside: ${name}`}
-      className={`flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors ${
+      className={`flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-semibold transition-colors ${
         wide ? "w-full min-h-[52px] border border-paper-ink px-6 text-base" : "min-h-[44px] px-4 text-[15px]"
-      } ${saved ? "bg-paper-ink text-white" : wide ? "bg-white text-paper-ink hover:bg-paper-pale" : "bg-paper-pale text-paper-ink hover:bg-paper-line"}`}
+      } ${saved ? "bg-paper-ink text-paper-page" : wide ? "bg-paper-field text-paper-ink hover:bg-paper-pale" : "bg-paper-pale text-paper-ink hover:bg-paper-line"}`}
     >
       {saved && <Check size={16} weight="bold" aria-hidden="true" />}
       {saved ? "Kept aside" : "Keep aside"}

@@ -11,10 +11,12 @@ const SIZE = 640;
  * fetched only when the page has settled, and never for someone who asked
  * their device for less motion or less data.
  */
-export function TurningGem({ still, turning, small, alt, first = false, className = "" }: { still: string; turning: string; small: string; alt: string; first?: boolean; className?: string }) {
+export function TurningGem({ still, turning, small, alt, first = false, resting = false, className = "" }: { still: string; turning: string; small: string; alt: string; first?: boolean; /** Held still by the visitor. */ resting?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
+  const hold = useRef(resting);
+  useEffect(() => void (hold.current = resting), [resting]);
 
   useEffect(() => {
     const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
@@ -32,7 +34,7 @@ export function TurningGem({ still, turning, small, alt, first = false, classNam
 
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      if (!onScreen) return;
+      if (!onScreen || hold.current) return;
       if (now - moved > 2200) wanted = 0.5 + 0.42 * Math.sin(now / 2600);
       place += (wanted - place) * 0.07;
       const p = Math.min(1, Math.max(0, place)) * (FRAMES - 1);
@@ -79,7 +81,7 @@ export function TurningGem({ still, turning, small, alt, first = false, classNam
   }, [turning]);
 
   return (
-    <div ref={box} className={`motion-safe:animate-gem-in drop-shadow-[0_32px_30px_rgba(0,0,0,.28)] ${className}`}>
+    <div ref={box} className={`relative motion-safe:animate-gem-in drop-shadow-[0_28px_34px_rgba(0,0,0,.55)] ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={still} alt={alt} width={1000} height={1000} fetchPriority={first ? "high" : "auto"} style={{ backgroundImage: `url(${small})` }} className={`absolute inset-0 h-full w-full bg-contain bg-center bg-no-repeat transition-opacity duration-500 ${ready ? "opacity-0" : ""}`} />
       <canvas ref={canvas} width={SIZE} height={SIZE} aria-hidden="true" className={`absolute inset-0 h-full w-full transition-opacity duration-300 ${ready ? "" : "opacity-0"}`} />

@@ -138,7 +138,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         </section>
 
         {mayReview(o) && (
-          <section id="review" aria-labelledby="review-title" className="mt-8 scroll-mt-4 rounded-3xl border border-paper-line p-5">
+          <section id="review" aria-labelledby="review-title" className="mt-8 scroll-mt-4 rounded-2xl border border-paper-line p-5">
             <h2 id="review-title" className={HEADING}>{review ? "Your review" : "How was it?"}</h2>
             {review && (
               <div className="mt-2">

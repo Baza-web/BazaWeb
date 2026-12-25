@@ -17,7 +17,7 @@ import { ShopLogo } from "./ShopLogo";
 import { stoneOfTheDay } from "./showpieces";
 import { StoneRequest } from "./StoneRequest";
 import { RatingLine } from "./Trust";
-import { HEADING, ON_GEM_QUIET, SECONDARY, TITLE } from "./look";
+import { DAYLIGHT, HEADING, ON_GEM_QUIET, PRIMARY, SECONDARY, TITLE } from "./look";
 
 /** How many of the newest to show: full rows in two columns and in three, so none stands alone. */
 const newest = (pieces: number) => (pieces >= 12 ? 12 : pieces >= 6 ? 6 : pieces);
@@ -77,15 +77,17 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
   return (
     <MarketShell stocked={stocked} front>
       <GemStage today={today}>
-        <div className="mx-auto grid max-w-7xl gap-x-14 gap-y-6 px-4 pb-7 pt-3 sm:px-6 md:pt-0 lg:grid-cols-2 lg:items-end">
-          <div className="min-w-0">
-            <h1 className={TITLE}>See the stone. Know&nbsp;the&nbsp;seller.</h1>
-            <p className="mt-3 max-w-lg text-lg leading-relaxed">Gems and fine jewellery, sold directly by the people who trade them.</p>
-            <Link href="/open-shop" className={`${ON_GEM_QUIET} mt-5`}>Sell yours here, free</Link>
-          </div>
-          <StoneRequest />
+        <h1 className="font-gem text-[clamp(2.35rem,10.4vw,3rem)] leading-[1.04] lg:text-[clamp(3rem,4.7vw,4.6rem)]">See the stone. Know&nbsp;the&nbsp;seller.</h1>
+        <p className="mt-4 max-w-md text-[17px] leading-relaxed text-paper-muted lg:text-lg">Gems and fine jewellery, sold directly by the people who trade them.</p>
+        <div className="mt-6 flex flex-wrap gap-2.5 sm:gap-3">
+          <Link href={empty ? "#colours" : "/?all=1"} className={`${PRIMARY} !px-5`}>{empty ? "See the colours" : "See the stones"}</Link>
+          <Link href="/open-shop" className={`${ON_GEM_QUIET} !px-4`}>Sell yours here, free</Link>
         </div>
       </GemStage>
+
+      <div className="relative mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:pt-8">
+        <StoneRequest />
+      </div>
 
       {empty && <SellerPitch first terms={terms} />}
 
@@ -108,9 +110,11 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
         <SampleLabel today={today} />
       </section>
 
-      <section id="colours" className="mx-auto mt-20 max-w-7xl scroll-mt-4 px-4 sm:px-6 lg:mt-32">
-        <h2 className={`${TITLE} mb-8`}>Point at the colour you want</h2>
-        <ColourChart listings={listings} preview={empty} />
+      <section id="colours" className={`${DAYLIGHT} mt-20 scroll-mt-4 py-16 lg:mt-32 lg:py-28`}>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <h2 className={`${TITLE} mb-8`}>Point at the colour you want</h2>
+          <ColourChart listings={listings} preview={empty} />
+        </div>
       </section>
 
       {!empty && (
@@ -162,7 +166,7 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
         <ol className="mt-8 border-t-2 border-paper-ink">
           {how(terms !== null).map(({ title, text }) => (
             <li key={title} className="grid gap-x-14 gap-y-1.5 border-b border-paper-line py-5 md:grid-cols-2 md:items-baseline md:py-7">
-              <h3 className="font-caslon text-3xl leading-tight tracking-[-0.01em] md:text-[2.6rem]">{title}</h3>
+              <h3 className="font-gem text-2xl leading-tight md:text-3xl">{title}</h3>
               <p className="max-w-xl text-[17px] leading-relaxed text-paper-muted">{text}</p>
             </li>
           ))}
