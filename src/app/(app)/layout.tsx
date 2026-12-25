@@ -158,7 +158,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
-  const [late, shopsWaiting] = platformAdmin ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } })]) : [0, 0];
+  const [late, newShops, reports] = platformAdmin
+    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } })])
+    : [0, 0, 0];
+  const shopsWaiting = newShops + reports;
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.

@@ -202,7 +202,7 @@ test("paid, sent, arrived: a free shop's piece is then sold", async () => {
   await ann.getByRole("button", { name: "It has arrived" }).click();
   await expect(ann.getByRole("heading", { name: "Done" })).toBeVisible();
   await ann.getByLabel("Write to the shop").fill(`Thank you ${t.run}`);
-  await ann.getByRole("button", { name: "Send" }).click();
+  await ann.getByRole("button", { name: "Send", exact: true }).click();
   await expect(ann.getByText(`Thank you ${t.run}`)).toBeVisible();
   await expect(ann.getByLabel("Write to the shop")).toHaveValue("");
   await owner.reload();

@@ -59,7 +59,7 @@ async function change(tx: Tx, o: MarketOrder, data: Prisma.MarketOrderUncheckedU
 async function claimPiece(tx: Tx, o: MarketOrder) {
   if (!o.itemId) throw new Refused(GONE);
   await tx.$queryRaw`SELECT "id" FROM "InventoryItem" WHERE "id" = ${o.itemId} FOR UPDATE`;
-  const item = await tx.inventoryItem.findFirst({ where: { id: o.itemId, businessId: o.businessId, status: "IN_STOCK", quantity: { gt: 0 } }, select: { quantity: true } });
+  const item = await tx.inventoryItem.findFirst({ where: { id: o.itemId, businessId: o.businessId, status: "IN_STOCK", quantity: { gt: 0 }, marketBlockedNote: null }, select: { quantity: true } });
   if (!item || (await tx.marketOrder.count({ where: { itemId: o.itemId, ...PROMISED } })) >= item.quantity) throw new Refused(GONE);
 }
 
@@ -144,6 +144,9 @@ export async function placeOrder(item: PublicItem, offer: number | null, deliver
           askingPrice: item.price?.amount ?? null,
           amount,
           currency: item.price?.currency ?? item.currency,
+          returnDays: item.business.returnDays,
+          returnShopPays: item.business.returnShopPays,
+          returnNote: item.business.returnNote,
           buyerName: delivery.name,
           buyerPhone: delivery.phone,
           buyerCountry: delivery.country,
@@ -164,7 +167,7 @@ export async function placeOrder(item: PublicItem, offer: number | null, deliver
 
 // --- Reading -----------------------------------------------------------------
 
-const WITH_NOTES = { notes: { orderBy: { createdAt: "asc" } } } as const satisfies Prisma.MarketOrderInclude;
+const WITH_NOTES = { notes: { orderBy: { createdAt: "asc" } }, review: true } as const satisfies Prisma.MarketOrderInclude;
 
 export const shopOrder = (businessId: string, id: string) => db.marketOrder.findFirst({ where: { id, businessId }, include: WITH_NOTES });
 export const shopOrders = (businessId: string, take: number) => db.marketOrder.findMany({ where: { businessId }, orderBy: { createdAt: "desc" }, take });

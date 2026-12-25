@@ -2,15 +2,17 @@ import Link from "next/link";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { PublicPrice } from "@/components/PublicPrice";
 import { PublicCertificateList } from "@/components/certification/PublicCertificate";
-import { CaretDown, WhatsappLogo } from "@/components/icons";
+import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
 import { NOT_STATED, SELLER_STATED, gemDetailRows, statedUntreated } from "@/lib/gemDetails";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
+import { isCheckedSeller } from "@/lib/marketTrustRules";
 import { ANSWER_DAYS } from "@/lib/marketOrderRules";
 import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
 import { SaveButton } from "./SaveButton";
 import { ShopLogo } from "./ShopLogo";
+import { CheckedSeller, RatingLine, ReturnPromise } from "./Trust";
 import { LINER, PRIMARY, SECONDARY } from "./look";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -41,7 +43,8 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
     { label: "Shape / cut", value: item.cut },
     // Silence is not "untreated": a loose stone with nothing stated says so.
     ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (loose || item.gemstoneType ? NOT_STATED : null), look: !statedUntreated(item.treatment) } : r)),
-    { label: "Certification", value: item.certification },
+    // The seller's own word, until a lab we are connected to confirms it above.
+    { label: item.certificates.length > 0 ? "Certification" : "Lab report, says the seller", value: item.certification },
   ].filter((r) => r.value);
 
   return (
@@ -64,6 +67,14 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
           <Link href={shopHref} className="inline-flex min-h-[44px] items-center font-medium underline underline-offset-4 hover:no-underline">{shop.name}</Link>
           {item.quantity === 1 && <span className="ml-3 text-paper-muted">Only 1 available</span>}
         </p>
+        {ordering && (isCheckedSeller(shop.marketChecks) || item.rating) && (
+          <p className="text-[15px]">
+            <a href="#seller" className="inline-flex min-h-[44px] flex-wrap items-center gap-x-4 gap-y-1 hover:underline">
+              {isCheckedSeller(shop.marketChecks) && <span className="inline-flex items-center gap-1.5 font-bold text-paper-blue"><ShieldCheck size={18} weight="fill" aria-hidden="true" />Checked seller</span>}
+              {item.rating && <RatingLine rating={item.rating} />}
+            </a>
+          </p>
+        )}
 
         <div className="mt-3 space-y-3">
           {orders && (
@@ -98,6 +109,9 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
                 ))}
               </dl>
               {(loose || stated.some((r) => r.value)) && <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">{SELLER_STATED}</p>}
+              {item.certification && item.certificates.length === 0 && (
+                <p className="mt-2 text-[15px] leading-relaxed text-paper-muted">We haven&apos;t confirmed this report. Ask the seller for its number, and look it up on the lab&apos;s own website before you pay.</p>
+              )}
             </Section>
           )}
           {item.onlineDescription && (
@@ -105,6 +119,9 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
               <p className="whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{item.onlineDescription}</p>
             </Section>
           )}
+          <Section title="Sending it back">
+            <ReturnPromise rules={shop} muted="text-paper-muted" />
+          </Section>
           <Section title="How buying works">
             {orders && (
               <p className="mb-3 leading-relaxed">
@@ -117,14 +134,23 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
           </Section>
         </div>
 
-        <div className="mt-6 flex items-center gap-4 border border-paper-ink p-4">
-          <ShopLogo src={shop.logoUrl} size={56} />
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] text-paper-muted">Sold by</p>
-            <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{shop.name}</p>
+        <div id="seller" className="mt-6 scroll-mt-4 border border-paper-ink p-4">
+          <div className="flex items-center gap-4">
+            <ShopLogo src={shop.logoUrl} size={56} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] text-paper-muted">Sold by</p>
+              <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{shop.name}</p>
+            </div>
+            <Link href={shopHref} className={`${SECONDARY} shrink-0`}>View shop</Link>
           </div>
-          <Link href={shopHref} className={`${SECONDARY} shrink-0`}>View shop</Link>
+          {ordering && <p className="mt-3 text-[15px]"><RatingLine rating={item.rating} /></p>}
+          <div className="mt-1 text-paper-blue empty:hidden"><CheckedSeller checks={shop.marketChecks} /></div>
         </div>
+        {ordering && (
+          <p className="mt-2 text-[15px]">
+            <Link href={`/listing/${item.id}/report`} prefetch={false} className="inline-flex min-h-[44px] items-center text-paper-muted underline underline-offset-4 hover:no-underline">Something wrong? Report this piece</Link>
+          </p>
+        )}
       </div>
     </div>
   );

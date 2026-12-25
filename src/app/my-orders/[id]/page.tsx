@@ -6,15 +6,17 @@ import { GemflowMark } from "@/components/GemflowLogo";
 import { WhatsappLogo } from "@/components/icons";
 import { MarketShell } from "@/components/market/MarketShell";
 import { OrderNotes } from "@/components/market/OrderNotes";
-import { FORM_ERROR, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
+import { ReturnPromise, Stars } from "@/components/market/Trust";
+import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
 import { PRIMARY, SECONDARY } from "@/components/market/look";
 import { requireBuyer } from "@/lib/buyer";
 import { asCurrency } from "@/lib/currency";
 import { NOTE_LENGTH, buyerMay, isOver, mayWrite, stateWords, type BuyerMove } from "@/lib/marketOrderRules";
+import { REVIEW_LENGTH, STARS, STAR_WORDS, mayReview, returnUntil } from "@/lib/marketTrustRules";
 import { buyerOrder } from "@/lib/marketOrders";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { formatDate, formatMoney } from "@/lib/utils";
-import { moveMyOrder, writeToShop } from "../actions";
+import { moveMyOrder, reviewOrder, writeToShop } from "../actions";
 
 export const metadata: Metadata = { title: "My order", robots: { index: false } };
 
@@ -29,6 +31,8 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
   const currency = asCurrency(o.currency);
   const now = stateWords(o, "BUYER");
   const known = o.deliveryCost !== null;
+  const until = returnUntil(o);
+  const { review } = o;
   const agreed = o.acceptedAt !== null && o.status !== "CANCELLED";
   const chat = o.business.whatsappContactNumber ? `https://wa.me/${o.business.whatsappContactNumber}?text=${encodeURIComponent(`Hi, this is about order ${o.number} on GemLog OS: ${o.itemName}.`)}` : null;
   const button = (move: BuyerMove, label: string, look = `${PRIMARY} w-full sm:w-auto`) =>
@@ -99,6 +103,49 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           </details>
         )}
 
+        <section aria-labelledby="back-title" className="mt-8">
+          <h2 id="back-title" className="mb-2 text-xl font-bold tracking-tight">Sending it back</h2>
+          {until && <p className="mb-2 font-bold">You can ask until {formatDate(until)}. Write to the shop below.</p>}
+          <ReturnPromise rules={o} muted="text-paper-muted" />
+        </section>
+
+        {mayReview(o) && (
+          <section id="review" aria-labelledby="review-title" className="mt-8 scroll-mt-4 border border-paper-ink p-5">
+            <h2 id="review-title" className="text-2xl font-bold tracking-tight">{review ? "Your review" : "How was it?"}</h2>
+            {review && (
+              <div className="mt-2">
+                <p className="flex flex-wrap items-center gap-x-3"><Stars of={review.stars} /><strong>{STAR_WORDS[review.stars]}</strong></p>
+                {review.body && <p className="mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{review.body}</p>}
+                {review.answer && <p className="mt-3 whitespace-pre-line border-l-4 border-paper-blue pl-4 leading-relaxed [overflow-wrap:anywhere]"><strong className="block">{o.business.name} answered</strong>{review.answer}</p>}
+                {review.hiddenAt && <p className="mt-3 text-[15px] text-paper-red">Our team has hidden this review. Buyers don&apos;t see it.</p>}
+              </div>
+            )}
+            <ReviewBox open={!review}>
+              <FieldForm key={review?.updatedAt.getTime() ?? 0} action={reviewOrder.bind(null, o.id)} submit={review ? "Save" : "Send my review"} pending="Saving…" className="mt-3 space-y-5" buttonClassName={review ? SECONDARY : PRIMARY} errorClassName={FORM_ERROR}>
+                <fieldset aria-describedby="stars-problem">
+                  <legend className={LABEL}>The piece and the shop together</legend>
+                  <div className="border-t border-paper-ink">
+                    {STARS.map((n) => (
+                      <label key={n} className="flex min-h-[44px] cursor-pointer items-center gap-3 border-b border-paper-line px-2 hover:bg-paper-pale has-[:checked]:bg-paper-pale">
+                        <input type="radio" name="stars" value={n} defaultChecked={review?.stars === n} className="h-5 w-5 shrink-0 accent-paper-blue" />
+                        <Stars of={n} />
+                        <span className="font-medium">{STAR_WORDS[n]}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <FieldError name="stars" className={PROBLEM} />
+                </fieldset>
+                <div>
+                  <label className={LABEL} htmlFor="review-words">In your words, if you like</label>
+                  <textarea id="review-words" name="review" rows={3} maxLength={REVIEW_LENGTH} defaultValue={review?.body ?? undefined} className={TEXTAREA} aria-describedby="review-help review-problem" />
+                  <p id="review-help" className={HELP}>Everybody can read it, with your country and the name of the piece. Your name and the price aren&apos;t shown.</p>
+                  <FieldError name="review" className={PROBLEM} />
+                </div>
+              </FieldForm>
+            </ReviewBox>
+          </section>
+        )}
+
         <section id="messages" aria-labelledby="messages-title" className="mt-8 scroll-mt-4 border-t border-paper-ink pt-4">
           <h2 id="messages-title" className="mb-4 text-2xl font-bold tracking-tight">You and {o.business.name}</h2>
           <OrderNotes notes={o.notes} reader="BUYER" shopName={o.business.name} buyerName={o.buyerName} muted="text-paper-muted" />
@@ -123,6 +170,17 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         </section>
       </div>
     </MarketShell>
+  );
+}
+
+/** Open while there is no review yet; behind "Change it" afterwards. */
+function ReviewBox({ open, children }: { open: boolean; children: React.ReactNode }) {
+  if (open) return <>{children}</>;
+  return (
+    <details className="mt-2">
+      <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-[15px] underline underline-offset-4">Change it</summary>
+      {children}
+    </details>
   );
 }
 

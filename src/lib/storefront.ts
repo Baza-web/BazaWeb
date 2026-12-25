@@ -6,6 +6,8 @@ import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./curren
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
 import { canOpen } from "./tools";
+import { shopRatings } from "./marketTrust";
+import { isCheckedSeller, type Rating } from "./marketTrustRules";
 import { SAVED_COOKIE, categoriesForWord, parseSaved, searchWords, type MarketCategory } from "./marketSearch";
 
 export type StorefrontBusiness = {
@@ -61,6 +63,7 @@ export const PUBLIC_ITEM = {
   visibility: "PUBLIC",
   status: "IN_STOCK",
   quantity: { gt: 0 },
+  marketBlockedNote: null, // taken off by the platform owner after a report
   business: { active: true, storefrontEnabled: true, marketStatus: "APPROVED", practiceFilledAt: null }, // made-up pieces are never offered to the public
 } as const satisfies Prisma.InventoryItemWhereInput;
 
@@ -91,7 +94,7 @@ const LISTING_SELECT = {
   createdAt: true,
   ...GEM_DETAIL_SELECT,
   businessId: true,
-  business: { select: { name: true, slug: true, currency: true } },
+  business: { select: { name: true, slug: true, currency: true, marketChecks: true } },
 } as const satisfies Prisma.InventoryItemSelect;
 
 type ListingRow = Prisma.InventoryItemGetPayload<{ select: typeof LISTING_SELECT }>;
@@ -114,7 +117,7 @@ export type MarketplaceListing = {
   metal: string | null;
   certification: string | null;
   createdAt: Date;
-  business: { name: string; slug: string };
+  business: { name: string; slug: string; checked: boolean };
   /** Valid, recently confirmed lab certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
   certificates: PublicCertificate[];
 };
@@ -138,7 +141,7 @@ async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
     metal: [item.metalType, item.metalPurity].filter(Boolean).join(" ") || null,
     certification: item.certification,
     createdAt: item.createdAt,
-    business: { name: item.business.name, slug: item.business.slug },
+    business: { name: item.business.name, slug: item.business.slug, checked: isCheckedSeller(item.business.marketChecks) },
     certificates: certificates.get(item.id) ?? [],
   }));
 }
@@ -199,18 +202,19 @@ export async function marketplaceCategories(): Promise<Map<string, string | null
   return new Map(stocked.map((s) => [s.category, photo.get(s.category) ?? null]));
 }
 
-export type MarketplaceShop = { id: string; name: string; slug: string; logoUrl: string | null; whatsappContactNumber: string | null; pieces: number };
+export type MarketplaceShop = { id: string; name: string; slug: string; logoUrl: string | null; whatsappContactNumber: string | null; marketChecks: string[]; rating: Rating | null; pieces: number };
 
 /** Shops with at least one public piece. A shop with none is not listed, and has no page. */
 export async function marketplaceShops(slug?: string): Promise<MarketplaceShop[]> {
   const { business, ...item } = PUBLIC_ITEM;
   const shops = await unscopedDb.business.findMany({
     where: { ...business, slug, inventoryItems: { some: item } },
-    select: { id: true, name: true, slug: true, logoUrl: true, whatsappContactNumber: true, _count: { select: { inventoryItems: { where: item } } } },
+    select: { id: true, name: true, slug: true, logoUrl: true, whatsappContactNumber: true, marketChecks: true, _count: { select: { inventoryItems: { where: item } } } },
     orderBy: { name: "asc" },
     take: 12,
   });
-  return shops.map(({ _count, ...shop }) => ({ ...shop, pieces: _count.inventoryItems }));
+  const ratings = await shopRatings(shops.map((shop) => shop.id));
+  return shops.map(({ _count, ...shop }) => ({ ...shop, rating: ratings.get(shop.id) ?? null, pieces: _count.inventoryItems }));
 }
 
 const DETAIL_SELECT = {
@@ -220,7 +224,7 @@ const DETAIL_SELECT = {
   clarity: true,
   cut: true,
   onlineDescription: true,
-  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true, tools: true } },
+  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true, tools: true, marketChecks: true, returnDays: true, returnShopPays: true, returnNote: true } },
 } as const satisfies Prisma.InventoryItemSelect;
 
 export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency"> & {
@@ -229,6 +233,7 @@ export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DE
   currency: CurrencyCode;
   /** The shop has the page where orders are answered (src/lib/marketOrders.ts). */
   takesOrders: boolean;
+  rating: Rating | null;
   certificates: PublicCertificate[];
 };
 
@@ -237,13 +242,14 @@ export async function publicItem(which: { id: string } | { businessId: string; s
   const row = await unscopedDb.inventoryItem.findFirst({ where: { ...PUBLIC_ITEM, ...which }, select: DETAIL_SELECT });
   if (!row) return null;
   const { sellingPrice, sellingPriceCurrency, priceCurrency, ...item } = row;
-  const certificates = await publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]);
+  const [certificates, ratings] = await Promise.all([publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]), shopRatings([item.businessId])]);
   const asked = askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency));
   return {
     ...item,
     price: item.publicShowPrice ? asked : null,
     currency: asked.currency,
     takesOrders: canOpen(item.business.tools, "/market-orders"),
+    rating: ratings.get(item.businessId) ?? null,
     certificates: certificates.get(item.id) ?? [],
   };
 }

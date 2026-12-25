@@ -13,6 +13,7 @@ import { ratesForBusiness } from "@/lib/exchangeRates";
 import { gemDetailsFromForm } from "@/lib/gemDetails";
 import { ensureItemLabelCodes } from "@/lib/itemQr";
 import { findPiece, pieceLimit, requireShopSession } from "@/lib/myShop";
+import { newContactNumber } from "@/lib/marketTrust";
 import { MAX_PHOTOS } from "@/lib/pieceForm";
 import { pricedIn } from "@/lib/rateMath";
 import { canManageIntegrations } from "@/lib/rbac";
@@ -201,7 +202,7 @@ export async function saveShopDetails(formData: FormData): Promise<FieldFormResu
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
   const number = whatsAppDigits(String(formData.get("whatsapp") ?? ""));
   if (!number) return { error: `That number isn't complete. ${WHATSAPP_HELP}`, field: "whatsapp" };
-  await db.business.update({ where: { id: session.businessId }, data: { whatsappContactNumber: number, storefrontEnabled: formData.get("open") === "on" } });
+  await db.business.update({ where: { id: session.businessId }, data: { ...(await newContactNumber(session.businessId, number)), storefrontEnabled: formData.get("open") === "on" } });
   revalidatePath("/my-shop", "layout");
   redirect("/my-shop?done=details");
 }

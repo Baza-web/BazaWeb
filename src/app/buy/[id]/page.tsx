@@ -5,12 +5,14 @@ import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { PasswordBox } from "@/components/PasswordBox";
 import { MarketShell } from "@/components/market/MarketShell";
+import { ReturnPromise } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
 import { FIELD, LINER, PRIMARY } from "@/components/market/look";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { ANSWER_DAYS, NOTE_LENGTH } from "@/lib/marketOrderRules";
 import { openOrderFor } from "@/lib/marketOrders";
+import { returnPromise } from "@/lib/marketTrustRules";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { isMarketplaceHost, marketplaceCategories, publicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
@@ -95,6 +97,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
 
               <FieldForm key={String(offering)} action={sendOrder.bind(null, item.id, offering)} submit={offering ? "Send my offer" : `Place order, ${price}`} pending="Sending…" className="mt-6 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
                 {item.price && <input type="hidden" name="seen" value={`${item.price.amount} ${item.price.currency}`} />}
+                <input type="hidden" name="promise" value={returnPromise(item.business)} />
                 {offering && (
                   <div>
                     <label className={LABEL} htmlFor="offer">Your offer in {item.currency}</label>
@@ -133,6 +136,10 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                     <FieldError name="words" className={PROBLEM} />
                   </div>
                 </fieldset>
+                <div className="border border-paper-line p-4">
+                  <p className="mb-1 font-bold">Sending it back</p>
+                  <ReturnPromise rules={item.business} muted="text-paper-muted" />
+                </div>
                 {!buyer && (
                   <fieldset className="space-y-5">
                     <legend className="mb-1 w-full border-b border-paper-ink pb-1 text-xl font-bold">Your account</legend>

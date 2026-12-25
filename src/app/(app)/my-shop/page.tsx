@@ -45,7 +45,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   const [business, items, count, kept] = await Promise.all([
     db.business.findUniqueOrThrow({
       where: { id: session.businessId },
-      select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true },
+      select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true, returnDays: true },
     }),
     db.inventoryItem.findMany({
       where: { ...branchScope(session), status: { in: ["IN_STOCK", "SOLD"] }, saleItems: { none: {} } },
@@ -62,7 +62,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   ]);
   const forSale = items.filter((i) => i.status === "IN_STOCK");
   const sold = items.filter((i) => i.status === "SOLD");
-  const shown = forSale.filter((i) => i.visibility === "PUBLIC" && i.quantity > 0).length;
+  const shown = forSale.filter((i) => i.visibility === "PUBLIC" && i.quantity > 0 && i.marketBlockedNote === null).length;
   const live = business.marketStatus === "APPROVED" && business.storefrontEnabled && !business.practiceFilledAt;
   const market = gemLogUrl();
   const full = limit !== null && count >= limit;
@@ -114,7 +114,16 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
           <ul className="card divide-y divide-stone-100 !p-0">
             {forSale.map((item) => (
               <li key={item.id} className="p-4">
-                <PieceLine item={item} price={item.publicShowPrice ? askingPrice(item, session.currency) : null} note={item.visibility === "PUBLIC" ? null : "Hidden from buyers"} />
+                <PieceLine item={item} price={item.publicShowPrice ? askingPrice(item, session.currency) : null} note={item.marketBlockedNote !== null ? `We took it off the marketplace: ${item.marketBlockedNote}` : item.visibility === "PUBLIC" ? null : "Hidden from buyers"} />
+                {item.marketBlockedNote !== null && (
+                  <p className="mt-2 text-sm text-stone-600">
+                    Put it right, then{" "}
+                    <Link href="/help?product=gemlog-os" className="font-medium text-brand-700 underline">
+                      write to us
+                    </Link>
+                    , and we look at it again.
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href={`/my-shop/${item.id}`} className="btn-secondary min-h-[44px]">
                     Change
@@ -187,6 +196,13 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
             </label>
           </FieldForm>
           <p className="mt-4 text-sm text-stone-600">
+            {business.returnDays === null ? "You haven't said whether you take pieces back. " : "To change what you promise about sending a piece back, "}
+            <Link href="/market-orders#returns" className="font-medium text-brand-700 underline">
+              {business.returnDays === null ? "Say it on Marketplace orders" : "open Marketplace orders"}
+            </Link>
+            .
+          </p>
+          <p className="mt-2 text-sm text-stone-600">
             {business.logoUrl ? "To change your logo, " : "No logo yet. To add one, "}
             <Link href="/settings" className="font-medium text-brand-700 underline">
               open Settings

@@ -7,11 +7,12 @@ import { OrderNotes } from "@/components/market/OrderNotes";
 import { asCurrency } from "@/lib/currency";
 import { db } from "@/lib/db";
 import { NOTE_LENGTH, isOver, mayWrite, sellerMay, shopSeesAddress, stateWords } from "@/lib/marketOrderRules";
+import { REVIEW_LENGTH, STAR_WORDS, returnUntil, returnWords } from "@/lib/marketTrustRules";
 import { shopOrder, writesInvoices } from "@/lib/marketOrders";
 import { ordersSession } from "@/lib/myShop";
 import { canRecordSale } from "@/lib/rbac";
 import { formatDate, formatMoney } from "@/lib/utils";
-import { answerOrder, writeToBuyer } from "../actions";
+import { answerBuyerReview, answerOrder, writeToBuyer } from "../actions";
 
 export const metadata = { title: "Marketplace order" };
 
@@ -31,6 +32,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
   if (!o) notFound();
   const currency = asCurrency(o.currency);
   const now = stateWords(o, "SELLER");
+  const until = returnUntil(o);
   const seesAddress = shopSeesAddress(o);
   const price = formatMoney(o.amount, currency);
   const together = o.deliveryCost === null ? null : formatMoney(o.amount + o.deliveryCost, currency);
@@ -216,6 +218,44 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           <p className="mt-2 text-sm text-stone-600">You see the address and phone number while there is an agreement.</p>
         )}
       </section>
+
+      <section className="card" aria-labelledby="promise">
+        <h2 id="promise" className="section-title">
+          What the buyer was told about sending it back
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-stone-700">“{returnWords(o)}”</p>
+        {o.returnNote && <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-stone-700 [overflow-wrap:anywhere]">{o.returnNote}</p>}
+        {until && <p className="mt-1 text-sm font-medium text-ink-900">They can ask until {formatDate(until)}.</p>}
+      </section>
+
+      {o.review && (
+        <section id="review" className="card scroll-mt-4" aria-labelledby="review-title">
+          <h2 id="review-title" className="section-title">
+            The buyer&apos;s review
+          </h2>
+          <p className="mt-2 text-sm font-medium text-ink-900">
+            {o.review.stars} of 5, {STAR_WORDS[o.review.stars].toLowerCase()}
+          </p>
+          {o.review.body && <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-stone-700 [overflow-wrap:anywhere]">{o.review.body}</p>}
+          {o.review.hiddenAt && <p className="mt-1 text-sm text-stone-600">Our team has hidden this review. Buyers don&apos;t see it.</p>}
+          <FieldForm key={o.review.answeredAt?.getTime() ?? 0} action={answerBuyerReview.bind(null, o.id)} submit={o.review.answer ? "Change my answer" : "Answer it"} pending="Saving…" className="public-form mt-4 space-y-3" buttonClassName={OTHER} errorClassName={ERROR}>
+            <div>
+              <label className="label" htmlFor="answer">
+                Your answer. Everybody can read it under the review
+              </label>
+              <textarea id="answer" name="answer" required rows={3} maxLength={REVIEW_LENGTH} defaultValue={o.review.answer ?? ""} className="input" aria-describedby="answer-problem" />
+              <FieldError name="answer" />
+            </div>
+          </FieldForm>
+          <p className="mt-3 text-sm text-stone-600">
+            Reviews stay, also the bad ones. If one insults you or isn&apos;t about this order,{" "}
+            <Link href="/help?product=gemlog-os" className="font-medium text-brand-700 underline">
+              tell us
+            </Link>
+            .
+          </p>
+        </section>
+      )}
 
       <section id="messages" className="card scroll-mt-4" aria-labelledby="messages-title">
         <h2 id="messages-title" className="section-title mb-4">

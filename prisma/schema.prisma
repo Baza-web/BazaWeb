@@ -273,6 +273,17 @@ model Business {
   // answer, offered again with the next order. A buyer only ever sees the copy
   // on their own order, once it is agreed (src/lib/marketOrders.ts).
   marketPayInfo        String?
+  // What the platform owner has seen for themselves, as keys of SELLER_CHECKS
+  // (src/lib/marketTrustRules.ts). Set ONLY from /platform-admin/shops. A new
+  // WhatsApp number takes away the check of the old one.
+  marketChecks         String[]     @default([])
+  marketCheckedAt      DateTime?
+  marketCheckedByEmail String?
+  // The shop's own promise about sending a piece back. Null days = it hasn't
+  // said; 0 = no returns. Copied onto every order (MarketOrder.returnDays).
+  returnDays           Int?
+  returnShopPays       Boolean      @default(false)
+  returnNote           String?
 
   // Approved gem dealer: may open the trade room and see other approved
   // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
@@ -495,6 +506,8 @@ model Business {
 
   marketOrders     MarketOrder[]
   marketOrderNotes MarketOrderNote[]
+  marketReviews    MarketReview[]
+  marketReports    MarketReport[]
 
   @@index([marketStatus])
 }
@@ -898,6 +911,10 @@ model InventoryItem {
   // `notes` field deliberately — notes is internal-only shorthand, this is
   // customer-facing prose.
   visibility           ItemVisibility @default(SHOP)
+  // Taken off the marketplace and the trade room by the platform owner, after
+  // a report (/platform-admin/shops): the reason, which the shop reads. Part
+  // of PUBLIC_ITEM. The shop can't lift it; null = nothing against it.
+  marketBlockedNote    String?
   // false = the public sees "Price on request" instead of sellingPrice.
   publicShowPrice      Boolean        @default(true)
   // What approved dealers are quoted. Null = "Price on request"; the retail
@@ -937,6 +954,7 @@ model InventoryItem {
   gemLabCertificateLinks GemLabCertificateLink[]
   gemLabSubmissions      GemLabSubmission[]
   marketOrders           MarketOrder[]
+  marketReports          MarketReport[]
   business               Business                @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
@@ -4135,16 +4153,20 @@ model MarketOrder {
   isOffer    Boolean
 
   // As it was when it was asked for: the piece may change or be deleted.
-  itemName     String
-  itemSku      String
-  itemImage    String?
-  askingPrice  Float?
+  itemName       String
+  itemSku        String
+  itemImage      String?
+  askingPrice    Float?
   // One piece per order. What is on the table now, then what was agreed.
-  amount       Float
-  currency     String
+  amount         Float
+  currency       String
   /// Same currency. Set by the shop when it says yes or names a price.
-  deliveryCost Float?
-  payInfo      String?
+  deliveryCost   Float?
+  payInfo        String?
+  // The shop's return promise as the buyer saw it when they ordered.
+  returnDays     Int?
+  returnShopPays Boolean @default(false)
+  returnNote     String?
 
   buyerName    String
   buyerPhone   String
@@ -4170,6 +4192,7 @@ model MarketOrder {
   item     InventoryItem?    @relation(fields: [itemId], references: [id], onDelete: SetNull)
   sale     Sale?             @relation(fields: [saleId], references: [id], onDelete: SetNull)
   notes    MarketOrderNote[]
+  review   MarketReview?
 
   @@index([businessId, status])
   @@index([buyerId, createdAt])
@@ -4192,4 +4215,53 @@ model MarketOrderNote {
 
   @@index([orderId, createdAt])
   @@index([businessId])
+}
+
+/// What a buyer says about an order that is done. One per order, so only
+/// somebody who really ordered can write one. The shop may answer, and can
+/// neither change nor remove it.
+model MarketReview {
+  id            String    @id @default(cuid())
+  orderId       String    @unique
+  businessId    String
+  /// 1 to 5.
+  stars         Int
+  body          String?
+  answer        String?
+  answeredAt    DateTime?
+  /// Hidden from everybody by the platform owner: insults, private details.
+  hiddenAt      DateTime?
+  hiddenByEmail String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  order    MarketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  business Business    @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, createdAt])
+}
+
+/// "Something is wrong with this piece", from anybody, without an account.
+/// Read by the platform owner only; the shop never learns who wrote it.
+model MarketReport {
+  id            String    @id @default(cuid())
+  businessId    String
+  itemId        String?
+  itemName      String
+  itemSku       String
+  /// A key of REPORT_REASONS (src/lib/marketTrustRules.ts).
+  reason        String
+  body          String?
+  /// Only if they want an answer.
+  email         String?
+  createdAt     DateTime  @default(now())
+  closedAt      DateTime?
+  closedByEmail String?
+
+  business Business       @relation(fields: [businessId], references: [id])
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([closedAt, createdAt])
+  @@index([businessId])
+  @@index([itemId])
 }

@@ -463,6 +463,38 @@ setting. It works for every shop that is on the marketplace, free or not.
   from each side per order, and per server process 8 new buyers and 15 orders an
   hour from one address.
 
+### Trust: checked sellers, returns, reviews, reports
+
+Migration `20270103090000_market_trust` (applied by the normal update); no new
+setting. Everything you decide is in **SaaS Business > Shops**
+(`/platform-admin/shops`, only for `PLATFORM_SUPERADMIN_EMAILS`).
+
+- **Checked seller**: open a shop there and tick what you have really done:
+  seen the ID or company papers, spoken on the WhatsApp number, seen a gem
+  dealer's licence. The first two together give the badge. Buyers read those
+  same words, so never tick something you haven't done. Don't keep copies of
+  ID papers in the system. When the shop changes its WhatsApp number, that tick
+  and the badge go away by themselves.
+- **Sending a piece back**: each shop sets it at the bottom of **Marketplace
+  orders**. Until then buyers read that the shop hasn't said. An order keeps the
+  promise it was made with.
+- **Reviews**: one per order, after the piece has arrived, or 21 days after the
+  shop had the money or sent it, or when the shop took the money and then
+  cancelled. Buyers see stars, words, country and the piece, never the name or
+  the price. The shop can answer, not remove. You can hide one: only for
+  insults, private details, or when it isn't about the order. A person who buys
+  from their own shop is refused when the email or WhatsApp number is the
+  shop's; another number and email are not noticed.
+- **Report this piece**: anybody, without an account. You get a notice, and the
+  report waits at the top of the Shops page (the menu counts it). *Take the
+  piece off* removes it from the marketplace, the shop's own page and the trade
+  room, and the shop reads your reason; only you can put it back. For a shop
+  that keeps doing it, use *Hold it back*. Limits per server process: 6 reports
+  an hour from one address, 120 in all.
+- **Lab reports**: a certificate from a connected lab shows "Certified by" with
+  a Verify link. A report the seller only typed in shows "Lab report, says the
+  seller" and that we haven't confirmed it.
+
 ### The trade room (approved gem dealers only)
 
 Items set to **Trade** are visible only to other businesses on the platform

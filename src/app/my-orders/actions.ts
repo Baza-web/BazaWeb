@@ -13,6 +13,8 @@ import { emailConfigured, sendEmail } from "@/lib/email";
 import { gemLogUrl } from "@/lib/externalApp";
 import { NOTE_LENGTH, typedMoney, type BuyerMove } from "@/lib/marketOrderRules";
 import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
+import { saveReview } from "@/lib/marketTrust";
+import { REVIEW_LENGTH, returnPromise } from "@/lib/marketTrustRules";
 import { assertStrongOwnerPassword } from "@/lib/provisioning";
 import { isMarketplaceHost, publicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
@@ -53,6 +55,8 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
   } else if (formData.get("seen") !== `${item.price.amount} ${item.price.currency}`) {
     return { error: `The shop has just changed the price to ${formatMoney(item.price.amount, item.price.currency)}. Load this page again to order at the new price.` };
   }
+
+  if (formData.get("promise") !== returnPromise(item.business)) return { error: "The shop has just changed what it says about sending a piece back. Load this page again to read it." };
 
   const delivery = deliverySchema.safeParse(typed(formData, ["name", "phone", "country", "address", "words"]));
   if (!delivery.success) return firstProblem(delivery.error);
@@ -105,6 +109,20 @@ export async function writeToShop(id: string, formData: FormData): Promise<Field
   if (!body || body.length > NOTE_LENGTH) return { error: body ? "Please make the message shorter." : "Write your message first.", field: "body" };
   if (tooMany(`buyer-note:${buyer.id}`, 30)) return { error: WAIT };
   const { error } = await writeNote({ buyerId: buyer.id }, id, body);
+  if (error) return { error };
+  revalidatePath("/my-orders/[id]", "page");
+}
+
+/** The buyer's own words about an order that is done. Buyers see them on the shop's page. */
+export async function reviewOrder(id: string, formData: FormData): Promise<FieldFormResult> {
+  const buyer = await getBuyer();
+  if (!buyer) return { error: "Please sign in again." };
+  const stars = Number(formData.get("stars"));
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) return { error: "Choose how it was.", field: "stars" };
+  const body = String(formData.get("review") ?? "").trim();
+  if (body.length > REVIEW_LENGTH) return { error: "Please make it shorter.", field: "review" };
+  if (tooMany(`review:${buyer.id}`, 20)) return { error: WAIT };
+  const { error } = await saveReview(buyer, id, stars, body);
   if (error) return { error };
   revalidatePath("/my-orders/[id]", "page");
 }
