@@ -15,11 +15,11 @@ import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
 
 const FEATURES: { icon: typeof Package; title: string; blurb: string }[] = [
   { icon: Package, title: "Inventory", blurb: "Every piece tracked, with gemstone attributes and certificates." },
-  { icon: Receipt, title: "Sales & POS", blurb: "Scan, sell, invoice — in-store or on the go." },
-  { icon: UsersThree, title: "CRM", blurb: "RFM segmentation, reward programs, follow-up reminders." },
-  { icon: Money, title: "Accounting", blurb: "Full ledger, P&L, bank reconciliation, payroll." },
+  { icon: Receipt, title: "Sales & till", blurb: "Scan, sell, invoice — in-store or on the go." },
+  { icon: UsersThree, title: "Customers", blurb: "See who your best customers are, reward them, and get reminders to follow up." },
+  { icon: Money, title: "Accounting", blurb: "Your books, profit and loss, bank matching and payroll." },
   { icon: IdentificationBadge, title: "HR & Staff", blurb: "Attendance, leave, performance reviews, multi-role staff." },
-  { icon: Diamond, title: "Production & QC", blurb: "Bill of materials, gold certificates, quality gates." },
+  { icon: Diamond, title: "Production & checks", blurb: "What each piece is made from, gold certificates, and quality checks." },
   { icon: PaintBrush, title: "Creative Hub", blurb: "Social content calendar with AI voice cloning for ads." },
   { icon: QrCode, title: "QR & Travel", blurb: "Scannable product tags, plus tour/experience bookings." },
   { icon: Storefront, title: "Multi-branch & brand", blurb: "Run every location and every brand from one account." },
@@ -31,25 +31,25 @@ export function GemflowLanding() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 sm:px-8">
         <GemflowLogo size={32} wordmarkClassName="text-lg" />
         <nav className="flex items-center gap-4 text-sm">
-          <Link href="/pricing" className="text-ink-300 hover:text-white">
+          <Link href="/pricing" className="inline-flex min-h-[44px] items-center text-ink-300 hover:text-white">
             Pricing
           </Link>
-          <Link href="/login" className="rounded-lg border border-white/20 px-4 py-2 font-medium text-white transition-colors hover:bg-white/5">
+          <Link href="/login" className="inline-flex min-h-[44px] items-center rounded-lg border border-white/20 px-4 py-2 font-medium text-white transition-colors hover:bg-white/5">
             Sign in
           </Link>
         </nav>
       </header>
 
       <section className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-8 sm:py-24">
-        <h1 className="font-display text-4xl font-semibold text-white sm:text-5xl">
-          The all-in-one ERP for the jewelry trade
+        <h1 className="text-balance font-display text-4xl font-semibold text-white sm:text-5xl">
+          Run your whole jewellery business in one place
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-base text-ink-300 sm:text-lg">
           Inventory, sales, accounting, HR, production, and AI-powered marketing — in one platform built for
           boutiques that are serious about growing. Multi-branch, multi-brand, from day one.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Link href="/pricing" className="btn-primary px-8 py-3 text-base">
+          <Link href="/pricing" className="btn-primary !px-8 !py-3 !text-base">
             Start {TRIAL_DAYS}-day free trial
           </Link>
           <Link
@@ -59,7 +59,7 @@ export function GemflowLanding() {
             Sign in to your business
           </Link>
         </div>
-        <p className="mt-4 text-xs text-ink-400">No permanent free tier — every plan starts with {TRIAL_DAYS} days free, cancel anytime.</p>
+        <p className="mt-4 text-xs text-ink-300">No permanent free tier — every plan starts with {TRIAL_DAYS} days free, cancel anytime.</p>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
@@ -84,12 +84,12 @@ export function GemflowLanding() {
             </div>
           ))}
         </div>
-        <Link href="/pricing" className="btn-primary mt-8 inline-block px-8 py-3 text-base">
+        <Link href="/pricing" className="btn-primary mt-8 !px-8 !py-3 !text-base">
           See full plan details
         </Link>
       </section>
 
-      <footer className="border-t border-white/10 py-8 text-center text-xs text-ink-400">
+      <footer className="border-t border-white/10 py-8 text-center text-xs text-ink-300">
         GemLog OS, a product of Baza Boutique.
       </footer>
     </div>

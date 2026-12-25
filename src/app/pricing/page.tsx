@@ -61,7 +61,7 @@ export default function PricingPage() {
                 <h2 className="font-display text-xl font-semibold text-white">{details.label}</h2>
                 <p className="mt-2 text-3xl font-semibold text-white">
                   {details.priceLabel}
-                  <span className="text-sm font-normal text-ink-400"> after trial</span>
+                  <span className="text-sm font-normal text-ink-300"> after trial</span>
                 </p>
                 <p className="mt-3 text-sm text-ink-300">{details.blurb}</p>
 
@@ -92,8 +92,8 @@ export default function PricingPage() {
                   href={`/signup?plan=${plan}`}
                   className={
                     isPopular
-                      ? "btn-primary mt-6 w-full text-center"
-                      : "mt-6 w-full rounded-lg border border-white/20 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-white/5"
+                      ? "btn-primary mt-6 min-h-[44px] w-full text-center"
+                      : "mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/20 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-white/5"
                   }
                 >
                   Start {TRIAL_DAYS}-day free trial
@@ -103,9 +103,9 @@ export default function PricingPage() {
           })}
         </div>
 
-        <p className="mt-10 text-center text-xs text-ink-400">
+        <p className="mt-10 text-center text-sm text-ink-300">
           Already have an account?{" "}
-          <Link href="/login" className="text-brand-300 hover:underline">
+          <Link href="/login" className="inline-flex min-h-[44px] items-center text-brand-300 hover:underline">
             Sign in
           </Link>
         </p>

@@ -23,12 +23,13 @@ export default async function SignupPage({
           <div className="flex justify-center">
             <GemflowLogo size={52} wordmarkClassName="text-xl" />
           </div>
-          <p className="mt-3 text-sm text-ink-300">
+          <h1 className="mt-4 font-display text-2xl font-semibold text-white">Open your account</h1>
+          <p className="mt-1 text-sm text-ink-300">
             {details.label} plan — {TRIAL_DAYS} days free, then {details.priceLabel}
           </p>
         </div>
-        <div className="card space-y-4">
-          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        <div className="card public-form space-y-4">
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {canceled && !error && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">
               Checkout was canceled — no charge was made. You can try again below.
@@ -59,7 +60,7 @@ export default async function SignupPage({
                   {option.label}
                 </label>
               ))}
-              <p className="text-xs text-stone-500">Sets up your menu. You can change it later in Settings.</p>
+              <p className="text-xs text-stone-600">Sets up your menu. You can change it later in Settings.</p>
             </fieldset>
             <div>
               <label className="label" htmlFor="businessName">
@@ -89,17 +90,18 @@ export default async function SignupPage({
                 name="ownerPassword"
                 type="password"
                 minLength={10}
+                aria-describedby="ownerPassword-hint"
                 required
                 autoComplete="new-password"
               />
-              <p className="mt-1 text-xs text-stone-400">At least 10 characters.</p>
+              <p id="ownerPassword-hint" className="mt-1 text-xs text-stone-600">At least 10 characters.</p>
             </div>
             <div>
               <label className="label" htmlFor="currency">
                 Currency for your accounts
               </label>
               <CurrencySelect id="currency" suggested={suggested} />
-              <p className="mt-1 text-xs text-stone-500">
+              <p className="mt-1 text-xs text-stone-600">
                 {suggested ? "Suggested from your country. Change it if it isn't right. " : ""}You can still price stones and take payments in other
                 currencies.
               </p>
@@ -109,9 +111,9 @@ export default async function SignupPage({
             </button>
           </form>
         </div>
-        <p className="mt-4 text-center text-xs text-ink-400">
-          Already have an account? <a href="/login" className="text-brand-300 hover:underline">Sign in</a> ·{" "}
-          <a href="/pricing" className="text-brand-300 hover:underline">
+        <p className="mt-4 text-center text-sm text-ink-300">
+          Already have an account? <a href="/login" className="inline-flex min-h-[44px] items-center text-brand-300 hover:underline">Sign in</a> ·{" "}
+          <a href="/pricing" className="inline-flex min-h-[44px] items-center text-brand-300 hover:underline">
             Change plan
           </a>
         </p>

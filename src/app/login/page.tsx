@@ -42,18 +42,18 @@ export default async function LoginPage({
               <GemflowLogo size={56} wordmarkClassName="text-2xl" />
             </div>
           )}
-          <p className="mt-3 text-sm text-ink-300">
-            {tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Jewelry & Gem Business Suite"}
-          </p>
+          <h1 className="mt-3 text-sm text-ink-300">
+            {tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Sign in to your business"}
+          </h1>
         </div>
-        <div className="card space-y-4">
-          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        <div className="card public-form space-y-4">
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
           {showGoogle && (
             <>
               <a
                 href="/api/auth/google"
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50"
               >
                 <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
                   <path
@@ -75,7 +75,7 @@ export default async function LoginPage({
                 </svg>
                 Sign in with Google
               </a>
-              <div className="flex items-center gap-3 text-xs text-stone-400">
+              <div className="flex items-center gap-3 text-xs text-stone-600">
                 <div className="h-px flex-1 bg-stone-200" />
                 or sign in with email
                 <div className="h-px flex-1 bg-stone-200" />
@@ -89,20 +89,20 @@ export default async function LoginPage({
               <label className="label" htmlFor="email">
                 Email
               </label>
-              <input className="input" id="email" name="email" type="email" required autoFocus />
+              <input className="input" id="email" name="email" type="email" autoComplete="username" required autoFocus />
             </div>
             <div>
               <label className="label" htmlFor="password">
                 Password
               </label>
-              <input className="input" id="password" name="password" type="password" required />
+              <input className="input" id="password" name="password" type="password" autoComplete="current-password" required />
             </div>
             <button type="submit" className="btn-primary w-full">
               Sign in
             </button>
           </form>
         </div>
-        <p className="mt-4 text-center text-xs text-ink-400">
+        <p className="mt-4 text-center text-sm text-ink-300">
           Ask your branch manager or admin if you don&apos;t have an account yet.
         </p>
         <p className="mt-1 text-center text-sm">

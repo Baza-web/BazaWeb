@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { ListingDetail } from "@/components/market/ListingDetail";
 import { MARKET_PAGE } from "@/components/market/look";
 import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
@@ -7,13 +10,30 @@ import { ArrowLeft } from "@/components/icons";
 import { publicItem, resolveStorefrontBusiness } from "@/lib/storefront";
 import { viewerMoney } from "@/lib/viewerCurrency";
 
-export default async function StorefrontItemPage({ params }: { params: Promise<{ sku: string }> }) {
-  const { sku } = await params;
+type Props = { params: Promise<{ sku: string }> };
+
+/** This shop's own pieces only, and never one that isn't public: the SKU alone decides nothing. */
+const load = cache(async (sku: string) => {
   const business = await resolveStorefrontBusiness();
-  if (!business) notFound();
-  // This shop's own pieces only, and never one that isn't public: the SKU alone decides nothing.
-  const item = await publicItem({ businessId: business.id, sku });
-  if (!item) notFound();
+  const item = business && (await publicItem({ businessId: business.id, sku }));
+  return item ? { business, item } : null;
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const found = await load((await params).sku);
+  if (!found) return { title: "Not found" };
+  const { business, item } = found;
+  const title = `${item.name} · ${business.name}`;
+  const description = item.onlineDescription?.slice(0, 160) || `Sold by ${business.name}.`;
+  // The picture shown when the address is pasted into WhatsApp.
+  const images = item.images.slice(0, 1);
+  return { metadataBase: new URL(`https://${(await headers()).get("host") ?? "localhost"}`), title, description, openGraph: { title, description, images } };
+}
+
+export default async function StorefrontItemPage({ params }: Props) {
+  const found = await load((await params).sku);
+  if (!found) notFound();
+  const { business, item } = found;
   const viewer = await viewerMoney();
 
   return (

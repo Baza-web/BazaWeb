@@ -17,7 +17,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
 
   return (
     <HelpFrame>
-      <div className="card space-y-5">
+      <div className="card public-form space-y-5">
         <div>
           <h1 className="page-title">How can we help?</h1>
           <p className="mt-1 text-sm text-stone-600">
