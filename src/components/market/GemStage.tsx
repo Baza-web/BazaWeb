@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { GEM_FIELDS } from "@/lib/gemField";
 import { NOT_STATED } from "@/lib/gemDetails";
-import { SHOWPIECES } from "./showpieces";
+import { ON_OFFER, SHOWPIECES } from "./showpieces";
 import { TurningGem } from "./TurningGem";
 
 /** Which stone the visitor chose for the front page; null until then, and it wears the stone of the day. The sample label further down follows. */
@@ -28,6 +28,7 @@ const photo = (key: string) => `/market/gem/${key}.webp`;
 /** The first screen: one stone, its name as large as the screen, and the whole page in its colour. */
 export function GemStage({ today, children }: { today: number; children: React.ReactNode }) {
   const chosen = useStone(today);
+  const offered = Array.from({ length: ON_OFFER }, (_, n) => (today + n) % SHOWPIECES.length);
   const start = GEM_FIELDS[SHOWPIECES[today].hue];
   const stone = SHOWPIECES[chosen];
   const word = stone.word ?? stone.name;
@@ -71,7 +72,9 @@ export function GemStage({ today, children }: { today: number; children: React.R
       </div>
       <div className="relative z-[1] order-3 md:order-none">{children}</div>
       <div role="group" aria-label="Choose the colour of the page" className="relative z-[1] flex overflow-x-auto px-3 [scrollbar-width:none] md:grid md:grid-cols-7 md:border-t md:border-[color-mix(in_srgb,var(--gem-ink)_32%,transparent)] md:px-0">
-        {SHOWPIECES.map((s, i) => (
+        {offered.map((i) => {
+          const s = SHOWPIECES[i];
+          return (
           <button
             key={s.key}
             type="button"
@@ -84,7 +87,8 @@ export function GemStage({ today, children }: { today: number; children: React.R
             <img src={`/market/gem/${s.key}-s.webp`} alt="" width={44} height={44} className="h-11 w-11 transition-transform duration-300 group-hover:rotate-[8deg] group-hover:scale-110" />
             <span className="md:hidden xl:inline">{s.word ?? s.name}</span>
           </button>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -108,7 +112,7 @@ export function SampleLabel({ today }: { today: number }) {
           {rows.map(([name, value]) => (
             <div key={name} className="flex items-baseline justify-between gap-6 border-b border-paper-line py-3">
               <dt className="text-paper-muted">{name}</dt>
-              <dd className={`text-right font-semibold ${name === "Treatment" && value !== "Unheated" ? "text-paper-red" : ""}`}>{value ?? NOT_STATED}</dd>
+              <dd className={`text-right font-semibold ${name === "Treatment" && value !== "Unheated" && value !== "Untreated" ? "text-paper-red" : ""}`}>{value ?? NOT_STATED}</dd>
             </div>
           ))}
         </dl>
