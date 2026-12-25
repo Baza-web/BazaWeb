@@ -61,14 +61,16 @@ h1{font-size:clamp(38px,min(4.7vw,8.4vh),76px);max-width:12.2em}
 .who{margin:14px 0 22px;font-size:21px;line-height:1.4;color:var(--c);text-wrap:balance}
 .tell li{padding:11px 0;border-top:1px solid var(--line);color:#d5dee9}.tell li:last-child{border-bottom:1px solid var(--line)}
 .tell .now{margin-top:22px}.own{margin-top:4px;color:var(--dim);font-size:16px}.tell .acts{margin-top:24px}
-figure{perspective:1700px}
-figure img{width:100%;height:auto;border-radius:12px;box-shadow:0 0 0 1px #ffffff2e,0 40px 90px -20px #000,0 0 120px -30px var(--c);--ry:-13deg}
-.sys:nth-of-type(even) figure img{--ry:13deg}
-.phone{display:grid;place-items:center}.phone img{width:min(310px,72vw);border-radius:30px}
-@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference) and (min-width:901px){
- figure img{animation:turn linear both;animation-timeline:view();animation-range:entry 20% cover 48%}
- @keyframes turn{from{transform:rotateY(var(--ry)) rotateX(5deg) scale(.93)}to{transform:none}}
-}}
+/* the screens of one system, side by side: swipe them, or use the arrows. Nothing moves by itself. */
+.reel{--w:100%;--g:22px;--p:calc((100% - var(--w))/2);display:flex;align-items:center;gap:var(--g);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px var(--p)}
+.reel::-webkit-scrollbar{display:none}
+.reel li{flex:0 0 var(--w);scroll-snap-align:center;opacity:.42;transition:opacity .3s}.reel li.on{opacity:1}
+.reel img{width:100%;height:auto;border-radius:12px;box-shadow:inset 0 0 0 1px #ffffff2e,0 0 0 1px #ffffff2e}
+.phone .reel{--w:min(310px,72vw);--g:26px;-webkit-mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000)}.phone .reel img{border-radius:30px}
+.turn{display:flex;align-items:center;gap:10px;margin-top:16px}
+.turn p{margin-right:auto;font-size:16px;line-height:1.4}.turn p span{display:block;color:var(--dim);font-size:15px}
+.turn button{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:1px solid #ffffff59;border-radius:50%;background:none;color:var(--tx);cursor:pointer;transition:.2s}
+.turn button:hover{background:var(--c);border-color:var(--c);color:var(--ink)}
 /* single tools */
 .parts{border-top:1px solid var(--line);padding-block:clamp(64px,8.5vw,130px)}
 .intro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px clamp(30px,6vw,90px);align-items:end}
@@ -118,6 +120,7 @@ footer{border-top:1px solid var(--line);padding-block:30px 40px;color:var(--dim)
  .ends a::before{content:'';position:absolute;left:0;top:18px;width:4px;height:18px;border-radius:2px;background:var(--c)}
  .still{position:relative;left:0;bottom:0;margin:0 0 10px clamp(18px,4.6vw,72px)}
  .sys .wrap,.sys:nth-of-type(even) .wrap,.intro,.talk .wrap{grid-template-columns:minmax(0,1fr)}.sys:nth-of-type(even) figure{order:0}
+ .reel{--m:clamp(18px,4.6vw,72px);--w:calc(100vw - 2*var(--m));--g:9px;--p:calc(50vw - var(--w)/2);margin-inline:calc(-1*var(--m))}
  .sys,.sys:nth-of-type(even){background:radial-gradient(110% 46% at 60% 84%,color-mix(in srgb,var(--c) 26%,transparent),transparent 75%)}
  .mods{grid-template-columns:minmax(0,1fr)}.mod{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:end}
  .three{grid-template-columns:minmax(0,1fr)}
@@ -198,6 +201,17 @@ const S=[
 ['dineflow','DineFlow','#F8AE2E','Food stalls, restaurants, hotels and franchises','Start with one cart. Keep it for the tenth outlet.',['Orders, kitchen, tables and cash drawer','Guests order by scanning a code','Ingredients, purchasing and food cost','Hotel rooms, bookings and franchise royalties'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/dineflow','Open the preview'],
 ['gemlab','GemLab OS','#FF8A70','Gem testing laboratories','Test the stone. Print the certificate. Let anyone check it.',['Intake, testing and issued certificates','Three certificate designs, with a QR code on each','A public page to check a certificate','Finds and reprints a lost certificate'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/gemlab-os/home.html','Open the preview'],
 ['slaps','SLAPS','#E57BC4','Associations and member clubs','Members, meetings and money, ready for the annual meeting.',['Member directory, groups and committee history','Yearly dues, payments and who is late','Events, attendance and tasks','Full accounts with a balance sheet to print'],'Built, preview open','','https://gemlog.baza-boutique.com/preview/slaps','Open the preview']];
+/* The screens of each system: file, what it shows, and its size when it isn't the usual one. Every name and figure in them is made up. */
+const R={
+gemlog:[['gemlog','Stock list, stone by stone'],['gemlog-label','Labels with a QR code'],['gemlog-sales','Sales: paid, part paid and unpaid'],['gemlog-jobs','Workshop orders and what is due'],['gemlog-books','Income, expenses and profit']],
+content:[['content','Edit a clip on your phone'],['content-review','Say yes, no or later'],['content-schedule','What goes out, and when'],['content-dashboard','All brands in one place'],['content-review-2','Each brand keeps its own look']],
+tea:[['tea-home','The tea shop'],['tea','Both teas, side by side'],['tea-pack','Choose a size and order'],['tea-brew','A brewing guide with a timer']],
+realty:[['realty','The whole group on one page'],['realty-studio','Walk the building, floor by floor',744],['realty-homes','Every home and its price'],['realty-payment-plan','Instalments for each buyer'],['realty-construction','Building stages']],
+dineflow:[['dineflow','Today’s sales'],['dineflow-order','Take an order'],['dineflow-tables','Tables and reservations'],['dineflow-rooms','Hotel rooms and guest requests'],['dineflow-menu','The menu, on sale or off']],
+gemlab:[['gemlab','The laboratory’s own website'],['gemlab-certificate','A certificate, ready to print'],['gemlab-issued','Issued certificates, step by step'],['gemlab-check','The public page that checks one']],
+slaps:[['slaps','The association at a glance'],['slaps-members','Member directory'],['slaps-events','Meetings and events'],['slaps-tasks','Who does what, and by when'],['slaps-balance','A balance sheet to print']]};
+const chev=d=>`<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const reel=([id,name])=>{const a=R[id],ph=id==='content';return`<figure class="${ph?'phone':''}" role="group" aria-label="Screens from ${name}"><ul class="reel" tabindex="0" aria-label="${a.length} screens, swipe or use the arrow keys">${a.map(([f,t,h],i)=>`<li class="${i?'':'on'}"><img src="img/${f}.webp" alt="${name}: ${t}" width="${ph?693:1500}" height="${ph?1500:h||938}" loading="lazy" draggable="false"></li>`).join('')}</ul><div class="turn"><p aria-live="polite">${a[0][1]}<span>1 of ${a.length}</span></p><button type="button" data-go="-1" aria-label="Previous screen">${chev('M12.5 4 6.5 10l6 6')}</button><button type="button" data-go="1" aria-label="Next screen">${chev('m7.5 4 6 6-6 6')}</button></div></figure>`};
 /* Single tools. The words, labels and what may be claimed: docs/saas-solutions.md */
 const LIVE='Live in our own systems',SHOW='Built, ready to show you';
 const P=[
@@ -220,7 +234,16 @@ $('parts').innerHTML=`<div class="wrap"><div class="intro"><h2 id="ph"><span>Nee
 +`</div><p class="deal">These aren’t sold as separate products yet. When you ask, we show you the working tool, agree the scope and the price in writing, and then set up your own private account.</p><ul class="rest">`
 +Q.map(q=>`<li style="--c:${q[1]}"><img src="img/part-${q[5]}-s.webp" width="600" height="450" loading="lazy" alt="${q[6]}"><h3>${q[0]}</h3><div><b>${q[2]}</b> ${q[3]}<span class="now">${q[4]}</span></div>${ask(q[0])}</li>`).join('')+'</ul></div>';
 $('ends').innerHTML=S.map(s=>`<a href="#${s[0]}" style="--c:${s[2]}"><b>${s[1]}</b><span>${s[3]}</span></a>`).join('');
-$('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]}"><div class="wrap"><div class="tell"><h2>${s[1]}</h2><p class="who">${s[4]}</p><ul>${s[5].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${s[6]}</p>${s[7]?`<p class="own">${s[7]}</p>`:''}<div class="acts"><a class="go" href="#talk" data-ask="${s[1]}">Ask about ${s[1]}</a>${s[8]?`<a href="${s[8]}">${s[9]}</a>`:''}</div></div><figure class="${s[0]==='content'?'phone':''}"><img src="img/${s[0]}.webp" alt="A screen from ${s[1]}" width="${s[0]==='content'?693:1500}" height="${s[0]==='content'?1500:938}" loading="lazy"></figure></div></section>`).join('');
+$('systems').innerHTML=S.map(s=>`<section class="sys" id="${s[0]}" style="--c:${s[2]}"><div class="wrap"><div class="tell"><h2>${s[1]}</h2><p class="who">${s[4]}</p><ul>${s[5].map(x=>`<li>${x}</li>`).join('')}</ul><p class="now">${s[6]}</p>${s[7]?`<p class="own">${s[7]}</p>`:''}<div class="acts"><a class="go" href="#talk" data-ask="${s[1]}">Ask about ${s[1]}</a>${s[8]?`<a href="${s[8]}">${s[9]}</a>`:''}</div></div>${reel(s)}</div></section>`).join('');
+document.querySelectorAll('.reel').forEach(t=>{
+const li=[...t.children],fig=t.parentElement,p=fig.querySelector('.turn p'),a=R[t.closest('.sys').id];let at=0,wait=0;
+const mid=e=>e.offsetLeft-t.offsetLeft-(t.clientWidth-e.offsetWidth)/2;
+const see=()=>{wait=0;let n=0;li.forEach((e,i)=>{if(Math.abs(mid(e)-t.scrollLeft)<Math.abs(mid(li[n])-t.scrollLeft))n=i});if(n===at)return;li[at].classList.remove('on');li[at=n].classList.add('on');p.firstChild.data=a[n][1];p.lastChild.textContent=`${n+1} of ${li.length}`};
+t.addEventListener('scroll',()=>{wait||=requestAnimationFrame(see)},{passive:true});
+const go=n=>t.scrollTo({left:mid(li[(n+li.length)%li.length]),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+fig.querySelectorAll('button').forEach(b=>b.onclick=()=>go(at+ +b.dataset.go));
+t.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();go(at+d)}});
+});
 const opts=(l,a)=>`<optgroup label="${l}">${a.map(n=>`<option>${n}</option>`).join('')}</optgroup>`;
 $('s').insertAdjacentHTML('beforeend',opts('Complete systems',S.map(s=>s[1]))+opts('Single tools',[...P,...Q].map(p=>p[0])));
 /* "Ask about ..." goes to the form with that system already chosen. */
