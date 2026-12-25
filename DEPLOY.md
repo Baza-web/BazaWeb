@@ -2044,9 +2044,8 @@ is no switch in Settings:
 | DineFlow | Front page, Sign in. Shows one button, Preview, until its address is set | `DINEFLOW_URL=https://dineflow.baza-boutique.com`, only once that site is hosted |
 | SLAPS | Sign in, Member sign in, Manage associations. Shows one button, Preview, until its address is set | `SLAPS_URL=…`, only once it is hosted |
 | Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |
-| Aura Lab AI Agency | Sign in (the agency's back office) | always; its address is `AGENCY_SITE` in `src/lib/saasSystems.ts` |
+| Aura Lab AI Agency | Front page (every system on one website, for partners and buyers), Sign in (the agency's back office) | always; the addresses are `GROUP_SITE` and `AGENCY_SITE` in `src/lib/saasSystems.ts` |
 | Growth Centre (Marketing) | Open (the browser asks for its own name and password) | always; its address is `GROWTH_CENTRE` in the same file |
-| Aura website | Front page (every system on one website, for partners and buyers) | always; its address is `GROUP_SITE` in `src/lib/saasSystems.ts` |
 | Platform Admin | | always |
 
 Leave an address blank until that system answers there. After a change in `.env`:

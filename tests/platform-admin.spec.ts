@@ -91,9 +91,9 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     ["SLAPS: Member sign in", slaps, "/member-login"],
     ["SLAPS: Manage associations", slaps, "/platform"],
     ["Aura Trading Lab: Open", trading, "/"],
+    ["Aura Lab AI Agency: Front page", "https://aura.baza-boutique.com", "/"],
     ["Aura Lab AI Agency: Sign in", "https://auralab.baza-boutique.com", "/login"],
     ["Growth Centre (Marketing): Open", "https://growth.baza-boutique.com", "/"],
-    ["Aura website: Front page", "https://aura.baza-boutique.com", "/"],
   ] as const) {
     const link = section.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true });
     await expect(link, name).toHaveCount(address ? 1 : 0);

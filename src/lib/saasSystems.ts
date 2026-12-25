@@ -139,11 +139,16 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       links: [{ label: "Open", href: externalAppUrl(process.env.TRADING_LAB_URL) }],
     },
     {
-      // The AI agency's back office: clients, leads, websites and payments. No public front page.
+      // The agency. Its front page shows every system to partners and buyers, and
+      // what they send there arrives under Customer support. Signing in opens
+      // its back office: clients, leads, websites and payments.
       key: "platform:aura-lab",
       label: "Aura Lab AI Agency",
       iconKey: "agency",
-      links: [{ label: "Sign in", href: page(AGENCY_SITE, "/login") }],
+      links: [
+        { label: "Front page", href: page(GROUP_SITE, "/") },
+        { label: "Sign in", href: page(AGENCY_SITE, "/login") },
+      ],
     },
     {
       // Marketing for the group's own shops. The browser itself asks for its name and password.
@@ -151,14 +156,6 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       label: "Growth Centre (Marketing)",
       iconKey: "growthCentre",
       links: [{ label: "Open", href: page(GROWTH_CENTRE, "/") }],
-    },
-    {
-      // Every system on one website, for partners and buyers. Nobody signs in
-      // there: what it sends arrives under Customer support.
-      key: "platform:aura",
-      label: "Aura website",
-      iconKey: "groupSite",
-      links: [{ label: "Front page", href: page(GROUP_SITE, "/") }],
     },
   ];
   return systems
