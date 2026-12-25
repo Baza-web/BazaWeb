@@ -16,14 +16,8 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   const mine = session ? await myTickets(session.staffId) : [];
 
   return (
-    <HelpFrame>
+    <HelpFrame title="How can we help?" text="Our assistant answers day and night. When a person is needed, it passes your question to our team and the answer comes to the same page.">
       <div className="card public-form space-y-5">
-        <div>
-          <h1 className="page-title">How can we help?</h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Our assistant answers day and night. When a person is needed, it passes your question to our team and the answer comes to the same page.
-          </p>
-        </div>
         <SupportForm action={askForHelp} submit="Send my question" pending="Sending…">
           <div>
             <label className="label" htmlFor="help-system">
@@ -104,7 +98,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         </section>
       )}
       <p className="mt-6 text-center text-sm">
-        <Link href={session ? "/dashboard" : "/login"} className="inline-flex min-h-[44px] items-center text-ink-300 hover:text-white">
+        <Link href={session ? "/dashboard" : "/login"} className="inline-flex min-h-[44px] items-center text-[15px] font-medium underline underline-offset-4 hover:no-underline">
           {session ? "Back to my business" : "Back to sign in"}
         </Link>
       </p>

@@ -14,6 +14,7 @@ import { MarketResults } from "./MarketResults";
 import { MarketShell } from "./MarketShell";
 import { SellerPitch } from "./SellerPitch";
 import { ShopLogo } from "./ShopLogo";
+import { stoneOfTheDay } from "./showpieces";
 import { StoneRequest } from "./StoneRequest";
 import { RatingLine } from "./Trust";
 import { HEADING, ON_GEM_QUIET, SECONDARY, TITLE } from "./look";
@@ -71,10 +72,11 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
   }
 
   const empty = listings.length === 0;
+  const today = stoneOfTheDay(new Date());
   const kinds = MARKET_CATEGORIES.map((c) => ({ ...c, pieces: listings.filter((l) => l.category === c.category).length })).filter((c) => c.pieces > 0);
   return (
     <MarketShell stocked={stocked} front>
-      <GemStage>
+      <GemStage today={today}>
         <div className="mx-auto grid max-w-7xl gap-x-14 gap-y-6 px-4 pb-7 pt-3 sm:px-6 md:pt-0 lg:grid-cols-2 lg:items-end">
           <div className="min-w-0">
             <h1 className={TITLE}>See the stone. Know&nbsp;the&nbsp;seller.</h1>
@@ -103,7 +105,7 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
       )}
 
       <section className="mx-auto mt-20 max-w-7xl px-4 sm:px-6 lg:mt-32">
-        <SampleLabel />
+        <SampleLabel today={today} />
       </section>
 
       <section id="colours" className="mx-auto mt-20 max-w-7xl scroll-mt-4 px-4 sm:px-6 lg:mt-32">

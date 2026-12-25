@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { GemlogLogo } from "@/components/GemlogSign";
+import { gemStyle, GEM_FIELDS } from "@/lib/gemField";
+import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
+import { MarketShell } from "./MarketShell";
+import { SHOWPIECES } from "./showpieces";
+import { MARKET_PAGE, TITLE } from "./look";
+
+export type StoneKey = (typeof SHOWPIECES)[number]["key"];
+
+/**
+ * The frame of every page a stranger sees that isn't a piece or a shop: About,
+ * Pricing, Sign up, Sign in and Help. On the marketplace's own address it is the
+ * marketplace's frame, so moving between them feels like one website. On any
+ * other address (the ERP's own, a business's own) the marketplace's links would
+ * lead nowhere, so it keeps the look and leaves them out.
+ *
+ * `public-page` (globals.css) gives the ERP's shared form pieces the same look.
+ */
+export async function PublicFrame({ stone, business = null, children }: { stone: StoneKey; /** On a business's own address: whose page it is. */ business?: { name: string; logoUrl: string | null } | null; children: React.ReactNode }) {
+  const gem = GEM_FIELDS[SHOWPIECES.find((s) => s.key === stone)!.hue];
+  if (await isMarketplaceHost()) {
+    return (
+      <MarketShell stocked={await marketplaceCategories()} gem={gem}>
+        <div className="public-page">{children}</div>
+      </MarketShell>
+    );
+  }
+  const link = "inline-flex min-h-[44px] items-center text-[15px] font-medium underline-offset-4 hover:underline";
+  return (
+    <div className={`${MARKET_PAGE} flex flex-col`} style={gemStyle(gem)}>
+      <header className="mx-auto flex w-full max-w-7xl items-center justify-between gap-6 px-4 py-2 sm:px-6">
+        {business?.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={business.logoUrl} alt={business.name} className="h-14 w-auto max-w-[60%] object-contain" />
+        ) : business ? (
+          <span className="inline-flex min-h-[48px] items-center font-caslon text-3xl [overflow-wrap:anywhere]">{business.name}</span>
+        ) : (
+          <span className="inline-flex min-h-[48px] items-center">
+            <GemlogLogo size={36} light />
+          </span>
+        )}
+        <Link href="/help?product=gemlog-os" className={link}>Help</Link>
+      </header>
+      <main className="public-page flex-1">{children}</main>
+      <footer className="mt-20 bg-gem px-4 py-6 text-center text-[14px] text-gem-ink">GemLog OS, a product of Baza Boutique.</footer>
+    </div>
+  );
+}
+
+/** The top of such a page: what it is, on a stone's colour, as on the front page. */
+export function GemBand({ stone, title, children, large = false }: { stone: StoneKey; title: string; children?: React.ReactNode; large?: boolean }) {
+  return (
+    <section className="overflow-hidden bg-gem text-gem-ink">
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 sm:px-6 lg:gap-x-16">
+        <div className={large ? "py-12 lg:py-20" : "py-8 lg:py-12"}>
+          <h1 className={TITLE}>{title}</h1>
+          {children}
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/market/gem/${stone}.webp`} alt="" width={1000} height={1000} className={`-mr-10 h-auto drop-shadow-[0_24px_22px_rgba(0,0,0,.28)] sm:mr-0 ${large ? "w-[34vw] max-w-[420px]" : "w-[30vw] max-w-[250px]"}`} />
+      </div>
+    </section>
+  );
+}
+/** The line under a GemBand's title. */
+export const BAND_TEXT = "mt-3 max-w-xl text-[17px] leading-relaxed sm:text-lg";

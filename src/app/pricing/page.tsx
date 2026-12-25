@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
-import { GemflowLogo } from "@/components/GemflowLogo";
+import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
+import { PRIMARY, SECONDARY } from "@/components/market/look";
 import type { Plan } from "@prisma/client";
 
 export const metadata = { title: "GemLog OS pricing" };
@@ -27,89 +28,54 @@ const ORDER: Plan[] = ["STARTER", "BASIC", "PRO"];
 
 export default function PricingPage() {
   return (
-    <div className="min-h-screen bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-16 sm:px-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-12 text-center">
-          <div className="flex justify-center">
-            <GemflowLogo size={48} wordmarkClassName="text-xl" />
-          </div>
-          <h1 className="mt-6 font-display text-3xl font-semibold text-white sm:text-4xl">
-            Plans for every boutique
-          </h1>
-          <p className="mt-3 text-sm text-ink-300 sm:text-base">
-            Free for {TRIAL_DAYS} days on any plan, card required — then your plan&apos;s price kicks in
-            automatically. Cancel anytime before the trial ends and you won&apos;t be charged.
-          </p>
-        </div>
+    <PublicFrame stone="padparadscha">
+      <GemBand stone="padparadscha" title="Plans for every boutique">
+        <p className={BAND_TEXT}>
+          Free for {TRIAL_DAYS} days on any plan, card required. After that your plan&apos;s price starts by itself. Cancel before the trial ends and you won&apos;t be charged.
+        </p>
+      </GemBand>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+      <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:pt-16">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
           {ORDER.map((plan) => {
             const details = PLAN_DETAILS[plan];
-            const isPopular = plan === "BASIC";
+            const chosen = plan === "BASIC";
+            const lines = [
+              details.maxBranches === null ? "Unlimited branches" : `Up to ${details.maxBranches} branch${details.maxBranches === 1 ? "" : "es"}`,
+              details.maxStaff === null ? "Unlimited staff accounts" : `Up to ${details.maxStaff} staff accounts`,
+              ...FEATURE_ROWS.filter((row) => row.plans[plan]).map((row) => row.label),
+              SUPPORT_LABEL[plan],
+            ];
             return (
-              <div
-                key={plan}
-                className={`relative flex flex-col rounded-2xl border p-6 ${
-                  isPopular ? "border-brand-300 bg-ink-900 shadow-gold" : "border-white/10 bg-ink-900/60"
-                }`}
-              >
-                {isPopular && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-600 px-3 py-1 text-xs font-medium text-white">
-                    Most popular
-                  </span>
-                )}
-                <h2 className="font-display text-xl font-semibold text-white">{details.label}</h2>
-                <p className="mt-2 text-3xl font-semibold text-white">
+              <div key={plan} className={`flex flex-col rounded-3xl p-6 sm:p-8 ${chosen ? "bg-gem text-gem-ink" : "border border-paper-line"}`}>
+                <h2 className="font-caslon text-4xl leading-none">{details.label}</h2>
+                <p className="mt-4 text-2xl font-semibold">
                   {details.priceLabel}
-                  <span className="text-sm font-normal text-ink-300"> after trial</span>
+                  <span className="text-[15px] font-normal"> after trial</span>
                 </p>
-                <p className="mt-3 text-sm text-ink-300">{details.blurb}</p>
-
-                <ul className="mt-6 flex-1 space-y-3 text-sm text-ink-200">
-                  <li className="flex items-start gap-2">
-                    <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
-                    {details.maxBranches === null
-                      ? "Unlimited branches"
-                      : `Up to ${details.maxBranches} branch${details.maxBranches === 1 ? "" : "es"}`}
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
-                    {details.maxStaff === null ? "Unlimited staff accounts" : `Up to ${details.maxStaff} staff accounts`}
-                  </li>
-                  {FEATURE_ROWS.filter((row) => row.plans[plan]).map((row) => (
-                    <li key={row.label} className="flex items-start gap-2">
-                      <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
-                      {row.label}
+                <p className="mt-3 text-[17px] leading-relaxed">{details.blurb}</p>
+                <ul className="mb-7 mt-6 flex-1 text-[16px] leading-snug">
+                  {lines.map((line) => (
+                    <li key={line} className={`flex items-start gap-3 border-t py-3 ${chosen ? "border-[color-mix(in_srgb,var(--gem-ink)_30%,transparent)]" : "border-paper-line"}`}>
+                      <Check size={18} weight="bold" className="mt-0.5 shrink-0" aria-hidden />
+                      {line}
                     </li>
                   ))}
-                  <li className="flex items-start gap-2">
-                    <Check size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-300" aria-hidden />
-                    {SUPPORT_LABEL[plan]}
-                  </li>
                 </ul>
-
-                <Link
-                  href={`/signup?plan=${plan}`}
-                  className={
-                    isPopular
-                      ? "btn-primary mt-6 min-h-[44px] w-full text-center"
-                      : "mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/20 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-white/5"
-                  }
-                >
+                <Link href={`/signup?plan=${plan}`} className={`${chosen ? PRIMARY : SECONDARY} min-h-[52px] w-full text-base`}>
                   Start {TRIAL_DAYS}-day free trial
                 </Link>
               </div>
             );
           })}
         </div>
-
-        <p className="mt-10 text-center text-sm text-ink-300">
-          Already have an account?{" "}
-          <Link href="/login" className="inline-flex min-h-[44px] items-center text-brand-300 hover:underline">
+        <p className="mt-10 text-center text-[16px] text-paper-muted">
+          Only want to sell a few pieces? <Link href="/open-shop" className="inline-flex min-h-[44px] items-center font-medium text-paper-ink underline underline-offset-4 hover:no-underline">Open a free shop</Link>. Already have an account?{" "}
+          <Link href="/login" className="inline-flex min-h-[44px] items-center font-medium text-paper-ink underline underline-offset-4 hover:no-underline">
             Sign in
           </Link>
         </p>
       </div>
-    </div>
+    </PublicFrame>
   );
 }

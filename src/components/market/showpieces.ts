@@ -7,6 +7,12 @@ import type { Hue } from "@/lib/gemColour";
  */
 export type Showpiece = { key: string; name: string; word?: string; hue: Hue; label: { weight: string; cut: string; treatment: string | null; origin: string | null; report: string }; fact: string };
 
+/** The front page opens on another stone each day, by the date in Colombo, so it is new to someone who comes back. */
+export function stoneOfTheDay(now: Date): number {
+  const day = Math.floor((now.getTime() + 5.5 * 3_600_000) / 86_400_000);
+  return day % SHOWPIECES.length;
+}
+
 export const SHOWPIECES: Showpiece[] = [
   { key: "sapphire", name: "Sapphire", hue: "blue", label: { weight: "3.12 ct", cut: "Oval", treatment: "Heated", origin: "Sri Lanka", report: "Yes" }, fact: "Sapphire is corundum. Traces of iron and titanium turn it blue." },
   { key: "ruby", name: "Ruby", hue: "red", label: { weight: "2.04 ct", cut: "Cushion", treatment: null, origin: "Mozambique", report: "Stated by seller" }, fact: "Ruby is corundum, like sapphire. Chromium makes it red." },
