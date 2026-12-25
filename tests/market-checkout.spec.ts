@@ -9,8 +9,9 @@ import { throwaway } from "./support/throwaway";
 /**
  * Paying at the marketplace's own checkout, from connecting the store to a
  * shop that has its money; and who may never see or change any of it. Shopify
- * is a small server in this file, so the app needs
- * SHOPIFY_STANDIN_URL=http://127.0.0.1:4650 besides the marketplace's settings.
+ * and the mail service are a small server in this file, so the app needs, besides
+ * the marketplace's settings, SHOPIFY_STANDIN_URL and RESEND_BASE_URL, both
+ * http://127.0.0.1:4650, any RESEND_API_KEY, and an EMAIL_FROM of its own.
  *
  * Run it alone: the checkout is one switch for the whole deployment.
  */
@@ -20,7 +21,9 @@ const db = testDb();
 const t = throwaway("mpay", db);
 const PASSWORD = `Mp!${crypto.randomBytes(12).toString("base64url")}`; // new every run, deleted afterwards
 const KEY = { id: `client-${t.run}`, value: crypto.randomBytes(16).toString("hex") };
-const PAYOUT = `Test Bank, Colombo, account of the shop ${t.run}`;
+const NUMBER = `77${Date.now()}`;
+const BANK = "payments@bank.example";
+const MINE = "owner-copy@example.com";
 const mailOf = (who: string) => `mp-${who}.${t.run}@example.com`;
 const id: Record<string, string> = {};
 let shop: Awaited<ReturnType<typeof t.makeBusiness>>;
@@ -28,6 +31,7 @@ let kept: MarketCheckout | null = null;
 
 type Draft = { id: string; input: Record<string, unknown> & { lineItems: { title: string; originalUnitPriceWithCurrency: { amount: string; currencyCode: string } }[] }; order: null | { name: string; test: boolean; cancelledAt: string | null; displayFinancialStatus: string; totalPriceSet: object } };
 const store = { scopes: ["write_draft_orders"], drafts: new Map<string, Draft>(), made: 0, down: false };
+const post = { down: false, tried: 0, mails: [] as { to: string; cc: string; reply_to: string; from: string; subject: string; html: string }[] };
 const becomes = (d: Draft, status: string, over: Partial<NonNullable<Draft["order"]>> = {}) => {
   const total = d.input.lineItems.reduce((sum, l) => sum + Number(l.originalUnitPriceWithCurrency.amount), 0);
   d.order = { name: `#${1000 + Number(d.id.split("/").pop())}`, test: false, cancelledAt: null, displayFinancialStatus: status, totalPriceSet: { shopMoney: { amount: total.toFixed(2), currencyCode: "LKR" } }, ...over };
@@ -38,6 +42,14 @@ const server = http.createServer(async (req, res) => {
   for await (const part of req) body += part;
   const send = (data: unknown, status = 200) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(data));
   if (req.url!.startsWith("/pay/")) return res.writeHead(200, { "content-type": "text/html" }).end(`<title>Checkout</title><h1>Pay here</h1>`);
+  if (req.url === "/emails") {
+    const mail = JSON.parse(body);
+    if (String(mail.to) !== BANK) return send({ id: "other" });
+    post.tried++;
+    if (post.down) return send({ statusCode: 422, name: "validation_error", message: "no" }, 422);
+    post.mails.push({ ...mail, to: String(mail.to), cc: String(mail.cc), reply_to: String(mail.reply_to) });
+    return send({ id: `mail-${post.mails.length}` });
+  }
   if (store.down) return send({}, 503);
   if (req.url === "/admin/oauth/access_token") {
     const form = new URLSearchParams(body);
@@ -80,9 +92,9 @@ test.beforeAll(async ({ browser }) => {
   kept = await db.marketCheckout.findUnique({ where: { id: "main" } });
   await db.marketCheckout.deleteMany();
   await new Promise<void>((done) => server.listen(PORT, "127.0.0.1", done));
-  shop = await t.makeBusiness("shop", ["OWNER"], { name: `Pay Shop ${t.run}`, currency: "USD" });
+  shop = await t.makeBusiness("shop", ["OWNER", "ADMIN"], { name: `Pay Shop ${t.run}`, currency: "USD" });
   await db.business.update({ where: { id: shop.id }, data: { tools: ["shop"], plan: "FREE" } });
-  for (const key of ["one", "two", "three", "four"]) {
+  for (const key of ["one", "two", "three", "four", "five"]) {
     id[key] = (await db.inventoryItem.create({ data: { businessId: shop.id, branchId: shop.branchId, sku: `MP-${t.run}-${key}`, name: `Spinel ${key} ${t.run}`, category: "LOOSE_STONE", costPrice: 100, sellingPrice: 1000, visibility: "PUBLIC", images: ["/market/share.jpg"], caratWeight: 2, treatment: "Unheated" } })).id;
   }
   owner = await (await browser.newContext({ deviceScaleFactor: scale })).newPage();
@@ -191,11 +203,11 @@ test("a key locked with another server secret doesn't break the page: it can be 
 
 test("it is switched on only on purpose, and then the public pages say what selling costs", async ({ browser, baseURL }) => {
   await owner.getByLabel("Your commission, shops that pay for GemLog OS").fill("2");
-  await owner.getByRole("button", { name: "Save", exact: true }).click();
+  await owner.locator("#rates").getByRole("button", { name: "Save", exact: true }).click();
   await expect(owner.getByText("a free shop gets USD 915.00, and a shop that pays for GemLog OS USD 925.00")).toBeVisible();
   await owner.getByRole("button", { name: "Switch it on" }).click();
   await expect(owner.getByText("Tick the box first.")).toBeVisible();
-  await owner.getByRole("checkbox").check();
+  await owner.getByRole("checkbox", { name: /^Onepay has agreed/ }).check();
   calls.length = 0;
   await owner.getByRole("button", { name: "Switch it on" }).click();
   await expect(owner.getByRole("heading", { name: "Buyers pay through your Shopify store" })).toBeVisible();
@@ -218,12 +230,12 @@ test("it is switched on only on purpose, and then the public pages say what sell
   expect(await visitor.content(), "the front page says the same").not.toMatch(/no commission|pays you directly|pay the shop directly/i);
   await picture(visitor, "open-shop-paid");
   await visitor.goto(at(baseURL, `/listing/${id.one}`));
-  await expect(visitor.getByText("we pay the shop after the piece has arrived")).toBeVisible();
+  await expect(visitor.getByText("We keep the money until the piece is on its way, and longer when the shop is new.")).toBeVisible();
   expect(await visitor.content()).not.toContain("doesn't take payments");
   await visitor.context().close();
 });
 
-test("the shop reads what it gets before it says yes, and only we see its bank", async ({ browser, baseURL }) => {
+test("the shop reads what it gets, and when, before it says yes", async ({ browser, baseURL }) => {
   ann = await phone(browser);
   await order(ann, baseURL, "one", "ann");
   const { id: orderId } = await orderOf("one");
@@ -231,10 +243,8 @@ test("the shop reads what it gets before it says yes, and only we see its bank",
   await expect(yes().getByText("We keep 3% of the price, and 5.5% of everything the buyer pays goes to the card payment.")).toBeVisible();
   await expect(yes().getByText("Of USD 1,000.00 you get about USD 915.00")).toBeVisible();
   await yes().getByLabel(/What delivery to/).fill("50");
-  await yes().getByLabel("Where we send your money").fill("bank");
-  await yes().getByRole("button", { name: /^Yes, sell it/ }).click();
-  await expect(yes().getByText("Write where we send your money").first()).toBeVisible();
-  await yes().getByLabel("Where we send your money").fill(PAYOUT);
+  await expect(yes().getByText("3 to 5 working days after the buyer says the piece has arrived")).toBeVisible();
+  await expect(yes().getByText("You haven't told us your bank account yet.")).toBeVisible();
   await picture(seller, "shop-says-yes");
 
   // The percentages change while the shop is reading: it has to read them again.
@@ -249,12 +259,42 @@ test("the shop reads what it gets before it says yes, and only we see its bank",
   await expect(seller.getByRole("button", { name: "The money has arrived" })).toHaveCount(0);
 
   expect(await orderOf("one")).toMatchObject({ throughUs: true, commissionRate: 3, cardRate: 5.5, payInfo: null });
-  const { marketPayoutEnc } = await db.business.findUniqueOrThrow({ where: { id: shop.id } });
-  expect(marketPayoutEnc).toBeTruthy();
-  expect(marketPayoutEnc).not.toContain("Test Bank");
   await mine(baseURL, "one");
-  expect(await ann.content(), "the buyer never sees it").not.toContain(PAYOUT);
   await picture(ann, "buyer-pays");
+});
+
+test("the Owner alone writes down the bank account; it is kept encrypted, and the buyer never sees it", async ({ browser, baseURL }) => {
+  await seller.goto("/market-orders", { waitUntil: "networkidle" });
+  const box = seller.locator("#account");
+  await expect(box.getByText("once our team has checked who you are, and you have finished 3 sales to different buyers (you have 0)")).toBeVisible();
+  await box.getByLabel("Name on the account").fill(`Gems <b> & Sons ${t.run}`);
+  await box.getByLabel("Bank", { exact: true }).fill("Test Bank");
+  await box.getByLabel("Branch").fill("Colombo 3");
+  await box.getByLabel("Account number").fill("12");
+  await box.getByRole("button", { name: "Save this account" }).click();
+  await expect(box.getByText("That isn't a complete account number.").first()).toBeVisible();
+  await box.getByLabel("Account number").fill(NUMBER);
+  await picture(seller, "shop-account-form");
+  const saving = recordServerActions(seller);
+  await box.getByRole("button", { name: "Save this account" }).click();
+  await expect(box.getByText("Our team still has to check it.")).toBeVisible();
+  await picture(seller, "shop-account");
+  const press = saving.at(-1)!;
+  const account = () => db.business.findUniqueOrThrow({ where: { id: shop.id }, select: { marketPayoutEnc: true, marketPayoutAt: true, marketPayoutOkAt: true } });
+  const saved = await account();
+  expect(saved.marketPayoutEnc).toBeTruthy();
+  expect(saved.marketPayoutEnc).not.toContain(NUMBER);
+  expect(saved.marketPayoutOkAt).toBeNull();
+
+  const admin = await t.signIn(browser, "shop", "ADMIN");
+  await admin.goto("/market-orders", { waitUntil: "networkidle" });
+  await expect(admin.getByText("Only the Owner of this shop can change it.")).toBeVisible();
+  expect(await admin.content()).not.toContain(NUMBER);
+  await callAction(admin, press, press.body.toString().replaceAll(NUMBER, "99999999"));
+  expect(await account(), "an Admin's own request changes nothing").toEqual(saved);
+  await admin.context().close();
+  await mine(baseURL, "one");
+  expect(await ann.content()).not.toContain(NUMBER);
 });
 
 test("the pay button opens Shopify's page for exactly this order, once, and only for this buyer", async ({ browser, baseURL }) => {
@@ -268,7 +308,7 @@ test("the pay button opens Shopify's page for exactly this order, once, and only
   expect(draft.input.lineItems.map((l) => l.title)).toEqual([`Spinel one ${t.run}, sold by Pay Shop ${t.run}`, "Delivery by the shop"]);
   expect(Math.abs(Number(draft.input.lineItems[0].originalUnitPriceWithCurrency.amount) - 1000 * rupees)).toBeLessThan(1);
   expect(draft.input.lineItems[0].originalUnitPriceWithCurrency.currencyCode).toBe("LKR");
-  expect(JSON.stringify(draft.input)).not.toContain(PAYOUT);
+  expect(JSON.stringify(draft.input)).not.toContain(NUMBER);
 
   await pay(baseURL, "one");
   expect(store.made, "the same page again").toBe(1);
@@ -311,9 +351,12 @@ test("a test payment or one on its way is not the money; the real one is, and th
 test("sent and arrived; something is wrong holds the money until the owner has settled it", async ({ baseURL }) => {
   const { id: orderId } = await orderOf("one");
   await seller.goto(`/market-orders/${orderId}`, { waitUntil: "networkidle" });
-  await expect(seller.getByText("you get your part after it has arrived", { exact: false }).first()).toBeVisible();
+  await expect(seller.getByText("Send the piece; you get your part 3 to 5 working days after the buyer says the piece has arrived", { exact: false }).first()).toBeVisible();
   await picture(seller, "shop-paid-order");
-  await seller.getByLabel("Courier and tracking number").fill("Courier 55");
+  await seller.getByLabel("Courier and tracking number").fill("Courier");
+  await seller.getByRole("button", { name: "I have sent it" }).click();
+  await expect(seller.getByText("Write the courier and the tracking number.").first()).toBeVisible();
+  await seller.getByLabel("Courier and tracking number").fill("Courier 5512 88");
   await seller.getByRole("button", { name: "I have sent it" }).click();
   await expect(seller.getByRole("heading", { name: "Sent", exact: true })).toBeVisible();
   await ann.reload({ waitUntil: "networkidle" });
@@ -333,21 +376,81 @@ test("sent and arrived; something is wrong holds the money until the owner has s
   await expect(owner.locator("#pay").getByText(`Pay Shop ${t.run}`), "not to be paid yet").toHaveCount(0);
   await picture(owner, "money-held");
   await owner.locator("#held").getByRole("button", { name: "It is settled, the shop can be paid" }).click();
-  await expect(owner.locator("#pay").getByText(PAYOUT)).toBeVisible();
+  await expect(owner.locator("#pay").getByText(NUMBER)).toBeVisible();
   expect(baseURL).toBeTruthy();
 });
 
-test("the owner pays the shop once, and the shop sees it", async () => {
-  const { id: orderId, shopShare } = await orderOf("one");
-  await picture(owner, "money-to-pay");
-  const card = owner.locator("#pay");
-  await card.getByLabel("Bank and reference number").fill("Bank transfer 7788");
-  await card.getByLabel(/Amount you sent/).fill("99999999");
-  await card.getByRole("button", { name: "I have paid the shop" }).click();
-  await expect(card.getByText("not more than the buyer paid")).toBeVisible();
-  await card.getByLabel(/Amount you sent/).fill(String(shopShare));
+const settings = () => owner.locator("#paying");
+async function savePaying(fill: Record<string, string>, auto?: boolean) {
+  for (const [label, value] of Object.entries(fill)) await settings().getByLabel(label).fill(value);
+  if (auto !== undefined) await settings().getByRole("checkbox").setChecked(auto);
+  await settings().getByRole("button", { name: "Save", exact: true }).click();
+}
+
+test("the bank is asked only for an account the owner has checked, once, and only by the owner", async () => {
+  const pay = owner.locator("#pay");
+  await expect(pay.getByText("First check the shop's bank account above.")).toBeVisible();
+  // Changed while the owner is reading: the button is about the one on the page.
+  const { marketPayoutAt } = await db.business.findUniqueOrThrow({ where: { id: shop.id } });
+  await db.business.update({ where: { id: shop.id }, data: { marketPayoutAt: new Date() } });
+  const right = () => owner.locator("#accounts li", { hasText: `Pay Shop ${t.run}` }).getByRole("button", { name: "I have checked it, it is theirs" });
+  await right().click();
+  await expect(owner.getByText("This account has just been changed.")).toBeVisible();
+  await db.business.update({ where: { id: shop.id }, data: { marketPayoutAt } });
+  await picture(owner, "money-check-account");
   calls.length = 0;
-  await card.getByRole("button", { name: "I have paid the shop" }).click();
+  await right().click();
+  // Not only until the button says "Saving…": until it is saved.
+  await expect.poll(async () => (await db.business.findUniqueOrThrow({ where: { id: shop.id } })).marketPayoutOkAt).toBeTruthy();
+  await expect(right()).toHaveCount(0);
+  const confirm = calls.at(-1)!;
+  await db.business.update({ where: { id: shop.id }, data: { marketPayoutOkAt: null } });
+  await callAction(seller, confirm, confirm.body);
+  expect((await db.business.findUniqueOrThrow({ where: { id: shop.id } })).marketPayoutOkAt, "a shop can't approve itself").toBeNull();
+  await callAction(owner, confirm, confirm.body);
+  expect((await db.business.findUniqueOrThrow({ where: { id: shop.id } })).marketPayoutOkAt).toBeTruthy();
+
+  await owner.reload({ waitUntil: "networkidle" });
+  await expect(pay.getByText("Write your bank's e-mail address below")).toBeVisible();
+  await savePaying({ "Your bank's e-mail address for payment instructions": BANK });
+  await expect(settings().getByText("Write your own e-mail address too")).toBeVisible();
+  await savePaying({ "Your own e-mail address": MINE, "Your account it is paid from": "Baza Test 001" });
+  await expect(settings().getByText("Saved.", { exact: true })).toBeVisible();
+  await picture(owner, "money-to-pay");
+  const button = pay.getByRole("button", { name: /^E-mail the bank to pay/ });
+  calls.length = 0;
+  await button.click();
+  await expect(owner.locator("#asked").getByText(`Test Bank, account ending ${NUMBER.slice(-4)}`)).toBeVisible();
+  const ask = calls.at(-1)!;
+  await picture(owner, "money-asked");
+
+  const o = await orderOf("one");
+  expect(post.mails).toHaveLength(1);
+  const [mail] = post.mails;
+  expect(mail).toMatchObject({ to: BANK, cc: MINE, reply_to: MINE });
+  expect(mail.subject).toBe(`Payment instruction GEMLOG-${o.number}: ${new Intl.NumberFormat("en-US", { style: "currency", currency: "LKR", currencyDisplay: "code" }).format(o.shopShare!)}`);
+  for (const part of [NUMBER, "Test Bank", "Colombo 3", "Baza Test 001", `GEMLOG-${o.number}`, "Gems b &#38; Sons"]) expect(mail.html).toContain(part);
+  expect(mail.html).not.toContain("<b>");
+  // Pressed again, and pressed by the shop itself.
+  await callAction(owner, ask, ask.body);
+  await db.marketOrder.update({ where: { id: o.id }, data: { bankAskedAt: null } });
+  await callAction(seller, ask, ask.body);
+  await db.marketOrder.update({ where: { id: o.id }, data: { bankAskedAt: o.bankAskedAt } });
+  expect(post.mails).toHaveLength(1);
+  await seller.goto(`/market-orders/${o.id}`);
+  await expect(seller.getByText(/we asked our bank to send it to Test Bank, account ending/)).toBeVisible();
+});
+
+test("the owner writes down that it is paid, once, and the shop sees it", async () => {
+  const { id: orderId, shopShare } = await orderOf("one");
+  const card = owner.locator("#asked");
+  await card.getByLabel("Bank and reference number").fill("Bank transfer 7788");
+  await card.getByLabel(/Amount sent/).fill("99999999");
+  await card.getByRole("button", { name: "It has left my account" }).click();
+  await expect(card.getByText("not more than the buyer paid")).toBeVisible();
+  await card.getByLabel(/Amount sent/).fill(String(shopShare));
+  calls.length = 0;
+  await card.getByRole("button", { name: "It has left my account" }).click();
   await expect(owner.locator("#done").getByText("Bank transfer 7788")).toBeVisible();
   const press = calls.at(-1)!;
   await seller.goto(`/market-orders/${orderId}`);
@@ -362,6 +465,68 @@ test("the owner pays the shop once, and the shop sees it", async () => {
   expect(first).toBeTruthy();
   await callAction(owner, press, press.body);
   expect((await orderOf("one")).shopPaidAt).toEqual(first);
+});
+
+test("a shop we know is paid from the day it sends, by itself, up to the owner's limit; a complaint stops it", async ({ baseURL }) => {
+  await db.business.update({ where: { id: shop.id }, data: { marketChecks: ["IDENTITY", "CONTACT"] } });
+  await savePaying({ "A shop is new until it has finished this many sales": "1", "By itself only up to this amount, in LKR": "1000" }, true);
+  await expect(settings().getByText("Saved.", { exact: true })).toBeVisible();
+  await order(ann, baseURL, "five");
+  await sayYes("five");
+  await mine(baseURL, "five");
+  await expect(ann.getByText("We pay the shop 3 to 5 working days after it has sent the piece with a tracking number.")).toBeVisible();
+  await pay(baseURL, "five");
+  becomes(await draftOf("five"), "PAID");
+  await mine(baseURL, "five");
+  const { id: orderId } = await orderOf("five");
+  await seller.goto(`/market-orders/${orderId}`, { waitUntil: "networkidle" });
+  await seller.getByLabel("Courier and tracking number").fill("Courier 7712 90");
+  await seller.getByRole("button", { name: "I have sent it" }).click();
+  await expect(seller.getByText(/Our bank is asked on /)).toBeVisible();
+
+  const look = async () => {
+    await owner.goto(PAGE, { waitUntil: "networkidle" });
+    await owner.getByRole("button", { name: "Look for payments now" }).click();
+    await expect(owner.getByText("Done.", { exact: true })).toBeVisible();
+  };
+  const tried = post.tried;
+  await look();
+  await expect(owner.locator("#waiting").getByText(/It is on its way\. Pay from/)).toBeVisible();
+  await db.marketOrder.update({ where: { id: orderId }, data: { sentAt: new Date(Date.now() - 10 * 86400_000) } });
+  await look();
+  expect(post.tried, "over the limit it waits for the owner").toBe(tried);
+  await expect(owner.locator("#pay").getByText(`Pay Shop ${t.run}, order`)).toBeVisible();
+
+  // Now by itself, but the mail service refuses: told once, and not tried again by itself.
+  await savePaying({ "By itself only up to this amount, in LKR": "9000000" });
+  await expect(settings().getByText("Saved.", { exact: true })).toBeVisible();
+  post.down = true;
+  await look();
+  await expect(owner.locator("#pay").getByText("The e-mail to the bank didn't go through.")).toBeVisible();
+  expect(post.tried).toBe(tried + 1);
+  post.down = false;
+  await look();
+  expect(post.tried).toBe(tried + 1);
+  await db.marketOrder.update({ where: { id: orderId }, data: { bankProblem: null } });
+  await look();
+  await expect(owner.locator("#asked").getByText(`Pay Shop ${t.run}, order`)).toBeVisible();
+  expect(post.mails).toHaveLength(2);
+
+  await mine(baseURL, "five");
+  await ann.getByText("Something is wrong with this order").click();
+  await ann.getByLabel("What is wrong?").fill(`The box was empty ${t.run}`);
+  await ann.getByRole("button", { name: "Send it" }).click();
+  await expect(ann.getByRole("heading", { name: "We are looking into it" })).toBeVisible();
+  await owner.goto(PAGE, { waitUntil: "networkidle" });
+  await expect(owner.locator("#held").getByText(/Call the bank now if it must stop/)).toBeVisible();
+  await seller.goto("/market-orders", { waitUntil: "networkidle" });
+  await expect(seller.getByText("You are paid sooner again once the open complaint of a buyer is settled.")).toBeVisible();
+
+  // Refunded in Shopify although the bank was asked: the owner hears of it.
+  becomes(await draftOf("five"), "REFUNDED");
+  await look();
+  expect((await orderOf("five")).refundedAt).toBeTruthy();
+  await expect.poll(() => db.notification.count({ where: { title: "A shop has money that went back" } })).toBeGreaterThan(0);
 });
 
 test("cancelled before paying: nobody can pay any more. Cancelled after: the money has to go back", async ({ baseURL }) => {

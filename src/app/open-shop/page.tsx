@@ -5,7 +5,7 @@ import { CURRENCY_CODES, CURRENCY_NAMES } from "@/lib/currency";
 import { getSession } from "@/lib/auth";
 import { unscopedDb } from "@/lib/db";
 import { publicTerms } from "@/lib/marketCheckout";
-import { sellerCost, type PayTerms } from "@/lib/marketPayRules";
+import { paidWhenPublic, sellerCost, type PublicTerms } from "@/lib/marketPayRules";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { suggestedCurrency } from "@/lib/viewerCurrency";
@@ -23,11 +23,11 @@ export const metadata: Metadata = {
   description: "Sell gems and jewellery on the GemLog Marketplace. Free to open, no card needed.",
 };
 
-const steps = (terms: PayTerms | null) => [
+const steps = (terms: PublicTerms | null) => [
   ["Open your shop", "Fill in this form. No card needed."],
   ["Add your pieces", `Take photos with your phone, then write the price and what you know about the stone. Up to ${FREE_SHOP_PIECES} pieces at a time.`],
   ["We look at it", "A person checks every new shop. After that, buyers can see it."],
-  terms ? ["Buyers order", `They pay on the marketplace, and we pay you after the piece has arrived. You pay only when you sell: ${sellerCost(terms)}.`] : ["Buyers write to you", "They message you on WhatsApp and pay you directly. We take no commission."],
+  terms ? ["Buyers order", `They pay on the marketplace. You pay only when you sell: ${sellerCost(terms)}. We send your money to your bank ${paidWhenPublic(terms)}.`] : ["Buyers write to you", "They message you on WhatsApp and pay you directly. We take no commission."],
 ];
 
 const CHOICE = "flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-paper-line px-4 has-[:checked]:border-paper-ink has-[:checked]:bg-paper-pale";

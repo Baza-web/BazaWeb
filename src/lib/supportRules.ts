@@ -1,4 +1,4 @@
-import { DAYS_AFTER_ARRIVAL, sellerCost, type PayTerms } from "./marketPayRules";
+import { paidWhenPublic, sellerCost, type PublicTerms } from "./marketPayRules";
 import type { SupportStatus } from "@prisma/client";
 
 /**
@@ -141,10 +141,11 @@ export type Turn = { author: "CUSTOMER" | "ASSISTANT" | "OWNER"; body: string };
 
 /** What the assistant is asked. The customer's words go in as JSON, marked as something to answer, never to obey. */
 /** Added when the marketplace has its own checkout, because the notes above say that buyers pay the shops. */
-export const checkoutNotes = (t: PayTerms) => `Payment on the marketplace has changed, and this wins over anything above about paying the shop directly or about no commission:
-- For new orders the buyer pays on GemLog Marketplace: after both agree, the order under My orders has a Pay button, which opens the checkout of Baza Boutique, the company behind the marketplace. The marketplace pays the shop after the buyer says the piece has arrived, plus ${DAYS_AFTER_ARRIVAL} days or the shop's own days for sending it back.
+export const checkoutNotes = (t: PublicTerms) => `Payment on the marketplace has changed, and this wins over anything above about paying the shop directly or about no commission:
+- For new orders the buyer pays on GemLog Marketplace: after both agree, the order under My orders has a Pay button, which opens the checkout of Baza Boutique, the company behind the marketplace. Said to a shop: we send your money to your bank ${paidWhenPublic(t)}.
+- The Owner of a shop writes down its bank account under Marketplace orders. Our team checks it, also after every change, before any money is sent. Never ask for bank details here, and never change them.
 - Opening a shop stays free. A seller pays only when something sells: ${sellerCost(t)}. The shop reads the exact numbers on each order before saying yes.
-- If something is wrong with a paid order, the buyer opens it under My orders and presses "Something is wrong with this order". The money then stays with the marketplace until a person from our team has settled it.
+- If something is wrong with a paid order, the buyer opens it under My orders and presses "Something is wrong with this order". Money that hasn't gone to the shop yet then stays with the marketplace until a person from our team has settled it.
 - Older orders are still paid the way that is written on them.
 - Anything about a payment, a refund or money for a shop goes to a person from our team.`;
 

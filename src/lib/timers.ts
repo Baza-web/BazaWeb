@@ -1,5 +1,6 @@
 import "server-only";
 import { refreshRatesOlderThan } from "./exchangeRates";
+import { askForDue } from "./marketBank";
 import { CHECK_MINUTES, checkPayments } from "./marketCheckout";
 import { EVERY_MINUTES, runAllShelves } from "./shopifyShelf";
 
@@ -7,8 +8,8 @@ import { EVERY_MINUTES, runAllShelves } from "./shopifyShelf";
  * What the running server does by itself, so that nobody has to set up a cron
  * job: exchange rates (looks every hour, fetches when the last ones are half a
  * day old, so a failed attempt is repeated an hour later) and the Shopify
- * collections on the marketplace, and whether buyers have paid at the
- * marketplace's checkout.
+ * collections on the marketplace, whether buyers have paid at the marketplace's
+ * checkout, and asking the bank to pay the shops whose day has come.
  */
 export function startTimers() {
   const look = async () => {
@@ -38,7 +39,15 @@ export function startTimers() {
   setTimeout(shelves, 30_000).unref();
   setInterval(shelves, EVERY_MINUTES * 60_000).unref();
 
-  const payments = () => checkPayments().catch((err) => console.error("Marketplace payments: the check failed", err));
+  // One after the other: money that went back must be known before the bank is asked.
+  const payments = async () => {
+    try {
+      await checkPayments();
+      await askForDue(new Date());
+    } catch (err) {
+      console.error("Marketplace payments: the check failed", err);
+    }
+  };
   setTimeout(payments, 45_000).unref();
   setInterval(payments, CHECK_MINUTES * 60_000).unref();
 }

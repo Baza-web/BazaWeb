@@ -11,6 +11,8 @@ function ensureConfigured() {
   return client;
 }
 
+export const emailFrom = () => process.env.EMAIL_FROM || "Baza Boutique <onboarding@resend.dev>";
+
 export function emailConfigured() {
   return Boolean(process.env.RESEND_API_KEY);
 }
@@ -25,6 +27,8 @@ export async function sendEmail(params: {
   subject: string;
   html: string;
   attachment?: { filename: string; content: Buffer };
+  cc?: string;
+  replyTo?: string;
 }) {
   const resend = ensureConfigured();
   if (!resend) {
@@ -32,11 +36,13 @@ export async function sendEmail(params: {
     return { sent: false as const };
   }
 
-  const from = process.env.EMAIL_FROM || "Baza Boutique <onboarding@resend.dev>";
+  const from = emailFrom();
 
   const { error } = await resend.emails.send({
     from,
     to: params.to,
+    cc: params.cc,
+    replyTo: params.replyTo,
     subject: params.subject,
     html: params.html,
     attachments: params.attachment

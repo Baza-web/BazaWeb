@@ -24,6 +24,7 @@ export type OrderState = {
   /** The buyer has placed the payment there; without paidAt the money is still on its way. */
   payOrderName?: string | null;
   refundedAt?: Date | null;
+  sentAt?: Date | null;
   shopPaidAt?: Date | null;
   problemAt?: Date | null;
   problemClosedAt?: Date | null;
@@ -54,6 +55,8 @@ export function sellerMay(o: OrderState, move: SellerMove, now = new Date()): bo
   }
 }
 
+/** After sending. */
+export const DAYS_TO_COMPLAIN = 60;
 /** The buyer said that something is wrong, and nobody has settled it yet. */
 export const isHeld = (o: { problemAt?: Date | null; problemClosedAt?: Date | null }) => !!o.problemAt && !o.problemClosedAt;
 
@@ -67,8 +70,8 @@ export function buyerMay(o: OrderState, move: BuyerMove, now = new Date()): bool
       return o.status === "ASKED" || o.status === "COUNTERED" || (o.status === "ACCEPTED" && !paid);
     case "pay":
       return !!o.throughUs && o.status === "ACCEPTED" && !paid;
-    case "problem": // only while we still have the money
-      return !!o.throughUs && !!o.paidAt && !o.refundedAt && !o.shopPaidAt && !isHeld(o) && (o.status === "ACCEPTED" || o.status === "SENT" || o.status === "RECEIVED");
+    case "problem":
+      return !!o.throughUs && !!o.paidAt && !o.refundedAt && !isHeld(o) && (o.status === "ACCEPTED" || o.status === "SENT" || o.status === "RECEIVED") && (!o.sentAt || now.getTime() < o.sentAt.getTime() + DAYS_TO_COMPLAIN * 24 * 60 * 60 * 1000);
     case "says-paid":
       return !o.throughUs && (o.status === "ACCEPTED" || o.status === "SENT") && !paid;
     case "arrived":
@@ -93,7 +96,7 @@ export function stateWords(o: OrderState & { isOffer: boolean }, reader: MarketP
     return { title: "Closed: no answer in time", text: sellerSlow ? "You didn't answer in time. The buyer can order it again." : "The buyer didn't answer your price in time.", tone: "over" };
   }
   if (o.throughUs && o.refundedAt) return { title: "The money went back", text: buyer ? "We have given your money back, the way you paid. Your bank can need some days to show it." : "The buyer got the money back from us.", tone: "over" };
-  if (isHeld(o)) return { title: buyer ? "We are looking into it" : "The buyer says something is wrong", text: buyer ? "You told us that something is wrong. We keep your money until it is settled, and we write to you." : "We keep the money until it is settled. Write to the buyer below and try to put it right.", tone: buyer ? "wait" : "act" };
+  if (isHeld(o)) return { title: buyer ? "We are looking into it" : "The buyer says something is wrong", text: buyer ? `You told us that something is wrong. ${o.shopPaidAt ? "We talk to the shop and" : "We keep your money until it is settled, and we"} write to you.` : `${o.shopPaidAt ? "Until it is settled, you are paid later for your other sales" : "We keep the money until it is settled"}. Write to the buyer below and try to put it right.`, tone: buyer ? "wait" : "act" };
   switch (o.status) {
     case "ASKED":
       if (buyer) return { title: o.isOffer ? "Your offer is with the shop" : "Your order is with the shop", text: `They have ${ANSWER_DAYS} days to answer. Don't pay anything yet.`, tone: "wait" };

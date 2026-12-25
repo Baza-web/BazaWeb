@@ -7,7 +7,8 @@ import { unscopedDb as db } from "./db";
 import { publishedRates } from "./exchangeRates";
 import { buyerMay } from "./marketOrderRules";
 import { tellBuyer, tellShop } from "./marketOrders";
-import { payStage, shares, type PayTerms } from "./marketPayRules";
+import { payStage, shares, type PayPlan, type PayTerms, type PublicTerms } from "./marketPayRules";
+import { isCheckedSeller } from "./marketTrustRules";
 import { firstBusinessId } from "./platformAdmin";
 import { tellPlatformOwner } from "./tellOwner";
 import { decryptToken, encryptToken } from "./tokenCrypto";
@@ -50,9 +51,9 @@ function keyOf(c: MarketCheckout | null): StoreKey | null {
 }
 
 /** What a sale costs a free shop, for the public pages. Null while buyers pay the shops themselves. */
-export async function publicTerms(): Promise<PayTerms | null> {
+export async function publicTerms(): Promise<PublicTerms | null> {
   const c = await checkout();
-  return c?.on && isConnected(c) ? { commission: c.commission, cardRate: c.cardRate } : null;
+  return c?.on && isConnected(c) ? { commission: c.commission, cardRate: c.cardRate, payDays: c.payDays, newShopSales: c.newShopSales } : null;
 }
 
 /** The terms for this shop's next sale. Null = the buyer pays the shop itself. The owner's own shop pays nothing to itself. */
@@ -63,7 +64,27 @@ export async function termsFor(business: { id: string; plan: Plan }): Promise<(P
   return { commission: business.plan === "FREE" ? c.commission : c.commissionPaying, cardRate: c.cardRate, own: false };
 }
 
-export const payoutInfo = (stored: string | null) => (stored ? unlock(stored) : null);
+/** Also why a shop isn't trusted yet: `checked` its owner, and `sales` finished of the `need`ed ones. */
+export type ShopPlan = PayPlan & { checked: boolean; sales: number; need: number };
+
+/** How soon each of these shops is paid. Sales count once per buyer, so nobody gets there by selling to one friend. */
+export async function payPlans(ids: string[]): Promise<Map<string, ShopPlan>> {
+  const some = { businessId: { in: [...new Set(ids)] }, throughUs: true, paidAt: { not: null }, refundedAt: null } satisfies Prisma.MarketOrderWhereInput;
+  const [c, shops, sold, wrong] = await Promise.all([
+    checkout(),
+    db.business.findMany({ where: { id: some.businessId }, select: { id: true, marketChecks: true } }),
+    db.marketOrder.findMany({ where: { ...some, status: "RECEIVED" }, distinct: ["businessId", "buyerId"], select: { businessId: true } }),
+    db.marketOrder.findMany({ where: { ...some, problemAt: { not: null }, problemClosedAt: null }, distinct: ["businessId"], select: { businessId: true } }),
+  ]);
+  const need = c?.newShopSales ?? 3;
+  return new Map(
+    shops.map(({ id, marketChecks }) => {
+      const checked = isCheckedSeller(marketChecks);
+      const sales = sold.filter((o) => o.businessId === id).length;
+      return [id, { checked, sales, need, days: c?.payDays ?? 3, trusted: checked && sales >= need && !wrong.some((o) => o.businessId === id) }];
+    }),
+  );
+}
 
 // --- The owner's settings ----------------------------------------------------
 
@@ -157,7 +178,8 @@ async function setProblem(problem: string | null) {
   if (problem && count === 1) await tellPlatformOwner({ title: "The marketplace checkout has a problem", body: problem, link: LINK });
 }
 
-const OPEN = { throughUs: true, payDraftId: { not: null }, shopPaidAt: null, refundedAt: null } as const satisfies Prisma.MarketOrderWhereInput;
+/** Also a while after the shop was paid: the money can still go back to the buyer. */
+const OPEN = { throughUs: true, payDraftId: { not: null }, refundedAt: null } as const satisfies Prisma.MarketOrderWhereInput;
 
 /** Asks Shopify about these orders, or about every one whose money isn't settled yet. */
 export async function checkPayments(ids?: string[]): Promise<{ looked: number }> {
@@ -200,6 +222,7 @@ async function settle(o: MarketOrder, page: PayPage | null) {
     if (count === 0) return;
     await db.marketOrderNote.create({ data: event(o, "The buyer got the money back") });
     await Promise.all([tellBuyer(o, "Your money is on its way back"), tellShop(o, "The buyer got the money back")]);
+    if (o.shopPaidAt || o.bankAskedAt) await tellPlatformOwner({ title: "A shop has money that went back", body: `Order ${o.number}: the buyer got the money back, but ${o.shopPaidAt ? "the shop had been paid. Ask it to return its part" : "the bank was asked to pay the shop. Call the bank now"}.`, link: LINK });
     return;
   }
   if (!o.paidAt && (order.cancelledAt || status === "VOIDED" || status === "EXPIRED")) {
@@ -228,14 +251,14 @@ async function settle(o: MarketOrder, page: PayPage | null) {
 
 // --- When something is wrong --------------------------------------------------
 
-/** The buyer says so while we still have the money. Both sides read it on the order; the platform owner decides. */
+/** The buyer says so. Both sides read it on the order; the platform owner decides. */
 export async function reportWrong(buyerId: string, id: string, text: string): Promise<{ error?: string }> {
   const o = await db.marketOrder.findFirst({ where: { id, buyerId } });
   if (!o || !buyerMay(o, "problem")) return { error: "This order has changed in the meantime. Look at it again below." };
-  const { count } = await db.marketOrder.updateMany({ where: { id, buyerId, updatedAt: o.updatedAt, shopPaidAt: null, refundedAt: null }, data: { problemAt: new Date(), problemText: text, problemClosedAt: null } });
+  const { count } = await db.marketOrder.updateMany({ where: { id, buyerId, updatedAt: o.updatedAt, refundedAt: null }, data: { problemAt: new Date(), problemText: text, problemClosedAt: null } });
   if (count === 0) return { error: "This order has changed in the meantime. Look at it again below." };
   await db.marketOrderNote.create({ data: { ...event(o, `Something is wrong, says the buyer: ${text}`), author: "BUYER" } });
-  await Promise.all([tellShop(o, "The buyer says something is wrong"), tellPlatformOwner({ title: "A buyer says something is wrong", body: `Order ${o.number}. The shop's money is held until you decide.`, link: LINK })]);
+  await Promise.all([tellShop(o, "The buyer says something is wrong"), tellPlatformOwner({ title: "A buyer says something is wrong", body: `Order ${o.number}. ${o.shopPaidAt ? "The shop has its money already" : o.bankAskedAt ? "The bank has been asked to pay the shop: call it now if it must stop" : "The shop's money is held until you decide"}.`, link: LINK })]);
   return {};
 }
 
@@ -245,7 +268,7 @@ export async function settleWrong(id: string) {
   if (!o) return;
   await db.marketOrder.updateMany({ where: { id, problemClosedAt: null }, data: { problemClosedAt: new Date() } });
   await db.marketOrderNote.create({ data: event(o, "GemLog Marketplace has settled it") });
-  await Promise.all([tellShop(o, "It is settled, and your money goes on"), tellBuyer(o, "It is settled")]);
+  await Promise.all([tellShop(o, o.shopPaidAt ? "It is settled" : "It is settled, and your money goes on"), tellBuyer(o, "It is settled")]);
 }
 
 // --- Paying the shops --------------------------------------------------------
@@ -253,15 +276,19 @@ export async function settleWrong(id: string) {
 /** Orders whose money the owner still has to do something with, the ones to do now first. The owner's own shop is never paid out. */
 export async function unsettledMoney() {
   const own = await firstBusinessId();
-  const orders = await moneyOrders({ shopPaidAt: null, refundedAt: null }, 1000);
-  const by = (stage: ReturnType<typeof payStage>) => orders.filter((o) => payStage(o) === stage && (stage === "refund" || o.businessId !== own));
-  return { refund: by("refund"), held: by("held"), due: by("due"), waiting: by("waiting"), problems: orders.filter((o) => o.payProblem) };
+  const orders = await moneyOrders({ refundedAt: null, AND: { OR: [{ shopPaidAt: null }, { problemAt: { not: null }, problemClosedAt: null }] } }, 1000);
+  const by = (stage: ReturnType<typeof payStage>) => orders.filter((o) => payStage(o, o.plan) === stage && (stage === "refund" || o.businessId !== own));
+  return { refund: by("refund"), held: by("held"), due: by("due"), asked: by("asked"), waiting: by("waiting"), problems: orders.filter((o) => o.payProblem) };
 }
 
-export const moneyOrders = (where: Prisma.MarketOrderWhereInput, take: number) =>
-  db.marketOrder.findMany({
+export async function moneyOrders(where: Prisma.MarketOrderWhereInput, take: number) {
+  const orders = await db.marketOrder.findMany({
     where: { throughUs: true, OR: [{ paidAt: { not: null } }, { payProblem: { not: null } }], ...where },
-    include: { business: { select: { name: true, whatsappContactNumber: true, marketPayoutEnc: true } } },
+    include: { business: { select: { name: true, whatsappContactNumber: true, marketPayoutEnc: true, marketPayoutOkAt: true } } },
     orderBy: { paidAt: "asc" },
     take,
   });
+  const plans = await payPlans(orders.map((o) => o.businessId));
+  return orders.map((o) => ({ ...o, plan: plans.get(o.businessId)! }));
+}
+export type MoneyOrder = Awaited<ReturnType<typeof moneyOrders>>[number];

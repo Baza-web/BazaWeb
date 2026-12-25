@@ -273,8 +273,11 @@ model Business {
   // answer, offered again with the next order. A buyer only ever sees the copy
   // on their own order, once it is agreed (src/lib/marketOrders.ts).
   marketPayInfo        String?
-  /// Encrypted (tokenCrypto): where the marketplace sends this shop's share of a sale that was paid at its checkout.
+  /// Encrypted (tokenCrypto), JSON of PayAccount (marketPayRules.ts): the bank account this shop's share of a sale goes to.
   marketPayoutEnc      String?
+  marketPayoutAt       DateTime?
+  /// The platform owner has checked that it is the shop's own. Empty again after every change, and nothing is paid until then.
+  marketPayoutOkAt     DateTime?
   // What the platform owner has seen for themselves, as keys of SELLER_CHECKS
   // (src/lib/marketTrustRules.ts). Set ONLY from /platform-admin/shops. A new
   // WhatsApp number takes away the check of the old one.
@@ -4206,34 +4209,39 @@ model MarketOrder {
 
   // Paid at the marketplace's own checkout instead of straight to the shop.
   // Decided, with the two percentages, when the shop says yes or names a price.
-  throughUs      Boolean   @default(false)
-  commissionRate Float?
-  cardRate       Float?
+  throughUs       Boolean   @default(false)
+  commissionRate  Float?
+  cardRate        Float?
   /// The draft order in the checkout's Shopify store, and its payment page.
-  payDraftId     String?   @unique
-  payUrl         String?
-  payMadeAt      DateTime?
+  payDraftId      String?   @unique
+  payUrl          String?
+  payMadeAt       DateTime?
   // What the checkout asks for, in the store's currency.
-  payAmount      Float?
-  payCurrency    String?
+  payAmount       Float?
+  payCurrency     String?
   /// The Shopify order it became, for example "#1042". There before the money is when somebody pays by bank transfer.
-  payOrderName   String?
-  payProblem     String?
+  payOrderName    String?
+  payProblem      String?
   // Worked out once, when the money arrives. Same currency as payAmount.
-  commission     Float?
-  cardCost       Float?
-  shopShare      Float?
-  refundedAt     DateTime?
-  shopPaidAt     DateTime?
-  shopPaidAmount Float?
-  shopPaidHow    String?
+  commission      Float?
+  cardCost        Float?
+  shopShare       Float?
+  refundedAt      DateTime?
+  shopPaidAt      DateTime?
+  shopPaidAmount  Float?
+  shopPaidHow     String?
+  /// The bank was asked by e-mail to send the shop its share. Set before the e-mail goes, so it can never go twice.
+  bankAskedAt     DateTime?
+  /// Bank and last digits it was asked to pay to.
+  bankAskedTo     String?
+  bankProblem     String?
   /// The buyer says something is wrong: the shop isn't paid until the platform owner has settled it.
   problemAt       DateTime?
   problemText     String?
   problemClosedAt DateTime?
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   business Business          @relation(fields: [businessId], references: [id])
   buyer    MarketBuyer       @relation(fields: [buyerId], references: [id])
@@ -4269,6 +4277,19 @@ model MarketCheckout {
   connectedAt      DateTime?
   checkedAt        DateTime?
   problem          String?
+  // How shops are paid.
+  /// Working days between "sent" and asking the bank; for a new shop, between "arrived" and asking the bank.
+  payDays          Int       @default(3)
+  /// A shop is new until it has finished this many sales and we have checked its owner.
+  newShopSales     Int       @default(3)
+  bankEmail        String?
+  /// Which of the platform owner's accounts it should be paid from, as the bank knows it.
+  bankFrom         String?
+  /// Gets a copy of every e-mail to the bank, and the bank's answers.
+  bankCopyTo       String?
+  /// The e-mail goes by itself on the right day, up to this amount. Above it, and while it is off, the owner presses.
+  bankAuto         Boolean   @default(false)
+  bankAutoUpTo     Float     @default(300000)
   turnedOnAt       DateTime?
   turnedOnByEmail  String?
   updatedAt        DateTime  @updatedAt

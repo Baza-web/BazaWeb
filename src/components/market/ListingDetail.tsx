@@ -131,7 +131,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
               </p>
             )}
             <p className="leading-relaxed">
-              {throughUs ? "The shop sells you the piece and sends it. You pay on GemLog Marketplace, and we pay the shop after the piece has arrived." : "You buy straight from the shop: agree the price, payment and delivery with them. GemLog Marketplace doesn't take payments."} If a lab certificate is shown, check it with the lab before you pay.
+              {throughUs ? "The shop sells you the piece and sends it. You pay on GemLog Marketplace. We keep the money until the piece is on its way, and longer when the shop is new." : "You buy straight from the shop: agree the price, payment and delivery with them. GemLog Marketplace doesn't take payments."} If a lab certificate is shown, check it with the lab before you pay.
             </p>
           </Section>
         </div>

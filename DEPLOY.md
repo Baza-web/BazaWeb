@@ -2034,10 +2034,12 @@ Until this is switched on, buyers pay each shop directly and there is no
 commission. Switched on, a buyer who has agreed with a shop pays in the
 platform owner's own Shopify checkout; the owner keeps a commission and pays
 the shop its share by bank. The app never moves money: it makes the payment
-page, asks Shopify every five minutes who has paid, and lists who is owed what.
-There is nothing to add to `.env`; the migrations
-`20270106090000_market_checkout` and `20270106091000_market_order_problem` run
-with the usual redeploy.
+page, asks Shopify every five minutes who has paid, lists who is owed what, and
+can e-mail the bank to pay it. For the checkout there is nothing to add to
+`.env`; the e-mails to the bank need `RESEND_API_KEY` and `EMAIL_FROM` (below).
+The migrations `20270106090000_market_checkout`,
+`20270106091000_market_order_problem` and `20270107090000_market_bank` run with
+the usual redeploy.
 
 Before switching it on, the owner needs:
 
@@ -2068,13 +2070,50 @@ Then, in **SaaS Business → Marketplace money** (platform owner only):
 Every day: the number beside **Marketplace money** in the menu says how many
 orders need something. *Give the buyer the money back*: press Refund on the
 order in Shopify. *A buyer says something is wrong*: the shop's money is held
-until you settle it or refund it. *Pay these shops now*: pay by bank, then
-write the reference down.
+until you settle it or refund it. *Check these bank accounts*: a shop wrote down
+or changed where its money goes; call it on a number you already know before you
+press the button, because a changed account is how such payments get stolen.
+*Pay these shops now*: e-mail the bank, or pay yourself and write the reference
+down. *The bank has been asked*: say when the payment has left your account.
+
+**When a shop is paid** (How shops are paid, on the same page):
+
+- A shop you know: 3 working days after it has sent the piece with a tracking
+  number; with the bank's own time that is 3 to 5.
+- A new shop: 3 working days after the buyer says the piece has arrived, and not
+  before its own days for sending back are over; 30 days after sending if the
+  buyer says nothing. It stays new until its owner is checked (SaaS Business →
+  Shops) and it has finished 3 sales to different buyers. An open complaint puts
+  any shop back on these rules.
+- Working days are Monday to Friday. Bank holidays aren't known to the app.
+
+**E-mailing the bank** (off at first):
+
+1. Ask the bank whether it pays on e-mailed instructions, to which address, and
+   what has to be signed. Many banks want a signed agreement, a call back or
+   their own online banking instead. Without the bank's yes these e-mails do
+   nothing.
+2. In Resend, verify a domain of your own. In `.env` set `RESEND_API_KEY` and
+   `EMAIL_FROM` (for example `GemLog Marketplace <payments@your-domain>`), then
+   `docker compose up -d app`. An address at `resend.dev` is refused.
+3. On the page fill in the bank's address, your own (it gets a copy of each
+   e-mail and the bank's answers) and the account to pay from. Each order that
+   is due now has a button that e-mails the bank.
+4. Only when that has worked a few times, tick the box that sends them by
+   itself. It keeps to bank hours (Monday to Friday, 8 to 16 in Sri Lanka) and to
+   the highest amount you set. New shops, open complaints and accounts abroad
+   always wait for you.
+
+Each order has one reference for ever (`GEMLOG-` and the order number), and the
+bank is told to pay each only once. An e-mail that fails is never sent again by
+itself.
 
 Switching it off changes only new orders; what was agreed before is still paid
 here. `tests/market-checkout.spec.ts` runs all of it against a stand-in for
-Shopify; run it alone, with `SHOPIFY_STANDIN_URL=http://127.0.0.1:4650`. Never
-set that variable on the live server.
+Shopify and Resend; run it alone, with `SHOPIFY_STANDIN_URL` and
+`RESEND_BASE_URL` both `http://127.0.0.1:4650`, any `RESEND_API_KEY` and an
+`EMAIL_FROM` that isn't at `resend.dev`. Never set the first two on the live
+server.
 
 ### "SaaS Business" in the platform owner's menu
 

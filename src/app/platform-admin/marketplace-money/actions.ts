@@ -5,6 +5,7 @@ import { storeDomain } from "@/lib/checkoutStore";
 import { asCurrency, roundMoney } from "@/lib/currency";
 import { unscopedDb as db } from "@/lib/db";
 import { checkPayments, connectStore, connectedKey, settleWrong } from "@/lib/marketCheckout";
+import { accountIsRight, askBank, askForDue, bankDidNot, mailTrouble } from "@/lib/marketBank";
 import { typedMoney } from "@/lib/marketOrderRules";
 import { tellShop } from "@/lib/marketOrders";
 import { typedPercent } from "@/lib/marketPayRules";
@@ -57,6 +58,7 @@ export async function turnCheckout(on: boolean, data: FormData): Promise<Result>
 export async function checkNow(): Promise<Result> {
   await requirePlatformSuperadmin();
   await checkPayments();
+  await askForDue(null);
   refresh();
   const now = await db.marketCheckout.findUnique({ where: { id: "main" }, select: { problem: true } });
   return now?.problem ? { error: now.problem } : {};
@@ -93,6 +95,54 @@ export async function shopIsNotPaid(orderId: string): Promise<Result> {
 export async function wrongIsSettled(orderId: string): Promise<Result> {
   await requirePlatformSuperadmin();
   await settleWrong(orderId);
+  revalidatePath(PAGE);
+  return {};
+}
+
+/** Days, limits and the bank's address. The e-mails only start by themselves with the box ticked. */
+export async function savePaying(data: FormData): Promise<Result> {
+  await requirePlatformSuperadmin();
+  const whole = (name: string, least: number, most: number) => {
+    const n = Number(typed(data, name, 5));
+    return Number.isInteger(n) && n >= least && n <= most ? n : null;
+  };
+  const payDays = whole("payDays", 1, 30);
+  const newShopSales = whole("newShopSales", 0, 50);
+  if (payDays === null) return { error: "Write the working days as a whole number from 1 to 30." };
+  if (newShopSales === null) return { error: "Write the number of sales as a whole number from 0 to 50." };
+  const bankEmail = typed(data, "bankEmail", 200).toLowerCase() || null;
+  const bankCopyTo = typed(data, "bankCopyTo", 200).toLowerCase() || null;
+  for (const address of [bankEmail, bankCopyTo]) if (address && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address)) return { error: `“${address}” isn't an e-mail address.` };
+  if (bankEmail && !bankCopyTo) return { error: "Write your own e-mail address too: you get a copy of everything the bank is asked, and its answers." };
+  if (bankEmail && bankEmail === bankCopyTo) return { error: "The bank's address and your own can't be the same." };
+  const bankAutoUpTo = typedMoney(typed(data, "bankAutoUpTo", 20));
+  if (bankAutoUpTo === null) return { error: "Write the highest amount as a number, for example 300000." };
+  const bankAuto = data.get("bankAuto") === "on";
+  if (bankAuto && !bankEmail) return { error: "Write your bank's e-mail address first." };
+  if (bankAuto && mailTrouble()) return { error: mailTrouble()! };
+  const paying = { payDays, newShopSales, bankEmail, bankCopyTo, bankFrom: typed(data, "bankFrom", 200) || null, bankAuto, bankAutoUpTo };
+  await db.marketCheckout.upsert({ where: { id: "main" }, create: { id: "main", ...paying }, update: paying });
+  refresh();
+  return {};
+}
+
+export async function accountIsTheirs(businessId: string, at: number): Promise<Result> {
+  await requirePlatformSuperadmin();
+  const result = await accountIsRight(businessId, at);
+  if (!result.error) refresh();
+  return result;
+}
+
+export async function askTheBank(orderId: string): Promise<Result> {
+  await requirePlatformSuperadmin();
+  const result = await askBank(orderId);
+  revalidatePath(PAGE);
+  return result;
+}
+
+export async function bankDidNotPay(orderId: string): Promise<Result> {
+  await requirePlatformSuperadmin();
+  await bankDidNot(orderId);
   revalidatePath(PAGE);
   return {};
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { payStage, payoutFrom, shares, typedPercent } from "../marketPayRules";
+import { bankIsOpen, payStage, payoutFrom, plusWorkingDays, shares, typedAccount, typedPercent } from "../marketPayRules";
 import { buyerMay, sellerMay } from "../marketOrderRules";
 
 const terms = { commission: 3, cardRate: 5.5 };
@@ -33,28 +33,70 @@ test("percentages as people type them", () => {
 const day = (n: number) => new Date(Date.UTC(2027, 0, n));
 const order = { status: "ACCEPTED" as const, paidAt: day(1), refundedAt: null, shopPaidAt: null, sentAt: null, receivedAt: null, returnDays: 0 };
 
-test("a shop is paid after the piece has arrived and the days for sending it back are over", () => {
-  assert.equal(payoutFrom(order), null);
-  assert.deepEqual(payoutFrom({ ...order, sentAt: day(2) }), day(32));
-  assert.deepEqual(payoutFrom({ ...order, sentAt: day(2), receivedAt: day(5) }), day(8));
-  assert.deepEqual(payoutFrom({ ...order, sentAt: day(2), receivedAt: day(5), returnDays: 14 }), day(19));
+const known = { trusted: true, days: 3 };
+const fresh = { trusted: false, days: 3 };
+// 8 in the morning in Colombo is 2:30 in UTC. 1 January 2027 is a Friday.
+const morning = (n: number) => new Date(Date.UTC(2027, 0, n, 2, 30));
+
+test("working days leave out Saturday and Sunday, and follow the clock of the bank", () => {
+  assert.deepEqual(plusWorkingDays(day(1), 1), morning(4));
+  assert.deepEqual(plusWorkingDays(day(1), 3), morning(6));
+  assert.deepEqual(plusWorkingDays(day(2), 5), morning(8));
+  // Friday 20:00 in UTC is Saturday already in Colombo.
+  assert.deepEqual(plusWorkingDays(new Date(Date.UTC(2027, 0, 1, 20)), 1), morning(4));
+  assert.equal(bankIsOpen(morning(4)), true);
+  assert.equal(bankIsOpen(new Date(morning(4).getTime() - 60_000)), false);
+  assert.equal(bankIsOpen(new Date(Date.UTC(2027, 0, 4, 10, 30))), false);
+  assert.equal(bankIsOpen(morning(3)), false);
 });
+
+test("a shop we know is paid a few working days after sending", () => {
+  assert.equal(payoutFrom(order, known), null);
+  assert.deepEqual(payoutFrom({ ...order, sentAt: day(4) }, known), morning(7));
+  assert.deepEqual(payoutFrom({ ...order, sentAt: day(4), receivedAt: day(5), returnDays: 14 }, known), morning(7));
+});
+
+test("a new shop waits for the buyer, and for the days for sending it back", () => {
+  assert.equal(payoutFrom(order, fresh), null);
+  assert.deepEqual(payoutFrom({ ...order, sentAt: day(2) }, fresh), day(32));
+  assert.deepEqual(payoutFrom({ ...order, sentAt: day(2), receivedAt: day(5) }, fresh), morning(8));
+  assert.deepEqual(payoutFrom({ ...order, sentAt: day(2), receivedAt: day(5), returnDays: 14 }, fresh), day(19));
+});
+
+const arrived = { ...order, status: "RECEIVED" as const, sentAt: day(4), receivedAt: day(5) };
 
 test("what is still to be done with the money", () => {
-  assert.equal(payStage({ ...order, paidAt: null }), "unpaid");
-  assert.equal(payStage(order, day(300)), "waiting");
-  assert.equal(payStage({ ...order, status: "RECEIVED", receivedAt: day(5) }, day(7)), "waiting");
-  assert.equal(payStage({ ...order, status: "RECEIVED", receivedAt: day(5) }, day(8)), "due");
-  assert.equal(payStage({ ...order, status: "CANCELLED" }), "refund");
-  assert.equal(payStage({ ...order, status: "CANCELLED", refundedAt: day(9) }), "refunded");
-  assert.equal(payStage({ ...order, status: "RECEIVED", shopPaidAt: day(9) }), "done");
+  assert.equal(payStage({ ...order, paidAt: null }, known), "unpaid");
+  assert.equal(payStage(order, known, day(300)), "waiting");
+  assert.equal(payStage(arrived, known, day(7)), "waiting");
+  assert.equal(payStage(arrived, known, day(8)), "due");
+  assert.equal(payStage(arrived, fresh, day(8)), "waiting");
+  assert.equal(payStage({ ...arrived, bankAskedAt: day(8) }, known, day(9)), "asked");
+  assert.equal(payStage({ ...order, status: "CANCELLED" }, known), "refund");
+  assert.equal(payStage({ ...order, status: "CANCELLED", refundedAt: day(9) }, known), "refunded");
+  assert.equal(payStage({ ...arrived, bankAskedAt: day(8), shopPaidAt: day(9) }, known), "done");
 });
 
-test("when the buyer says something is wrong, the shop isn't paid until it is settled", () => {
-  const arrived = { ...order, status: "RECEIVED" as const, receivedAt: day(5) };
-  assert.equal(payStage({ ...arrived, problemAt: day(6) }, day(90)), "held");
-  assert.equal(payStage({ ...arrived, problemAt: day(6), problemClosedAt: day(7) }, day(90)), "due");
-  assert.equal(payStage({ ...arrived, problemAt: day(6), refundedAt: day(8) }, day(90)), "refunded");
+test("when the buyer says something is wrong, nothing goes on until it is settled", () => {
+  assert.equal(payStage({ ...arrived, problemAt: day(6) }, known, day(90)), "held");
+  assert.equal(payStage({ ...arrived, problemAt: day(9), bankAskedAt: day(8) }, known, day(90)), "held");
+  assert.equal(payStage({ ...arrived, problemAt: day(12), shopPaidAt: day(9) }, known, day(90)), "held");
+  assert.equal(payStage({ ...arrived, problemAt: day(6), problemClosedAt: day(7) }, known, day(90)), "due");
+  assert.equal(payStage({ ...arrived, problemAt: day(6), refundedAt: day(8) }, known, day(90)), "refunded");
+});
+
+test("a bank account as people type it", () => {
+  const typed = (over: Record<string, string> = {}) => {
+    const all: Record<string, string> = { holder: " Test  Gems ", bank: "Test Bank", branch: "Colombo 3", number: "0012 3456-789", abroad: "no", swift: "", ...over };
+    return typedAccount((name) => all[name]);
+  };
+  assert.deepEqual(typed(), { holder: "Test Gems", bank: "Test Bank", branch: "Colombo 3", number: "00123456789", abroad: false, swift: "" });
+  assert.deepEqual(typed({ holder: "A<b>c\nBcc: x" }), { holder: "A b c Bcc: x", bank: "Test Bank", branch: "Colombo 3", number: "00123456789", abroad: false, swift: "" });
+  for (const [over, field] of [[{ holder: "" }, "holder"], [{ bank: "" }, "bank"], [{ branch: "" }, "branch"], [{ number: "123" }, "number"], [{ number: "call me 1234" }, "ok"], [{ abroad: "yes" }, "swift"], [{ abroad: "yes", swift: "12" }, "swift"]] as const) {
+    const result = typed(over);
+    assert.equal("error" in result ? result.field : "ok", field, JSON.stringify(over));
+  }
+  assert.equal("error" in typed({ abroad: "yes", swift: "bkkbthbk" }), false);
 });
 
 test("money at our checkout is never marked by hand, and nothing is sent before it is there", () => {
@@ -68,4 +110,8 @@ test("money at our checkout is never marked by hand, and nothing is sent before 
   assert.equal(buyerMay({ ...o, payOrderName: "#1" }, "cancel"), false);
   assert.equal(buyerMay({ ...o, throughUs: false }, "pay"), false);
   assert.equal(sellerMay({ ...o, throughUs: false }, "paid"), true);
+  // A complaint is possible after the shop has its money too, but not for ever.
+  const sent = { ...o, status: "SENT" as const, paidAt: day(1), sentAt: day(2), shopPaidAt: day(8) };
+  assert.equal(buyerMay(sent, "problem", day(50)), true);
+  assert.equal(buyerMay(sent, "problem", day(70)), false);
 });

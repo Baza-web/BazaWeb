@@ -27,7 +27,7 @@ const how = (throughUs: boolean) => [
   { title: "Buy it, or make an offer", text: `You pay nothing at this point. The shop has ${ANSWER_DAYS} days to answer you.` },
   { title: "Check the report", text: "When a piece shows a lab certificate, you can open it on the lab's own page before you pay." },
   throughUs
-    ? { title: "Pay here", text: "We keep the money until the piece has arrived, then pay the shop. If something is wrong, tell us and we hold it until it is settled." }
+    ? { title: "Pay here", text: "We keep the money until the piece is on its way, and longer when the shop is new. If something is wrong, tell us at once." }
     : { title: "Pay the shop directly", text: "You deal with the seller themselves, and we take no commission. Only people who ordered there can leave a review." },
 ];
 

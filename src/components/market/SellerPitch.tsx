@@ -1,18 +1,18 @@
 import Link from "next/link";
-import { sellerCost, type PayTerms } from "@/lib/marketPayRules";
+import { sellerCost, type PublicTerms } from "@/lib/marketPayRules";
 import { FREE_SHOP_PIECES } from "@/lib/tools";
 import { SECONDARY, TITLE } from "./look";
 
-const reasons = (terms: PayTerms | null) => [
+const reasons = (terms: PublicTerms | null) => [
   { title: "Keep your stones in one place", text: "Photo, weight, colour, treatment and price of each piece, on your phone. Show the ones you want to sell and hide the rest." },
   { title: "Let buyers come to you", text: "They search by colour, weight and origin, find your piece and write to you on WhatsApp." },
   terms
-    ? { title: "Pay only when you sell", text: `No card and no monthly fee for a free shop. When a piece sells: ${sellerCost(terms)}. We pay you after it has arrived.` }
+    ? { title: "Pay only when you sell", text: `No card and no monthly fee for a free shop. When a piece sells: ${sellerCost(terms)}. Your money goes to your bank after you send the piece, and later while your shop is new.` }
     : { title: "Keep the whole price", text: "The buyer pays you directly. No commission, no card, no monthly fee for a free shop." },
 ];
 
 /** Why a gem owner should open a shop. High on the page while the marketplace is still empty: sellers come before buyers. */
-export function SellerPitch({ terms, first = false }: { /** What a sale costs the shop; null while buyers pay the shop itself. */ terms: PayTerms | null; first?: boolean }) {
+export function SellerPitch({ terms, first = false }: { /** What a sale costs the shop; null while buyers pay the shop itself. */ terms: PublicTerms | null; first?: boolean }) {
   return (
     <section id="sell" className={`scroll-mt-4 overflow-hidden bg-paper-ink text-white ${first ? "" : "mt-20 lg:mt-32"}`}>
       <div className="mx-auto grid max-w-7xl gap-x-20 gap-y-14 px-4 py-20 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:py-28">
