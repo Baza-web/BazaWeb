@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db, unscopedDb } from "@/lib/db";
-import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
+import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { gemLogUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
@@ -11,6 +11,7 @@ import { withSimpleMenu } from "@/lib/simpleMenu";
 import { canOpen, onlyFreeShop } from "@/lib/tools";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { clientsLate } from "@/lib/clientMoney";
+import { shopOrdersWaiting } from "@/lib/marketOrders";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
@@ -148,7 +149,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true, marketStatus: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true, marketStatus: true, storefrontEnabled: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
 
@@ -169,6 +170,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (canOpen(session.tools, "/accounting/cash-drawer") && canManageAccounting(session.roles)) roleFilteredNav.push({ href: "/accounting/cash-drawer", label: "Cash drawer", iconKey: "accounting" });
   }
   if (session.tools.includes("shop") && canPublishItems(session.roles)) roleFilteredNav.push({ href: "/my-shop", label: "My shop", iconKey: "marketplace" });
+  // Buyers' orders: in the menu once the shop is open to buyers, or has had one. The page checks the role itself.
+  if (canOpen(session.tools, "/market-orders") && canPublishItems(session.roles) && canManageInventory(session.roles) && business && !business.practiceFilledAt) {
+    const [waiting, any] = await Promise.all([shopOrdersWaiting(session.businessId), db.marketOrder.count()]);
+    if (any > 0 || (business.storefrontEnabled && business.marketStatus === "APPROVED")) roleFilteredNav.push({ href: "/market-orders", label: waiting > 0 ? `Marketplace orders (${waiting})` : "Marketplace orders", iconKey: "orders" });
+  }
   const nav: NavEntry[] = platformAdmin
     ? [
         ...roleFilteredNav,
@@ -224,7 +230,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // but has no use for yet (staff, branches, messages) come with the next tool.
   const freeShop = onlyFreeShop(session.tools) && canPublishItems(session.roles);
   const freeShopNav: NavEntry[] = [
-    ...navWithMarketplace.filter((item) => ["/my-shop", "/settings"].includes(item.href)),
+    ...navWithMarketplace.filter((item) => ["/my-shop", "/market-orders", "/settings"].includes(item.href)),
     ...(gemLog ? [{ href: gemLog, key: GEMLOG_NAV_KEY, label: "Marketplace", iconKey: "gemLog", external: true }] : []),
   ];
   const orderedNav = freeShop ? freeShopNav : applyNavOrder(navWithMarketplace, navOrder);

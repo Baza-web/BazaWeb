@@ -1,0 +1,266 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FieldError, FieldForm } from "@/components/FieldForm";
+import { GemflowMark } from "@/components/GemflowLogo";
+import { WhatsappLogo } from "@/components/icons";
+import { OrderNotes } from "@/components/market/OrderNotes";
+import { asCurrency } from "@/lib/currency";
+import { db } from "@/lib/db";
+import { NOTE_LENGTH, isOver, mayWrite, sellerMay, shopSeesAddress, stateWords } from "@/lib/marketOrderRules";
+import { shopOrder, writesInvoices } from "@/lib/marketOrders";
+import { ordersSession } from "@/lib/myShop";
+import { canRecordSale } from "@/lib/rbac";
+import { formatDate, formatMoney } from "@/lib/utils";
+import { answerOrder, writeToBuyer } from "../actions";
+
+export const metadata = { title: "Marketplace order" };
+
+const TONE = { act: "border-amber-300 bg-amber-50", wait: "border-stone-200 bg-stone-50", good: "border-green-200 bg-green-50", over: "border-stone-200 bg-white" };
+const ERROR = "rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700";
+const MAIN = "btn-primary min-h-[48px] w-full px-6 text-base sm:w-auto";
+const OTHER = "btn-secondary min-h-[44px]";
+
+export default async function MarketOrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const session = await ordersSession();
+  if (!session) return <p className="text-sm text-stone-600">You don&apos;t have access to this page.</p>;
+  const { id } = await params;
+  const [o, business] = await Promise.all([
+    shopOrder(session.businessId, id),
+    db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { name: true, marketPayInfo: true } }),
+  ]);
+  if (!o) notFound();
+  const currency = asCurrency(o.currency);
+  const now = stateWords(o, "SELLER");
+  const seesAddress = shopSeesAddress(o);
+  const price = formatMoney(o.amount, currency);
+  const together = o.deliveryCost === null ? null : formatMoney(o.amount + o.deliveryCost, currency);
+  const invoice = writesInvoices(session.tools) && canRecordSale(session.roles) && (o.status === "ACCEPTED" || o.status === "SENT" || o.status === "RECEIVED");
+  const act = (move: Parameters<typeof answerOrder>[1]) => answerOrder.bind(null, o.id, move);
+
+  /** The same two boxes for saying yes and for naming a price. */
+  const terms = (of: string) => (
+    <>
+      <div>
+        <label className="label" htmlFor={`${of}-delivery`}>
+          What delivery to {o.buyerCountry} costs, in {o.currency}
+        </label>
+        <input id={`${of}-delivery`} name="deliveryCost" inputMode="decimal" required maxLength={16} autoComplete="off" defaultValue={o.deliveryCost ?? undefined} className="input max-w-[12rem]" aria-describedby={`${of}-delivery-help ${of}-delivery-problem`} />
+        <p id={`${of}-delivery-help`} className="mt-1 text-sm text-stone-600">
+          With insurance. Write 0 if it is free.
+        </p>
+        <FieldError name="deliveryCost" id={`${of}-delivery-problem`} />
+      </div>
+      <div>
+        <label className="label" htmlFor={`${of}-pay`}>
+          How the buyer pays you
+        </label>
+        <textarea id={`${of}-pay`} name="payInfo" required rows={4} maxLength={1000} defaultValue={o.payInfo ?? business.marketPayInfo ?? ""} className="input" aria-describedby={`${of}-pay-help ${of}-pay-problem`} />
+        <p id={`${of}-pay-help`} className="mt-1 text-sm text-stone-600">
+          For example your bank, account name and number, or PayPal. Only this buyer sees it, once you both agree. Never write a password or a card number.
+        </p>
+        <FieldError name="payInfo" id={`${of}-pay-problem`} />
+      </div>
+    </>
+  );
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <Link href="/market-orders" className="inline-flex min-h-[44px] items-center text-sm text-stone-600 underline underline-offset-4 hover:no-underline">
+          All marketplace orders
+        </Link>
+        <h1 className="page-title">Order {o.number}</h1>
+      </div>
+
+      <section aria-label="Where it stands" className={`rounded-2xl border p-5 ${TONE[now.tone]}`}>
+        <h2 className="font-semibold text-ink-900">{now.title}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-stone-700">{now.text}</p>
+        {(o.status === "ASKED" || o.status === "COUNTERED") && !isOver(o) && <p className="mt-1 text-sm text-stone-600">Open until {formatDate(o.answerBy)}.</p>}
+      </section>
+
+      <section className="card" aria-label="The piece">
+        <div className="flex items-center gap-4">
+          <span className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-stone-100 text-stone-400">
+            {o.itemImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={o.itemImage} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <GemflowMark size={28} />
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="font-medium text-ink-900 [overflow-wrap:anywhere]">{o.itemName}</p>
+            <p className="text-sm text-stone-600 [overflow-wrap:anywhere]">No. {o.itemSku}</p>
+          </div>
+        </div>
+        <dl className="mt-4 text-sm">
+          {o.askingPrice !== null && o.askingPrice !== o.amount && <Row label="Your price" value={formatMoney(o.askingPrice, currency)} />}
+          <Row label={o.status === "ASKED" && o.isOffer ? "The buyer offers" : "Price"} value={price} strong />
+          {o.deliveryCost !== null && <Row label="Delivery" value={formatMoney(o.deliveryCost, currency)} />}
+          {together && <Row label="Together" value={together} strong />}
+        </dl>
+      </section>
+
+      {sellerMay(o, "accept") && (
+        <section className="card" aria-labelledby="yes">
+          <h2 id="yes" className="section-title mb-4">
+            Say yes
+          </h2>
+          <FieldForm action={act("accept")} submit={`Yes, sell it for ${price}`} pending="Saving…" className="public-form space-y-4" buttonClassName={MAIN} errorClassName={ERROR}>
+            {terms("yes")}
+            <p className="text-sm text-stone-600">The piece is then kept for this buyer, and nobody else can order it.</p>
+          </FieldForm>
+        </section>
+      )}
+      {sellerMay(o, "counter") && (
+        <details className="card">
+          <summary className="min-h-[44px] cursor-pointer py-2.5 font-medium text-ink-900">Name another price</summary>
+          <FieldForm action={act("counter")} submit="Send my price" pending="Sending…" className="public-form mt-3 space-y-4" buttonClassName={MAIN} errorClassName={ERROR}>
+            <div>
+              <label className="label" htmlFor="counter-amount">
+                Your price in {o.currency}, without delivery
+              </label>
+              <input id="counter-amount" name="amount" inputMode="decimal" required maxLength={16} autoComplete="off" className="input max-w-[12rem]" aria-describedby="amount-problem" />
+              <FieldError name="amount" />
+            </div>
+            {terms("counter")}
+          </FieldForm>
+        </details>
+      )}
+      {sellerMay(o, "decline") && (
+        <details className="card">
+          <summary className="min-h-[44px] cursor-pointer py-2.5 font-medium text-ink-900">Say no</summary>
+          <FieldForm action={act("decline")} submit="No, thank you" pending="Sending…" className="public-form mt-3 space-y-4" buttonClassName={OTHER} errorClassName={ERROR}>
+            <div>
+              <label className="label" htmlFor="decline-reason">
+                Why, if you want to say
+              </label>
+              <input id="decline-reason" name="reason" maxLength={300} className="input" aria-describedby="decline-reason-problem" />
+              <FieldError name="reason" id="decline-reason-problem" />
+            </div>
+          </FieldForm>
+        </details>
+      )}
+
+      {(sellerMay(o, "paid") || sellerMay(o, "sent")) && (
+        <section className="card space-y-6" aria-labelledby="next">
+          <h2 id="next" className="section-title">
+            Next steps
+          </h2>
+          {sellerMay(o, "paid") && (
+            <div>
+              <p className="mb-3 text-sm leading-relaxed text-stone-700">
+                {together ? `${together} in all. ` : ""}Look in your own bank or payment account. A picture of a payment is not the money.
+              </p>
+              <FieldForm action={act("paid")} submit="The money has arrived" pending="Saving…" buttonClassName={o.buyerSaysPaidAt ? MAIN : OTHER} errorClassName={ERROR}>
+                {null}
+              </FieldForm>
+            </div>
+          )}
+          {sellerMay(o, "sent") && (
+            <FieldForm action={act("sent")} submit="I have sent it" pending="Saving…" className="public-form space-y-4" buttonClassName={o.paidAt ? MAIN : OTHER} errorClassName={ERROR}>
+              <div>
+                <label className="label" htmlFor="sent-how">
+                  Courier and tracking number
+                </label>
+                <input id="sent-how" name="how" maxLength={300} autoComplete="off" className="input" />
+                {!o.paidAt && <p className="mt-1 text-sm font-medium text-amber-800">You haven&apos;t marked the money as arrived yet.</p>}
+                <p className="mt-1 text-sm text-stone-600">Gems that leave Sri Lanka need an export licence and papers from the NGJA. Other countries have their own rules.</p>
+              </div>
+            </FieldForm>
+          )}
+        </section>
+      )}
+
+      {invoice && (
+        <section className="card" aria-labelledby="invoice">
+          <h2 id="invoice" className="section-title">
+            Invoice
+          </h2>
+          {o.saleId ? (
+            <Link href={`/sales/${o.saleId}`} className={`${OTHER} mt-3`}>
+              Open the invoice
+            </Link>
+          ) : (
+            <>
+              <p className="mt-1 text-sm leading-relaxed text-stone-700">Record the sale, so your stock and accounts are right. The piece, price and buyer are filled in for you.</p>
+              <Link href={`/sales/new?marketOrderId=${o.id}`} className={`${OTHER} mt-3`}>
+                Record the sale
+              </Link>
+            </>
+          )}
+        </section>
+      )}
+
+      <section className="card" aria-labelledby="buyer">
+        <h2 id="buyer" className="section-title">
+          The buyer
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-ink-900 [overflow-wrap:anywhere]">
+          {o.buyerName}
+          <br />
+          {seesAddress && (
+            <>
+              <span className="whitespace-pre-line">{o.buyerAddress}</span>
+              <br />
+            </>
+          )}
+          {o.buyerCountry}
+        </p>
+        {seesAddress ? (
+          <a href={`https://wa.me/${o.buyerPhone}?text=${encodeURIComponent(`Hello, this is ${business.name} about order ${o.number} on GemLog OS: ${o.itemName}.`)}`} target="_blank" rel="noopener noreferrer" className={`${OTHER} mt-3 gap-2`}>
+            <WhatsappLogo size={18} aria-hidden="true" />
+            WhatsApp +{o.buyerPhone}
+          </a>
+        ) : (
+          <p className="mt-2 text-sm text-stone-600">You see the address and phone number while there is an agreement.</p>
+        )}
+      </section>
+
+      <section id="messages" className="card scroll-mt-4" aria-labelledby="messages-title">
+        <h2 id="messages-title" className="section-title mb-4">
+          Messages and history
+        </h2>
+        <div className="text-sm">
+          <OrderNotes notes={o.notes} reader="SELLER" shopName={business.name} buyerName={o.buyerName} muted="text-stone-600" />
+        </div>
+        {mayWrite(o) && (
+          <FieldForm key={o.notes.filter((n) => n.author === "SELLER" && !n.event).length} action={writeToBuyer.bind(null, o.id)} submit="Send" pending="Sending…" className="public-form mt-5 space-y-3" buttonClassName={OTHER} errorClassName={ERROR}>
+            <div>
+              <label className="label" htmlFor="body">
+                Write to the buyer
+              </label>
+              <textarea id="body" name="body" required rows={3} maxLength={NOTE_LENGTH} className="input" aria-describedby="body-problem" />
+              <FieldError name="body" />
+            </div>
+          </FieldForm>
+        )}
+      </section>
+
+      {sellerMay(o, "cancel") && (
+        <details className="card">
+          <summary className="min-h-[44px] cursor-pointer py-2.5 font-medium text-ink-900">Cancel this order</summary>
+          <FieldForm action={act("cancel")} submit="Cancel the order" pending="Saving…" className="public-form mt-3 space-y-4" buttonClassName="btn-danger min-h-[44px]" errorClassName={ERROR}>
+            <div>
+              <label className="label" htmlFor="cancel-reason">
+                Why? The buyer reads this
+              </label>
+              <input id="cancel-reason" name="reason" required maxLength={300} className="input" aria-describedby="cancel-reason-problem" />
+              <FieldError name="reason" id="cancel-reason-problem" />
+            </div>
+            <p className="text-sm text-stone-600">The piece goes back on sale. If the buyer has paid, send the money back.</p>
+          </FieldForm>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-4 border-t border-stone-100 py-2">
+      <dt className="text-stone-600">{label}</dt>
+      <dd className={`ml-auto text-right ${strong ? "font-semibold text-ink-900" : ""}`}>{value}</dd>
+    </div>
+  );
+}

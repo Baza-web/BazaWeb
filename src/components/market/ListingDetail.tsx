@@ -5,6 +5,7 @@ import { PublicCertificateList } from "@/components/certification/PublicCertific
 import { CaretDown, WhatsappLogo } from "@/components/icons";
 import { NOT_STATED, SELLER_STATED, gemDetailRows, statedUntreated } from "@/lib/gemDetails";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
+import { ANSWER_DAYS } from "@/lib/marketOrderRules";
 import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
@@ -24,10 +25,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** One piece, the same on the marketplace and on a shop's own address. `saved` is only passed where there is a page of kept pieces. */
-export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item: PublicItem; viewer: ViewerMoney; shopHref: string; saved?: boolean; seenOn?: string }) {
+/** One piece, the same on the marketplace and on a shop's own address. `saved` and `ordering` are only passed on the marketplace, where kept pieces and orders have their pages. */
+export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering = false }: { item: PublicItem; viewer: ViewerMoney; shopHref: string; saved?: boolean; seenOn?: string; ordering?: boolean }) {
   const shop = item.business;
   const whatsappLink = buildWhatsAppLink(shop.whatsappContactNumber, item.name, item.sku, seenOn);
+  const orders = ordering && item.takesOrders;
   const loose = item.category === "LOOSE_STONE";
   const stated = gemDetailRows(item);
   const rows: { label: string; value: string | number | null; look?: boolean }[] = [
@@ -64,8 +66,15 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item:
         </p>
 
         <div className="mt-3 space-y-3">
+          {orders && (
+            <>
+              {item.price && <Link href={`/buy/${item.id}`} prefetch={false} className={`${PRIMARY} w-full`}>Buy it</Link>}
+              <Link href={`/buy/${item.id}?offer=1`} prefetch={false} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</Link>
+              <p className="text-[15px] leading-relaxed text-paper-muted">You pay nothing now. The shop answers first.</p>
+            </>
+          )}
           {whatsappLink ? (
-            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${PRIMARY} w-full`}>
+            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
               <WhatsappLogo size={20} aria-hidden="true" />
               Message the seller on WhatsApp
             </a>
@@ -97,6 +106,11 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn }: { item:
             </Section>
           )}
           <Section title="How buying works">
+            {orders && (
+              <p className="mb-3 leading-relaxed">
+                Order the piece or offer your price. The shop has {ANSWER_DAYS} days to say yes and tell you what delivery costs. Then the piece is kept for you, you pay the shop, and it sends the piece. You follow it all under My orders.
+              </p>
+            )}
             <p className="leading-relaxed">
               You buy straight from the shop: agree the price, payment and delivery with them. GemLog OS doesn&apos;t take payments. If a lab certificate is shown, check it with the lab before you pay.
             </p>

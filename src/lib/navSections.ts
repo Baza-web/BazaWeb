@@ -39,7 +39,7 @@ export const NAV_SECTIONS = [
     id: "sales",
     label: "Sales & customers",
     iconKey: "sectionSales",
-    items: ["/sales", "/customers", "/whatsapp-orders", "/targets"],
+    items: ["/sales", "/market-orders", "/customers", "/whatsapp-orders", "/targets"],
   },
   {
     id: "workshop",

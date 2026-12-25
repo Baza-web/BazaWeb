@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import type { SessionPayload } from "./auth";
 import { notifyStaff } from "./notifications";
@@ -6,6 +7,7 @@ import { reverseSaleJournalEntry, reverseExpenseJournalEntry } from "./ledger";
 import { reverseRewardsForSale } from "./rewards";
 import { requireCurrentBusinessId } from "./tenantContext";
 import { memoHolder, syncItemStatusAfterMemo, syncMemoStatus } from "./memoSales";
+import { settlePiece } from "./marketStock";
 import { recordMovement } from "./stockMovements";
 import { putBackAtBooth } from "./booths";
 
@@ -70,11 +72,13 @@ async function performStaffDeletion(entityId: string) {
 
 /** Refuses to delete an item that still has sale, memo, or repair history — that's real business data, never silently cascaded away — or an open GRL certification request. */
 async function performInventoryDeletion(entityId: string) {
-  const [saleItemCount, memoItemCount, repairCount] = await Promise.all([
+  const [saleItemCount, memoItemCount, repairCount, keptForBuyer] = await Promise.all([
     db.saleItem.count({ where: { inventoryItemId: entityId } }),
     db.brokerMemoItem.count({ where: { inventoryItemId: entityId } }),
     db.repairOrder.count({ where: { relatedInventoryItemId: entityId } }),
+    db.marketOrder.count({ where: { itemId: entityId, status: { in: ["ACCEPTED", "SENT"] } } }),
   ]);
+  if (keptForBuyer > 0) throw new Error("A marketplace buyer has ordered this item, so it can't be deleted. Finish or cancel that order first.");
   if (saleItemCount + memoItemCount + repairCount > 0) {
     throw new Error(
       "This item has sale, memo, or repair history and can't be deleted — change its status instead if it's no longer available.",
@@ -168,6 +172,12 @@ async function performSaleDeletion(entityId: string, session: SessionPayload) {
         source: { type: "SALE", id: sale.id, ref: sale.invoiceNumber },
         staffId: session.staffId,
       });
+    }
+    // The invoice of a marketplace order: the order stands, so its piece is kept for that buyer again.
+    const ordered = await tx.marketOrder.findFirst({ where: { saleId: entityId }, select: { id: true, itemId: true } });
+    if (ordered) {
+      await tx.marketOrder.update({ where: { id: ordered.id }, data: { saleId: null, stockTakenAt: null } });
+      if (ordered.itemId) await settlePiece(tx as Prisma.TransactionClient, ordered.itemId);
     }
     await tx.ledgerEntry.deleteMany({ where: { saleId: entityId } });
     await reverseSaleJournalEntry(session, entityId, tx);

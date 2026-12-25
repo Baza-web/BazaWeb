@@ -5,6 +5,7 @@ import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
+import { canOpen } from "./tools";
 import { SAVED_COOKIE, categoriesForWord, parseSaved, searchWords, type MarketCategory } from "./marketSearch";
 
 export type StorefrontBusiness = {
@@ -219,11 +220,15 @@ const DETAIL_SELECT = {
   clarity: true,
   cut: true,
   onlineDescription: true,
-  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true } },
+  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true, tools: true } },
 } as const satisfies Prisma.InventoryItemSelect;
 
 export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency"> & {
   price: Price | null;
+  /** What it is priced in, also when the price itself is on request. */
+  currency: CurrencyCode;
+  /** The shop has the page where orders are answered (src/lib/marketOrders.ts). */
+  takesOrders: boolean;
   certificates: PublicCertificate[];
 };
 
@@ -233,9 +238,12 @@ export async function publicItem(which: { id: string } | { businessId: string; s
   if (!row) return null;
   const { sellingPrice, sellingPriceCurrency, priceCurrency, ...item } = row;
   const certificates = await publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]);
+  const asked = askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency));
   return {
     ...item,
-    price: item.publicShowPrice ? askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency)) : null,
+    price: item.publicShowPrice ? asked : null,
+    currency: asked.currency,
+    takesOrders: canOpen(item.business.tools, "/market-orders"),
     certificates: certificates.get(item.id) ?? [],
   };
 }

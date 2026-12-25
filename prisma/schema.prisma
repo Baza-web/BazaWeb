@@ -269,6 +269,10 @@ model Business {
   // What the seller answered about a gem dealer's licence when opening the
   // shop. Their own words, not checked by us, never shown to buyers.
   gemLicence           String?
+  // How marketplace buyers pay this shop (bank details, PayPal…): the last
+  // answer, offered again with the next order. A buyer only ever sees the copy
+  // on their own order, once it is agreed (src/lib/marketOrders.ts).
+  marketPayInfo        String?
 
   // Approved gem dealer: may open the trade room and see other approved
   // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
@@ -488,6 +492,9 @@ model Business {
 
   supportTickets SupportTicket[]
   platformClient PlatformClient?
+
+  marketOrders     MarketOrder[]
+  marketOrderNotes MarketOrderNote[]
 
   @@index([marketStatus])
 }
@@ -929,6 +936,7 @@ model InventoryItem {
   // performInventoryDeletion in src/lib/deletion.ts for the rule.
   gemLabCertificateLinks GemLabCertificateLink[]
   gemLabSubmissions      GemLabSubmission[]
+  marketOrders           MarketOrder[]
   business               Business                @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
@@ -1206,6 +1214,8 @@ model Sale {
   business           Business              @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
+  marketOrder MarketOrder?
+
   @@unique([businessId, invoiceNumber])
   @@index([branchId])
   @@index([brandId])
@@ -4076,4 +4086,110 @@ model StaffPhoneCode {
   createdAt       DateTime  @default(now())
 
   staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+}
+
+// --- Buying on the marketplace (src/lib/marketOrders.ts) -------------------
+
+/// Somebody who buys on the marketplace. Belongs to the platform, not to one
+/// business: the same person buys from many shops. Never a Staff and never a
+/// Customer; a shop only sees what stands on its own order.
+model MarketBuyer {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  name              String
+  /// Digits with the country code, as for Business.whatsappContactNumber.
+  phone             String
+  country           String
+  address           String
+  passwordHash      String
+  /// Whoever signed in before this moment is signed out.
+  passwordChangedAt DateTime @default(now())
+  createdAt         DateTime @default(now())
+
+  orders MarketOrder[]
+}
+
+enum MarketOrderStatus {
+  ASKED // ordered, or offered a price: the shop's turn
+  COUNTERED // the shop named another price: the buyer's turn
+  ACCEPTED // agreed, and the piece is kept for this buyer
+  SENT
+  RECEIVED
+  DECLINED // by the shop
+  CANCELLED // by the buyer, or by the shop after it had agreed
+}
+
+enum MarketParty {
+  BUYER
+  SELLER
+}
+
+model MarketOrder {
+  id         String            @id @default(cuid())
+  number     Int               @unique @default(autoincrement())
+  businessId String
+  buyerId    String
+  itemId     String?
+  status     MarketOrderStatus @default(ASKED)
+  /// Began as an offer below the price, or for a piece with no price shown.
+  isOffer    Boolean
+
+  // As it was when it was asked for: the piece may change or be deleted.
+  itemName     String
+  itemSku      String
+  itemImage    String?
+  askingPrice  Float?
+  // One piece per order. What is on the table now, then what was agreed.
+  amount       Float
+  currency     String
+  /// Same currency. Set by the shop when it says yes or names a price.
+  deliveryCost Float?
+  payInfo      String?
+
+  buyerName    String
+  buyerPhone   String
+  buyerCountry String
+  buyerAddress String
+
+  /// Until when the one whose turn it is can answer.
+  answerBy        DateTime
+  acceptedAt      DateTime?
+  buyerSaysPaidAt DateTime?
+  paidAt          DateTime?
+  sentAt          DateTime?
+  sentHow         String?
+  receivedAt      DateTime?
+  /// When the piece left the stock list: on sending, or with the invoice (saleId).
+  stockTakenAt    DateTime?
+  saleId          String?   @unique
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  business Business          @relation(fields: [businessId], references: [id])
+  buyer    MarketBuyer       @relation(fields: [buyerId], references: [id])
+  item     InventoryItem?    @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  sale     Sale?             @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  notes    MarketOrderNote[]
+
+  @@index([businessId, status])
+  @@index([buyerId, createdAt])
+  @@index([itemId])
+}
+
+/// What happened, and what the two wrote to each other.
+model MarketOrderNote {
+  id         String      @id @default(cuid())
+  orderId    String
+  businessId String
+  author     MarketParty
+  /// true = written by us when something happened; false = their own words.
+  event      Boolean     @default(false)
+  body       String
+  createdAt  DateTime    @default(now())
+
+  order    MarketOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  business Business    @relation(fields: [businessId], references: [id])
+
+  @@index([orderId, createdAt])
+  @@index([businessId])
 }

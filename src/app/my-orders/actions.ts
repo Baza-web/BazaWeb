@@ -1,0 +1,161 @@
+"use server";
+
+import { Prisma } from "@prisma/client";
+import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { z } from "zod";
+import type { FieldFormResult } from "@/components/FieldForm";
+import { getSession } from "@/lib/auth";
+import { buyerForNewPassword, buyerWithPassword, getBuyer, hashBuyerPassword, newPasswordKey, safeNext, signInBuyer, signOutBuyer } from "@/lib/buyer";
+import { roundMoney } from "@/lib/currency";
+import { unscopedDb } from "@/lib/db";
+import { emailConfigured, sendEmail } from "@/lib/email";
+import { gemLogUrl } from "@/lib/externalApp";
+import { NOTE_LENGTH, typedMoney, type BuyerMove } from "@/lib/marketOrderRules";
+import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
+import { assertStrongOwnerPassword } from "@/lib/provisioning";
+import { isMarketplaceHost, publicItem } from "@/lib/storefront";
+import { formatMoney } from "@/lib/utils";
+import { tooMany, visitor } from "@/lib/visitorLimit";
+import { WHATSAPP_HELP, whatsAppDigits } from "@/lib/whatsappNumber";
+
+const WAIT = "That's a lot in a short time. Please wait a while and try again.";
+const QUARTER = 15 * 60 * 1000;
+
+const emailBox = z.string().trim().toLowerCase().email("Check your email address.").max(200);
+const deliverySchema = z.object({
+  name: z.string().trim().min(2, "Write your name.").max(80),
+  phone: z.string().max(40).transform((typed, ctx) => whatsAppDigits(typed) ?? (ctx.addIssue({ code: "custom", message: `That number isn't complete. ${WHATSAPP_HELP}` }), z.NEVER)),
+  country: z.string().trim().min(2, "Write the country it goes to.").max(60),
+  address: z.string().trim().min(8, "Write the full address, with the town and the postcode.").max(400),
+  words: z.string().trim().max(NOTE_LENGTH, "Please make the message shorter."),
+});
+const typed = (formData: FormData, names: string[]) => Object.fromEntries(names.map((k) => [k, String(formData.get(k) ?? "")]));
+const firstProblem = (error: z.ZodError) => ({ error: error.issues[0].message, field: String(error.issues[0].path[0]) });
+
+/** The last step of buying: the order or the offer, and with the first one the buyer's account. */
+export async function sendOrder(itemId: string, asOffer: boolean, formData: FormData): Promise<FieldFormResult> {
+  if (!(await isMarketplaceHost())) return { error: "Pieces are ordered on the marketplace." };
+  // A box people never see; only programs fill it in.
+  if (formData.get("website")) return { error: WAIT };
+  const [item, buyer, staff] = await Promise.all([publicItem({ id: itemId }), getBuyer(), getSession()]);
+  if (!item || !item.takesOrders) return { error: "This piece isn't for sale any more. You have not ordered anything." };
+  if (staff?.businessId === item.businessId) return { error: "This piece is from your own shop." };
+
+  let offer: number | null = null;
+  if (asOffer) {
+    offer = typedMoney(String(formData.get("offer") ?? ""));
+    if (!offer) return { error: "Write your offer as a number, for example 950.", field: "offer" };
+    offer = roundMoney(offer, item.currency);
+    if (item.price && offer >= item.price.amount) return { error: `That is the full price or more. You can buy it for ${formatMoney(item.price.amount, item.price.currency)} without an offer.`, field: "offer" };
+  } else if (!item.price) {
+    return { error: "This piece has no price shown. Make an offer instead." };
+  } else if (formData.get("seen") !== `${item.price.amount} ${item.price.currency}`) {
+    return { error: `The shop has just changed the price to ${formatMoney(item.price.amount, item.price.currency)}. Load this page again to order at the new price.` };
+  }
+
+  const delivery = deliverySchema.safeParse(typed(formData, ["name", "phone", "country", "address", "words"]));
+  if (!delivery.success) return firstProblem(delivery.error);
+  const { words, ...to } = delivery.data;
+
+  let who: Parameters<typeof placeOrder>[4];
+  if (buyer) {
+    who = buyer;
+  } else {
+    const email = emailBox.safeParse(String(formData.get("email") ?? ""));
+    if (!email.success) return { error: email.error.issues[0].message, field: "email" };
+    const password = String(formData.get("password") ?? "").slice(0, 200);
+    try {
+      assertStrongOwnerPassword(password);
+    } catch (err) {
+      return { error: (err as Error).message, field: "password" };
+    }
+    if (tooMany(`buyer-new:${await visitor()}`, 8) || tooMany("buyer-new", 120)) return { error: WAIT };
+    if (await unscopedDb.marketBuyer.findUnique({ where: { email: email.data }, select: { id: true } })) return { error: "You have an account with this email already. Sign in first; the link is above this form.", field: "email" };
+    who = { email: email.data, passwordHash: await hashBuyerPassword(password) };
+  }
+  if (tooMany(`order:${await visitor()}`, 15)) return { error: WAIT };
+
+  let placed;
+  try {
+    placed = await placeOrder(item, offer, to, words, who);
+  } catch (err) {
+    if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
+    return { error: "You have an account with this email already. Sign in first; the link is above this form.", field: "email" };
+  }
+  if ("error" in placed) return placed;
+  const { order } = placed;
+  after(() => tellShop(order, order.isOffer ? "New offer from the marketplace" : "New order from the marketplace"));
+  if (!buyer) await signInBuyer(order.buyerId);
+  return { go: `/my-orders/${order.id}?new=1` };
+}
+
+export async function moveMyOrder(id: string, move: BuyerMove): Promise<FieldFormResult> {
+  const buyer = await getBuyer();
+  if (!buyer) return { error: "Please sign in again." };
+  const { error } = await buyerMove(buyer.id, id, move);
+  revalidatePath("/my-orders", "layout");
+  if (error) return { error };
+}
+
+export async function writeToShop(id: string, formData: FormData): Promise<FieldFormResult> {
+  const buyer = await getBuyer();
+  if (!buyer) return { error: "Please sign in again." };
+  const body = String(formData.get("body") ?? "").trim();
+  if (!body || body.length > NOTE_LENGTH) return { error: body ? "Please make the message shorter." : "Write your message first.", field: "body" };
+  if (tooMany(`buyer-note:${buyer.id}`, 30)) return { error: WAIT };
+  const { error } = await writeNote({ buyerId: buyer.id }, id, body);
+  if (error) return { error };
+  revalidatePath("/my-orders/[id]", "page");
+}
+
+export async function signIn(next: string, formData: FormData): Promise<FieldFormResult> {
+  if (!(await isMarketplaceHost())) return { error: "Buyers sign in on the marketplace." };
+  const email = String(formData.get("email") ?? "").trim().toLowerCase().slice(0, 200);
+  if (tooMany(`buyer-in:${await visitor()}`, 20, QUARTER) || tooMany(`buyer-in-as:${email}`, 8, QUARTER)) return { error: "Too many tries. Please wait 15 minutes and try again." };
+  const buyer = await buyerWithPassword(email, String(formData.get("password") ?? "").slice(0, 200));
+  if (!buyer) return { error: "That email and password don't belong together. Check both and try again." };
+  await signInBuyer(buyer.id);
+  return { go: safeNext(next) };
+}
+
+export async function signOut(): Promise<FieldFormResult> {
+  await signOutBuyer();
+  return { go: "/" };
+}
+
+/** Says the same whether or not there is such an account. */
+export async function askNewPassword(formData: FormData): Promise<FieldFormResult> {
+  const base = gemLogUrl();
+  if (!(await isMarketplaceHost()) || !base || !emailConfigured()) return { error: "We can't send emails at the moment. Please write to us on the Help page." };
+  const email = emailBox.safeParse(String(formData.get("email") ?? ""));
+  if (!email.success) return { error: email.error.issues[0].message, field: "email" };
+  if (tooMany(`buyer-pw:${await visitor()}`, 6) || tooMany(`buyer-pw-for:${email.data}`, 3)) return { error: WAIT };
+  after(async () => {
+    const buyer = await unscopedDb.marketBuyer.findUnique({ where: { email: email.data } });
+    if (!buyer) return;
+    const url = new URL(`/my-orders/password?key=${await newPasswordKey(buyer)}`, base).toString();
+    await sendEmail({
+      to: buyer.email,
+      subject: "Choose a new password for GemLog OS",
+      html: `<p>Hello,</p><p>Use this link within one hour to choose a new password for your orders:</p><p><a href="${url}">${url}</a></p><p>If you didn't ask for it, you can ignore this email.</p>`,
+    }).catch((err) => console.error("New password e-mail failed", err));
+  });
+  return { go: "/my-orders/password?sent=1" };
+}
+
+export async function saveNewPassword(given: string, formData: FormData): Promise<FieldFormResult> {
+  if (!(await isMarketplaceHost())) return { error: "Buyers sign in on the marketplace." };
+  if (tooMany(`buyer-pw-set:${await visitor()}`, 20)) return { error: WAIT };
+  const buyer = await buyerForNewPassword(given);
+  if (!buyer) return { error: "This link has been used, or is older than an hour. Ask for a new one." };
+  const password = String(formData.get("password") ?? "").slice(0, 200);
+  try {
+    assertStrongOwnerPassword(password);
+  } catch (err) {
+    return { error: (err as Error).message, field: "password" };
+  }
+  await unscopedDb.marketBuyer.update({ where: { id: buyer.id }, data: { passwordHash: await hashBuyerPassword(password), passwordChangedAt: new Date() } });
+  await signInBuyer(buyer.id);
+  return { go: "/my-orders" };
+}

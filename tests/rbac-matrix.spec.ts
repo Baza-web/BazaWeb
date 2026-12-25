@@ -32,6 +32,8 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/inventory/labels/templates", allowed: ["OWNER", "ADMIN", "MANAGER"] },
   // Choosing what the public and other dealers can see (canPublishItems).
   { path: "/inventory/marketplace", allowed: ["OWNER", "ADMIN"] },
+  // Buyers' orders and offers (canRunShop); the actions and other shops' orders are in tests/market-orders.spec.ts.
+  { path: "/market-orders", allowed: ["OWNER", "ADMIN"] },
   // Cutter / lab directory: part of managing inventory (canManageInventory).
   { path: "/inventory/directory", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES"] },
   { path: "/inventory/price-code", allowed: ["OWNER", "ADMIN"] },

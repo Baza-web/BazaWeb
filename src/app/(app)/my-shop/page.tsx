@@ -6,6 +6,7 @@ import { askingPrice, type Price } from "@/lib/currency";
 import { db } from "@/lib/db";
 import { gemLogUrl } from "@/lib/externalApp";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
+import { PROMISED } from "@/lib/marketStock";
 import { countPieces, pieceLimit, shopSession } from "@/lib/myShop";
 import { branchScope, canManageIntegrations } from "@/lib/rbac";
 import { formatMoney } from "@/lib/utils";
@@ -41,7 +42,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   if (!session) return <NotForYou />;
   const { done = "" } = await searchParams;
   const limit = pieceLimit(session);
-  const [business, items, count] = await Promise.all([
+  const [business, items, count, kept] = await Promise.all([
     db.business.findUniqueOrThrow({
       where: { id: session.businessId },
       select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true },
@@ -52,6 +53,12 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
       take: SHOWN,
     }),
     countPieces(),
+    db.inventoryItem.findMany({
+      where: { ...branchScope(session), status: "RESERVED", marketOrders: { some: PROMISED } },
+      include: { marketOrders: { where: PROMISED, orderBy: { createdAt: "asc" }, select: { id: true, number: true } } },
+      orderBy: { updatedAt: "desc" },
+      take: SHOWN,
+    }),
   ]);
   const forSale = items.filter((i) => i.status === "IN_STOCK");
   const sold = items.filter((i) => i.status === "SOLD");
@@ -119,6 +126,28 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
             ))}
           </ul>
           {items.length === SHOWN && <p className="mt-2 text-sm text-stone-600">Showing the newest {SHOWN}.</p>}
+        </section>
+      )}
+
+      {kept.length > 0 && (
+        <section aria-labelledby="kept">
+          <h2 id="kept" className="section-title mb-3">
+            Kept for a buyer
+          </h2>
+          <ul className="card divide-y divide-stone-100 !p-0">
+            {kept.map((item) => (
+              <li key={item.id} className="p-4">
+                <PieceLine item={item} price={item.publicShowPrice ? askingPrice(item, session.currency) : null} note={null} />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {item.marketOrders.map((o) => (
+                    <Link key={o.id} href={`/market-orders/${o.id}`} className="btn-secondary min-h-[44px]">
+                      Open order {o.number}
+                    </Link>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

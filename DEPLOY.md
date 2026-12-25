@@ -392,6 +392,8 @@ redeploy. Its pages exist on that address only (404 on every other):
 | `/listing/<id>` | one piece: photos, price, details, certificate, WhatsApp button |
 | `/shops/<slug>` | one shop and its pieces |
 | `/favourites` | what the buyer kept aside, in a cookie on their device |
+| `/buy/<id>` | the one page of buying: order it, or `?offer=1` to offer a price |
+| `/my-orders` | the buyer's own orders, after signing in |
 
 To fill it, each business needs all of: **Settings > Public storefront** on,
 a WhatsApp number in the same card, photos on the items, and the items set to
@@ -402,7 +404,7 @@ last by price, so their position never gives the price away. The colour chart us
 the **Colour** the shop wrote (else the gemstone type or name), and a loose
 stone's label says "Not stated" where weight, treatment or origin is empty, so
 ask shops to fill those in. GemLog OS takes no
-payments: buyers agree everything with the shop. The marketing pitch is at
+payments: buyers pay the shop directly (see "Orders and offers" below). The marketing pitch is at
 `/about`, linked from the footer.
 
 ### Free shops anyone can open (`/open-shop`)
@@ -430,6 +432,36 @@ the Free plan, and signs its owner in. No card, no commission.
 - Limits per server process: 8 new shops an hour from one address, 60 in all.
 - Once approved, the shop also answers on its own address,
   `<slug>.<suffix>/shop`, like every other public shop.
+
+### Orders and offers (`/buy`, `/my-orders`, `/market-orders`)
+
+Migration `20270102090000_market_orders` (applied by the normal update); no new
+setting. It works for every shop that is on the marketplace, free or not.
+
+- **The buyer** looks around without an account. On `/buy/<id>` they order at
+  the price shown, or offer another one, and make their account in that same
+  step (`MarketBuyer`, its own sign-in; it opens nothing in any business).
+- **The shop** answers under **Marketplace orders** (`/market-orders`, Owner and
+  Admin only): yes, another price, or no, with what delivery costs and how to
+  pay. It has 3 days, and so has the buyer when a price is named; after that the
+  order is closed by itself. Nothing has to run in the background for it.
+- **Agreed**: the piece is kept for that buyer (`RESERVED`) and leaves the
+  marketplace. Only now the buyer sees how to pay, and the shop sees the
+  buyer's phone and address. The buyer's email is never shown to the shop.
+- **Stock**: a free shop's piece is sold when it is marked as sent. A business
+  with Sales presses **Record the sale**, and the invoice takes it out of stock;
+  deleting that invoice keeps it for the buyer again. An order with an invoice
+  can't be cancelled before the invoice is deleted.
+- **No money passes through GemLog OS**, no card is taken, and there is no
+  refund we could make. Say so to anybody who asks.
+- **Notices**: the shop gets one in the system (and on the phone, if switched
+  on). E-mails to shops and to buyers go out only with `RESEND_API_KEY` set (plus
+  `NEXT_PUBLIC_APP_URL` for shops, and `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` for
+  buyers). **Without it a buyer has to look at My orders**, and a buyer who
+  forgot their password is sent to the Help page.
+- Limits: 3 offers per buyer for one piece, 10 open orders per buyer, 40 messages
+  from each side per order, and per server process 8 new buyers and 15 orders an
+  hour from one address.
 
 ### The trade room (approved gem dealers only)
 
