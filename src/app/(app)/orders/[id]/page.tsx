@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -270,7 +271,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <DetailRow label="Customer instructions" value={order.customerInstructions ?? "—"} />
           {canManage && <DetailRow label="Internal instructions" value={order.internalInstructions ?? "—"} />}
           {order.relatedSale && (
-            <DetailRow label="Related sale" value={<Link href={`/sales/${order.relatedSale.id}`} className="text-brand-600 hover:underline">{order.relatedSale.invoiceNumber}</Link>} />
+            <DetailRow label="Related sale" value={canOpen(session.tools, "/sales") ? <Link href={`/sales/${order.relatedSale.id}`} className="text-brand-600 hover:underline">{order.relatedSale.invoiceNumber}</Link> : order.relatedSale.invoiceNumber} />
           )}
         </div>
 

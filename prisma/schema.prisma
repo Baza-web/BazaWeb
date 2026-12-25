@@ -267,6 +267,12 @@ model Business {
   // "More" (src/lib/simpleMenu.ts). Only moves links; never who may open a page.
   simpleMenu Boolean @default(false)
 
+  // Single tools (src/lib/tools.ts). Empty = the whole system, by plan. With
+  // keys in it the business has only those tools, whatever its plan; the plan
+  // then only sets how many staff and branches it may have. Set ONLY from
+  // /platform-admin. Never touches data: adding a tool back shows it again.
+  tools String[] @default([])
+
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
   // Business phone number — NOT the human-readable number above, and not

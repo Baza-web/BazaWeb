@@ -20,6 +20,7 @@ import { itemVisibility } from "@/lib/itemVisibility";
 import { hasItemLabelFeature } from "@/lib/itemQr";
 import { PrintLabelsButton, SelectAllRowsCheckbox } from "@/components/labels/InventoryLabelSelection";
 import { ItemStatusBadge } from "@/components/custody/MovementIcon";
+import { canOpen } from "@/lib/tools";
 import { ITEM_STATUS_LABELS } from "@/lib/custodyLabels";
 
 
@@ -89,11 +90,13 @@ export default async function InventoryPage({
             }).toString()}`}
           />
           <PrintButton selector="#inventory-table" />
-          <Link href="/inventory/where" className="btn-secondary print:hidden">
-            Where is my stock
-          </Link>
+          {canOpen(session.tools, "/inventory/where") && (
+            <Link href="/inventory/where" className="btn-secondary print:hidden">
+              Where is my stock
+            </Link>
+          )}
           {canPrintLabels && <PrintLabelsButton tableSelector="#inventory-table" />}
-          {canPublishItems(session.roles) && (
+          {canPublishItems(session.roles) && canOpen(session.tools, "/inventory/marketplace") && (
             <Link href="/inventory/marketplace" className="btn-secondary print:hidden">
               Marketplace
             </Link>

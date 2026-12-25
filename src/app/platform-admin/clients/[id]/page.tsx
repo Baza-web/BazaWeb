@@ -6,6 +6,7 @@ import { clientName, connections, getClient } from "@/lib/clientAccess";
 import { CLIENT_SYSTEMS, connectionState } from "@/lib/clientSystems";
 import { firstBusinessId, isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { PLAN_DETAILS } from "@/lib/stripe";
+import { TOOLS } from "@/lib/tools";
 import { formatDateTime } from "@/lib/utils";
 import { NoAccess, PlatformFrame } from "../../PlatformFrame";
 import { deleteClient, editClient, saveClientAccess } from "../actions";
@@ -49,7 +50,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   <span>
                     <span className="block text-sm font-medium text-ink-900">GemLog OS</span>
                     <span className="block text-sm text-stone-600">
-                      {own ? "Your own business. It is always on." : `${PLAN_DETAILS[business.plan].label} plan${business.grantedFree ? ", free for life" : ""}. Works at once.`}
+                      {own ? "Your own business. It is always on." : `${business.tools.length > 0 ? `Only ${TOOLS.filter((t) => business.tools.includes(t.key)).map((t) => t.name).join(", ")}. ` : ""}${PLAN_DETAILS[business.plan].label} plan${business.grantedFree ? ", free for life" : ""}. Works at once.`}
                     </span>
                   </span>
                 </label>

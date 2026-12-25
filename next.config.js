@@ -10,6 +10,8 @@ const nextConfig = {
   // screenshot (receipt or WhatsApp order) routinely exceeds — that was
   // crashing the AI-scan uploads with a generic server error.
   experimental: {
+    // Middleware sees every request, and cuts off a body above this. Same as nginx's client_max_body_size.
+    middlewareClientMaxBodySize: "20mb",
     serverActions: {
       bodySizeLimit: "10mb",
     },

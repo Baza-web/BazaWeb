@@ -1,11 +1,12 @@
 import "server-only";
 import { SignJWT, jwtVerify } from "jose";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db, unscopedDb } from "./db";
 import type { Role } from "@prisma/client";
 import { asCurrency, type CurrencyCode } from "./currency";
+import { canOpen } from "./tools";
 
 const COOKIE_NAME = "baza_session";
 const SESSION_DAYS = 14;
@@ -58,6 +59,8 @@ export type PhoneCodeProof = Record<string, number>;
 export type ActiveSession = SessionPayload & {
   /** The currency this business keeps its books in (Business.currency), read fresh, never from the cookie. */
   currency: CurrencyCode;
+  /** The single tools this business has; empty = the whole system (src/lib/tools.ts). */
+  tools: string[];
 };
 
 /** Said only to someone who has proved who they are. The platform owner switches a business off in Platform Admin → Clients. */
@@ -251,6 +254,22 @@ export async function letIn(accounts: LinkedAccount[], phoneCode: PhoneCodeProof
   return "/login/choose-business";
 }
 
+/**
+ * Is the page (or download) being asked for part of what this business has?
+ * Every signed-in page, action and export passes through the two functions
+ * below. The address comes from src/middleware.ts, never from the visitor; an
+ * action carries the address of the page it was sent from. (Someone who builds
+ * an action by hand can name a page they do have, and so use a tool they did
+ * not buy, on their own business's data only: the business in the session and
+ * the role checks inside every action still hold.)
+ */
+async function isIncluded(tools: string[]): Promise<boolean> {
+  if (tools.length === 0) return true;
+  const path = (await headers()).get("x-app-path");
+  if (!path) throw new Error("x-app-path is missing: src/middleware.ts did not run");
+  return canOpen(tools, path);
+}
+
 /** For API routes: throws instead of redirecting so the caller can return 401. */
 export async function requireSession(): Promise<ActiveSession> {
   const session = await getSession();
@@ -261,13 +280,16 @@ export async function requireSession(): Promise<ActiveSession> {
   // extension in db.ts reads the businessId straight from this same session cookie (see
   // src/lib/tenantContext.ts), so this lookup — and everything after it — is already
   // scoped to the business the JWT claims, with no separate "set it first" step needed.
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true } } } });
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, tools: true } } } });
   if (!staff || !staff.active || !staff.business.active) {
     throw new Error("UNAUTHENTICATED");
   }
+  if (!(await isIncluded(staff.business.tools))) {
+    throw new Error("NOT_INCLUDED");
+  }
   // Refresh role/roles/branch from the row we already fetched, so a role grant or branch
   // move takes effect immediately instead of waiting for the next login.
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency) };
+  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools: staff.business.tools };
 }
 
 /** For pages/layouts: redirects to /login instead of throwing. */
@@ -276,12 +298,15 @@ export async function requireSessionOrRedirect(): Promise<ActiveSession> {
   if (!session) {
     redirect("/login");
   }
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true } } } });
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, tools: true } } } });
   if (!staff || !staff.active) {
     redirect("/login");
   }
   if (!staff.business.active) {
     redirect("/login?error=" + encodeURIComponent(switchedOffMessage([session.businessName])));
   }
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency) };
+  if (!(await isIncluded(staff.business.tools))) {
+    redirect("/not-included");
+  }
+  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools: staff.business.tools };
 }

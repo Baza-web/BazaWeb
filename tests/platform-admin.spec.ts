@@ -15,6 +15,7 @@ const REFUSED = "You don't have access to this page.";
 const OTHER_PASSWORD = `Pa!${Date.now()}-other`;
 
 test.describe.configure({ mode: "serial" });
+test.use({ deviceScaleFactor: process.env.SHOTS_DIR ? 2 : 1 }); // sharp when a person will look at them
 let configured = false;
 
 test.beforeAll(async () => {
@@ -121,6 +122,52 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
   const admin = await (await browser.newContext()).newPage();
   await loginAs(admin, "ADMIN");
   await expect(admin.locator("aside")).not.toContainText("SaaS Business");
+});
+
+test("a business opens with one tool, gets another later, and never with nothing ticked", async ({ page }) => {
+  test.skip(!configured, "the demo Owner isn't a platform admin here");
+  await loginAs(page, "OWNER");
+  await page.goto("/platform-admin");
+  const name = `platform-admin-test tools ${tw.run}`;
+  const form = page.locator("form", { has: page.getByLabel("What they are") });
+  const fill = async () => {
+    await form.locator('[name="businessName"]').fill(name);
+    await form.locator('[name="ownerEmail"]').fill(`tools.${tw.run}@example.com`);
+    await form.locator('[name="ownerPassword"]').fill(`Tools-${tw.run}-Example9`);
+    await form.locator('[name="currency"]').selectOption({ index: 1 });
+    await form.getByLabel("Only these tools").check();
+  };
+  await fill();
+  await tw.shot(page, "admin-choose-tools", 1280, 900);
+  await tw.shot(page, "admin-choose-tools-phone", 390, 844);
+  await form.getByRole("button", { name: "Create business" }).click();
+  await expect(page.getByText("Tick at least one tool")).toBeVisible();
+  expect(await db.business.count({ where: { name } })).toBe(0);
+
+  await fill();
+  await form.getByLabel("People Desk").check();
+  await form.getByLabel("Plan", { exact: true }).selectOption("STARTER");
+  await form.getByRole("button", { name: "Create business" }).click();
+  await expect.poll(() => db.business.count({ where: { name } })).toBe(1);
+  const made = await db.business.findFirstOrThrow({ where: { name }, include: { platformClient: true } });
+  expect([made.tools, made.plan]).toEqual([["people"], "STARTER"]);
+  await page.goto(`/platform-admin/clients/${made.platformClient!.id}`);
+  await expect(page.getByText("Only People Desk.")).toBeVisible();
+
+  await page.goto("/platform-admin");
+  const row = page.locator("form", { has: page.locator(`input[name="name"][value="${name}"]`) });
+  await expect(row.getByLabel("People Desk")).toBeChecked();
+  await row.getByLabel("Stock Room").check();
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect.poll(async () => (await db.business.findUniqueOrThrow({ where: { id: made.id } })).tools).toEqual(["people", "stock"]);
+  await page.goto("/platform-admin");
+  await row.getByLabel("The whole system").check();
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect.poll(async () => (await db.business.findUniqueOrThrow({ where: { id: made.id } })).tools).toEqual([]);
+
+  // The platform owner's own business has no switch to lock itself out with.
+  const own = await db.business.findFirstOrThrow({ orderBy: { createdAt: "asc" } });
+  await expect(page.locator("form", { has: page.locator(`input[name="name"][value="${own.name}"]`) }).getByLabel("Only these tools")).toHaveCount(0);
 });
 
 test("someone with the same password in both businesses is still the admin from either", async ({ browser }) => {

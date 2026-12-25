@@ -39,6 +39,9 @@ test.afterAll(reset);
 test("an Owner chooses the short menu; nobody else can, and only for their own business", async ({ browser }) => {
   const owner = await as(browser, DEMO_ACCOUNTS.OWNER);
   const fullMenu = await menu(owner).getByRole("link", { includeHidden: true }).allTextContents();
+  // Links to the platform owner's other systems have their own section in both menus, and it grows.
+  const ownPages = (all: Element[]) => all.filter((l) => /^\/(?!platform-admin)/.test(l.getAttribute("href") ?? "") && (l as HTMLElement).checkVisibility({ visibilityProperty: true })).length;
+  const allPages = await menu(owner).locator('a[href^="/"]:not([href^="/platform-admin"])').count();
   await expect(menu(owner).getByRole("button", { name: "More" })).toHaveCount(0);
 
   const calls = recordServerActions(owner);
@@ -53,8 +56,7 @@ test("an Owner chooses the short menu; nobody else can, and only for their own b
     await expect(entry(owner, name), name).toBeVisible();
   }
   for (const name of ["Leave", "Tasks", "Accounting"]) await expect(entry(owner, name), name).toBeHidden();
-  const visible = await menu(owner).getByRole("link").count();
-  expect(visible).toBeLessThan(fullMenu.length / 2);
+  expect(await menu(owner).locator("a").evaluateAll(ownPages)).toBeLessThan(allPages / 2);
   if (SHOTS) await owner.screenshot({ path: `${SHOTS}/short-menu.png` });
 
   // Everything else is one tap away, and works from the keyboard.

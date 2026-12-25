@@ -6,10 +6,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { firstBusinessId, requirePlatformSuperadmin } from "@/lib/platformAdmin";
+import { cleanTools } from "@/lib/tools";
 import { BusinessHasDataError, BusinessSlugTakenError, deleteBusinessPermanently, provisionBusiness } from "@/lib/provisioning";
 
-const planSchema = z.enum(["FREE", "BASIC", "PRO"]);
+const planSchema = z.enum(["FREE", "STARTER", "BASIC", "PRO"]);
 const statusSchema = z.enum(["ACTIVE", "CANCELED"]);
+
+/** "Whole system" = no list. "Only these tools" needs at least one tick; null = none was ticked. */
+function chosenTools(formData: FormData) {
+  if (formData.get("access") !== "TOOLS") return [];
+  const tools = cleanTools(formData.getAll("tools").map(String));
+  return tools.length > 0 ? tools : null;
+}
+const NO_TOOL_TICKED = "Tick at least one tool, or choose the whole system.";
 
 /** Creates a new tenant by hand from the UI — the same provisioning logic /api/provision-business uses. */
 export async function createTenant(formData: FormData) {
@@ -22,6 +31,9 @@ export async function createTenant(formData: FormData) {
   const branchName = String(formData.get("branchName") ?? "").trim() || undefined;
   const subdomainEnabled = formData.get("subdomainEnabled") === "on";
   const simpleMenu = formData.get("kind") === "TRADER";
+  const plan = planSchema.catch("FREE").parse(formData.get("plan"));
+  const tools = chosenTools(formData);
+  if (!tools) redirect("/platform-admin?error=" + encodeURIComponent(NO_TOOL_TICKED));
   const currency = formData.get("currency");
   if (!isCurrencyCode(currency)) redirect("/platform-admin?error=" + encodeURIComponent("Choose the currency of their accounts."));
 
@@ -31,7 +43,7 @@ export async function createTenant(formData: FormData) {
 
   let result;
   try {
-    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled, simpleMenu, currency });
+    result = await provisionBusiness({ businessName, ownerEmail, ownerPassword, ownerName, branchName, subdomainEnabled, simpleMenu, currency, tools, plan });
   } catch (err) {
     const message = err instanceof BusinessSlugTakenError ? err.message : (err as Error).message;
     redirect("/platform-admin?error=" + encodeURIComponent(message));
@@ -73,6 +85,11 @@ export async function updateBusinessSubscription(businessId: string, formData: F
   if (!name) {
     redirect("/platform-admin?error=" + encodeURIComponent("Business name can't be empty."));
   }
+  const tools = chosenTools(formData);
+  if (!tools) redirect("/platform-admin?error=" + encodeURIComponent(`${name}: ${NO_TOOL_TICKED}`));
+  if (tools.length > 0 && businessId === (await firstBusinessId())) {
+    redirect("/platform-admin?error=" + encodeURIComponent(`"${name}" is your own business and always has the whole system.`));
+  }
 
   // Keep the original approval date and approver when nothing changed.
   const current = await db.business.findUniqueOrThrow({ where: { id: businessId }, select: { tradeApprovedAt: true } });
@@ -87,6 +104,7 @@ export async function updateBusinessSubscription(businessId: string, formData: F
       ...tradeApproval,
       name,
       plan,
+      tools,
       subscriptionStatus,
       grantedFree,
       grantedByEmail: grantedFree ? session.email : null,

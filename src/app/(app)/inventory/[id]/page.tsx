@@ -19,6 +19,7 @@ import { ensureItemLabelCodes, hasItemLabelFeature } from "@/lib/itemQr";
 import { buildQRSymbol, qrScanUrl } from "@/lib/qr";
 import { QrCode } from "@/components/icons";
 import { ItemVisibilityFields } from "@/components/ItemVisibilityFields";
+import { canOpen } from "@/lib/tools";
 import { ItemCustodyPanel } from "@/components/custody/ItemCustodyPanel";
 import { askingPrice, dealerPrice } from "@/lib/currency";
 import { itemPriceRates } from "@/lib/itemPriceForm";
@@ -244,7 +245,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
 
       <ItemPricing item={item} session={session} />
 
-      <ItemCustodyPanel item={item} session={session} />
+      {canOpen(session.tools, "/inventory/where") && <ItemCustodyPanel item={item} session={session} />}
 
       {item.notes && (
         <div className="card">
@@ -253,7 +254,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
         </div>
       )}
 
-      <GrlCertificateCard view={certification} />
+      {canOpen(session.tools, "/certification") && <GrlCertificateCard view={certification} />}
 
       {canEditThisItem && !FLOW_MANAGED_STATUSES.includes(item.status) && (
         <div className="card">

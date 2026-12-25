@@ -41,6 +41,8 @@ export function middleware(request: NextRequest) {
   // Only this file may say which address was visited; a visitor sending these themselves is ignored.
   requestHeaders.delete("x-tenant-slug");
   requestHeaders.delete("x-gemflow-home");
+  // Which page was asked for: what a business with only some tools is checked against (src/lib/auth.ts).
+  requestHeaders.set("x-app-path", request.nextUrl.pathname);
 
   const tenantSlug = tenantSlugFromHost(host);
   if (tenantSlug) requestHeaders.set("x-tenant-slug", tenantSlug);
@@ -50,5 +52,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/login", "/login/:path*", "/shop", "/shop/:path*", "/listing/:path*", "/shops/:path*", "/favourites"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };

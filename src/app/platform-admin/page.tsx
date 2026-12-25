@@ -2,10 +2,11 @@ import Link from "next/link";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { isPlatformSuperadmin } from "@/lib/platformAdmin";
+import { firstBusinessId, isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime } from "@/lib/utils";
 import { PLAN_DETAILS } from "@/lib/stripe";
 import { NoAccess, PlatformFrame } from "./PlatformFrame";
+import { ToolChoice } from "./ToolChoice";
 import { updateBusinessSubscription, createTenant, deleteBusiness } from "./actions";
 
 export default async function PlatformAdminPage({
@@ -24,6 +25,7 @@ export default async function PlatformAdminPage({
   // business on the deployment, not just the one this session is logged
   // into, which is the entire point of this page.
   const businesses = await db.business.findMany({ orderBy: { createdAt: "asc" } });
+  const ownBusiness = await firstBusinessId();
   const subdomainSuffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
 
   return (
@@ -80,6 +82,24 @@ export default async function PlatformAdminPage({
               <p id="new-business-kind-help" className="mt-1 text-xs text-stone-500">
                 Only sets which menu they start with. They can change it in Settings.
               </p>
+            </div>
+            <div>
+              <label className="label" htmlFor="new-business-plan">
+                Plan
+              </label>
+              <select id="new-business-plan" name="plan" className="input" defaultValue="FREE" aria-describedby="new-business-plan-help">
+                {Object.entries(PLAN_DETAILS).map(([value, d]) => (
+                  <option key={value} value={value}>
+                    {d.label}: {d.maxStaff === null ? "any number of staff and branches" : `${d.maxStaff} staff, ${d.maxBranches} ${d.maxBranches === 1 ? "branch" : "branches"}`}
+                  </option>
+                ))}
+              </select>
+              <p id="new-business-plan-help" className="mt-1 text-xs text-stone-500">
+                Nothing is charged by choosing it here.
+              </p>
+            </div>
+            <div className="sm:col-span-2">
+              <ToolChoice id="new" tools={[]} />
             </div>
             <div className="flex items-end">
               <label className="flex items-center gap-1.5 text-sm text-stone-600">
@@ -184,6 +204,11 @@ export default async function PlatformAdminPage({
                     Save
                   </button>
                 </div>
+                {b.id !== ownBusiness && (
+                  <div className="sm:col-span-4">
+                    <ToolChoice id={b.id} tools={b.tools} />
+                  </div>
+                )}
               </form>
 
               <form

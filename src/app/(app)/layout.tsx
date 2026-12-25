@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { ROLE_LABELS, canEditNavOrder, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
+import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { gemLogUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
+import { canOpen } from "@/lib/tools";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
@@ -157,7 +158,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const platformAdmin = await isPlatformSuperadmin(session);
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();
-  const roleFilteredNav = NAV.filter((item) => !item.roles || item.roles.some((r) => session.roles.includes(r)));
+  // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
+  const singleTools = session.tools.length > 0;
+  const roleFilteredNav: NavEntry[] = NAV.filter((item) => (!item.roles || item.roles.some((r) => session.roles.includes(r))) && canOpen(session.tools, item.href));
+  // Normally buttons on Accounting: they need their own place when a tool has them without the rest of it.
+  if (!canOpen(session.tools, "/accounting")) {
+    if (canOpen(session.tools, "/accounting/payroll") && canManagePayroll(session.roles)) roleFilteredNav.push({ href: "/accounting/payroll", label: "Payroll", iconKey: "accounting" });
+    if (canOpen(session.tools, "/accounting/cash-drawer") && canManageAccounting(session.roles)) roleFilteredNav.push({ href: "/accounting/cash-drawer", label: "Cash drawer", iconKey: "accounting" });
+  }
   const nav: NavEntry[] = platformAdmin
     ? [
         ...roleFilteredNav,
@@ -173,7 +181,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // business merely sends stones to the lab), and the person can see
   // Certification at all. A plain link: the lab system has its own login.
   const navWithLab: NavEntry[] =
-    labSystemUrl && business?.showGemLabStaffLink && canViewCertification(session.roles)
+    labSystemUrl && !singleTools && business?.showGemLabStaffLink && canViewCertification(session.roles)
       ? insertAfter(nav, "/certification", {
           href: labSystemUrl,
           key: LAB_SYSTEM_NAV_KEY,
@@ -187,7 +195,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // same people. It sits above the lab, which is a tenant of the platform.
   // The platform has its own sign-in. The platform owner already has it above.
   const navWithGemLog: NavEntry[] =
-    gemLog && !platformAdmin && business?.showGemLogLink && canViewCertification(session.roles)
+    gemLog && !singleTools && !platformAdmin && business?.showGemLogLink && canViewCertification(session.roles)
       ? insertAfter(navWithLab, "/certification", {
           href: gemLog,
           key: GEMLOG_NAV_KEY,
@@ -198,17 +206,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       : navWithLab;
   // Only approved dealers have a trade room; the page itself checks again (src/lib/trade.ts).
   const navWithTrade =
-    business?.tradeApprovedAt && canViewTradeRoom(session.roles)
+    !singleTools && business?.tradeApprovedAt && canViewTradeRoom(session.roles)
       ? insertAfter(navWithGemLog, "/inventory", { href: "/trade", label: "Trade room", iconKey: "trade" })
       : navWithGemLog;
   // The short menu adds a direct way to "which stones do the public see",
   // otherwise a button on Inventory.
   const navWithMarketplace =
-    business?.simpleMenu && canPublishItems(session.roles)
+    !singleTools && business?.simpleMenu && canPublishItems(session.roles)
       ? insertAfter(navWithTrade, "/inventory", { href: "/inventory/marketplace", label: "Marketplace", iconKey: "marketplace" })
       : navWithTrade;
   const orderedNav = applyNavOrder(navWithMarketplace, navOrder);
-  const visibleNav = business?.simpleMenu ? withSimpleMenu(orderedNav) : orderedNav;
+  const visibleNav = business?.simpleMenu && !singleTools ? withSimpleMenu(orderedNav) : orderedNav;
 
   return (
     <AppShell
@@ -218,7 +226,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       unreadMessages={unreadMessages}
       unreadNotifications={unreadNotifications}
       isClockedIn={Boolean(openAttendanceLog)}
-      showClockButton={!session.roles.includes("OWNER")}
+      showClockButton={!session.roles.includes("OWNER") && canOpen(session.tools, "/attendance")}
       logoutAction={logout}
       canEditNav={canEditNavOrder(session.roles)}
       updateNavOrderAction={updateNavOrder}

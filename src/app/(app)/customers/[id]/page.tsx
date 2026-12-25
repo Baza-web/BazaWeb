@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import { Money } from "@/components/CurrencyProvider";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -54,7 +55,7 @@ function toDateInput(d: Date | null) {
   return d ? d.toISOString().slice(0, 10) : "";
 }
 
-function TimelineEntryRow({ entry, customerId }: { entry: TimelineEntry; customerId: string }) {
+function TimelineEntryRow({ entry, customerId, showSales }: { entry: TimelineEntry; customerId: string; showSales: boolean }) {
   if (entry.kind === "NOTE") {
     return (
       <li className="flex gap-3 border-t border-stone-100 pt-3 first:border-t-0 first:pt-0">
@@ -100,9 +101,13 @@ function TimelineEntryRow({ entry, customerId }: { entry: TimelineEntry; custome
         <div className="min-w-0 flex-1">
           <p>
             Purchase{" "}
-            <Link href={`/sales/${entry.id}`} className="text-brand-700 hover:underline">
-              {entry.invoiceNumber}
-            </Link>{" "}
+            {showSales ? (
+              <Link href={`/sales/${entry.id}`} className="text-brand-700 hover:underline">
+                {entry.invoiceNumber}
+              </Link>
+            ) : (
+              entry.invoiceNumber
+            )}{" "}
             — <Money amount={entry.total} />
           </p>
           <p className="text-xs text-stone-400">{formatDateTime(entry.at)}</p>
@@ -186,7 +191,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         </div>
         <div className="flex items-center gap-3">
           <PrintButton label="Print" />
-          {customer.email && (
+          {customer.email && canOpen(session.tools, "/email") && (
             <Link href={`/email?customerId=${customer.id}`} className="btn-secondary inline-flex items-center gap-1.5 text-sm">
               <EnvelopeSimple size={16} aria-hidden="true" />
               Email
@@ -386,7 +391,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                   ) : (
                     <ul className="space-y-3 text-sm">
                       {timeline.map((entry) => (
-                        <TimelineEntryRow key={`${entry.kind}-${entry.id}`} entry={entry} customerId={customer.id} />
+                        <TimelineEntryRow showSales={canOpen(session.tools, "/sales")} key={`${entry.kind}-${entry.id}`} entry={entry} customerId={customer.id} />
                       ))}
                     </ul>
                   )}

@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -48,9 +49,11 @@ export default async function CashDrawerPage({
             the variance, computed from every cash payment logged during the shift.
           </p>
         </div>
-        <Link href="/accounting" className="btn-secondary">
-          Back to Accounting
-        </Link>
+        {canOpen(session.tools, "/accounting") && (
+          <Link href="/accounting" className="btn-secondary">
+            Back to Accounting
+          </Link>
+        )}
       </div>
 
       {companyWide && branches.length > 1 && (

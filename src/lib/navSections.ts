@@ -46,7 +46,7 @@ export const NAV_SECTIONS = [
     iconKey: "sectionWorkshop",
     items: ["/orders", "/repairs", "/name-necklaces", "/workshop"],
   },
-  { id: "money", label: "Money & reports", iconKey: "sectionMoney", items: ["/accounting", "/reports"] },
+  { id: "money", label: "Money & reports", iconKey: "sectionMoney", items: ["/accounting", "/accounting/payroll", "/accounting/cash-drawer", "/reports"] },
   {
     id: "team",
     label: "Team & messages",

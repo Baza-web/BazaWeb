@@ -21,7 +21,7 @@ const CHECKED_EVERY_MS = 5 * 60 * 1000;
 export const hash = (key: string) => crypto.createHash("sha256").update(key).digest("hex");
 
 const withDetails = {
-  business: { select: { id: true, name: true, slug: true, active: true, plan: true, grantedFree: true } },
+  business: { select: { id: true, name: true, slug: true, active: true, plan: true, grantedFree: true, tools: true } },
   access: true,
 } satisfies Prisma.PlatformClientInclude;
 

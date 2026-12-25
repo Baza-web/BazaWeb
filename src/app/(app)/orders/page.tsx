@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -207,9 +208,11 @@ export default async function OrdersCommandCentrePage({
               QC Settings
             </Link>
           )}
-          <Link href="/workshop" className="btn-secondary text-sm">
-            Workshop &amp; Supplies
-          </Link>
+          {canOpen(session.tools, "/workshop") && (
+            <Link href="/workshop" className="btn-secondary text-sm">
+              Workshop &amp; Supplies
+            </Link>
+          )}
         </div>
       </div>
 

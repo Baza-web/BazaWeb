@@ -1,3 +1,4 @@
+import { canOpen, TOOLS } from "@/lib/tools";
 import { CurrencySettings } from "@/components/CurrencySettings";
 import { bookCurrencyLocked, ratesForBusiness } from "@/lib/exchangeRates";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -36,6 +37,8 @@ export default async function SettingsPage({
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
   const session = await requireSessionOrRedirect();
+  // With single tools, the settings for the rest of the system are left out.
+  const wholeSystem = session.tools.length === 0;
   if (!canManageIntegrations(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
@@ -102,7 +105,9 @@ export default async function SettingsPage({
             Plan &amp; usage
           </h2>
           <p className="mb-4 text-sm text-stone-500">
-            {business.grantedFree
+            {!wholeSystem
+              ? `You have ${TOOLS.filter((t) => session.tools.includes(t.key)).map((t) => t.name).join(", ")}, on the terms we agreed with you.`
+              : business.grantedFree
               ? `Free lifetime access on the ${PLAN_DETAILS[business.plan].label} plan — no seat or branch limits apply.`
               : `You're on the ${PLAN_DETAILS[business.plan].label} plan (${PLAN_DETAILS[business.plan].priceLabel}).`}
           </p>
@@ -128,17 +133,23 @@ export default async function SettingsPage({
           </div>
           {!business.grantedFree && (
             <p className="mt-4 text-sm text-stone-500">
-              Need more seats or branches?{" "}
-              <a href="/pricing" target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
-                Compare plans
-              </a>
+              Need more {wholeSystem ? "seats" : "staff"} or branches?{" "}
+              {wholeSystem ? (
+                <a href="/pricing" target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                  Compare plans
+                </a>
+              ) : (
+                <a href="/help?product=gemlog-os" className="text-brand-700 hover:underline">
+                  Write to us
+                </a>
+              )}
               .
             </p>
           )}
         </div>
       )}
 
-      <CurrencySettings table={rateTable} locked={currencyLocked} />
+      <CurrencySettings table={rateTable} locked={currencyLocked} metals={wholeSystem} />
 
       <div className="card">
         <h2 className="section-title mb-1 flex items-center gap-2">
@@ -249,6 +260,7 @@ export default async function SettingsPage({
         )}
       </div>
 
+      {canOpen(session.tools, "/email") && (
       <div className="card">
         <h2 className="section-title mb-1 flex items-center gap-2">
           <EnvelopeSimple size={20} className="text-brand-500" aria-hidden="true" />
@@ -290,7 +302,9 @@ export default async function SettingsPage({
           </div>
         )}
       </div>
+      )}
 
+      {wholeSystem && (
       <div className="card">
         <h2 className="section-title mb-1 flex items-center gap-2">
           <Storefront size={20} className="text-brand-500" aria-hidden="true" />
@@ -344,7 +358,9 @@ export default async function SettingsPage({
           </form>
         )}
       </div>
+      )}
 
+      {canOpen(session.tools, "/whatsapp-orders") && (
       <div className="card">
         <h2 className="section-title mb-1 flex items-center gap-2">
           <WhatsappLogo size={20} className="text-brand-500" aria-hidden="true" />
@@ -378,7 +394,9 @@ export default async function SettingsPage({
           </button>
         </form>
       </div>
+      )}
 
+      {wholeSystem && (
       <div className="card">
         <h2 className="section-title mb-1 flex items-center gap-2">
           <Certificate size={20} className="text-brand-500" aria-hidden="true" />
@@ -447,7 +465,9 @@ export default async function SettingsPage({
           </button>
         </form>
       </div>
+      )}
 
+      {wholeSystem && (
       <div className="card">
         <h2 className="mb-1 text-lg font-medium text-ink-900">Menu</h2>
         <form action={updateMenuStyle}>
@@ -477,7 +497,9 @@ export default async function SettingsPage({
           </button>
         </form>
       </div>
+      )}
 
+      {wholeSystem && (
       <div className="card">
         <h2 className="mb-1 text-lg font-medium text-ink-900">GemLog OS</h2>
         <form action={updateGemLogLink}>
@@ -510,6 +532,7 @@ export default async function SettingsPage({
           </button>
         </form>
       </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { PrismaClient, type Plan } from "@prisma/client";
 import { hashPassword } from "./auth";
 import type { CurrencyCode } from "./currency";
+import type { ToolKey } from "./tools";
 
 /**
  * A deliberately UNEXTENDED Prisma client, used only in this file. The
@@ -66,6 +67,8 @@ async function createBusinessRecord(params: {
   subdomainEnabled?: boolean;
   /** A gem trader: starts with the short menu (src/lib/simpleMenu.ts). */
   simpleMenu?: boolean;
+  /** Only these tools instead of the whole system (src/lib/tools.ts). */
+  tools?: ToolKey[];
   /** Currency of the accounts; left out = the platform's default. The owner can change it in Settings until the first record. */
   currency?: CurrencyCode;
 }) {
@@ -87,6 +90,7 @@ async function createBusinessRecord(params: {
       ...(params.currency ? { currency: params.currency } : {}),
       subdomainEnabled: params.subdomainEnabled ?? false,
       simpleMenu: params.simpleMenu ?? false,
+      tools: params.tools ?? [],
       // On the platform owner's list of clients from the first day.
       platformClient: { create: { name: businessName, contactName: ownerName, email: ownerEmail } },
       ...(params.plan ? { plan: params.plan } : {}),
@@ -124,6 +128,8 @@ export async function provisionBusiness(params: {
   branchName?: string;
   subdomainEnabled?: boolean;
   simpleMenu?: boolean;
+  tools?: ToolKey[];
+  plan?: Plan;
   currency?: CurrencyCode;
 }) {
   assertStrongOwnerPassword(params.ownerPassword);

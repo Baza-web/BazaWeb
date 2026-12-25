@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -90,7 +91,9 @@ export default async function SalesPage() {
                     </Link>
                   </td>
                   <td>
-                    {order ? (
+                    {order && !canOpen(session.tools, "/orders") ? (
+                      order.orderNumber
+                    ) : order ? (
                       <Link href={`/orders/${order.id}`} className="text-brand-700 hover:underline print:text-ink-900 print:no-underline">
                         {order.orderNumber}
                       </Link>

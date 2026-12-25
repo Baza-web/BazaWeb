@@ -3,6 +3,7 @@ import type { Plan } from "@prisma/client";
 import { db } from "./db";
 import { requireCurrentBusinessId } from "./tenantContext";
 import { PLAN_DETAILS } from "./stripe";
+import { canOpen } from "./tools";
 
 /**
  * Refuses to add a branch/staff row past the current plan's limit (see
@@ -76,6 +77,18 @@ const FEATURE_MIN_PLAN: Record<PlanFeature, Plan[]> = {
   whatsapp: ["PRO"],
 };
 
+/** A business with single tools has a feature when one of its tools includes it; its plan doesn't matter. */
+const FEATURE_PATH: Record<PlanFeature, string> = {
+  reports: "/reports",
+  purchasing: "/purchasing",
+  repairs: "/repairs",
+  creative: "/creative",
+  qr: "/qr",
+  travel: "/travel",
+  orders: "/orders",
+  whatsapp: "/whatsapp-orders",
+};
+
 export const FEATURE_MIN_PLAN_LABEL: Record<PlanFeature, string> = {
   reports: "Growth",
   purchasing: "Growth",
@@ -91,8 +104,9 @@ export async function hasPlanFeature(feature: PlanFeature): Promise<boolean> {
   const businessId = await requireCurrentBusinessId();
   const business = await db.business.findUniqueOrThrow({
     where: { id: businessId },
-    select: { plan: true, grantedFree: true },
+    select: { plan: true, grantedFree: true, tools: true },
   });
+  if (business.tools.length > 0) return canOpen(business.tools, FEATURE_PATH[feature]);
   if (business.grantedFree) return true;
   return FEATURE_MIN_PLAN[feature].includes(business.plan);
 }

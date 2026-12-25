@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -60,9 +61,11 @@ export default async function PayrollPage({
         </div>
         <div className="flex items-center gap-2">
           <PrintButton selector="#payroll-table" label="Print" />
-          <Link href="/accounting" className="btn-secondary">
-            Back to Accounting
-          </Link>
+          {canOpen(session.tools, "/accounting") && (
+            <Link href="/accounting" className="btn-secondary">
+              Back to Accounting
+            </Link>
+          )}
         </div>
       </div>
 

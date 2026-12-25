@@ -10,7 +10,7 @@ import { SubmitButton } from "./SubmitButton";
 const EVERYDAY: CurrencyCode[] = ["USD", "THB", "LKR", "EUR"];
 
 /** Which currency the books are kept in, and what the others are worth. Rates are per one unit of the other currency. */
-export function CurrencySettings({ table, locked }: { table: RateTable; locked: boolean }) {
+export function CurrencySettings({ table, locked, metals }: { table: RateTable; locked: boolean; metals: boolean }) {
   const others = CURRENCY_CODES.filter((c): c is CurrencyCode => c !== table.book);
   // The gem trade's everyday ones, and any with the owner's own rate; the rest fold away.
   const shown = others.filter((c) => EVERYDAY.includes(c) || table.rates[c]?.source === "own");
@@ -68,13 +68,15 @@ export function CurrencySettings({ table, locked }: { table: RateTable; locked: 
               {table.previousDay && ` Arrows show the change since ${formatDate(table.previousDay)}.`}
             </p>
           )}
-          <p className="mt-1 text-sm text-stone-500">
-            Gold and silver prices arrive with them. See{" "}
-            <Link href="/dashboard#prices" className="font-medium text-brand-700 hover:underline">
-              today&apos;s prices
-            </Link>{" "}
-            on the Dashboard.
-          </p>
+          {metals && (
+            <p className="mt-1 text-sm text-stone-500">
+              Gold and silver prices arrive with them. See{" "}
+              <Link href="/dashboard#prices" className="font-medium text-brand-700 hover:underline">
+                today&apos;s prices
+              </Link>{" "}
+              on the Dashboard.
+            </p>
+          )}
         </div>
         <form action={updateRatesNow}>
           <SubmitButton className="btn-secondary min-h-[44px]" pending="Updating…">

@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { isCompanyWide } from "@/lib/rbac";
 import { db } from "@/lib/db";
@@ -32,11 +33,12 @@ export default async function CustomersBulkAddPage() {
           entityPlural="customers"
           googleClientId={process.env.GOOGLE_CLIENT_ID}
           googlePickerApiKey={process.env.GOOGLE_PICKER_API_KEY}
-          shopify={{
+          // Shopify is connected in the Creative Hub.
+          shopify={canOpen(session.tools, "/creative") ? {
             brands: shopifyAccounts.map((a) => ({ id: a.brandId, name: a.brand.name, shopDomain: a.externalAccountId })),
             branches: branches.length > 0 ? branches : undefined,
             action: previewShopifyCustomerImport,
-          }}
+          } : undefined}
         />
       </div>
     </div>

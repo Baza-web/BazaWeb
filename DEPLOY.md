@@ -2143,6 +2143,42 @@ keep the last answer for five minutes; if this server doesn't answer, keep the l
 answer (and let in an account never asked about), so that a restart here never
 closes a client's business; leave public pages alone.
 
+## Accounts with only one tool, or a few
+
+A business can have the whole system, or only the tools it asked for on the
+group's website (`docs/saas-solutions.md`). Nothing to configure on the server:
+the database change runs by itself when the updated app starts, and every
+business that is already there keeps the whole system.
+
+**Opening one:** Platform Admin → Create a business → *What they get* → **Only
+these tools**, and tick them. Choose the **plan** too: for these accounts it only
+decides how many staff and branches they may add (Free: 2 staff, 1 branch). It
+charges nothing. Agree the price with them yourself, in writing.
+
+**Changing it later:** the same choice is in the list of businesses below. Adding
+or removing a tool never deletes anything; a tool that comes back still has its
+data. Your own business always has the whole system.
+
+| Tool | Opens |
+|---|---|
+| Books That Never Sleep | Accounting, sales, customers, stock, purchasing, reports, import |
+| People Desk | Roster, attendance, leave, groups, payroll |
+| Message to Order | WhatsApp orders, orders, sales, customers, stock (connect their WhatsApp number in their Settings first, see above) |
+| Stock Room | Stock, transfers, QR labels, import |
+| Shop Counter | Sales, customers, stock, cash drawer |
+| Customer Memory | Customers, email, sales, stock |
+| Job Tracker | Orders, repairs, workshop, customers |
+
+Everyone also has their start page, staff, branches, settings, inbox and the
+activity log. Proof, Help Desk 24/7 and Online Shop are other systems and are not
+opened here.
+
+How it is enforced: the list is `src/lib/tools.ts`, checked in `src/lib/auth.ts`
+on every signed-in page and download, not only in the menu. A page added to the
+system later stays closed for these accounts until it is put in that list. To
+check after an update: sign in as such a business and open `/travel` by typing
+the address; it must say "That page isn't part of your account".
+
 ## Phone code and one login
 
 **Phone code**: anyone can switch on a second step for their own sign-in under

@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import Link from "next/link";
 import { Scales, Tag, TrendUp, TrendDown } from "@phosphor-icons/react/ssr";
 import { db } from "@/lib/db";
@@ -33,7 +34,7 @@ export async function ItemPricing({
   const costKnown = !consignment || consignment.agreedPrice !== null;
   const seeCost = canViewCost(session.roles);
   const seeSelling = canViewSellingPrice(session.roles);
-  const manageCode = canManagePriceCode(session.roles);
+  const manageCode = canManagePriceCode(session.roles) && canOpen(session.tools, "/inventory/price-code");
 
   const costPerCt = seeCost && costKnown ? pricePerCarat(item.costPrice, item.caratWeight) : null;
   const asking = askingPrice(item, session.currency);

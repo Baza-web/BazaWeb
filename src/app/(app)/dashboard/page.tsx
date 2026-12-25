@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { DriveBackupNotice } from "@/components/DriveBackupNotice";
+import { ToolsHome } from "@/components/ToolsHome";
 import { TodaysPrices } from "@/components/TodaysPrices";
 import { CustodyTiles } from "@/components/custody/CustodyTiles";
 import {
@@ -395,6 +396,14 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
 
 export default async function DashboardPage() {
   const session = await requireSessionOrRedirect();
+  if (session.tools.length > 0) {
+    return (
+      <>
+        <DriveBackupNotice session={session} />
+        <ToolsHome session={session} />
+      </>
+    );
+  }
   if (session.role === "SALES") {
     return (
       <>

@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -165,14 +166,16 @@ export default async function CustomersPage({
                   {c.email ? (
                     <span className="inline-flex items-center gap-1.5">
                       {c.email}
-                      <Link
-                        href={`/email?customerId=${c.id}`}
-                        className="text-stone-400 hover:text-brand-600 print:hidden"
-                        title={`Email ${c.name}`}
-                      >
-                        <EnvelopeSimple size={16} aria-hidden="true" />
-                        <span className="sr-only">Email {c.name}</span>
-                      </Link>
+                      {canOpen(session.tools, "/email") && (
+                        <Link
+                          href={`/email?customerId=${c.id}`}
+                          className="text-stone-400 hover:text-brand-600 print:hidden"
+                          title={`Email ${c.name}`}
+                        >
+                          <EnvelopeSimple size={16} aria-hidden="true" />
+                          <span className="sr-only">Email {c.name}</span>
+                        </Link>
+                      )}
                     </span>
                   ) : (
                     "—"

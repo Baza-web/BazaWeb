@@ -1,3 +1,4 @@
+import { canOpen } from "@/lib/tools";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -70,7 +71,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
   if (!staff) notFound();
 
   const showSalary = canViewSalary(session.roles);
-  const canRoster = canManageRoster(session.roles);
+  const canRoster = canManageRoster(session.roles) && canOpen(session.tools, "/roster");
   const currentYear = new Date().getFullYear();
   const yearStart = new Date(currentYear, 0, 1);
   const yearEnd = new Date(currentYear, 11, 31, 23, 59, 59, 999);
