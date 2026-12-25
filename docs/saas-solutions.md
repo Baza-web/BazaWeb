@@ -41,14 +41,15 @@ advert may say less than this list, never more.
 | Proof | A certificate anyone can check with a phone. | Certificates with their own QR code; the page behind the code shows if it is genuine; nobody can quietly change one that has been issued | Built, ready to show you | GemLab OS |
 | Help Desk 24/7 | Common questions answered at any hour. People take the rest. | An assistant that answers only from what you taught it; payments and problems always go to a person; every question on one page | Built, ready to show you | Customer support |
 | Online Shop | A shop that is open when you are closed. | Product pages, basket and orders; made for phones first | Live in our own systems | Ceylon Tea |
-| Goods Out | Know who has your goods, and since when. | Write down what a buyer or an agent takes on approval; record what came back and what they kept, and the kept pieces become a sale; see what is late, by how many days | Built, ready to show you | GemLog OS, Brokers & memos |
-| Fair Stand | Take stock to a fair. Sell it there. Count it back in. | Packing list to print; sell from a phone by scanning the label, in the fair's own currency; the shop can't sell what is at the fair; the stand closes only when every item is sold or back | Built, ready to show you | GemLog OS, Booths |
+| Goods Out | Know who has your goods, and since when. | Write down what a buyer or an agent takes on approval; record what came back and what they kept, and the kept pieces become a sale; see what is late, by how many days | Live in our own systems | GemLog OS, Brokers & memos |
+| Fair Stand | Take stock to a fair. Sell it there. Count it back in. | Packing list to print; sell from a phone by scanning the label, in the fair's own currency; the shop can't sell what is at the fair; the stand closes only when every item is sold or back | Live in our own systems | GemLog OS, Booths |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
 
 Goods Out and Fair Stand were added on 25 December 2026, after both were run from
-start to finish on a test copy. They are for jewellers, gem dealers, craft makers
+start to finish on a test copy. The owner confirmed the same day that our own shop
+uses both. They are for jewellers, gem dealers, craft makers
 and wholesalers. The screens still say "stones" and "memo", the jewellery trade's
 words, so don't promise another trade its own wording: agree it first. Both need
 a stock list, which comes with them. Selling at a fair needs the internet.
