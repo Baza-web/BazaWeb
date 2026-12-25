@@ -24,7 +24,7 @@ export function MarketFilters({ base, query, currency }: { base: string; query: 
           <SlidersHorizontal size={18} aria-hidden="true" />
           Filter and sort
         </summary>
-        <form action={base} className="mt-3 grid max-w-3xl gap-4 border border-paper-ink p-4 sm:grid-cols-2">
+        <form action={base} className="mt-3 grid max-w-3xl gap-4 rounded-3xl border border-paper-line p-5 sm:grid-cols-2">
           {query.q && <input type="hidden" name="q" value={query.q} />}
           {query.category && <input type="hidden" name="category" value={query.category.slug} />}
           {query.colour && <input type="hidden" name="colour" value={colourParam(query.colour)} />}
@@ -68,7 +68,7 @@ export function MarketFilters({ base, query, currency }: { base: string; query: 
         <ul className="mt-3 flex flex-wrap gap-2" aria-label="Filters in use">
           {active.map((f) => (
             <li key={f.label}>
-              <Link href={marketHref(base, query, f.without)} className="inline-flex min-h-[44px] items-center gap-2 bg-paper-pale px-4 text-[15px] hover:bg-paper-line">
+              <Link href={marketHref(base, query, f.without)} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-paper-pale px-4 text-[15px] hover:bg-paper-line">
                 <span className="[overflow-wrap:anywhere]">{f.label}</span>
                 <X size={14} aria-hidden="true" />
                 <span className="sr-only">(remove)</span>

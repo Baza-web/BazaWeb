@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { FieldForm } from "@/components/FieldForm";
 import { MarketShell } from "@/components/market/MarketShell";
 import { FORM_ERROR, LABEL } from "@/components/market/form";
-import { FIELD, PRIMARY, SECONDARY } from "@/components/market/look";
+import { FIELD, PRIMARY, SECONDARY, TITLE } from "@/components/market/look";
 import { getBuyer, safeNext } from "@/lib/buyer";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { signIn } from "../actions";
@@ -20,7 +20,7 @@ export default async function BuyerSignInPage({ searchParams }: { searchParams: 
     <MarketShell stocked={stocked}>
       <div className="mx-auto grid max-w-5xl gap-10 px-4 pt-6 sm:px-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:pt-10">
         <div>
-          <h1 className="text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">Sign in to your orders</h1>
+          <h1 className={TITLE}>Sign in to your orders</h1>
           <p className="mt-3 text-[17px] leading-relaxed text-paper-muted">You don&apos;t need an account to look around. You make one when you order your first piece.</p>
           <FieldForm action={signIn.bind(null, next)} submit="Sign in" pending="Signing in…" className="mt-6 space-y-5" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
             <div>
@@ -36,7 +36,7 @@ export default async function BuyerSignInPage({ searchParams }: { searchParams: 
             <Link href="/my-orders/password" className="inline-flex min-h-[44px] items-center text-[15px] underline underline-offset-4 hover:no-underline">I forgot my password</Link>
           </p>
         </div>
-        <aside className="self-start border border-paper-ink p-5">
+        <aside className="self-start rounded-3xl border border-paper-line p-5">
           <h2 className="text-xl font-bold">Do you have a shop here?</h2>
           <p className="mt-2 leading-relaxed">Shops and traders have their own sign-in.</p>
           <div className="mt-4 flex flex-wrap gap-3">
