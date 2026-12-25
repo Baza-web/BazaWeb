@@ -81,8 +81,8 @@ export async function fillPractice(businessId: string) {
     await tx.attendanceLog.createMany({ data: d.clockIns });
     await tx.payrollRun.createMany({ data: d.payroll });
     await tx.rosterShift.createMany({ data: d.roster });
-    await tx.necklaceName.createMany({ data: d.necklaces });
     await tx.order.createMany({ data: d.orders });
+    await tx.necklaceName.createMany({ data: d.necklaces });
     await tx.orderStatusHistory.createMany({ data: d.history });
     await tx.repairOrder.createMany({ data: d.repairs });
     await tx.whatsAppInboundOrder.createMany({ data: d.messages });

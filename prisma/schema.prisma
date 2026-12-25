@@ -1535,12 +1535,16 @@ model NecklaceName {
   listedAt   DateTime  @default(now())
   /// Set when it is taken off the list as printed.
   printedAt  DateTime?
+  /// The customer's order it is made for, if there is one.
+  orderId    String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
   business Business @relation(fields: [businessId], references: [id])
+  order    Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   @@index([businessId, printedAt, listedAt])
+  @@index([orderId])
 }
 
 model RosterShift {
@@ -2889,6 +2893,7 @@ model Order {
   goldCertificates          GoldCertificate[]
   handovers                 OrderHandover[]
   supplyIssues              SupplyIssue[]
+  necklaces                 NecklaceName[]
   whatsappOrder             WhatsAppInboundOrder?  @relation("WhatsAppCreatedOrder")
   whatsappUpdateSuggestions WhatsAppInboundOrder[] @relation("WhatsAppTargetOrder")
   business                  Business               @relation(fields: [businessId], references: [id])

@@ -45,12 +45,16 @@ export function NameNecklaceDesigner({
   name,
   designs,
   initialDesign,
+  initialWidth = String(NECKLACE_MM.default),
+  initialMaking = "crafting",
   businessName,
 }: {
   /** The name the designs below were drawn for; empty while only the sample is shown. */
   name: string;
   designs: NecklaceDesign[];
   initialDesign: number;
+  initialWidth?: string;
+  initialMaking?: NecklaceMaking;
   businessName: string;
 }) {
   const router = useRouter();
@@ -58,8 +62,8 @@ export function NameNecklaceDesigner({
   const [typed, setTyped] = useState(name);
   const [chosen, setChosen] = useState<number | null>(designs.some((d) => d.number === initialDesign) ? initialDesign : null);
   // The side that was typed is the one that is kept exactly; the other follows from the design.
-  const [size, setSize] = useState<{ side: "width" | "height"; text: string }>({ side: "width", text: String(NECKLACE_MM.default) });
-  const [making, setMaking] = useState<NecklaceMaking>("crafting");
+  const [size, setSize] = useState<{ side: "width" | "height"; text: string }>({ side: "width", text: initialWidth });
+  const [making, setMaking] = useState<NecklaceMaking>(initialMaking);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

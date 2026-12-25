@@ -2,6 +2,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canUseNameNecklaces } from "@/lib/rbac";
 import { cleanNecklaceName } from "@/lib/nameNecklace";
 import { drawNecklaceDesigns } from "@/lib/nameNecklaceOutlines";
+import { readNecklaceEdit } from "@/lib/necklaceSheet";
 import { NameNecklaceDesigner } from "@/components/necklace/NameNecklaceDesigner";
 import { NecklaceTabs } from "@/components/necklace/NecklaceTabs";
 
@@ -11,7 +12,7 @@ const SAMPLE = "Name";
 export default async function NameNecklacesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ name?: string | string[]; design?: string | string[] }>;
+  searchParams: Promise<{ name?: string | string[]; design?: string | string[]; width?: string | string[]; making?: string | string[] }>;
 }) {
   const session = await requireSessionOrRedirect();
   if (!canUseNameNecklaces(session.roles)) {
@@ -20,6 +21,8 @@ export default async function NameNecklacesPage({
   const params = await searchParams;
   const name = cleanNecklaceName([params.name].flat()[0]);
   const design = Number([params.design].flat()[0]);
+  // From an order: the size and the way of making already agreed there.
+  const agreed = readNecklaceEdit({ widthMm: [params.width].flat()[0], making: [params.making].flat()[0] });
 
   return (
     <div className="space-y-5">
@@ -34,6 +37,8 @@ export default async function NameNecklacesPage({
         name={name}
         designs={drawNecklaceDesigns(name || SAMPLE)}
         initialDesign={design}
+        initialWidth={agreed.widthMm}
+        initialMaking={agreed.making}
         businessName={session.businessName}
       />
     </div>

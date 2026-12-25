@@ -30,11 +30,12 @@ test("twenty customers at the usual width fit on one A4 page, in their order, at
 });
 
 test("bigger ones go on to more pages, nobody is lost, and the largest still fits", () => {
-  const entries = NAMES.map((n, i) => entry(n, i, { widthMm: i === 3 ? 150 : 40 + i * 4, note: "18K yellow gold", making: i % 2 ? "engraving" : "crafting" }));
+  const entries = NAMES.map((n, i) => entry(n, i, { widthMm: i === 3 ? 150 : 40 + i * 4, note: "18K yellow gold", making: i % 2 ? "engraving" : "crafting", orderNumber: i % 3 ? undefined : "ORD-MJK3X9A2-0F3A9C11" }));
   const pages = necklaceListPages(entries);
   assert.ok(pages.length > 1);
   check(pages);
   assert.equal(new Set(pages.flat().map((c) => c.title)).size, NAMES.length);
+  assert.equal(pages.flat().filter((c) => c.lines.includes("ORD-MJK3X9A2-0F3A9C11")).length, 7);
   check(necklaceListPages([entry("Jo", 0, { widthMm: 150, note: "x" })]));
   assert.deepEqual(necklaceListPages([]), []);
 });
@@ -57,12 +58,14 @@ test("what a browser sends: only values the list can hold get through", () => {
   assert.deepEqual(readNecklaceEdit({ design: null, widthMm: 9999 }), { design: null, widthMm: "150" });
   assert.deepEqual(readNecklaceEdit(null), {});
   const id = "0b5f2c1e-1111-4222-8333-444455556666";
-  assert.deepEqual(readNecklaceRows([{ id, name: "  Basith " }, { id: "1", name: "Ayesha" }, { id, name: " " }, null]), [{ id, name: "Basith", design: null, widthMm: "40", making: "crafting", note: "" }]);
+  assert.deepEqual(readNecklaceRows([{ id, name: "  Basith " }, { id: "1", name: "Ayesha" }, { id, name: " " }, null]), [{ id, name: "Basith", design: null, widthMm: "40", making: "crafting", note: "", orderId: null }]);
+  assert.equal(readNecklaceRows([{ id, name: "Basith", orderId: "cmabcdefgh" }])[0].orderId, null); // an old list can't bring an order
+  assert.deepEqual([readNecklaceEdit({ orderId: "cmabcdefgh" }), readNecklaceEdit({ orderId: null }), readNecklaceEdit({ orderId: { not: "" } }), readNecklaceEdit({ orderId: "" })], [{ orderId: "cmabcdefgh" }, { orderId: null }, {}, {}]);
   assert.deepEqual(readNecklaceRows("rows"), []);
 });
 
 test("changes not saved yet stay on top of the shared list", () => {
-  const [a, b] = ["a", "b"].map((id) => ({ id, name: id, design: null, widthMm: "40", making: "crafting" as const, note: "" }));
+  const [a, b] = ["a", "b"].map((id) => ({ id, name: id, design: null, widthMm: "40", making: "crafting" as const, note: "", orderId: null }));
   const edits = mergeEdits({ a: { design: 2, note: "old" } }, { a: { note: "new" }, gone: { design: 1 } });
-  assert.deepEqual(withEdits({ rows: [a, b], printed: [] }, edits), { rows: [{ ...a, design: 2, note: "new" }, b], printed: [] });
+  assert.deepEqual(withEdits({ rows: [a, b], printed: [], orders: [] }, edits), { rows: [{ ...a, design: 2, note: "new" }, b], printed: [], orders: [] });
 });
