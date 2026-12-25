@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { CURRENCY_CODES, CURRENCY_NAMES } from "@/lib/currency";
 import { getSession } from "@/lib/auth";
 import { unscopedDb } from "@/lib/db";
+import { publicTerms } from "@/lib/marketCheckout";
+import { sellerCost, type PayTerms } from "@/lib/marketPayRules";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { suggestedCurrency } from "@/lib/viewerCurrency";
@@ -17,15 +19,15 @@ import { GEM_FIELDS } from "@/lib/gemField";
 import { openShop } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Open a free shop on GemLog OS",
-  description: "Sell gems and jewellery on the GemLog OS marketplace. Free to open, no commission. Buyers message you and pay you directly.",
+  title: "Open a free shop on GemLog Marketplace",
+  description: "Sell gems and jewellery on the GemLog Marketplace. Free to open, no card needed.",
 };
 
-const STEPS = [
+const steps = (terms: PayTerms | null) => [
   ["Open your shop", "Fill in this form. No card needed."],
   ["Add your pieces", `Take photos with your phone, then write the price and what you know about the stone. Up to ${FREE_SHOP_PIECES} pieces at a time.`],
   ["We look at it", "A person checks every new shop. After that, buyers can see it."],
-  ["Buyers write to you", "They message you on WhatsApp and pay you directly. We take no commission."],
+  terms ? ["Buyers order", `They pay on the marketplace, and we pay you after the piece has arrived. You pay only when you sell: ${sellerCost(terms)}.`] : ["Buyers write to you", "They message you on WhatsApp and pay you directly. We take no commission."],
 ];
 
 const CHOICE = "flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-paper-line px-4 has-[:checked]:border-paper-ink has-[:checked]:bg-paper-pale";
@@ -33,7 +35,7 @@ const CHOICE = "flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl b
 /** Anyone can open a shop here, on the marketplace's own address only. */
 export default async function OpenShopPage() {
   if (!(await isMarketplaceHost())) notFound();
-  const [session, stocked, suggested] = await Promise.all([getSession(), marketplaceCategories(), suggestedCurrency()]);
+  const [session, stocked, suggested, terms] = await Promise.all([getSession(), marketplaceCategories(), suggestedCurrency(), publicTerms()]);
   const mine = session ? await unscopedDb.business.findUnique({ where: { id: session.businessId }, select: { tools: true, name: true } }) : null;
   if (mine && onlyFreeShop(mine.tools)) redirect("/my-shop");
 
@@ -42,7 +44,7 @@ export default async function OpenShopPage() {
       <div className="mx-auto grid max-w-7xl gap-x-14 gap-y-10 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:pt-12">
         <div className="min-w-0">
           <h1 className={TITLE}>Open your shop, free</h1>
-          <p className="mt-3 max-w-xl text-lg leading-relaxed text-paper-muted">For anyone who sells gems or jewellery, from one stone to a whole showcase. No card and no commission. We look at each new shop before buyers see it.</p>
+          <p className="mt-3 max-w-xl text-lg leading-relaxed text-paper-muted">For anyone who sells gems or jewellery, from one stone to a whole showcase. {terms ? "No card needed, and nothing to pay until you sell." : "No card and no commission."} We look at each new shop before buyers see it.</p>
 
           {mine ? (
             <div className="mt-8 max-w-xl rounded-3xl border border-paper-line p-6">
@@ -126,7 +128,7 @@ export default async function OpenShopPage() {
           <img src="/market/gem/emerald.webp" alt="" width={1000} height={1000} className="-mt-4 mb-2 ml-auto w-[46%] drop-shadow-[0_24px_24px_rgba(0,0,0,.35)] sm:-mt-6 sm:w-[52%]" />
           <h2 className={HEADING}>How it works</h2>
           <ol className="mt-5">
-            {STEPS.map(([title, text]) => (
+            {steps(terms).map(([title, text]) => (
               <li key={title} className="border-t border-[color-mix(in_srgb,var(--gem-ink)_30%,transparent)] py-4 last:pb-0">
                 <h3 className="font-caslon text-[1.7rem] leading-tight">{title}</h3>
                 <p className="mt-1 text-[16px] leading-relaxed">{text}</p>

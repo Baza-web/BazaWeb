@@ -12,6 +12,7 @@ import { unscopedDb } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { gemLogUrl } from "@/lib/externalApp";
 import { NOTE_LENGTH, typedMoney, type BuyerMove } from "@/lib/marketOrderRules";
+import { afterCancel, payPageFor, reportWrong } from "@/lib/marketCheckout";
 import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
 import { saveReview } from "@/lib/marketTrust";
 import { REVIEW_LENGTH, returnPromise } from "@/lib/marketTrustRules";
@@ -100,7 +101,15 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
 export async function moveMyOrder(id: string, move: BuyerMove): Promise<FieldFormResult> {
   const buyer = await getBuyer();
   if (!buyer) return { error: "Please sign in again." };
+  if (move === "pay") {
+    if (tooMany(`buyer-pay:${buyer.id}`, 30)) return { error: WAIT };
+    const page = await payPageFor(buyer.id, id);
+    revalidatePath("/my-orders", "layout");
+    return "url" in page ? { go: page.url } : page;
+  }
+  if (move === "problem") return { error: "Write what is wrong." };
   const { error } = await buyerMove(buyer.id, id, move);
+  if (!error && move === "cancel") await afterCancel(id);
   revalidatePath("/my-orders", "layout");
   if (error) return { error };
 }
@@ -158,7 +167,7 @@ export async function askNewPassword(formData: FormData): Promise<FieldFormResul
     const url = new URL(`/my-orders/password?key=${await newPasswordKey(buyer)}`, base).toString();
     await sendEmail({
       to: buyer.email,
-      subject: "Choose a new password for GemLog OS",
+      subject: "Choose a new password for GemLog Marketplace",
       html: `<p>Hello,</p><p>Use this link within one hour to choose a new password for your orders:</p><p><a href="${url}">${url}</a></p><p>If you didn't ask for it, you can ignore this email.</p>`,
     }).catch((err) => console.error("New password e-mail failed", err));
   });
@@ -179,4 +188,15 @@ export async function saveNewPassword(given: string, formData: FormData): Promis
   await unscopedDb.marketBuyer.update({ where: { id: buyer.id }, data: { passwordHash: await hashBuyerPassword(password), passwordChangedAt: new Date() } });
   await signInBuyer(buyer.id);
   return { go: "/my-orders" };
+}
+
+export async function somethingIsWrong(id: string, formData: FormData): Promise<FieldFormResult> {
+  const buyer = await getBuyer();
+  if (!buyer) return { error: "Please sign in again." };
+  if (tooMany(`buyer-wrong:${buyer.id}`, 20)) return { error: WAIT };
+  const text = String(formData.get("wrong") ?? "").trim().slice(0, NOTE_LENGTH);
+  if (text.length < 10) return { error: "Write in a sentence or two what is wrong.", field: "wrong" };
+  const { error } = await reportWrong(buyer.id, id, text);
+  revalidatePath("/my-orders", "layout");
+  return error ? { error } : undefined;
 }

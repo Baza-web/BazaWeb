@@ -4,7 +4,7 @@ import { openMenuSection } from "./support/menu";
 import { TEST_ACCOUNTS, callAction, recordServerActions, setupGemLabFixtures, signedInPage, testDb, type GemLabFixtures } from "./support/gemlab";
 
 /**
- * The "GemLog OS" menu link: needs the server's GEMLOG_OS_URL, the business's
+ * The "GemLog Marketplace" menu link: needs the server's GEMLOG_OS_URL, the business's
  * own switch (off by default), and a role that can see Certification. Start
  * the app and this suite with the same GEMLOG_OS_URL.
  */
@@ -16,7 +16,7 @@ test.skip(!ADDRESS, "start the app and this suite with GEMLOG_OS_URL set");
 let fx: GemLabFixtures;
 const set = (id: string, on: boolean) => testDb().business.update({ where: { id }, data: { showGemLogLink: on } });
 const shown = async (id: string) => (await testDb().business.findUniqueOrThrow({ where: { id } })).showGemLogLink;
-const link = (page: Page) => page.locator("aside, nav").getByRole("link", { name: /^GemLog OS/, includeHidden: true });
+const link = (page: Page) => page.locator("aside, nav").getByRole("link", { name: /^GemLog Marketplace/, includeHidden: true });
 const as = (browser: Browser, account: { email: string; password: string }) => signedInPage(browser, account, {});
 const reset = async () => {
   await set(fx.businessA.id, false);
@@ -34,16 +34,16 @@ test("an Owner switches it on; only Owner or Admin can, and only for their own b
   await expect(link(owner)).toHaveCount(0);
   const calls = recordServerActions(owner);
   await owner.goto("/settings", { waitUntil: "networkidle" });
-  const box = owner.getByLabel("Show GemLog OS in the menu");
+  const box = owner.getByLabel("Show GemLog Marketplace in the menu");
   await expect(box).not.toBeChecked();
   await box.check();
   await owner.locator("form", { has: box }).getByRole("button", { name: "Save" }).click();
-  await expect(owner.getByText("GemLog OS is now in the menu.")).toBeVisible();
+  await expect(owner.getByText("GemLog Marketplace is now in the menu.")).toBeVisible();
   await openMenuSection(owner, "Certificates & labs");
   await expect(link(owner)).toHaveAttribute("href", new URL(ADDRESS).toString());
   await expect(link(owner)).toHaveAttribute("target", "_blank");
   await expect(link(owner)).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(link(owner)).toHaveAccessibleName("GemLog OS (opens in a new tab)");
+  await expect(link(owner)).toHaveAccessibleName("GemLog Marketplace (opens in a new tab)");
   expect(await shown(fx.businessB.id)).toBe(false);
   const action = calls.at(-1)!;
   await owner.context().close();

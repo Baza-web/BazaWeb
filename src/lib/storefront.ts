@@ -51,7 +51,7 @@ export function buildWhatsAppLink(whatsappContactNumber: string | null, itemName
 /** A wa.me link to a shop, not about one piece. */
 export function buildShopWhatsAppLink(whatsappContactNumber: string | null, shopName: string): string | null {
   if (!whatsappContactNumber) return null;
-  return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(`Hi ${shopName}, I found your shop on GemLog OS.`)}`;
+  return `https://wa.me/${whatsappContactNumber}?text=${encodeURIComponent(`Hi ${shopName}, I found your shop on GemLog Marketplace.`)}`;
 }
 
 /**

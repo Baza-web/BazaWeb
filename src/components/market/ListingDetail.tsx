@@ -6,6 +6,7 @@ import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
 import { NOT_STATED, SELLER_STATED, gemDetailRows, statedUntreated } from "@/lib/gemDetails";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { isCheckedSeller } from "@/lib/marketTrustRules";
+import { publicTerms } from "@/lib/marketCheckout";
 import { ANSWER_DAYS } from "@/lib/marketOrderRules";
 import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
@@ -28,10 +29,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** One piece, the same on the marketplace and on a shop's own address. `saved` and `ordering` are only passed on the marketplace, where kept pieces and orders have their pages. */
-export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering = false }: { item: PublicItem; viewer: ViewerMoney; shopHref: string; saved?: boolean; seenOn?: string; ordering?: boolean }) {
+export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering = false }: { item: PublicItem; viewer: ViewerMoney; shopHref: string; saved?: boolean; seenOn?: string; ordering?: boolean }) {
   const shop = item.business;
   const whatsappLink = buildWhatsAppLink(shop.whatsappContactNumber, item.name, item.sku, seenOn);
   const orders = ordering && item.takesOrders;
+  const throughUs = orders && (await publicTerms()) !== null;
   const loose = item.category === "LOOSE_STONE";
   const stated = gemDetailRows(item);
   const rows: { label: string; value: string | number | null; look?: boolean }[] = [
@@ -125,11 +127,11 @@ export function ListingDetail({ item, viewer, shopHref, saved, seenOn, ordering 
           <Section title="How buying works">
             {orders && (
               <p className="mb-3 leading-relaxed">
-                Order the piece or offer your price. The shop has {ANSWER_DAYS} days to say yes and tell you what delivery costs. Then the piece is kept for you, you pay the shop, and it sends the piece. You follow it all under My orders.
+                Order the piece or offer your price. The shop has {ANSWER_DAYS} days to say yes and tell you what delivery costs. Then the piece is kept for you, you pay, and the shop sends it. You follow it all under My orders.
               </p>
             )}
             <p className="leading-relaxed">
-              You buy straight from the shop: agree the price, payment and delivery with them. GemLog OS doesn&apos;t take payments. If a lab certificate is shown, check it with the lab before you pay.
+              {throughUs ? "The shop sells you the piece and sends it. You pay on GemLog Marketplace, and we pay the shop after the piece has arrived." : "You buy straight from the shop: agree the price, payment and delivery with them. GemLog Marketplace doesn't take payments."} If a lab certificate is shown, check it with the lab before you pay.
             </p>
           </Section>
         </div>

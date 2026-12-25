@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { colourLabel, hueLabel } from "@/lib/gemColour";
 import { MARKET_CATEGORIES, arrangeListings, isSearching, type MarketQuery } from "@/lib/marketSearch";
+import { publicTerms } from "@/lib/marketCheckout";
 import { ANSWER_DAYS } from "@/lib/marketOrderRules";
 import { isCheckedSeller } from "@/lib/marketTrustRules";
 import { listMarketplaceListings, marketplaceCategories, marketplaceShops, savedItemIds } from "@/lib/storefront";
@@ -21,11 +22,13 @@ import { HEADING, ON_GEM_QUIET, SECONDARY, TITLE } from "./look";
 const newest = (pieces: number) => (pieces >= 12 ? 12 : pieces >= 6 ? 6 : pieces);
 const count = (n: number) => (n === 1 ? "1 piece" : `${n.toLocaleString("en-US")} pieces`);
 
-const HOW = [
+const how = (throughUs: boolean) => [
   { title: "Choose your seller", text: "“Checked seller” means we have seen the owner's ID or company papers and spoken with them. It is about the seller: we don't test the pieces." },
   { title: "Buy it, or make an offer", text: `You pay nothing at this point. The shop has ${ANSWER_DAYS} days to answer you.` },
   { title: "Check the report", text: "When a piece shows a lab certificate, you can open it on the lab's own page before you pay." },
-  { title: "Pay the shop directly", text: "You deal with the seller themselves, and we take no commission. Only people who ordered there can leave a review." },
+  throughUs
+    ? { title: "Pay here", text: "We keep the money until the piece has arrived, then pay the shop. If something is wrong, tell us and we hold it until it is settled." }
+    : { title: "Pay the shop directly", text: "You deal with the seller themselves, and we take no commission. Only people who ordered there can leave a review." },
 ];
 
 function titleOf(q: MarketQuery): string {
@@ -41,12 +44,13 @@ function titleOf(q: MarketQuery): string {
  */
 export async function MarketHome({ query }: { query: MarketQuery }) {
   const searching = isSearching(query);
-  const [listings, stocked, viewer, shops, saved] = await Promise.all([
+  const [listings, stocked, viewer, shops, saved, terms] = await Promise.all([
     listMarketplaceListings({ q: query.q, category: query.category }),
     marketplaceCategories(),
     viewerMoney(),
     searching ? [] : marketplaceShops(),
     savedItemIds(),
+    publicTerms(),
   ]);
 
   if (searching) {
@@ -81,7 +85,7 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
         </div>
       </GemStage>
 
-      {empty && <SellerPitch first />}
+      {empty && <SellerPitch first terms={terms} />}
 
       {!empty && (
         <section aria-label="Newest pieces" className="mx-auto mt-20 max-w-7xl px-4 sm:px-6 lg:mt-28">
@@ -149,12 +153,12 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
         </div>
       )}
 
-      {!empty && <SellerPitch />}
+      {!empty && <SellerPitch terms={terms} />}
 
       <section className="mx-auto -mb-6 mt-20 max-w-7xl px-4 sm:px-6 lg:mt-32">
         <h2 className={TITLE}>Buy as the trade buys</h2>
         <ol className="mt-8 border-t-2 border-paper-ink">
-          {HOW.map(({ title, text }) => (
+          {how(terms !== null).map(({ title, text }) => (
             <li key={title} className="grid gap-x-14 gap-y-1.5 border-b border-paper-line py-5 md:grid-cols-2 md:items-baseline md:py-7">
               <h3 className="font-caslon text-3xl leading-tight tracking-[-0.01em] md:text-[2.6rem]">{title}</h3>
               <p className="max-w-xl text-[17px] leading-relaxed text-paper-muted">{text}</p>

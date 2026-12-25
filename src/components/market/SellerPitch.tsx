@@ -1,15 +1,18 @@
 import Link from "next/link";
+import { sellerCost, type PayTerms } from "@/lib/marketPayRules";
 import { FREE_SHOP_PIECES } from "@/lib/tools";
 import { SECONDARY, TITLE } from "./look";
 
-const REASONS = [
+const reasons = (terms: PayTerms | null) => [
   { title: "Keep your stones in one place", text: "Photo, weight, colour, treatment and price of each piece, on your phone. Show the ones you want to sell and hide the rest." },
   { title: "Let buyers come to you", text: "They search by colour, weight and origin, find your piece and write to you on WhatsApp." },
-  { title: "Keep the whole price", text: "The buyer pays you directly. No commission, no card, no monthly fee for a free shop." },
+  terms
+    ? { title: "Pay only when you sell", text: `No card and no monthly fee for a free shop. When a piece sells: ${sellerCost(terms)}. We pay you after it has arrived.` }
+    : { title: "Keep the whole price", text: "The buyer pays you directly. No commission, no card, no monthly fee for a free shop." },
 ];
 
 /** Why a gem owner should open a shop. High on the page while the marketplace is still empty: sellers come before buyers. */
-export function SellerPitch({ first = false }: { first?: boolean }) {
+export function SellerPitch({ terms, first = false }: { /** What a sale costs the shop; null while buyers pay the shop itself. */ terms: PayTerms | null; first?: boolean }) {
   return (
     <section id="sell" className={`scroll-mt-4 overflow-hidden bg-paper-ink text-white ${first ? "" : "mt-20 lg:mt-32"}`}>
       <div className="mx-auto grid max-w-7xl gap-x-20 gap-y-14 px-4 py-20 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:py-28">
@@ -17,7 +20,7 @@ export function SellerPitch({ first = false }: { first?: boolean }) {
           <h2 className={TITLE}>{first ? "Your stones could be the first ones here" : "Your stones belong here too"}</h2>
           <p className="mt-4 max-w-lg text-lg leading-relaxed text-[#c3c9d4]">Open a shop in a few minutes. It is free for up to {FREE_SHOP_PIECES} pieces, for a trader with one good stone or a whole showcase.</p>
           <ul className="mt-9">
-            {REASONS.map((r) => (
+            {reasons(terms).map((r) => (
               <li key={r.title} className="border-t border-[#3a404c] py-5">
                 <h3 className="font-caslon text-3xl leading-tight">{r.title}</h3>
                 <p className="mt-1.5 max-w-lg text-[17px] leading-relaxed text-[#c3c9d4]">{r.text}</p>

@@ -9,8 +9,11 @@ import { asCurrency, roundMoney } from "@/lib/currency";
 import { NOTE_LENGTH, typedMoney } from "@/lib/marketOrderRules";
 import { answerReview } from "@/lib/marketTrust";
 import { RETURN_DAYS, RETURN_NOTE_LENGTH, REVIEW_LENGTH } from "@/lib/marketTrustRules";
-import { sellerMove, shopOrder, writeNote, type SellerInput } from "@/lib/marketOrders";
+import { afterCancel, termsFor } from "@/lib/marketCheckout";
+import { sellerMove, shopOrder, writeNote, type PayWay, type SellerInput } from "@/lib/marketOrders";
+import { PAYOUT_LENGTH } from "@/lib/marketPayRules";
 import { canRunShop } from "@/lib/myShop";
+import { encryptToken } from "@/lib/tokenCrypto";
 import { tooMany } from "@/lib/visitorLimit";
 
 async function requireOrders() {
@@ -31,7 +34,9 @@ export async function answerOrder(id: string, move: SellerInput["move"], formDat
   let input: SellerInput;
   if (move === "accept" || move === "counter") {
     const deliveryCost = typedMoney(words(formData, "deliveryCost", 20));
-    const payInfo = words(formData, "payInfo", 1000);
+    const terms = await termsFor(await db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, plan: true } }));
+    // What the page said it costs. Nobody agrees to percentages they haven't seen.
+    if (String(formData.get("terms") ?? "") !== (terms ? `${terms.commission} ${terms.cardRate}` : "")) return { error: "How buyers pay has just changed on the marketplace. Load this page again to read it." };
     let amount = 0;
     if (move === "counter") {
       amount = roundMoney(typedMoney(words(formData, "amount", 20)) ?? 0, currency);
@@ -39,8 +44,17 @@ export async function answerOrder(id: string, move: SellerInput["move"], formDat
       if (amount === order.amount) return { error: "That is what the buyer offers. Say yes instead.", field: "amount" };
     }
     if (deliveryCost === null) return { error: "Write what delivery costs. Write 0 if it is free.", field: "deliveryCost" };
-    if (payInfo.length < 10) return { error: "Write how the buyer pays you, for example your bank, account name and number.", field: "payInfo" };
-    input = move === "accept" ? { move, deliveryCost: roundMoney(deliveryCost, currency), payInfo } : { move, amount, deliveryCost: roundMoney(deliveryCost, currency), payInfo };
+    let way: PayWay;
+    if (terms) {
+      const payout = words(formData, "payout", PAYOUT_LENGTH);
+      if (!terms.own && payout.length < 10) return { error: "Write where we send your money, for example your bank, account name and number.", field: "payout" };
+      way = { commissionRate: terms.commission, cardRate: terms.cardRate, payoutEnc: terms.own ? null : encryptToken(payout) };
+    } else {
+      const payInfo = words(formData, "payInfo", 1000);
+      if (payInfo.length < 10) return { error: "Write how the buyer pays you, for example your bank, account name and number.", field: "payInfo" };
+      way = { payInfo };
+    }
+    input = move === "accept" ? { move, deliveryCost: roundMoney(deliveryCost, currency), way } : { move, amount, deliveryCost: roundMoney(deliveryCost, currency), way };
   } else if (move === "decline" || move === "cancel") {
     const reason = words(formData, "reason", 300);
     if (move === "cancel" && !reason) return { error: "Tell the buyer why, in a few words.", field: "reason" };
@@ -55,6 +69,7 @@ export async function answerOrder(id: string, move: SellerInput["move"], formDat
   revalidatePath("/market-orders", "layout");
   revalidatePath("/my-shop", "layout");
   if (error) return { error };
+  if (move === "cancel" && order.throughUs) await afterCancel(id);
   const did = { accept: "Said yes to", counter: "Named a price for", decline: "Said no to", cancel: "Cancelled", paid: "Marked as paid:", sent: "Marked as sent:" }[input.move];
   await logActivity(session, { action: "MARKET_ORDER_CHANGED", entityType: "MARKET_ORDER", entityId: id, entityLabel: `Order ${order.number}`, summary: `${did} marketplace order ${order.number}, ${order.itemName}` });
 }

@@ -403,8 +403,8 @@ dashboard. "Price on request" items are left out of a price range and sorted
 last by price, so their position never gives the price away. The colour chart uses
 the **Colour** the shop wrote (else the gemstone type or name), and a loose
 stone's label says "Not stated" where weight, treatment or origin is empty, so
-ask shops to fill those in. GemLog OS takes no
-payments: buyers pay the shop directly (see "Orders and offers" below). The marketing pitch is at
+ask shops to fill those in. Buyers pay the shop directly (see "Orders and
+offers" below) until "Paying on the marketplace" is switched on. The marketing pitch is at
 `/about`, linked from the footer.
 
 ### Free shops anyone can open (`/open-shop`)
@@ -452,8 +452,9 @@ setting. It works for every shop that is on the marketplace, free or not.
   with Sales presses **Record the sale**, and the invoice takes it out of stock;
   deleting that invoice keeps it for the buyer again. An order with an invoice
   can't be cancelled before the invoice is deleted.
-- **No money passes through GemLog OS**, no card is taken, and there is no
-  refund we could make. Say so to anybody who asks.
+- **No money passes through the marketplace** unless "Paying on the
+  marketplace, through the owner's Shopify store" is switched on: no card is
+  taken, and there is no refund we could make. Say so to anybody who asks.
 - **Notices**: the shop gets one in the system (and on the phone, if switched
   on). E-mails to shops and to buyers go out only with `RESEND_API_KEY` set (plus
   `NEXT_PUBLIC_APP_URL` for shops, and `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` for
@@ -2002,7 +2003,7 @@ itself. No migration step beyond the usual one on redeploy
 (`20261223083000_business_gemlab_staff_link` adds the per-business
 switch).
 
-### "GemLog OS" menu link (optional)
+### "GemLog Marketplace" menu link (optional)
 
 Works like the lab link above, but opens the platform's own front page (the
 marketplace, with sign-in for traders and shops). When `GEMLAB_STAFF_APP_URL`
@@ -2012,20 +2013,68 @@ tenants of the platform with their own system and accounts:
 1. Add the address to `.env` and redeploy (`docker compose up -d --build app`):
 
    ```
-   GEMLOG_OS_URL=https://<the GemLog OS address>
+   GEMLOG_OS_URL=https://<the marketplace's address>
    ```
 
    If it is left blank, `https://` + `GEMFLOW_HOME_HOST` is used. The address
    needs its own DNS record, HTTPS certificate and nginx entry first (see
    "Making the subdomain actually sign a tenant in" for the home host).
 
-2. In that business: **Settings → GemLog OS → "Show GemLog OS in the menu"**
+2. In that business: **Settings → GemLog Marketplace → "Show GemLog Marketplace in the menu"**
    (Owner). Off by default for every business.
 
-Owner, Admin, Manager, Sales and Accountant then see "GemLog OS" under
+Owner, Admin, Manager, Sales and Accountant then see "GemLog Marketplace" under
 Certification. It opens in a new tab and has its own sign-in; nothing about
 the user is added to the address. The migration
 `20261223200000_business_gemlog_link` adds the switch.
+
+### Paying on the marketplace, through the owner's Shopify store (off at first)
+
+Until this is switched on, buyers pay each shop directly and there is no
+commission. Switched on, a buyer who has agreed with a shop pays in the
+platform owner's own Shopify checkout; the owner keeps a commission and pays
+the shop its share by bank. The app never moves money: it makes the payment
+page, asks Shopify every five minutes who has paid, and lists who is owed what.
+There is nothing to add to `.env`; the migrations
+`20270106090000_market_checkout` and `20270106091000_market_order_problem` run
+with the usual redeploy.
+
+Before switching it on, the owner needs:
+
+- **Onepay's written agreement** (or that of whichever card company the store
+  uses) that sales of other sellers may be paid through the account. Without
+  it the account can be closed with money in it.
+- **A lawyer's or accountant's answer** on holding and passing on other
+  people's money, tax on the commission, and paying shops abroad.
+- The real card cost, from the Onepay statement and the Shopify bill.
+
+Then, in **SaaS Business → Marketplace money** (platform owner only):
+
+1. **What selling costs**: the commission for free shops, for shops that pay
+   for GemLog OS, and the card part. Each order keeps the percentages the shop
+   read when it said yes; later changes don't touch it. The owner's own shop
+   (the first business) pays nothing.
+2. **Connect your Shopify store**: in Shopify's Dev Dashboard, with the account
+   that owns the store, make an app with the scopes `write_draft_orders` and
+   `read_orders` and access to customer data for orders, release it, install it
+   in the store, and type its Client ID and secret on the page. They are
+   checked at once; the secret is stored encrypted with a key made from
+   `AUTH_SECRET` (after changing `AUTH_SECRET`, type it again; shops have to
+   write their bank details again too).
+3. Tick the box, **Switch it on**.
+4. First try it with one real, small order of your own. A payment in Shopify's
+   test mode is recognised and never counts as money.
+
+Every day: the number beside **Marketplace money** in the menu says how many
+orders need something. *Give the buyer the money back*: press Refund on the
+order in Shopify. *A buyer says something is wrong*: the shop's money is held
+until you settle it or refund it. *Pay these shops now*: pay by bank, then
+write the reference down.
+
+Switching it off changes only new orders; what was agreed before is still paid
+here. `tests/market-checkout.spec.ts` runs all of it against a stand-in for
+Shopify; run it alone, with `SHOPIFY_STANDIN_URL=http://127.0.0.1:4650`. Never
+set that variable on the live server.
 
 ### "SaaS Business" in the platform owner's menu
 
@@ -2035,7 +2084,8 @@ is no switch in Settings:
 
 | In the menu | Buttons | Shown when `.env` has |
 |---|---|---|
-| GemLog OS | Front page (the marketplace), Sign in (traders and shops) | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
+| GemLog Marketplace | Open (the public marketplace) | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
+| GemLog OS | Front page (about the system), Sign in (traders and shops) | the same |
 | GemLab OS | Front page (public certificate check). Shows Front page (preview) and Sign in (preview) until one of its two addresses is set | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
 | YouTube Automation (Content Engine) | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |

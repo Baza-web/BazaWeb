@@ -11,6 +11,7 @@ import { FIELD, LINER, PRIMARY, TITLE } from "@/components/market/look";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { ANSWER_DAYS, NOTE_LENGTH } from "@/lib/marketOrderRules";
+import { publicTerms } from "@/lib/marketCheckout";
 import { openOrderFor } from "@/lib/marketOrders";
 import { returnPromise } from "@/lib/marketTrustRules";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
@@ -20,7 +21,7 @@ import { formatMoney } from "@/lib/utils";
 import { WHATSAPP_HELP } from "@/lib/whatsappNumber";
 import { sendOrder } from "../../my-orders/actions";
 
-export const metadata: Metadata = { title: "Buy on GemLog OS", robots: { index: false } };
+export const metadata: Metadata = { title: "Buy on GemLog Marketplace", robots: { index: false } };
 
 /** The one page of buying. Whoever has no account yet makes it here, with the order. */
 export default async function BuyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ offer?: string }> }) {
@@ -174,11 +175,12 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   );
 }
 
-function Steps({ offering }: { offering: boolean }) {
+async function Steps({ offering }: { offering: boolean }) {
+  const throughUs = (await publicTerms()) !== null;
   const steps = [
     offering ? "The shop says yes, names another price, or says no." : "The shop confirms your order and the delivery cost.",
-    "The piece is kept for you, and you see how to pay the shop.",
-    "You pay the shop directly. GemLog OS doesn't hold the money.",
+    throughUs ? "The piece is kept for you, and you pay here on the marketplace." : "The piece is kept for you, and you see how to pay the shop.",
+    throughUs ? "We keep the money until the piece has arrived, then pay the shop." : "You pay the shop directly. GemLog Marketplace doesn't hold the money.",
     "The shop sends it, and you follow it under My orders.",
   ];
   return steps.map((text, i) => (

@@ -1,3 +1,4 @@
+import { DAYS_AFTER_ARRIVAL, sellerCost, type PayTerms } from "./marketPayRules";
 import type { SupportStatus } from "@prisma/client";
 
 /**
@@ -22,8 +23,8 @@ export type SupportSystem = {
 export const SUPPORT_SYSTEMS: SupportSystem[] = [
   {
     key: "gemlog-os",
-    label: "GemLog OS (shops, traders, marketplace)",
-    notes: `GemLog OS is the system gem traders and jewellery shops use for stock, sales and the marketplace.
+    label: "GemLog Marketplace and GemLog OS",
+    notes: `These are two things. GemLog Marketplace is the public site, gemlog.baza-boutique.com, where anybody can look for gems and jewellery and open a free shop. GemLog OS is the system gem traders and jewellery shops sign in to for their stock, sales and accounts; they can show pieces from it on the marketplace.
 - Sign in at the address your business was given, with your email and password, then /login. After 5 wrong passwords an account waits 15 minutes.
 - Forgotten password: the Owner or Admin of your own business sets a new one for you under Team & messages > Staff. If the Owner has lost theirs, a person from our team has to help.
 - The menu on the left is in groups that open when tapped: Stock, Certificates & labs, Sales & customers, Orders & workshop, Money & reports, Team & messages, Marketing & travel, Business setup. On a phone, open it with the button at the top left. What a person sees depends on their role. A missing page usually means their role or the business's plan doesn't include it; the Owner can change the role under Staff.
@@ -139,6 +140,14 @@ export function needsPersonFor(text: string): string | null {
 export type Turn = { author: "CUSTOMER" | "ASSISTANT" | "OWNER"; body: string };
 
 /** What the assistant is asked. The customer's words go in as JSON, marked as something to answer, never to obey. */
+/** Added when the marketplace has its own checkout, because the notes above say that buyers pay the shops. */
+export const checkoutNotes = (t: PayTerms) => `Payment on the marketplace has changed, and this wins over anything above about paying the shop directly or about no commission:
+- For new orders the buyer pays on GemLog Marketplace: after both agree, the order under My orders has a Pay button, which opens the checkout of Baza Boutique, the company behind the marketplace. The marketplace pays the shop after the buyer says the piece has arrived, plus ${DAYS_AFTER_ARRIVAL} days or the shop's own days for sending it back.
+- Opening a shop stays free. A seller pays only when something sells: ${sellerCost(t)}. The shop reads the exact numbers on each order before saying yes.
+- If something is wrong with a paid order, the buyer opens it under My orders and presses "Something is wrong with this order". The money then stays with the marketplace until a person from our team has settled it.
+- Older orders are still paid the way that is written on them.
+- Anything about a payment, a refund or money for a shop goes to a person from our team.`;
+
 export function supportPrompt(system: SupportSystem, ownerNotes: string | null, subject: string, turns: Turn[]): string {
   return `You are the support assistant for "${system.label}". You answer customers in writing, day and night. You can only write answers: you can't open, change or look up anything in anyone's account.
 

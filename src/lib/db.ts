@@ -21,7 +21,7 @@ const globalForPrisma = globalThis as unknown as { prismaClients?: ReturnType<ty
  * worse than running unscoped in the handful of places that manage this
  * themselves.
  */
-const UNSCOPED_MODELS = new Set(["Business", "ExchangeRateDay", "MarketBuyer"]);
+const UNSCOPED_MODELS = new Set(["Business", "ExchangeRateDay", "MarketBuyer", "MarketCheckout"]);
 
 const WHERE_SCOPED_OPERATIONS = new Set([
   "findFirst",

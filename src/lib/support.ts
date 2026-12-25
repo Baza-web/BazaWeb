@@ -4,6 +4,7 @@ import type { SupportTicket } from "@prisma/client";
 import { aiConfigured, supportAnswer } from "./ai";
 import { unscopedDb as db } from "./db";
 import { emailConfigured, sendEmail } from "./email";
+import { publicTerms } from "./marketCheckout";
 import { tellPlatformOwner } from "./tellOwner";
 import { sendWebPush } from "./push";
 import {
@@ -13,6 +14,7 @@ import {
   MAX_CUSTOMER_MESSAGES,
   MAX_FAILED_TRIES,
   REMIND_AFTER_HOURS,
+  checkoutNotes,
   needsPersonFor,
   readAnswer,
   supportPrompt,
@@ -162,7 +164,9 @@ export async function answerTicket(ticketId: string): Promise<void> {
   let answer = null;
   try {
     const guide = await db.supportGuide.findUnique({ where: { system: system.key } });
-    const raw = await supportAnswer(supportPrompt(system, guide?.notes ?? null, ticket.subject, ticket.messages));
+    const terms = system.key === "gemlog-os" ? await publicTerms() : null;
+    const extra = [terms && checkoutNotes(terms), guide?.notes].filter(Boolean).join("\n\n") || null;
+    const raw = await supportAnswer(supportPrompt(system, extra, ticket.subject, ticket.messages));
     answer = raw ? readAnswer(raw) : null;
   } catch (err) {
     console.error(`Support ticket ${ticket.number}: the assistant failed`, err instanceof Error ? err.message : err);
