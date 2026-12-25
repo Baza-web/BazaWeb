@@ -80,6 +80,15 @@ body {
   @apply mb-1 block text-xs font-medium text-stone-600;
 }
 
+/* Forms a stranger fills in on a phone. An iPhone zooms the page when a box's
+   letters are smaller than 16px, and a finger needs 44px. */
+.public-form .input {
+  @apply min-h-[44px] text-base;
+}
+.public-form .btn-primary {
+  @apply min-h-[44px] text-base;
+}
+
 .table-base {
   @apply w-full text-left text-sm;
 }

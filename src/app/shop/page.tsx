@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { cache } from "react";
 import { ListingCard, ListingGrid } from "@/components/market/ListingCard";
 import { ShopLogo } from "@/components/market/ShopLogo";
 import { MARKET_PAGE } from "@/components/market/look";
@@ -5,9 +7,16 @@ import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
 import { listMarketplaceListings, resolveStorefrontBusiness } from "@/lib/storefront";
 import { viewerMoney } from "@/lib/viewerCurrency";
 
+const load = cache(resolveStorefrontBusiness);
+
+export async function generateMetadata(): Promise<Metadata> {
+  const business = await load();
+  return business ? { title: business.name, description: `The collection of ${business.name}.` } : { title: "Shop not available" };
+}
+
 /** One shop on its own address: the marketplace's cards, without the marketplace around them. */
 export default async function StorefrontPage() {
-  const business = await resolveStorefrontBusiness();
+  const business = await load();
 
   if (!business) {
     return (
