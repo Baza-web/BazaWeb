@@ -25,6 +25,8 @@ import { askingPrice, dealerPrice } from "@/lib/currency";
 import { itemPriceRates } from "@/lib/itemPriceForm";
 import { ItemPricing } from "@/components/custody/ItemPricing";
 import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
+import { followsShopify } from "@/lib/shopifyShelf";
+import { photoAt } from "@/lib/shopifyStones";
 import { gemDetailRows } from "@/lib/gemDetails";
 import { GemDetailFields } from "@/components/GemDetailFields";
 
@@ -69,7 +71,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
   // belong to their own branch, even though they can now *view* any branch's stock.
   const canEditThisItem = canManageInventory(session.roles) && (isCompanyWide(session.roles) || item.branchId === session.branchId);
 
-  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications, otherBranches, certification, rates] = await Promise.all([
+  const [pendingEdit, brands, gemstoneTypes, clarities, cuts, certifications, otherBranches, certification, rates, shopify] = await Promise.all([
     canEditThisItem
       ? db.editRequest.findFirst({ where: { entityType: "INVENTORY", entityId: item.id, status: "PENDING" } })
       : Promise.resolve(null),
@@ -84,6 +86,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
     // GRL certificates/requests for this item — the ERP's stored copy only; rendering this page never calls the lab.
     getItemCertificationView(session, item),
     itemPriceRates(session),
+    followsShopify(session.businessId, item.id),
   ]);
   const asking = askingPrice(item, session.currency);
 
@@ -162,11 +165,20 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
         </div>
       )}
 
+      {shopify && (
+        <p className="rounded-lg bg-blue-50 px-4 py-3 text-sm leading-relaxed text-blue-900 print:hidden">
+          This piece follows Shopify. Change its name, price, photos or description{" "}
+          <a href={shopify.link} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4 hover:no-underline">
+            there
+          </a>
+          ; a change made here is replaced within minutes. Cost, notes and everything else are yours.
+        </p>
+      )}
       {item.images.length > 0 && (
         <div className="flex gap-3 overflow-x-auto">
           {item.images.map((src) => (
             <div key={src} className="relative h-32 w-32 shrink-0 overflow-hidden rounded-lg border border-stone-200">
-              <Image src={src} alt={item.name} fill className="object-cover" unoptimized />
+              <Image src={photoAt(src, 400)} alt={item.name} fill className="object-cover" unoptimized />
             </div>
           ))}
         </div>

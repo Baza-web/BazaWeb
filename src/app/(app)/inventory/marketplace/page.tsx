@@ -6,6 +6,7 @@ import { canPublishItems } from "@/lib/rbac";
 import { askingPrice, dealerPrice, type Price } from "@/lib/currency";
 import { formatMoney } from "@/lib/utils";
 import { ITEM_VISIBILITIES, PRICE_ON_REQUEST, itemVisibility } from "@/lib/itemVisibility";
+import { photoAt } from "@/lib/shopifyStones";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft } from "@/components/icons";
 import { setItemsVisibility } from "./actions";
@@ -34,7 +35,7 @@ export default async function MarketplacePage({
   const show = ITEM_VISIBILITIES.find((v) => v.value === showParam)?.value;
   const mine = { status: { not: "SOLD" as const } };
 
-  const [items, counts, business] = await Promise.all([
+  const [items, counts, business, shelf] = await Promise.all([
     db.inventoryItem.findMany({
       where: {
         ...mine,
@@ -59,6 +60,7 @@ export default async function MarketplacePage({
     }),
     db.inventoryItem.groupBy({ by: ["visibility"], where: mine, _count: { _all: true } }),
     db.business.findUnique({ where: { id: session.businessId }, select: { storefrontEnabled: true, tradeApprovedAt: true, practiceFilledAt: true } }),
+    db.shopifyShelf.findFirst({ select: { collectionTitle: true, active: true, problem: true, heldCount: true } }),
   ]);
 
   const countOf = (v: ItemVisibility) => counts.find((c) => c.visibility === v)?._count._all ?? 0;
@@ -99,6 +101,13 @@ export default async function MarketplacePage({
         </p>
       )}
 
+      <Link href="/inventory/marketplace/shopify" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
+        <span className="font-medium text-ink-900">{shelf ? `Shopify: ${shelf.collectionTitle}` : "Bring in a collection from Shopify"}</span>
+        <span className={shelf && (shelf.problem || shelf.heldCount !== null) ? "font-medium text-amber-800" : "text-stone-600"}>
+          {!shelf ? "It then stays up to date by itself" : !shelf.active ? "Paused" : shelf.heldCount !== null || shelf.problem ? "Needs a look" : "Follows your Shopify shop"}
+        </span>
+      </Link>
+
       <nav className="flex flex-wrap gap-2" aria-label="Show">
         {[{ value: undefined, label: "All", count: total }, ...ITEM_VISIBILITIES.map((v) => ({ value: v.value, label: v.label, count: countOf(v.value) }))].map(
           (tab) => (
@@ -137,7 +146,7 @@ export default async function MarketplacePage({
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-stone-100 text-stone-400">
                       {item.images[0] ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.images[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        <img src={photoAt(item.images[0], 100)} alt="" loading="lazy" className="h-full w-full object-cover" />
                       ) : (
                         <GemflowMark size={20} />
                       )}
