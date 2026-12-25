@@ -18,6 +18,15 @@ module.exports = {
     name: "DineFlow",
     about: "Orders, kitchen, tables, hotel rooms, stock and accounts for restaurants, street food stalls and hotels.",
     base: DINE,
+    // A front page with a picture of every screen, in the system's own look (cover.cjs).
+    cover: {
+      mark: "DINE<b>FLOW</b>",
+      title: "Walk through DineFlow",
+      start: [["A restaurant group", "restaurant-dashboard"], ["A hotel", "hotel-rooms"], ["A guest’s phone", "guest-order"]],
+      pictures: { wide: /\/dashboard(-1200)?(-[\w-]{8})?\.webp/, phone: /\/guest(-[\w-]{8})?\.webp/ },
+      fonts: { text: /montserrat-latin-wght-normal/, title: /cormorant-garamond-latin-wght-normal/ },
+    },
+    say: [["localhost:5180", "your own address"]], // the page of codes names the address it was opened at
     css: ".chart{overflow-x:auto}", // charts are drawn for the width of a computer
     above: 80, // clear of the bar of buttons at the bottom on a phone
     also: [[/^\/$/, "sign-in"], [/#\/inventory\/stock\?/, "restaurant-inventory"]],
