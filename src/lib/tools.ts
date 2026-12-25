@@ -70,6 +70,12 @@ export const TOOLS = [
     about: "12 designs for a name, the customer list, and printing at the exact size",
     paths: ["/name-necklaces"],
   },
+  {
+    key: "shop",
+    name: "Marketplace Shop",
+    about: "The free shop on the marketplace: up to 20 pieces, each with photos, price and stone details",
+    paths: ["/my-shop"],
+  },
 ] as const;
 
 export type ToolKey = (typeof TOOLS)[number]["key"];
@@ -119,6 +125,12 @@ const EXPORTS: Record<string, string> = {
   sales: "/sales",
   staff: "/staff",
 };
+
+/** How many pieces a free shop may have at a time. Sold ones don't count. With any other tool, or the whole system, there is no limit. */
+export const FREE_SHOP_PIECES = 20;
+
+/** Has nothing but the free shop: what somebody gets who opens a shop on the marketplace by themselves. */
+export const onlyFreeShop = (tools: readonly string[]) => tools.length === 1 && tools[0] === "shop";
 
 const under = (path: string, part: string) => path === part || path.startsWith(`${part}/`);
 

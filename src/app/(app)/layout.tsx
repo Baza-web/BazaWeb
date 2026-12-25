@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, unscopedDb } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { gemLogUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
-import { canOpen } from "@/lib/tools";
+import { canOpen, onlyFreeShop } from "@/lib/tools";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { clientsLate } from "@/lib/clientMoney";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
@@ -148,7 +148,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true, marketStatus: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
 
@@ -157,7 +157,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
-  const late = platformAdmin ? await clientsLate() : 0;
+  const [late, shopsWaiting] = platformAdmin ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } })]) : [0, 0];
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = gemLogUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
@@ -168,10 +168,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (canOpen(session.tools, "/accounting/payroll") && canManagePayroll(session.roles)) roleFilteredNav.push({ href: "/accounting/payroll", label: "Payroll", iconKey: "accounting" });
     if (canOpen(session.tools, "/accounting/cash-drawer") && canManageAccounting(session.roles)) roleFilteredNav.push({ href: "/accounting/cash-drawer", label: "Cash drawer", iconKey: "accounting" });
   }
+  if (session.tools.includes("shop") && canPublishItems(session.roles)) roleFilteredNav.push({ href: "/my-shop", label: "My shop", iconKey: "marketplace" });
   const nav: NavEntry[] = platformAdmin
     ? [
         ...roleFilteredNav,
         ...saasSystems(await oneLoginSystems(session)).map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
+        { href: "/platform-admin/shops", label: shopsWaiting > 0 ? `Shops (${shopsWaiting} waiting)` : "Shops", iconKey: "marketplace" },
         { href: "/platform-admin/clients", label: "Clients", iconKey: "clients" },
         { href: "/platform-admin/money", label: late > 0 ? `Money from clients (${late} late)` : "Money from clients", iconKey: "clientMoney" },
         { href: "/platform-admin/support", label: "Customer support", iconKey: "support" },
@@ -218,7 +220,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     !singleTools && business?.simpleMenu && canPublishItems(session.roles)
       ? insertAfter(navWithTrade, "/inventory", { href: "/inventory/marketplace", label: "Marketplace", iconKey: "marketplace" })
       : navWithTrade;
-  const orderedNav = applyNavOrder(navWithMarketplace, navOrder);
+  // A free shop has one job, so its menu has only that: the pages it could open
+  // but has no use for yet (staff, branches, messages) come with the next tool.
+  const freeShop = onlyFreeShop(session.tools) && canPublishItems(session.roles);
+  const freeShopNav: NavEntry[] = [
+    ...navWithMarketplace.filter((item) => ["/my-shop", "/settings"].includes(item.href)),
+    ...(gemLog ? [{ href: gemLog, key: GEMLOG_NAV_KEY, label: "Marketplace", iconKey: "gemLog", external: true }] : []),
+  ];
+  const orderedNav = freeShop ? freeShopNav : applyNavOrder(navWithMarketplace, navOrder);
   const visibleNav = business?.simpleMenu && !singleTools ? withSimpleMenu(orderedNav) : orderedNav;
 
   return (
@@ -231,14 +240,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       isClockedIn={Boolean(openAttendanceLog)}
       showClockButton={!session.roles.includes("OWNER") && canOpen(session.tools, "/attendance")}
       logoutAction={logout}
-      canEditNav={canEditNavOrder(session.roles)}
+      canEditNav={!freeShop && canEditNavOrder(session.roles)}
       updateNavOrderAction={updateNavOrder}
       linkedAccounts={session.linkedAccounts}
       currentBusinessId={session.businessId}
       businessName={session.businessName}
       businessLogoUrl={business?.logoUrl ?? null}
       practice={Boolean(business?.practiceFilledAt)}
-      showPushNudge={!business?.practiceFilledAt && pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
+      waitingShop={freeShop}
+      showPushNudge={(!freeShop || business?.marketStatus === "WAITING") && !business?.practiceFilledAt && pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
     >
       <CurrencyProvider currency={session.currency}>{children}</CurrencyProvider>
     </AppShell>
