@@ -5,10 +5,10 @@ import { listMarketplaceListings, marketplaceCategories, marketplaceShops, saved
 import { amountInViewerCurrency, viewerMoney } from "@/lib/viewerCurrency";
 import { ViewerCurrencySwitch } from "@/components/ViewerCurrencySwitch";
 import { ColourChart } from "./ColourChart";
+import { HeroPicture } from "./HeroPicture";
 import { ListingCard, ListingGrid } from "./ListingCard";
 import { MarketResults } from "./MarketResults";
 import { MarketShell } from "./MarketShell";
-import { OpenPaper } from "./OpenPaper";
 import { ShopLogo } from "./ShopLogo";
 import { StoneRequest } from "./StoneRequest";
 import { HEADING, PRIMARY, SECONDARY } from "./look";
@@ -64,15 +64,15 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
   const kinds = MARKET_CATEGORIES.map((c) => ({ ...c, pieces: listings.filter((l) => l.category === c.category).length })).filter((c) => c.pieces > 0);
   return (
     <MarketShell stocked={stocked} front>
-      <section className="bg-paper-blue text-white">
-        <div className="mx-auto grid max-w-7xl items-center gap-x-12 gap-y-6 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:py-14">
-          <div className="min-w-0">
+      <section className="relative overflow-hidden bg-paper-blue text-white">
+        <div className="relative z-[1] mx-auto max-w-7xl px-4 pt-8 sm:px-6 xl:py-16">
+          <div className="min-w-0 xl:w-[53%]">
             <h1 className="max-w-2xl text-[2.15rem] font-bold leading-[1.02] tracking-tight [text-wrap:balance] sm:text-6xl">Every stone comes in its own paper. Open it.</h1>
             <p className="mb-6 mt-4 max-w-xl text-[17px] leading-relaxed text-[#dbe6f7]">Gems and jewellery straight from the people who trade them, with weight, treatment, origin and report written on the outside.</p>
             <StoneRequest />
           </div>
-          <OpenPaper className="mx-auto w-[82%] max-w-md lg:w-full lg:max-w-none" />
         </div>
+        <HeroPicture />
       </section>
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
