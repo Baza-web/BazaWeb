@@ -4,26 +4,33 @@ For https://aura.baza-boutique.com. Made on 25 December 2026. The owner asked fo
 the set and left the design choices to the maker; they have not gone through each
 picture one by one.
 
+The pictures in this folder match the dark look the Aura page got on 25 December 2026.
+The `bright` folder holds the first version of the opening picture and ten of the tools,
+on coloured and white backgrounds. Those suit posts and printed pages, not the dark page.
+
 ## Opening picture
 
 | File | Where it goes | Alt text |
 | --- | --- | --- |
-| `opening-wide.webp` (2400 x 1000) | Top of the section, computer | Ten coloured blocks in a row, each with one object on top. One block, with a gift box on it, has been lifted out of the row. |
-| `opening-phone.webp` (1080 x 1350) | Top of the section, phone | A row of coloured blocks, each with one object on top. One block, with a gift box on it, has been lifted out of the row. |
+| `opening-wide.webp` (2400 x 1000) | Top of the section, computer | Twelve dark blocks in a row, each outlined in coloured light with one object on top. One block, with a gift box on it, glows brighter and has been lifted out of the row. |
+| `opening-phone.webp` (1080 x 1350) | Top of the section, phone | A row of dark blocks outlined in coloured light, each with one object on top. One block, with a gift box on it, glows brighter and has been lifted out of the row. |
 
-The background is pure white, so it blends into the white page. The clear space is at
-the top left on the wide one and along the top on the phone one. The lifted block is
-just right of the middle on the wide one and in the middle on the phone one. The blocks
+The background fades to the page colour, #080B11, so it needs no frame. The clear space
+is at the top left on the wide one and along the top on the phone one. The lifted block
+is near the middle on both. The blocks
 on the phone one run off both sides, so show it at full width.
 
 Left to right, the blocks stand for: Books That Never Sleep, People Desk, Message to
-Order, Stock Room, Shop Counter, Customer Memory (lifted), Job Tracker, Proof, Help Desk
-and Online Shop.
+Order, Stock Room, Shop Counter, Customer Memory (lifted), Job Tracker, Proof, Help Desk,
+Online Shop, Goods Out and Fair Stand. If the page lists fewer tools than twelve, do not
+write a number next to the picture.
 
 ## One picture for each tool
 
-All are 1600 x 1200 and under 200 KB. The screen or card is on the left, and a
-coloured block with an object is at the bottom right.
+All are 1600 x 1200 and under 200 KB. The screen or card is on the left, and a dark
+block with an object is at the bottom right. The light in each one is that tool's own
+colour from the page. Goods Out (#FF8A70) and Fair Stand (#7BD88F) had no colour yet, so
+those two were chosen here.
 
 | File | Alt text |
 | --- | --- |
@@ -37,6 +44,8 @@ coloured block with an object is at the bottom right.
 | `proof.webp` | A phone scanning a QR code on a card, showing a green tick. |
 | `help-desk.webp` | A customer asks how to print a sticker for each new piece, and the assistant answers a minute later. Beside them, a desk bell. |
 | `online-shop.webp` | The Ceylon Tea shop open on a phone with a buy now button, next to the two tea packs. |
+| `goods-out.webp` | A pair of earrings taken by a buyer, 25 days out and overdue by 4 days, and counts of pieces taken, returned, sold and still out. Beside them, a case with a tag. |
+| `fair-stand.webp` | A pendant being sold at a fair, with the number of pieces and the price, and counts of pieces at the booth, sold and brought back. Beside them, a small market stall. |
 
 **Placing them:** each picture fills its frame edge to edge, so round the corners on
 the page if the other cards are rounded. If a picture has to be cropped, keep the
@@ -60,6 +69,6 @@ customer's results.
 
 All the QR codes open https://aura.baza-boutique.com.
 
-**How they were made:** one 3D scene, one light and one camera angle, the same angle
-as the blocks at the top of the Aura page, in the Aura colours. No stock pictures and
+**How they were made:** one 3D scene, one light and one camera angle, with the
+light lines drawn to match the beams at the top of the Aura page. No stock pictures and
 no paid tools.
