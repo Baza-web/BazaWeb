@@ -8,7 +8,7 @@ them, so **only ever save a copy that holds made-up data**. This repository is p
 To save them again after a system has changed:
 
 1. On your own computer, run the system with an empty database and fill it with sample data
-   (DineFlow: `npm run demo`; `sample-slaps.mts` and `sample-gemlab.cjs` here for the other two; the
+   (DineFlow: `npm run demo`, then `npm run build` and `npx vite preview --port 5180` in `apps/web`; `sample-slaps.mts` and `sample-gemlab.cjs` here for the other two; the
    addresses are at the top of `screens.cjs`). Never use a laboratory with a signature uploaded.
 2. `PREVIEW_PASSWORD=<the sample password> node scripts/previews/capture.cjs dineflow`
    DineFlow also needs `PREVIEW_GUEST_CODE` (a table's code); GemLab OS needs `PREVIEW_DRAFT` (a
@@ -17,3 +17,4 @@ To save them again after a system has changed:
 3. `npx playwright test tests/previews.spec.ts` (restart the ERP first: it lists these files when it starts).
 
 `screens.cjs` says which screens are listed. Screens behind a link (a tab, one member) are saved too.
+A system with `cover` there gets a front page with a picture of every screen (`cover.cjs`); the others get a plain list.
