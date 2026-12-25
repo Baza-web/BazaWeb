@@ -8,7 +8,7 @@ import { MarketShell } from "@/components/market/MarketShell";
 import { OrderNotes } from "@/components/market/OrderNotes";
 import { ReturnPromise, Stars } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
-import { PRIMARY, SECONDARY } from "@/components/market/look";
+import { HEADING, PRIMARY, SECONDARY, TITLE } from "@/components/market/look";
 import { requireBuyer } from "@/lib/buyer";
 import { asCurrency } from "@/lib/currency";
 import { NOTE_LENGTH, buyerMay, isOver, mayWrite, stateWords, type BuyerMove } from "@/lib/marketOrderRules";
@@ -52,7 +52,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
     <MarketShell stocked={stocked}>
       <div className="mx-auto max-w-3xl px-4 pt-4 sm:px-6">
         <Link href="/my-orders" className="inline-flex min-h-[44px] items-center text-[15px] text-paper-muted underline underline-offset-4 hover:no-underline">All my orders</Link>
-        <h1 className="mt-1 text-3xl font-bold leading-[1.05] tracking-tight sm:text-4xl">Order {o.number}</h1>
+        <h1 className={`mt-1 ${TITLE}`}>Order {o.number}</h1>
         {said.new && !isOver(o) && o.status === "ASKED" && (
           <p role="status" className="mt-4 bg-paper-pale px-4 py-3">Sent. This page is where the answer comes, so keep it. You can always find it under My orders.</p>
         )}
@@ -65,7 +65,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           {agreed && o.payInfo && !o.paidAt && (
             <div className="mt-4 border-t border-paper-line pt-3">
               <h3 className="font-bold">How to pay {o.business.name}</h3>
-              <p className="mt-1 whitespace-pre-line font-label leading-relaxed [overflow-wrap:anywhere]">{o.payInfo}</p>
+              <p className="mt-1 whitespace-pre-line tabular-nums leading-relaxed [overflow-wrap:anywhere]">{o.payInfo}</p>
               <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">You pay the shop itself; GemLog Marketplace can&apos;t get the money back for you. If you don&apos;t know this shop, ask for the lab report or a video first, and choose a way to pay that protects buyers.</p>
             </div>
           )}
@@ -95,11 +95,11 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           </span>
           <div className="min-w-0">
             <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{o.itemName}</p>
-            <p className="font-label text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {o.itemSku}</p>
+            <p className="tabular-nums text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {o.itemSku}</p>
             <p className="text-[15px] [overflow-wrap:anywhere]">Sold by {o.business.name}</p>
           </div>
         </section>
-        <dl className="mt-4 border-t border-paper-ink font-label">
+        <dl className="mt-4 border-t border-paper-ink tabular-nums">
           {o.askingPrice !== null && o.askingPrice !== o.amount && <Line label="Shop's price" value={formatMoney(o.askingPrice, currency)} />}
           <Line label={o.status === "ASKED" && o.isOffer ? "Your offer" : "Price"} value={formatMoney(o.amount, currency)} />
           <Line label="Delivery" value={known ? formatMoney(o.deliveryCost!, currency) : "The shop tells you"} />
@@ -110,7 +110,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         {buyerMay(o, "cancel") && (
           <details className="mt-4">
             <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-[15px] underline underline-offset-4">{o.status === "COUNTERED" ? "I don't want it at this price" : "Cancel this order"}</summary>
-            <div className="mt-2 border border-paper-line p-4">
+            <div className="mt-2 rounded-2xl border border-paper-line p-5">
               <p className="mb-3 text-[15px]">The shop is told, and the order is closed.</p>
               {button("cancel", o.status === "COUNTERED" ? "No, thank you" : "Yes, cancel it", SECONDARY)}
             </div>
@@ -118,7 +118,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         )}
 
         {buyerMay(o, "problem") && (
-          <details className="mt-4 border border-paper-line px-4 py-2">
+          <details className="mt-4 rounded-2xl border border-paper-line px-5 py-2">
             <summary className="flex min-h-[44px] cursor-pointer items-center font-bold">Something is wrong with this order</summary>
             <p className="mb-3 mt-1 leading-relaxed">It never came, it is broken, or it isn&apos;t what the shop described. {o.shopPaidAt || o.bankAskedAt ? "Tell us, and we talk to the shop." : "Tell us, and we keep the money until it is settled."} The shop reads it too.</p>
             <FieldForm action={somethingIsWrong.bind(null, o.id)} submit="Send it" pending="Sending…" className="mb-3 space-y-3" buttonClassName={SECONDARY} errorClassName={FORM_ERROR}>
@@ -138,8 +138,8 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         </section>
 
         {mayReview(o) && (
-          <section id="review" aria-labelledby="review-title" className="mt-8 scroll-mt-4 border border-paper-ink p-5">
-            <h2 id="review-title" className="text-2xl font-bold tracking-tight">{review ? "Your review" : "How was it?"}</h2>
+          <section id="review" aria-labelledby="review-title" className="mt-8 scroll-mt-4 rounded-3xl border border-paper-line p-5">
+            <h2 id="review-title" className={HEADING}>{review ? "Your review" : "How was it?"}</h2>
             {review && (
               <div className="mt-2">
                 <p className="flex flex-wrap items-center gap-x-3"><Stars of={review.stars} /><strong>{STAR_WORDS[review.stars]}</strong></p>
@@ -175,7 +175,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         )}
 
         <section id="messages" aria-labelledby="messages-title" className="mt-8 scroll-mt-4 border-t border-paper-ink pt-4">
-          <h2 id="messages-title" className="mb-4 text-2xl font-bold tracking-tight">You and {o.business.name}</h2>
+          <h2 id="messages-title" className={`mb-4 ${HEADING}`}>You and {o.business.name}</h2>
           <OrderNotes notes={o.notes} reader="BUYER" shopName={o.business.name} buyerName={o.buyerName} muted="text-paper-muted" />
           {mayWrite(o) && (
             <FieldForm key={o.notes.filter((n) => n.author === "BUYER" && !n.event).length} action={writeToShop.bind(null, o.id)} submit="Send" pending="Sending…" className="mt-6 space-y-3" buttonClassName={SECONDARY} errorClassName={FORM_ERROR}>

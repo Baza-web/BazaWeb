@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { FieldError, FieldForm } from "@/components/FieldForm";
 import { MarketShell } from "@/components/market/MarketShell";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
-import { FIELD, PRIMARY } from "@/components/market/look";
+import { FIELD, PRIMARY, TITLE } from "@/components/market/look";
 import { REPORT_LENGTH, REPORT_REASONS } from "@/lib/marketTrustRules";
 import { isMarketplaceHost, marketplaceCategories, publicItem } from "@/lib/storefront";
 import { sendReport } from "./actions";
@@ -21,13 +21,13 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
       <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-6 lg:pt-10">
         {sent ? (
           <div role="status">
-            <h1 className="text-3xl font-bold leading-[1.05] tracking-tight sm:text-4xl">Thank you. We have it.</h1>
+            <h1 className={TITLE}>Thank you. We have it.</h1>
             <p className="mt-3 text-[17px] leading-relaxed text-paper-muted">A person from our team looks at the piece and decides. The shop isn&apos;t told who wrote.</p>
             <Link href="/" className={`${PRIMARY} mt-6`}>Back to the marketplace</Link>
           </div>
         ) : (
           <>
-            <h1 className="text-3xl font-bold leading-[1.05] tracking-tight sm:text-4xl">Report this piece</h1>
+            <h1 className={TITLE}>Report this piece</h1>
             <p className="mt-3 leading-relaxed [overflow-wrap:anywhere]"><strong>{item.name}</strong>, from {item.business.name}</p>
             <p className="mt-2 leading-relaxed text-paper-muted">Only our team reads this. The shop isn&apos;t told who wrote.</p>
             <FieldForm action={sendReport.bind(null, item.id)} submit="Send the report" pending="Sending…" className="mt-6 space-y-6" buttonClassName={`${PRIMARY} w-full sm:w-auto`} errorClassName={FORM_ERROR}>

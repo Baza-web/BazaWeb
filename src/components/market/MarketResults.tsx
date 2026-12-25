@@ -35,14 +35,14 @@ export async function MarketResults({
     <section aria-label={title}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <Heading className={`${HEADING} [overflow-wrap:anywhere]`}>{title}</Heading>
-        <p className="font-label text-[15px] text-paper-muted">{found.length === 1 ? "1 piece" : `${found.length.toLocaleString("en-US")} pieces`}</p>
+        <p className="tabular-nums text-[15px] text-paper-muted">{found.length === 1 ? "1 piece" : `${found.length.toLocaleString("en-US")} pieces`}</p>
       </div>
       <div className="mb-6 mt-4 flex flex-wrap items-start justify-between gap-3">
         <MarketFilters base={base} query={query} currency={viewer.currency} />
         <ViewerCurrencySwitch current={viewer.currency} />
       </div>
       {found.length === 0 ? (
-        <div className="border border-paper-ink px-5 py-10">
+        <div className="rounded-3xl border border-paper-line px-6 py-12">
           <p className="text-lg font-bold">No pieces match that yet.</p>
           <p className="mt-1 text-paper-muted">Try fewer words, a wider price range, or take a filter off.</p>
           <Link href={base === "/" ? "/?all=1" : base} className={`${SECONDARY} mt-5`}>See everything</Link>

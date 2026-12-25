@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { MarketShell } from "@/components/market/MarketShell";
-import { PRIMARY, SECONDARY } from "@/components/market/look";
+import { PRIMARY, SECONDARY, TITLE } from "@/components/market/look";
 import { requireBuyer } from "@/lib/buyer";
 import { asCurrency } from "@/lib/currency";
 import { stateWords } from "@/lib/marketOrderRules";
@@ -22,9 +22,9 @@ export default async function MyOrdersPage() {
   return (
     <MarketShell stocked={stocked}>
       <div className="mx-auto max-w-3xl px-4 pt-6 sm:px-6 lg:pt-10">
-        <h1 className="text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">My orders</h1>
+        <h1 className={TITLE}>My orders</h1>
         {orders.length === 0 ? (
-          <div className="mt-6 border border-paper-ink p-5">
+          <div className="mt-6 rounded-3xl border border-paper-line p-5">
             <p className="leading-relaxed">You haven&apos;t ordered anything yet.</p>
             <Link href="/" className={`${PRIMARY} mt-4`}>Look at the pieces</Link>
           </div>
