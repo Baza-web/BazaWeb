@@ -141,7 +141,7 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
     {
       // The AI agency's back office: clients, leads, websites and payments. No public front page.
       key: "platform:aura-lab",
-      label: "Aura Lab (AI Agency)",
+      label: "Aura Lab AI Agency",
       iconKey: "agency",
       links: [{ label: "Sign in", href: page(AGENCY_SITE, "/login") }],
     },
