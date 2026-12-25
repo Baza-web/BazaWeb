@@ -22,17 +22,28 @@ function tenantSlugFromHost(host: string | null): string | null {
 }
 
 /**
- * The platform's own marketing home — e.g. GEMFLOW_HOME_HOST=gemflow.baza-boutique.com,
- * an exact hostname (not a wildcard under TENANT_SUBDOMAIN_SUFFIX — no tenant
- * is named "gemflow" itself). Visiting "/" there shows the marketplace
- * (src/app/page.tsx) instead of the usual redirect to /login or /dashboard;
- * /listing, /shops and /favourites exist only there.
- * Unset in deployments that don't run a separate platform marketing site.
+ * The platform's two addresses, both exact hostnames (no tenant has them).
+ *
+ * MARKET_HOST, e.g. mpgem.baza-boutique.com: GemLog Marketplace, where the
+ * public buys. "/" there is the marketplace (src/app/page.tsx), and /listing,
+ * /shops, /favourites, /buy and /my-orders exist only there.
+ *
+ * GEMFLOW_HOME_HOST, e.g. gemlog.baza-boutique.com: GemLog OS, the traders'
+ * system, with its own front page at "/". While MARKET_HOST is unset, this
+ * address is the marketplace too, as it was before the two were separated.
  */
-function isGemflowHome(host: string | null): boolean {
-  const home = process.env.GEMFLOW_HOME_HOST;
-  if (!home || !host) return false;
-  return host.split(":")[0].toLowerCase() === home.toLowerCase();
+const same = (host: string | null, set: string | undefined) => Boolean(set?.trim() && host && host.split(":")[0].toLowerCase() === set.trim().toLowerCase());
+const MARKET_PAGES = /^\/(listing|shops|favourites|buy|my-orders|open-shop)(\/|$)/;
+
+/** Links to the marketplace that were sent round while it was still at the GemLog OS address keep working. */
+function movedToMarket(request: NextRequest): URL | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const { pathname, search } = request.nextUrl;
+  const aSearch = pathname === "/" && /[?&](q|category|colour|all)=/.test(search);
+  if (!MARKET_PAGES.test(pathname) && !aSearch) return null;
+  const to = new URL(pathname + search, `${request.headers.get("x-forwarded-proto")?.split(",")[0] === "https" ? "https" : request.nextUrl.protocol.replace(":", "")}://${request.headers.get("host")}`);
+  to.hostname = process.env.MARKET_HOST!.trim();
+  return to;
 }
 
 export function middleware(request: NextRequest) {
@@ -41,12 +52,19 @@ export function middleware(request: NextRequest) {
   // Only this file may say which address was visited; a visitor sending these themselves is ignored.
   requestHeaders.delete("x-tenant-slug");
   requestHeaders.delete("x-gemflow-home");
+  requestHeaders.delete("x-gemflow-os");
   // Which page was asked for: what a business with only some tools is checked against (src/lib/auth.ts).
   requestHeaders.set("x-app-path", request.nextUrl.pathname);
 
   const tenantSlug = tenantSlugFromHost(host);
   if (tenantSlug) requestHeaders.set("x-tenant-slug", tenantSlug);
-  if (isGemflowHome(host)) requestHeaders.set("x-gemflow-home", "1");
+  const market = process.env.MARKET_HOST?.trim() || process.env.GEMFLOW_HOME_HOST;
+  if (same(host, market)) requestHeaders.set("x-gemflow-home", "1");
+  else if (same(host, process.env.GEMFLOW_HOME_HOST)) {
+    const to = movedToMarket(request);
+    if (to) return NextResponse.redirect(to, 307);
+    requestHeaders.set("x-gemflow-os", "1");
+  }
 
   return NextResponse.next({ request: { headers: requestHeaders } });
 }

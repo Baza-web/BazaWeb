@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { canRunShop } from "@/lib/myShop";
 import { canPublishItems } from "@/lib/rbac";
 import { logActivity } from "@/lib/activityLog";
 import { itemVisibility } from "@/lib/itemVisibility";
@@ -16,6 +17,14 @@ const schema = z.object({
   visibility: z.enum(["SHOP", "TRADE", "PUBLIC"]),
 });
 
+/** Only this page's own filters are carried back, whatever was bound. */
+function filters(back: string): URLSearchParams {
+  const from = new URLSearchParams(back);
+  const params = new URLSearchParams();
+  for (const key of ["show", "q", "brand"]) if (from.get(key)) params.set(key, from.get(key)!.slice(0, 80));
+  return params;
+}
+
 /**
  * Sets who can see every ticked item. The ids come from the browser, but
  * `db` adds this business to the filter, so another business's id matches
@@ -25,10 +34,7 @@ export async function setItemsVisibility(back: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
   if (!canPublishItems(session.roles)) throw new Error("Forbidden");
 
-  // Only this page's own filters are carried back, whatever was bound.
-  const from = new URLSearchParams(back);
-  const params = new URLSearchParams();
-  for (const key of ["show", "q"]) if (from.get(key)) params.set(key, from.get(key)!.slice(0, 80));
+  const params = filters(back);
 
   const parsed = schema.safeParse({ itemIds: formData.getAll("itemId").map(String), visibility: formData.get("visibility") });
   if (!parsed.success) {
@@ -59,5 +65,30 @@ export async function setItemsVisibility(back: string, formData: FormData) {
     "message",
     changing.length === 0 ? `Nothing to change: already set to ${label}.` : `${changing.length} item${changing.length === 1 ? "" : "s"} set to ${label}.`,
   );
+  redirect(`/inventory/marketplace?${params}`);
+}
+
+/** Divides the stock: every ticked item becomes this brand's, and so is in its shop if it has one. */
+export async function setItemsBrand(back: string, formData: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canRunShop(session)) throw new Error("Forbidden");
+  const params = filters(back);
+  const itemIds = z.array(z.string().min(1).max(60)).min(1).max(MAX_AT_ONCE).safeParse(formData.getAll("itemId").map(String));
+  const chosen = String(formData.get("toBrand") ?? "");
+  const brand = chosen && chosen !== "none" ? await db.brand.findFirst({ where: { id: chosen, active: true }, select: { id: true, name: true } }) : null;
+  if (!itemIds.success || (!brand && chosen !== "none")) {
+    params.set("error", !itemIds.success ? "Tick at least one stone or item first." : "Choose the brand for the ticked items.");
+    redirect(`/inventory/marketplace?${params}`);
+  }
+  const to = brand?.id ?? null;
+  const items = await db.inventoryItem.findMany({ where: { id: { in: itemIds.data }, status: { not: "SOLD" } }, select: { id: true, sku: true, brandId: true, brand: { select: { name: true } } } });
+  const changing = items.filter((i) => i.brandId !== to);
+  await db.inventoryItem.updateMany({ where: { id: { in: changing.map((i) => i.id) } }, data: { brandId: to } });
+  const label = brand?.name ?? "No brand";
+  await Promise.all(
+    changing.map((item) => logActivity(session, { action: "ITEM_BRAND_CHANGED", entityType: "INVENTORY", entityId: item.id, entityLabel: item.sku, summary: `Brand of ${item.sku}: ${item.brand?.name ?? "No brand"} → ${label}` })),
+  );
+  revalidatePath("/inventory", "layout");
+  params.set("message", changing.length === 0 ? `Nothing to change: already ${label}.` : `${changing.length} item${changing.length === 1 ? "" : "s"} moved to ${label}.`);
   redirect(`/inventory/marketplace?${params}`);
 }

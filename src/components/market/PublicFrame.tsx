@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { GemlogLogo } from "@/components/GemlogSign";
 import { gemStyle, GEM_FIELDS } from "@/lib/gemField";
+import { marketUrl } from "@/lib/externalApp";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { MarketShell } from "./MarketShell";
 import { SHOWPIECES } from "./showpieces";
@@ -13,7 +14,7 @@ export type StoneKey = (typeof SHOWPIECES)[number]["key"];
  * Pricing, Sign up, Sign in and Help. On the marketplace's own address it is the
  * marketplace's frame, so moving between them feels like one website. On any
  * other address (the ERP's own, a business's own) the marketplace's links would
- * lead nowhere, so it keeps the look and leaves them out.
+ * lead nowhere, so it keeps the look and leaves them out, but for one link to the marketplace itself.
  *
  * `public-page` (globals.css) gives the ERP's shared form pieces the same look.
  */
@@ -26,6 +27,7 @@ export async function PublicFrame({ stone, business = null, signingIn = false, c
       </MarketShell>
     );
   }
+  const market = marketUrl();
   const link = "inline-flex min-h-[44px] items-center text-[15px] font-medium underline-offset-4 hover:underline";
   return (
     <div className={`${MARKET_PAGE} flex flex-col`} style={gemStyle(gem)}>
@@ -40,7 +42,10 @@ export async function PublicFrame({ stone, business = null, signingIn = false, c
             <GemlogLogo size={36} />
           </span>
         )}
-        <Link href="/help?product=gemlog-os" className={link}>Help</Link>
+        <nav className="flex items-center gap-5 sm:gap-7">
+          {!business && market && <a href={market} className={link}>Marketplace</a>}
+          <Link href="/help?product=gemlog-os" className={link}>Help</Link>
+        </nav>
       </header>
       <main className="public-page flex-1">{children}</main>
       <footer className="gem-glow mt-20 border-t border-paper-line px-4 py-6 text-center text-[14px]">GemLog OS, a product of Baza Boutique.</footer>

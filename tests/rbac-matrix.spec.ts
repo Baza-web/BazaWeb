@@ -34,6 +34,8 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/inventory/marketplace", allowed: ["OWNER", "ADMIN"] },
   // Connecting a Shopify collection (canRunShop); its actions are in tests/shopify-shelf.spec.ts.
   { path: "/inventory/marketplace/shopify", allowed: ["OWNER", "ADMIN"] },
+  { path: "/inventory/marketplace/brands", allowed: ["OWNER", "ADMIN"] },
+  { path: "/inventory/marketplace/brands/main", allowed: ["OWNER", "ADMIN"] },
   // Buyers' orders and offers (canRunShop); the actions and other shops' orders are in tests/market-orders.spec.ts.
   { path: "/market-orders", allowed: ["OWNER", "ADMIN"] },
   // Cutter / lab directory: part of managing inventory (canManageInventory).

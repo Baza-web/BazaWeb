@@ -7,7 +7,7 @@ import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { formatDateTime, formatMoney } from "@/lib/utils";
 import { NoAccess, PlatformFrame } from "../PlatformFrame";
 import { SELLER_CHECKS, STAR_WORDS, isCheckedSeller, reportReason } from "@/lib/marketTrustRules";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { PLAN_DETAILS } from "@/lib/stripe";
 import { endTrials } from "@/lib/upgrade";
 import { onTrial } from "@/lib/upgradeRules";
@@ -126,7 +126,7 @@ type Report = Prisma.MarketReportGetPayload<{ include: { business: { select: { n
 
 /** What people reported about pieces, oldest first. The shop never sees who wrote. */
 function Reports({ reports }: { reports: Report[] }) {
-  const market = gemLogUrl()?.replace(/\/$/, "");
+  const market = marketUrl()?.replace(/\/$/, "");
   return (
     <section className="space-y-3">
       <h2 className="section-title">Reported pieces ({reports.length === MOST ? `${MOST} or more` : reports.length})</h2>

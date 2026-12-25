@@ -14,7 +14,7 @@ import { asCurrency } from "@/lib/currency";
 import { NOTE_LENGTH, buyerMay, isOver, mayWrite, stateWords, type BuyerMove } from "@/lib/marketOrderRules";
 import { REVIEW_LENGTH, STARS, STAR_WORDS, mayReview, returnUntil } from "@/lib/marketTrustRules";
 import { checkPayments, payPlans } from "@/lib/marketCheckout";
-import { buyerOrder } from "@/lib/marketOrders";
+import { buyerOrder, orderShopName } from "@/lib/marketOrders";
 import { paidWhen } from "@/lib/marketPayRules";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -64,7 +64,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           {o.status === "SENT" && o.sentHow && <p className="mt-2 leading-relaxed [overflow-wrap:anywhere]"><strong>How it was sent:</strong> {o.sentHow}</p>}
           {agreed && o.payInfo && !o.paidAt && (
             <div className="mt-4 border-t border-paper-line pt-3">
-              <h3 className="font-bold">How to pay {o.business.name}</h3>
+              <h3 className="font-bold">How to pay {orderShopName(o)}</h3>
               <p className="mt-1 whitespace-pre-line tabular-nums leading-relaxed [overflow-wrap:anywhere]">{o.payInfo}</p>
               <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">You pay the shop itself; GemLog Marketplace can&apos;t get the money back for you. If you don&apos;t know this shop, ask for the lab report or a video first, and choose a way to pay that protects buyers.</p>
             </div>
@@ -96,7 +96,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           <div className="min-w-0">
             <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{o.itemName}</p>
             <p className="tabular-nums text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {o.itemSku}</p>
-            <p className="text-[15px] [overflow-wrap:anywhere]">Sold by {o.business.name}</p>
+            <p className="text-[15px] [overflow-wrap:anywhere]">Sold by {orderShopName(o)}</p>
           </div>
         </section>
         <dl className="mt-4 border-t border-paper-ink tabular-nums">
@@ -144,7 +144,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
               <div className="mt-2">
                 <p className="flex flex-wrap items-center gap-x-3"><Stars of={review.stars} /><strong>{STAR_WORDS[review.stars]}</strong></p>
                 {review.body && <p className="mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{review.body}</p>}
-                {review.answer && <p className="mt-3 whitespace-pre-line border-l-4 border-paper-blue pl-4 leading-relaxed [overflow-wrap:anywhere]"><strong className="block">{o.business.name} answered</strong>{review.answer}</p>}
+                {review.answer && <p className="mt-3 whitespace-pre-line border-l-4 border-paper-blue pl-4 leading-relaxed [overflow-wrap:anywhere]"><strong className="block">{orderShopName(o)} answered</strong>{review.answer}</p>}
                 {review.hiddenAt && <p className="mt-3 text-[15px] text-paper-red">Our team has hidden this review. Buyers don&apos;t see it.</p>}
               </div>
             )}
@@ -175,8 +175,8 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
         )}
 
         <section id="messages" aria-labelledby="messages-title" className="mt-8 scroll-mt-4 border-t border-paper-ink pt-4">
-          <h2 id="messages-title" className={`mb-4 ${HEADING}`}>You and {o.business.name}</h2>
-          <OrderNotes notes={o.notes} reader="BUYER" shopName={o.business.name} buyerName={o.buyerName} muted="text-paper-muted" />
+          <h2 id="messages-title" className={`mb-4 ${HEADING}`}>You and {orderShopName(o)}</h2>
+          <OrderNotes notes={o.notes} reader="BUYER" shopName={orderShopName(o)} buyerName={o.buyerName} muted="text-paper-muted" />
           {mayWrite(o) && (
             <FieldForm key={o.notes.filter((n) => n.author === "BUYER" && !n.event).length} action={writeToShop.bind(null, o.id)} submit="Send" pending="Sending…" className="mt-6 space-y-3" buttonClassName={SECONDARY} errorClassName={FORM_ERROR}>
               <div>

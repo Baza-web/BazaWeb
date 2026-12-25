@@ -154,10 +154,11 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
 
         <div id="seller" className="mt-6 scroll-mt-4 rounded-2xl border border-paper-line p-5">
           <div className="flex items-center gap-4">
-            <ShopLogo src={shop.logoUrl} size={56} />
+            <ShopLogo src={shop.logoUrl} size={56} fill={item.shop.by !== null} />
             <div className="min-w-0 flex-1">
               <p className="text-[13px] text-paper-muted">Sold by</p>
               <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{shop.name}</p>
+              {item.shop.by && <p className="text-[15px] text-paper-muted [overflow-wrap:anywhere]">A {item.shop.by} brand</p>}
             </div>
             <Link href={shopHref} className={`${SECONDARY} shrink-0`}>View shop</Link>
           </div>

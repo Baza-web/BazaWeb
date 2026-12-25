@@ -119,7 +119,7 @@ export async function MarketShell({
           <FooterLinks title="GemLog Marketplace" links={[{ href: "/about", label: "About" }, { href: "/open-shop", label: "Open a free shop" }, { href: "/pricing", label: "Stock system and prices" }, { href: "/help", label: "Help" }]} />
         </div>
         <p className="px-4 py-4 text-center text-[14px]">GemLog Marketplace, a product of Baza Boutique.</p>
-        <p aria-hidden="true" className="gem-word font-gem -mb-[.12em] select-none whitespace-nowrap text-center text-[20vw] leading-[.98]">GemLog</p>
+        <p aria-hidden="true" className="gem-word font-gem select-none whitespace-nowrap text-center text-[20vw] leading-[1.22]">GemLog</p>
       </footer>
     </div>
   );

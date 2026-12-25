@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { GemflowLanding } from "@/components/GemflowLanding";
 import { getSession } from "@/lib/auth";
 import { MarketHome } from "@/components/market/MarketHome";
 import { parseMarketQuery } from "@/lib/marketSearch";
 import { isMarketplaceHost } from "@/lib/storefront";
 
+/** GemLog OS's own address, once the marketplace has a different one (src/middleware.ts). */
+const isGemLogOsHost = async () => (await headers()).get("x-gemflow-os") === "1";
+
 export async function generateMetadata(): Promise<Metadata> {
+  if (await isGemLogOsHost()) return { title: "GemLog OS", description: "The system for gem traders and jewellers: stock, sales, accounts and staff in one place." };
   if (!(await isMarketplaceHost())) return {};
   const title = "GemLog Marketplace";
   const description = "Gems and jewellery from traders and shops. Message the seller and check lab certificates.";
@@ -15,8 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  // The platform's own address (GEMFLOW_HOME_HOST) is the marketplace, for
-  // everybody: a signed-in trader sees it too, with a link to their own shop.
+  // The marketplace is for everybody: a signed-in trader sees it too, with a link to their own shop.
   if (await isMarketplaceHost()) return <MarketHome query={parseMarketQuery(await searchParams)} />;
-  redirect((await getSession()) ? "/dashboard" : "/login");
+  if (await getSession()) redirect("/dashboard");
+  if (await isGemLogOsHost()) return <GemflowLanding />;
+  redirect("/login");
 }

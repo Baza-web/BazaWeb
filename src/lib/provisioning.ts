@@ -83,7 +83,8 @@ async function createBusinessRecord(params: {
 
   const slug = params.freeShop?.slug ?? slugify(businessName);
   const existingBusiness = await rawDb.business.findUnique({ where: { slug } });
-  if (existingBusiness) {
+  // A brand's shop on the marketplace answers at the same kind of address (src/lib/brandShops.ts).
+  if (existingBusiness || (await rawDb.brand.findUnique({ where: { marketSlug: slug }, select: { id: true } }))) {
     throw new BusinessSlugTakenError(`A business named "${businessName}" (slug "${slug}") already exists.`);
   }
 

@@ -1,4 +1,4 @@
-import { externalAppUrl, gemLogUrl } from "./externalApp";
+import { externalAppUrl, gemLogUrl, marketUrl } from "./externalApp";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "./gemlab";
 
 /** Where a system with one login starts it (docs/one-login.md). */
@@ -43,7 +43,7 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       key: "platform:gemlog-marketplace",
       label: "GemLog Marketplace",
       iconKey: "marketplace",
-      links: [{ label: "Open", href: gemLog }],
+      links: [{ label: "Open", href: marketUrl() }],
     },
     {
       // The system traders and shops run their business in: stock, sales, accounts.
@@ -53,6 +53,7 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       links: [
         { label: "Front page", href: page(gemLog, "/about") },
         { label: "Sign in", href: page(gemLog, "/login") },
+        { label: "Marketplace", href: marketUrl() },
       ],
     },
     {

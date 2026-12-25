@@ -1,10 +1,11 @@
 import "server-only";
 import { Prisma, type MarketBuyer, type MarketOrder, type MarketParty } from "@prisma/client";
+import { BRAND_FACE, brandShopName } from "./brandShops";
 import { formatMoney } from "./utils";
 import { asCurrency } from "./currency";
 import { unscopedDb } from "./db";
 import { emailConfigured, sendEmail } from "./email";
-import { gemLogUrl } from "./externalApp";
+import { marketUrl } from "./externalApp";
 import { ANSWER_DAYS, MOST_NOTES, MOST_OPEN, TRIES_PER_PIECE, buyerMay, isOver, mayWrite, sellerMay, type BuyerMove, type SellerMove } from "./marketOrderRules";
 import { PROMISED, settlePiece } from "./marketStock";
 import { canManageInventory, canPublishItems } from "./rbac";
@@ -91,7 +92,7 @@ export async function tellShop(o: MarketOrder, title: string) {
 }
 
 export async function tellBuyer(o: MarketOrder, title: string) {
-  const base = gemLogUrl();
+  const base = marketUrl();
   const buyer = base && emailConfigured() ? await db.marketBuyer.findUnique({ where: { id: o.buyerId }, select: { email: true } }) : null;
   if (base && buyer) await mail(buyer.email, o.number, title, new URL(`/my-orders/${o.id}`, base).toString());
 }
@@ -136,6 +137,7 @@ export async function placeOrder(item: PublicItem, offer: number | null, deliver
       const made = await tx.marketOrder.create({
         data: {
           businessId: item.businessId,
+          brandId: item.shop.brandId,
           buyerId,
           itemId: item.id,
           isOffer: offer !== null,
@@ -170,13 +172,19 @@ export async function placeOrder(item: PublicItem, offer: number | null, deliver
 
 const WITH_NOTES = { notes: { orderBy: { createdAt: "asc" } }, review: true } as const satisfies Prisma.MarketOrderInclude;
 
-export const shopOrder = (businessId: string, id: string) => db.marketOrder.findFirst({ where: { id, businessId }, include: WITH_NOTES });
-export const shopOrders = (businessId: string, take: number) => db.marketOrder.findMany({ where: { businessId }, orderBy: { createdAt: "desc" }, take });
-/** What waits for the shop's own answer or next step. */
-export const shopOrdersWaiting = (businessId: string) =>
-  db.marketOrder.count({ where: { businessId, OR: [{ status: "ASKED", answerBy: { gt: new Date() } }, { status: "ACCEPTED", OR: [{ paidAt: { not: null } }, { buyerSaysPaidAt: { not: null } }] }] } });
+/** The brand's shop it was ordered in, if it was. */
+const IN_BRAND = { brand: { select: BRAND_FACE } } as const;
 
-const SHOP = { business: { select: { name: true, slug: true, logoUrl: true, whatsappContactNumber: true } } } as const;
+export const shopOrder = (businessId: string, id: string) => db.marketOrder.findFirst({ where: { id, businessId }, include: { ...WITH_NOTES, ...IN_BRAND } });
+/** `brandId`: only one shop's; null = the business's own. */
+export const shopOrders = (businessId: string, take: number, brandId?: string | null) => db.marketOrder.findMany({ where: { businessId, brandId }, include: IN_BRAND, orderBy: { createdAt: "desc" }, take });
+/** What waits for the shop's own answer or next step. */
+export const shopOrdersWaiting = (businessId: string, brandId?: string | null) =>
+  db.marketOrder.count({ where: { businessId, brandId, OR: [{ status: "ASKED", answerBy: { gt: new Date() } }, { status: "ACCEPTED", OR: [{ paidAt: { not: null } }, { buyerSaysPaidAt: { not: null } }] }] } });
+
+const SHOP = { business: { select: { name: true, slug: true, logoUrl: true, whatsappContactNumber: true } }, ...IN_BRAND } as const;
+/** The shop's name on an order, also after that shop was closed. */
+export const orderShopName = (o: { brand: { name: string; marketName: string | null } | null; business: { name: string } }) => (o.brand ? brandShopName(o.brand) : o.business.name);
 export const buyerOrder = (buyerId: string, id: string) => db.marketOrder.findFirst({ where: { id, buyerId }, include: { ...WITH_NOTES, ...SHOP } });
 export const buyerOrders = (buyerId: string) => db.marketOrder.findMany({ where: { buyerId }, include: SHOP, orderBy: { createdAt: "desc" }, take: 200 });
 

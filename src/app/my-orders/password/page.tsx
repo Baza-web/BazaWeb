@@ -8,7 +8,7 @@ import { FORM_ERROR, HELP, LABEL, PROBLEM } from "@/components/market/form";
 import { FIELD, PRIMARY, TITLE } from "@/components/market/look";
 import { buyerForNewPassword } from "@/lib/buyer";
 import { emailConfigured } from "@/lib/email";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { askNewPassword, saveNewPassword } from "../actions";
 
@@ -19,7 +19,7 @@ export default async function NewPasswordPage({ searchParams }: { searchParams: 
   if (!(await isMarketplaceHost())) notFound();
   const { key, sent } = await searchParams;
   const [stocked, buyer] = await Promise.all([marketplaceCategories(), key ? buyerForNewPassword(key) : null]);
-  const canMail = emailConfigured() && gemLogUrl() !== null;
+  const canMail = emailConfigured() && marketUrl() !== null;
   return (
     <MarketShell stocked={stocked}>
       <div className="mx-auto max-w-xl px-4 pt-6 sm:px-6 lg:pt-10">

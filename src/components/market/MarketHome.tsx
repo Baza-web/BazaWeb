@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { mixShops } from "@/lib/brandShops";
+import { houseShop } from "@/lib/houseShops";
+import { photoAt } from "@/lib/shopifyStones";
 import { colourLabel, hueLabel } from "@/lib/gemColour";
 import { MARKET_CATEGORIES, arrangeListings, isSearching, type MarketQuery } from "@/lib/marketSearch";
 import { publicTerms } from "@/lib/marketCheckout";
@@ -17,7 +20,7 @@ import { ShopLogo } from "./ShopLogo";
 import { stoneOfTheDay } from "./showpieces";
 import { StoneRequest } from "./StoneRequest";
 import { RatingLine } from "./Trust";
-import { DAYLIGHT, HEADING, ON_GEM_QUIET, PRIMARY, SECONDARY, TITLE } from "./look";
+import { DAYLIGHT, HEADING, LINER, ON_GEM_QUIET, PRIMARY, SECONDARY, TITLE } from "./look";
 
 /** How many of the newest to show: full rows in two columns and in three, so none stands alone. */
 const newest = (pieces: number) => (pieces >= 12 ? 12 : pieces >= 6 ? 6 : pieces);
@@ -39,7 +42,7 @@ function titleOf(q: MarketQuery): string {
 }
 
 /**
- * The platform's own marketplace at the bare GEMFLOW_HOME_HOST root: every
+ * The marketplace's front page (src/middleware.ts says at which address): every
  * public piece of every shop that switched its public shop on. With a search,
  * colour or filter in the address it is the results page instead.
  */
@@ -98,11 +101,44 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
             <ViewerCurrencySwitch current={viewer.currency} />
           </div>
           <ListingGrid>
-            {listings.slice(0, newest(listings.length)).map((l) => (
+            {mixShops(listings, newest(listings.length)).map((l) => (
               <ListingCard key={l.itemId} listing={l} viewer={viewer} href={`/listing/${l.itemId}`} saved={saved.includes(l.itemId)} />
             ))}
           </ListingGrid>
           <Link href="/?all=1" className={`${SECONDARY} mt-10 min-h-[52px] w-full px-7 sm:w-auto`}>See everything, {count(listings.length)}</Link>
+        </section>
+      )}
+
+      {shops.length > 0 && (
+        <section id="shops" className="mx-auto mt-20 max-w-7xl scroll-mt-4 px-4 sm:px-6 lg:mt-32">
+          <h2 className={`${TITLE} mb-8`}>Shops</h2>
+          <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {shops.map((shop) => {
+              const cover = houseShop(shop.id, shop.name)?.phone;
+              return (
+                <li key={shop.slug}>
+                  <Link href={`/shops/${shop.slug}`} prefetch={false} className="group block">
+                    <span className={`relative block aspect-[3/2] overflow-hidden rounded-2xl ${LINER}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {(cover || shop.photo) && <img src={cover ?? photoAt(shop.photo!, 800)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />}
+                      {!cover && <span className="absolute bottom-4 left-4"><ShopLogo src={shop.logoUrl} size={64} fill={shop.by !== null} /></span>}
+                    </span>
+                    <span className="mt-4 flex items-baseline justify-between gap-4">
+                      <span className="min-w-0 font-gem text-2xl leading-tight underline-offset-4 [overflow-wrap:anywhere] group-hover:underline">{shop.name}</span>
+                      <span className="shrink-0 text-base text-paper-muted">{count(shop.pieces)}</span>
+                    </span>
+                    {(shop.by || shop.rating || isCheckedSeller(shop.marketChecks)) && (
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px] text-paper-muted">
+                        {shop.by && <span className="[overflow-wrap:anywhere]">A {shop.by} brand</span>}
+                        {isCheckedSeller(shop.marketChecks) && <span className="font-semibold text-paper-blue">Checked seller</span>}
+                        {shop.rating && <RatingLine rating={shop.rating} />}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 
@@ -118,7 +154,7 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
       </section>
 
       {!empty && (
-        <div className="mx-auto mt-20 grid max-w-7xl gap-x-16 gap-y-14 px-4 sm:px-6 lg:mt-32 lg:grid-cols-2">
+        <div className="mx-auto mt-20 max-w-7xl px-4 sm:px-6 lg:mt-32">
           <section>
             <h2 className={HEADING}>By kind of piece</h2>
             <ul className="mt-6 border-t border-paper-line">
@@ -132,30 +168,6 @@ export async function MarketHome({ query }: { query: MarketQuery }) {
               ))}
             </ul>
           </section>
-          {shops.length > 0 && (
-            <section id="shops" className="scroll-mt-4">
-              <h2 className={HEADING}>Shops</h2>
-              <ul className="mt-6 border-t border-paper-line">
-                {shops.map((shop) => (
-                  <li key={shop.id} className="border-b border-paper-line">
-                    <Link href={`/shops/${shop.slug}`} prefetch={false} className="group flex min-h-[64px] items-center gap-4 py-3">
-                      <ShopLogo src={shop.logoUrl} size={52} />
-                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                        <span className="block text-xl font-medium underline-offset-4 group-hover:underline">{shop.name}</span>
-                        {(shop.rating || isCheckedSeller(shop.marketChecks)) && (
-                          <span className="flex flex-wrap items-center gap-x-3 text-[15px] text-paper-muted">
-                            {isCheckedSeller(shop.marketChecks) && <span className="font-semibold text-paper-blue">Checked seller</span>}
-                            {shop.rating && <RatingLine rating={shop.rating} />}
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 text-base text-paper-muted">{count(shop.pieces)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
       )}
 

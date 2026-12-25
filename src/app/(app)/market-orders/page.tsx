@@ -1,4 +1,3 @@
-import type { MarketOrder } from "@prisma/client";
 import Link from "next/link";
 import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
@@ -10,6 +9,7 @@ import { RETURN_DAYS, RETURN_NOTE_LENGTH, STAR_WORDS, ratingWords, returnWords, 
 import { payPlans, termsFor, type ShopPlan } from "@/lib/marketCheckout";
 import { readAccount } from "@/lib/marketBank";
 import { paidWhen, type PayAccount } from "@/lib/marketPayRules";
+import { brandShopName } from "@/lib/brandShops";
 import { shopOrders } from "@/lib/marketOrders";
 import { ordersSession } from "@/lib/myShop";
 import { canManageIntegrations } from "@/lib/rbac";
@@ -21,11 +21,17 @@ export const metadata = { title: "Marketplace orders" };
 
 const SHOWN = 300;
 
-export default async function MarketOrdersPage() {
+type Order = Awaited<ReturnType<typeof shopOrders>>[number];
+
+export default async function MarketOrdersPage({ searchParams }: { searchParams: Promise<{ brand?: string }> }) {
   const session = await ordersSession();
   if (!session) return <p className="text-sm text-stone-600">You don&apos;t have access to this page.</p>;
+  const asked = (await searchParams).brand;
+  // Only one of the business's shops: a brand's, or its own.
+  const one = asked && asked !== "none" ? await db.brand.findFirst({ where: { id: asked }, select: { id: true, name: true, marketName: true } }) : null;
+  const only = asked === "none" ? null : one?.id;
   const [orders, reviews, ratings, rules] = await Promise.all([
-    shopOrders(session.businessId, SHOWN),
+    shopOrders(session.businessId, SHOWN, only),
     ownReviews(session.businessId),
     shopRatings([session.businessId]),
     db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, plan: true, returnDays: true, returnShopPays: true, returnNote: true, marketPayoutEnc: true, marketPayoutOkAt: true } }),
@@ -42,7 +48,8 @@ export default async function MarketOrdersPage() {
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="page-title">Marketplace orders</h1>
-        <p className="mt-1 text-sm text-stone-600">Orders and offers from buyers on the marketplace.</p>
+        <p className="mt-1 text-sm text-stone-600">Orders and offers from buyers on the marketplace{only !== undefined && <>, only {one ? brandShopName(one) : "your main shop"}</>}.</p>
+        {only !== undefined && <Link href="/market-orders" className="inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 hover:underline">Show all my shops</Link>}
       </div>
       {orders.length === 0 ? (
         <p className="card text-sm leading-relaxed text-stone-700">No orders yet. When a buyer orders a piece or makes an offer, it appears here and you get a notice.</p>
@@ -214,7 +221,7 @@ function Returns({ rules }: { rules: ReturnRules }) {
   );
 }
 
-function List({ orders, now, plain = false }: { orders: MarketOrder[]; now: Date; plain?: boolean }) {
+function List({ orders, now, plain = false }: { orders: Order[]; now: Date; plain?: boolean }) {
   return (
     <ul className={plain ? "divide-y divide-stone-100" : "card divide-y divide-stone-100 !p-0"}>
       {orders.map((o) => (
@@ -231,7 +238,7 @@ function List({ orders, now, plain = false }: { orders: MarketOrder[]; now: Date
             <span className="min-w-0 flex-1 text-sm">
               <span className="block font-medium text-ink-900 [overflow-wrap:anywhere]">{o.itemName}</span>
               <span className="block text-stone-600 [overflow-wrap:anywhere]">
-                Order {o.number}, {o.buyerName}, {o.buyerCountry}, {formatDate(o.createdAt)}
+                Order {o.number}, {o.buyerName}, {o.buyerCountry}, {formatDate(o.createdAt)}{o.brand && `, ${brandShopName(o.brand)}`}
               </span>
               <span className="block">
                 <strong className="font-semibold text-ink-900">{formatMoney(o.amount, asCurrency(o.currency))}</strong>

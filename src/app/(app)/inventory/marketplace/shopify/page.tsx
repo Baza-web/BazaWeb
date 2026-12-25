@@ -224,6 +224,7 @@ async function LookStep({ session, slug, store, collection, branch, several, bra
                   <option value="">No brand</option>
                   {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
+                <p className="mt-1 text-sm text-stone-600">A brand gets its own shop on the marketplace. With no brand they go to your main shop.</p>
                 <FieldError name="brandId" />
               </div>
             )}

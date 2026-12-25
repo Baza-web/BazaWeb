@@ -33,13 +33,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ListingPage({ params }: Props) {
   const item = await load((await params).id);
   if (!item) notFound();
+  const shop = { businessId: item.businessId, brandId: item.shop.brandId };
   const category = MARKET_CATEGORIES.find((c) => c.category === item.category) ?? null;
   const [stocked, viewer, saved, fromShop, similar] = await Promise.all([
     marketplaceCategories(),
     viewerMoney(),
     savedItemIds(),
-    listMarketplaceListings({ businessId: item.businessId, notId: item.id, take: 3 }),
-    listMarketplaceListings({ category, notBusinessId: item.businessId, take: 3 }),
+    listMarketplaceListings({ shop, notId: item.id, take: 3 }),
+    listMarketplaceListings({ category, notShop: shop, take: 3 }),
   ]);
   const row = (title: string, listings: MarketplaceListing[], showShop: boolean) =>
     listings.length > 0 && (

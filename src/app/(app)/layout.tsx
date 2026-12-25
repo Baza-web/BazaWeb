@@ -5,7 +5,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { db, unscopedDb } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
@@ -173,7 +173,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const marketMoney = money ? money.refund.length + money.held.length + money.due.length + money.problems.length + accounts.length : 0;
   const shopsWaiting = newShops + reports + orders;
   const labSystemUrl = gemLabStaffAppUrl();
-  const gemLog = gemLogUrl();
+  const gemLog = marketUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
   const singleTools = session.tools.length > 0;
   const roleFilteredNav: NavEntry[] = NAV.filter((item) => (!item.roles || item.roles.some((r) => session.roles.includes(r))) && canOpen(session.tools, item.href));
@@ -182,6 +182,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (canOpen(session.tools, "/accounting/payroll") && canManagePayroll(session.roles)) roleFilteredNav.push({ href: "/accounting/payroll", label: "Payroll", iconKey: "accounting" });
     if (canOpen(session.tools, "/accounting/cash-drawer") && canManageAccounting(session.roles)) roleFilteredNav.push({ href: "/accounting/cash-drawer", label: "Cash drawer", iconKey: "accounting" });
   }
+  if (!singleTools && canPublishItems(session.roles) && canManageInventory(session.roles) && (await db.brand.count({ where: { active: true } })) > 0) roleFilteredNav.push({ href: "/inventory/marketplace/brands", label: "Brand shops", iconKey: "marketplace" });
   if (session.tools.includes("shop") && canPublishItems(session.roles)) roleFilteredNav.push({ href: "/my-shop", label: "My shop", iconKey: "marketplace" });
   // Buyers' orders: in the menu once the shop is open to buyers, or has had one. The page checks the role itself.
   if (canOpen(session.tools, "/market-orders") && canPublishItems(session.roles) && canManageInventory(session.roles) && business && !business.practiceFilledAt) {
