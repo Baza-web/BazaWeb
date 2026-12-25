@@ -15,6 +15,12 @@ const FEATURES: { title: string; blurb: string }[] = [
   { title: "Branches & brands", blurb: "Run every location and every brand from one account." },
 ];
 
+const SCREENS = [
+  { title: "Know where every stone is", text: "Each piece with its number, branch and price, and whether it is in stock, reserved or at the lab.", wide: "stock-list-computer", phone: "stock-list-phone", alt: "The stock list: each stone with its number, branch, price and where it is." },
+  { title: "See who has paid and who hasn't", text: "Every sale in one list: paid, part paid or unpaid. Open one to see what is still to come.", wide: "sales-computer", phone: "sale-invoice-phone", alt: "Sales: what was sold, the total and what is still to pay." },
+  { title: "Print a label for each stone", text: "Choose your sticker size and see it before you print. The QR code opens that stone's own page.", wide: "print-labels-computer", phone: "print-labels-phone", alt: "Labels with a QR code, ready to print at their exact size." },
+];
+
 export function GemflowLanding() {
   return (
     <PublicFrame stone="ruby">
@@ -29,17 +35,26 @@ export function GemflowLanding() {
         <p className="mt-4 text-[15px] leading-relaxed">Every plan starts with {TRIAL_DAYS} days free. Cancel anytime.</p>
       </GemBand>
 
-      {/* A real screen of a sample business. On a phone only its left part shows, so the words stay readable. */}
-      <figure className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:pt-20">
-        <div className="overflow-hidden rounded-3xl border border-paper-line shadow-[0_30px_60px_-30px_rgba(16,19,24,.45)]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/about/inventory.webp" alt="The inventory page: a search box, and a list of gems with their price and whether they are in stock." width={1600} height={1000} loading="lazy" className="block h-auto w-[190%] max-w-none sm:w-full" />
-        </div>
-        <figcaption className="mt-4 text-center text-[15px] text-paper-muted">The inventory page, with sample stock.</figcaption>
-      </figure>
+      {/* Real screens of a made-up business, by AGENT EDITOR. A phone gets the phone's own screen. */}
+      <div className="mx-auto max-w-7xl space-y-20 px-4 pt-14 sm:px-6 lg:space-y-32 lg:pt-28">
+        {SCREENS.map(({ title, text, wide, phone, alt }, i) => (
+          <section key={title} className="grid items-center gap-x-16 gap-y-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:even:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className={i % 2 ? "lg:order-last" : ""}>
+              <h2 className={HEADING}>{title}</h2>
+              <p className="mt-4 max-w-md text-lg leading-relaxed text-paper-muted">{text}</p>
+            </div>
+            <picture>
+              <source media="(max-width: 639px)" srcSet={`/about/${phone}.webp`} width={780} height={1600} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/about/${wide}.webp`} alt={alt} width={1600} height={1000} loading="lazy" className="mx-auto h-auto w-[72vw] rounded-3xl border border-paper-line shadow-[0_30px_60px_-30px_rgba(16,19,24,.45)] sm:w-full" />
+            </picture>
+          </section>
+        ))}
+        <p className="!mt-8 text-center text-[15px] text-paper-muted">Real screens, with made-up stock, people and prices.</p>
+      </div>
 
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
-        <h2 className={TITLE}>What it does for you</h2>
+        <h2 className={TITLE}>And the rest of the business</h2>
         <ul className="mt-8 border-t-2 border-paper-ink sm:grid sm:grid-cols-2 sm:gap-x-14 lg:grid-cols-3">
           {FEATURES.map(({ title, blurb }) => (
             <li key={title} className="border-b border-paper-line py-6">

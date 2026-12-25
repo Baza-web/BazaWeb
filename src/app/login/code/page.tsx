@@ -12,7 +12,7 @@ export default async function CodePage({ searchParams }: { searchParams: Promise
   const { error } = await searchParams;
 
   return (
-    <PublicFrame stone="sapphire">
+    <PublicFrame stone="sapphire" signingIn>
       <GemBand stone="sapphire" title="Enter the code from your phone" />
       <div className="mx-auto w-full max-w-xl px-4 pt-8 sm:px-6">
         <div className="card space-y-4">

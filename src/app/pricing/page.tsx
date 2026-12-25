@@ -53,7 +53,6 @@ export default function PricingPage() {
                   {details.priceLabel}
                   <span className="text-[15px] font-normal"> after trial</span>
                 </p>
-                <p className="mt-3 text-[17px] leading-relaxed">{details.blurb}</p>
                 <ul className="mb-7 mt-6 flex-1 text-[16px] leading-snug">
                   {lines.map((line) => (
                     <li key={line} className={`flex items-start gap-3 border-t py-3 ${chosen ? "border-[color-mix(in_srgb,var(--gem-ink)_30%,transparent)]" : "border-paper-line"}`}>

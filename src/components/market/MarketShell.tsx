@@ -21,6 +21,7 @@ export async function MarketShell({
   stocked,
   front = false,
   askSellers = true,
+  signingIn = false,
   gem,
 }: {
   children: React.ReactNode;
@@ -31,6 +32,8 @@ export async function MarketShell({
   front?: boolean;
   /** False on the page that opens a shop: it needs no button to itself. */
   askSellers?: boolean;
+  /** True on the pages where a trader signs in: the header's black button would be a second "Sign in", for buyers, so it becomes a plain link that says so. */
+  signingIn?: boolean;
   /** The colour of the stone this page is about. Without it: sapphire blue, or what the front page is wearing. */
   gem?: GemField;
 }) {
@@ -63,9 +66,13 @@ export async function MarketShell({
           </nav>
           <nav aria-label="Your account" className="ml-auto flex items-center gap-4 sm:gap-6">
             <KeptLink initial={saved.length} className={link} />
+            {signingIn && !session ? (
+              <Link href={account.href} className={link}><span className="sm:hidden">For buyers</span><span className="hidden sm:inline">Buyers: my orders</span></Link>
+            ) : (
             <Link href={account.href} className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-5 text-[15px] font-semibold ${front ? "bg-gem-ink text-gem hover:opacity-90" : "bg-paper-ink text-white hover:bg-black"}`}>
               {account.label}
             </Link>
+            )}
           </nav>
         </div>
         {/* While nothing is for sale the only link is "Sell", which the first screen shows as a button. */}

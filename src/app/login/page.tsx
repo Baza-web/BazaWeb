@@ -31,7 +31,7 @@ export default async function LoginPage({
     : null;
 
   return (
-    <PublicFrame stone="sapphire" business={tenantBusiness}>
+    <PublicFrame stone="sapphire" signingIn business={tenantBusiness}>
       <GemBand stone="sapphire" title={tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Sign in to your business"}>
         {!tenantBusiness && <p className={BAND_TEXT}>For traders, shops and their staff.</p>}
       </GemBand>
