@@ -13,3 +13,18 @@ For https://gemlog.baza-boutique.com. Approved by the owner on 25 December 2026.
 **How it was made:** a 3D scene built and rendered for this page. No stock pictures and no paid tools.
 
 **Please do not use it as a listing photo.** The stones are computer-made, not stones for sale. The lines on the folded papers are left empty on purpose, so no weight, origin, treatment or price is claimed.
+
+## Screens of the system (`screens/`)
+
+Real screens of GemLog OS, taken 25 December 2026 from a test copy with the new sign.
+The business (Lotus Gems), every person, stone and price are made up. The only thing
+hidden is the notice about turning on notifications.
+
+| Computer, 1600 x 1000 | Phone, 780 x 1600 | Alt text |
+| --- | --- | --- |
+| `stock-list-computer.webp` | `stock-list-phone.webp` | The stock list: each stone with its number, branch, price and where it is, in stock, reserved or at the lab. |
+| `sales-computer.webp` | `sale-invoice-phone.webp` | Computer: the list of sales, paid, part paid and unpaid. Phone: one sale with its total and what is still to pay. |
+| `print-labels-computer.webp` | `print-labels-phone.webp` | Labels with a QR code, ready to print at their exact size. |
+
+On the phone the sales list has to be pushed sideways, so its picture shows one sale instead.
+The QR codes in these pictures lead to a test address that doesn't exist outside.
