@@ -25,8 +25,9 @@ The page has its own opening picture, so there is none here.
 | `weigh-and-pay.webp` | #35E0C8 | A gross weight typed in, and the net weight, deductions, accepted weight, rate and amount to pay worked out from it. |
 | `repeat-orders.webp` | #F8AE2E | A customer's choice of how often tea is delivered, set to every two weeks, and the first order made from it. |
 | `photo-desk.webp` | #E57BC4 | A tea packet photographed outdoors, and the same packet on a plain white background. |
+| `name-necklaces.webp` | #FFD98F | Twelve numbered designs of the name Amara, and the chosen one with its width and height in millimetres and a button to print it at exact size. |
 
-The page had no colour for the last five, so those were chosen here.
+The page had no colour for the last six, so those were chosen here.
 
 **Placing them:** the pictures fill their frame edge to edge. If one has to be cropped, take
 it from the edges with no panel. At 360 pixels wide the main words can be read, but the
@@ -47,5 +48,7 @@ and figures are made up, so do not present them as a customer's results.
 - `repeat-orders`: the heading "Subscribe & Save" was cropped off, because there is no lower
   price for repeat orders.
 - `photo-desk`: a faint leaf is left beside the packet. That is the tool's real result.
+- `name-necklaces`: the size boxes and the print button were moved under the chosen design;
+  on the real screen they are beside it. The name is made up.
 
 All the QR codes open https://aura.baza-boutique.com.
