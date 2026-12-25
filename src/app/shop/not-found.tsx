@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { MARKET_PAGE, SECONDARY } from "@/components/market/look";
 
+export const metadata = { title: "Not found" };
+
 /** A piece that was sold, taken down or never here, on a shop's own address. */
 export default function ShopNotFound() {
   return (
