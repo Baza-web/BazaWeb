@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checksForBuyers, isCheckedSeller, mayReview, ratingWords, returnPromise, returnUntil, returnWords } from "../marketTrustRules";
+import { checksForBuyers, isCheckedSeller, mayReview, ratingWords, starFill, returnPromise, returnUntil, returnWords } from "../marketTrustRules";
 
 const now = new Date("2026-12-26T10:00:00Z");
 const ago = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
@@ -46,4 +46,9 @@ test("a review needs an order that happened, and a shop can't avoid one by leavi
 test("an average in words", () => {
   assert.equal(ratingWords({ average: 5, count: 1 }), "5.0 of 5, from 1 review");
   assert.equal(ratingWords({ average: 4.666, count: 3 }), "4.7 of 5, from 3 reviews");
+  const stars = (average: number) => [1, 2, 3, 4, 5].map((n) => starFill(average, n));
+  assert.deepEqual(stars(4.5), [100, 100, 100, 100, 50]); // it used to show five
+  assert.deepEqual(stars(4.666), [100, 100, 100, 100, 70]);
+  assert.deepEqual(stars(5), [100, 100, 100, 100, 100]);
+  assert.deepEqual(stars(1), [100, 0, 0, 0, 0]);
 });

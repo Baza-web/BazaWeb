@@ -67,6 +67,8 @@ export function mayReview(o: { status: MarketOrderStatus; paidAt: Date | null; s
 }
 
 export type Rating = { average: number; count: number };
+/** How much of the nth star is filled, in percent: 4.5 is four and a half stars, never five. Same rounding as the words beside it. */
+export const starFill = (average: number, n: number) => Math.round(Math.min(1, Math.max(0, Number(average.toFixed(1)) - (n - 1))) * 100);
 /** "4.7 of 5, from 12 buyers". */
 export const ratingWords = ({ average, count }: Rating) => `${average.toFixed(1)} of 5, from ${count} ${count === 1 ? "review" : "reviews"}`;
 
