@@ -18,13 +18,12 @@ module.exports = {
     name: "DineFlow",
     about: "Orders, kitchen, tables, hotel rooms, stock and accounts for restaurants, street food stalls and hotels.",
     base: DINE,
-    // A front page with a picture of every screen, in the system's own look (cover.cjs).
+    // A front page with a picture of every screen, in the system's own look (cover.cjs). To draw only this page again: node scripts/previews/cover.cjs <system>
     cover: {
       mark: "DINE<b>FLOW</b>",
       title: "Walk through DineFlow",
       start: [["A restaurant group", "restaurant-dashboard"], ["A hotel", "hotel-rooms"], ["A guest’s phone", "guest-order"]],
-      pictures: { wide: /\/dashboard(-1200)?(-[\w-]{8})?\.webp/, phone: /\/guest(-[\w-]{8})?\.webp/ },
-      fonts: { text: /montserrat-latin-wght-normal/, title: /cormorant-garamond-latin-wght-normal/ },
+      wide: "restaurant-dashboard", phone: "guest-order",
     },
     say: [["localhost:5180", "your own address"]], // the page of codes names the address it was opened at
     css: ".chart{overflow-x:auto}", // charts are drawn for the width of a computer
@@ -45,8 +44,12 @@ module.exports = {
     name: "SLAPS",
     about: "Members, committee, events, attendance, dues and accounts for an association.",
     base: SLAPS,
-    // SLAPS itself is wider than a phone; drop this once that is fixed there.
-    css: "body .flex-1{min-width:0}@media(max-width:767px){main form.flex{flex-wrap:wrap}main table{display:block;overflow-x:auto}}",
+    cover: {
+      mark: "SL<b>APS</b>",
+      title: "Walk through SLAPS",
+      start: [["The office", "dashboard"], ["Members", "members"], ["Accounts", "accounts"]],
+      wide: "dashboard", phone: "members",
+    },
     // Its texts name the real association it was made for.
     say: [["SLAAPS membership &amp; committee system", "Membership and committee system"], ["committee management for SLAAPS", "committee management"], ["SLAAPS", "the association"]],
     follow: /^(?!.*(export|\/qr\/|logout|\?)).*$/,
@@ -68,6 +71,12 @@ module.exports = {
   "gemlab-os": {
     name: "GemLab OS",
     about: "Samples, stones, certificates and QR codes for a gem testing laboratory.",
+    cover: {
+      mark: "GEMLAB <b>OS</b>",
+      title: "Walk through GemLab OS",
+      start: [["The laboratory", "dashboard"], ["Certificates", "certificates"], ["What a buyer sees", "verified"]],
+      wide: "dashboard", phone: "verified", night: "#0b1020",
+    },
     base: LAB,
     also: [[/^\/verify$/, "verify"], [/^\/verify\/qr\//, "verified"]],
     // Nothing here may pass for a real certificate.

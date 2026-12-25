@@ -16,7 +16,6 @@ const EXT = { "text/css": "css", "font/woff2": "woff2", "font/woff": "woff", "im
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 const saved = new Map(); // address -> path
-const thumbs = {}; // slug -> small picture, for a front page that shows them
 function keep(body, type) {
   const ext = EXT[type.split(";")[0].trim()];
   if (!ext) throw new Error(`Unexpected file type ${type}`);
@@ -38,19 +37,6 @@ async function css(request, text, base) {
   const found = [...new Set([...text.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)].map((m) => m[2]))].filter((u) => u && !u.startsWith("data:") && !u.startsWith("#"));
   for (const u of found) text = text.split(u).join(await asset(request, new URL(u, base).href));
   return text;
-}
-
-async function small(tab) {
-  const shot = await tab.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 800 } });
-  const blank = await tab.context().newPage();
-  const made = await blank.evaluate(async (src) => {
-    const img = new Image(); img.src = src; await img.decode();
-    const c = document.createElement("canvas"); c.width = 640; c.height = 400;
-    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, 640, 400);
-    return c.toDataURL("image/webp", 0.82).split(",")[1];
-  }, `data:image/png;base64,${shot.toString("base64")}`);
-  await blank.close();
-  return keep(Buffer.from(made, "base64"), "image/webp");
 }
 
 // Runs in the page: turns what is on screen into a page that needs no JavaScript.
@@ -156,7 +142,6 @@ const place = (address) => { const u = new URL(address); return u.origin + u.pat
       // A quiet network is not a finished screen: wait for words on it, and for none of them to be "Loading".
       await tab.waitForFunction(() => { const said = (document.querySelector("main") ?? document.body).innerText; return said.length > 40 && !/\bloading\b/i.test(said); }, null, { timeout: 15_000 }).catch(() => problems.push(`${s.slug}: looks empty or unfinished`));
       await tab.waitForTimeout(300);
-      if (system.cover && s.label && system.screens.some((x) => x.slug === s.slug)) thumbs[s.slug] = await small(tab);
       const { html, urls, wanted } = await tab.evaluate(freeze, { enter: s.enter && `${root}/${s.enter}.html` });
       await tab.close();
       await own?.close();
@@ -192,7 +177,8 @@ const place = (address) => { const u = new URL(address); return u.origin + u.pat
     if (!page.includes('id="pv"') || !page.includes("noindex")) problems.push(`${s.slug}: no preview bar`);
     writeFileSync(join(out, `${s.slug}.html`), `<!DOCTYPE html>${page}`);
   }
-  writeFileSync(join(out, "index.html"), system.cover ? require("./cover.cjs")({ system, groups: GROUPS, file, thumbs, find: (like) => [...saved].find(([url]) => like.test(url))[1], icon: ICON, esc }) : cover());
+  if (system.cover) await require("./cover.cjs")(key, system);
+  else writeFileSync(join(out, "index.html"), cover());
   console.log(`${key}: ${done.reduce((n, d) => n + d.pages.length, 0)} screens saved. Links with no page: ${[...nowhere].sort().join(" ") || "none"}`);
   if (problems.length) { console.log("PROBLEMS\n" + problems.join("\n")); process.exit(1); }
 })().catch((e) => { console.error(e); process.exit(1); });
