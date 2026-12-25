@@ -51,7 +51,7 @@ export function ListingCard({
         </span>
         <span className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 className="min-w-0 text-xl font-semibold leading-snug [overflow-wrap:anywhere] group-hover:underline">{listing.name}</h3>
-          <span className="font-caslon text-[1.7rem] leading-none">{listing.price ? <PublicPrice price={listing.price} viewer={viewer} /> : PRICE_ON_REQUEST}</span>
+          <span className="font-caslon text-[1.7rem] leading-none">{listing.price ? <PublicPrice price={listing.price} viewer={viewer} from={listing.from} /> : PRICE_ON_REQUEST}</span>
         </span>
         <span className="mt-3 block border-t border-paper-line">
           {stonePaperRows(listing).map((r) => (

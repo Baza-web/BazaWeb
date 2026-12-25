@@ -28,12 +28,15 @@ function told(result: RunResult): string {
   return `message=${encodeURIComponent(parts.length > 0 ? `Up to date: ${parts.join(", ")}.` : "Up to date. Nothing had changed in Shopify.")}`;
 }
 
-export async function connectShelf(store: string, collection: string, branchId: string): Promise<FieldFormResult> {
+export async function connectShelf(store: string, collection: string, branchId: string, formData: FormData): Promise<FieldFormResult> {
   const session = await shelfSession();
   const address = storeAddress(`${store}/collections/${collection}`);
   if (!address?.collection) return { error: "Start again with the address of the shop." };
   const branch = await db.branch.findFirst({ where: { id: branchId }, select: { id: true } });
   if (!branch) return { error: "Choose the branch where the pieces are." };
+  const brandId = String(formData.get("brandId") ?? "") || null;
+  const brand = brandId ? await db.brand.findFirst({ where: { id: brandId }, select: { id: true, name: true } }) : null;
+  if (brandId && !brand) return { error: "Choose the brand again.", field: "brandId" };
 
   let shelfId: string;
   let title: string;
@@ -46,55 +49,59 @@ export async function connectShelf(store: string, collection: string, branchId: 
     }
     if (!found.pieces.some((p) => p.available)) return { error: "Nothing in this collection is for sale at the moment." };
     title = found.title;
-    shelfId = (await db.shopifyShelf.create({ data: { businessId: session.businessId, store: address.store, collection: address.collection, collectionTitle: title, currency: found.currency, branchId } })).id;
+    shelfId = (await db.shopifyShelf.create({ data: { businessId: session.businessId, store: address.store, collection: address.collection, collectionTitle: title, currency: found.currency, branchId, brandId } })).id;
   } catch (err) {
     if (err instanceof ShelfProblem) return { error: err.message };
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { error: "A Shopify collection is connected already. Open this page again to see it." };
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { error: "This collection is connected already. Open this page again to see it." };
     throw err;
   }
-  const result = await runShelf(shelfId, { staffId: session.staffId });
-  await note(session, `Connected the Shopify collection “${title}” (${address.store}) to the marketplace${result.ok ? `: ${result.added} pieces` : ""}`);
+  const result = await runShelf(shelfId, { move: formData.get("move") === "on", staffId: session.staffId });
+  await note(session, `Connected the Shopify collection “${title}” (${address.store}) to the marketplace${brand ? ` for ${brand.name}` : ""}${result.ok ? `: ${result.added} pieces` : ""}`);
   revalidatePath("/inventory", "layout");
-  redirect(`${PAGE}?${told(result)}`);
+  redirect(`${at(shelfId)}&${told(result)}`);
 }
 
-async function ownShelf() {
+const at = (shelfId: string) => `${PAGE}?shelf=${shelfId}`;
+
+/** The id comes from the page, so it is looked up among this business's own. */
+async function ownShelf(shelfId: string) {
   const session = await shelfSession();
-  return { session, shelf: await db.shopifyShelf.findFirst() };
+  return { session, shelf: await db.shopifyShelf.findFirst({ where: { id: String(shelfId) } }) };
 }
 
-export async function checkNow() {
-  const { session, shelf } = await ownShelf();
+export async function checkNow(shelfId: string) {
+  const { session, shelf } = await ownShelf(shelfId);
   if (!shelf) redirect(PAGE);
   const result = await runShelf(shelf.id, { staffId: session.staffId });
   revalidatePath("/inventory", "layout");
-  redirect(`${PAGE}?${told(result)}`);
+  redirect(`${at(shelf.id)}&${told(result)}`);
 }
 
 /** The owner has looked: so many pieces really are gone. */
-export async function letThemGo() {
-  const { session, shelf } = await ownShelf();
-  if (!shelf?.heldCount) redirect(PAGE);
+export async function letThemGo(shelfId: string) {
+  const { session, shelf } = await ownShelf(shelfId);
+  if (!shelf) redirect(PAGE);
+  if (!shelf.heldCount) redirect(at(shelf.id));
   const result = await runShelf(shelf.id, { sure: true, staffId: session.staffId });
   if (result.ok) await note(session, `Said that ${result.off} pieces may leave the marketplace because they are gone from Shopify`);
   revalidatePath("/inventory", "layout");
-  redirect(`${PAGE}?${told(result)}`);
+  redirect(`${at(shelf.id)}&${told(result)}`);
 }
 
-export async function pauseShelf(active: boolean) {
-  const { session, shelf } = await ownShelf();
+export async function pauseShelf(shelfId: string, active: boolean) {
+  const { session, shelf } = await ownShelf(shelfId);
   if (!shelf) redirect(PAGE);
   await db.shopifyShelf.updateMany({ where: { id: shelf.id }, data: { active } });
-  await note(session, active ? "The marketplace follows Shopify again" : "Paused: the marketplace doesn't follow Shopify for now");
-  if (active) return checkNow();
+  await note(session, active ? `The marketplace follows the Shopify collection “${shelf.collectionTitle}” again` : `Paused: the marketplace doesn't follow the Shopify collection “${shelf.collectionTitle}” for now`);
+  if (active) return checkNow(shelf.id);
   revalidatePath(PAGE);
-  redirect(`${PAGE}?message=${encodeURIComponent("Paused. The pieces stay as they are.")}`);
+  redirect(`${at(shelf.id)}&message=${encodeURIComponent("Paused. The pieces stay as they are.")}`);
 }
 
-export async function stopShelf() {
-  const { session, shelf } = await ownShelf();
+export async function stopShelf(shelfId: string) {
+  const { session, shelf } = await ownShelf(shelfId);
   if (!shelf) redirect(PAGE);
-  await removeShelf(session.businessId);
+  await removeShelf(session.businessId, shelf.id);
   await note(session, `Disconnected the Shopify collection “${shelf.collectionTitle}” from the marketplace`);
   revalidatePath("/inventory", "layout");
   redirect(`${PAGE}?message=${encodeURIComponent("Disconnected. The pieces are still in your stock, and only your shop sees them.")}`);

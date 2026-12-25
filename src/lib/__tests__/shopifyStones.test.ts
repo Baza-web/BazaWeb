@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changesFor, isPublicHost, photoAt, plainText, planShelf, readProduct, storeAddress, type KnownStone, type ShopifyPiece, type StockSide } from "../shopifyStones";
+import { choicesOf, priceSeen, startsAt } from "../choices";
+import { changesFor, isPublicHost, photoAt, plainText, planShelf, readProduct, sameProduct, storeAddress, type KnownStone, type ShopifyPiece, type StockSide } from "../shopifyStones";
 
 const product = (id: number, over: Record<string, unknown> = {}) => ({
   id,
@@ -24,7 +25,7 @@ test("a stone is read the way it is written in Shopify", () => {
   assert.equal(p.price, 203900);
   assert.deepEqual(p.images, ["https://cdn.shopify.com/s/files/1/a.jpg?v=1"]);
   assert.equal(p.text, "A natural yellow sapphire.\nAsk us & see.");
-  assert.deepEqual(p.details, { gemstoneType: "Yellow Sapphire", caratWeight: 1.31, cut: "Oval", clarity: null, certification: null, color: "Yellow", origin: "Ceylon (Sri Lanka)", treatment: "Unheated", dimensionsMm: "6.35 × 5.53 × 4.57" });
+  assert.deepEqual(p.details, { gemstoneType: "Yellow Sapphire", caratWeight: 1.31, cut: "Oval", clarity: null, certification: null, color: "Yellow", origin: "Ceylon (Sri Lanka)", treatment: "Unheated", dimensionsMm: "6.35 × 5.53 × 4.57", metalType: null });
   assert.equal(p.listedAt.toISOString(), "2025-12-29T05:45:34.000Z");
   assert.deepEqual(p.doubts, []);
 });
@@ -57,9 +58,43 @@ test("pairs, places that are no place, jewellery and broken rows", () => {
   assert.equal(one({ title: "Mint Sapphire Mix Match Pair", ...body("x") }).category, "LOOSE_STONE");
   assert.equal(one({ title: "Gift Card", ...body("x") }).category, "OTHER");
   assert.equal(one(body("ORIGIN: Natural Earth-Mined")).details.origin, null);
-  const ring = readProduct(product(2, { title: "Silver Band", product_type: "Rings", ...body("x"), variants: [{ id: 1, title: "6", sku: "R-6", price: "10", available: true }, { id: 2, title: "7", sku: "", price: "0", available: true }] }));
-  assert.deepEqual(ring.map((r) => [r.name, r.category, r.sku, r.available]), [["Silver Band, 6", "RING", "R-6", true], ["Silver Band, 7", "RING", "SH-2", false]]);
+  const two = [{ id: 1, title: "A", sku: "S-A", price: "10", available: true }, { id: 2, title: "B", sku: "", price: "0", available: true }];
+  assert.deepEqual(readProduct(product(2, { variants: two })).map((r) => [r.name, r.sku, r.available, r.choiceNames]), [["Natural Yellow Sapphire 1.32ct, A", "S-A", true, []], ["Natural Yellow Sapphire 1.32ct, B", "SH-2", false, []]]);
   for (const bad of [null, 5, {}, { id: 1 }, product(3, { variants: "no" }), product(3, { id: "1;x" })]) assert.deepEqual(readProduct(bad), []);
+});
+
+const metals = (...rows: [string, string, boolean][]) => ({ title: "Silver Band", product_type: "Rings", ...body("Material: 925 sterling silver, handcrafted in Sri Lanka<br>Stones: cubic zirconia (CZ)<br>Size: adjustable<br>Good to know"), variants: rows.map(([title, price, available], i) => ({ id: i + 1, title, sku: "", price, available })) });
+
+test("a ring in several metals is one piece with a choice", () => {
+  const [ring, ...more] = readProduct(product(2, metals(["Rose Gold", "120", true], ["Silver", "100", true], ["Rhodium", "90", false], ["Gold", "0", true])));
+  assert.equal(more.length, 0);
+  assert.deepEqual([ring.name, ring.category, ring.variantId, ring.sku, ring.price, ring.available], ["Silver Band", "RING", "2", "SH-2", 100, true]);
+  assert.deepEqual([ring.choiceNames, ring.choicePrices], [["Rose Gold", "Silver"], [120, 100]]); // only what can be bought
+  assert.equal(ring.details.metalType, "925 sterling silver");
+  assert.equal(ring.details.gemstoneType, "Cubic zirconia (CZ)");
+  assert.equal(ring.text, "Size: adjustable\nGood to know"); // a size that is no measurement stays in the words
+  assert.equal(readProduct(product(2, metals(["Silver", "100", false], ["Gold", "120", false])))[0].available, false);
+  const now = { ...ring, choiceNames: ["Silver"], choicePrices: [100] };
+  assert.deepEqual(changesFor(now, item(ring), ring.details), { choiceNames: ["Silver"], choicePrices: [100] });
+});
+
+test("a second metal added later is still the same piece", () => {
+  const before = readProduct(product(2, metals(["Silver", "100", true])));
+  const after = readProduct(product(2, metals(["Silver", "100", true], ["Gold", "120", true])));
+  assert.deepEqual(sameProduct(before, after), [{ from: "1", to: "2" }]);
+  assert.deepEqual(sameProduct(after, after), []);
+  assert.deepEqual(sameProduct([{ variantId: "8", productId: "2" }, { variantId: "9", productId: "2" }], after), []); // two pieces can't become one
+});
+
+test("the price of each choice counts only while the lowest is the asking price", () => {
+  const ring = { choiceNames: ["Rose Gold", "Silver"], choicePrices: [120, 100] };
+  const lkr = (amount: number) => ({ amount, currency: "LKR" as const });
+  assert.deepEqual(choicesOf(ring, lkr(100)).map((c) => c.price?.amount), [120, 100]);
+  assert.equal(startsAt(choicesOf(ring, lkr(100))), true);
+  assert.deepEqual(choicesOf(ring, lkr(80)).map((c) => c.price?.amount), [80, 80]); // somebody typed another price here
+  assert.equal(startsAt(choicesOf(ring, lkr(80))), false);
+  assert.deepEqual(choicesOf(ring, null).map((c) => c.price), [null, null]); // price on request: none of them leaves the server
+  assert.notEqual(priceSeen(lkr(100), choicesOf(ring, lkr(100))), priceSeen(lkr(100), choicesOf({ ...ring, choicePrices: [130, 100] }, lkr(100))));
 });
 
 test("a description becomes words, never a page", () => {
@@ -81,7 +116,7 @@ test("a smaller copy is asked of Shopify's server only", () => {
 // --- what has to change ------------------------------------------------------
 
 const NOW = new Date("2026-12-25T12:00:00Z");
-const item = (p: ShopifyPiece, over: Partial<StockSide> = {}): StockSide => ({ id: `item-${p.variantId}`, sku: p.sku, status: "IN_STOCK", visibility: "PUBLIC", name: p.name, images: p.images, onlineDescription: p.text, price: p.price, ...p.details, ...over });
+const item = (p: ShopifyPiece, over: Partial<StockSide> = {}): StockSide => ({ id: `item-${p.variantId}`, sku: p.sku, status: "IN_STOCK", visibility: "PUBLIC", name: p.name, images: p.images, onlineDescription: p.text, choiceNames: p.choiceNames, choicePrices: p.choicePrices, price: p.price, ...p.details, ...over });
 const known = (p: ShopifyPiece, over: Partial<KnownStone> = {}, its: Partial<StockSide> = {}): KnownStone => ({ variantId: p.variantId, item: item(p, its), seen: p.details, doubts: p.doubts, offAt: null, offFrom: null, missedAt: null, ...over });
 const pieces = Array.from({ length: 30 }, (_, i) => readProduct(product(i + 1))[0]);
 const plan = (now: ShopifyPiece[], had: KnownStone[], stock: StockSide[] = [], sure = false) => planShelf(now, had, new Map(stock.map((s) => [s.sku, s])), NOW, sure);
@@ -97,6 +132,7 @@ test("the first time: new ones are added, the same code is joined, sold out ones
   assert.deepEqual(first.add.map((p) => p.sku), ["GB1", "GB1-1004"]); // two products with one code
   assert.equal(first.join.length, 1);
   assert.deepEqual(first.join[0].change, { name: c.name, price: c.price }); // the weight in stock is kept
+  assert.deepEqual(plan([a], [], [item(a, { linked: true })]).add.map((p) => p.sku), ["GB1-1001"]); // that code belongs to another product
   assert.deepEqual(plan([a], [], [item(a, { status: "SOLD", name: "old" })]).join[0].change, {}); // sold here: left alone
 });
 

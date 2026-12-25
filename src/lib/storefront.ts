@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
+import { choicesOf, startsAt, type Choice } from "./choices";
 import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
 import { canOpen } from "./tools";
 import { shopRatings } from "./marketTrust";
@@ -91,6 +92,8 @@ const LISTING_SELECT = {
   metalType: true,
   metalPurity: true,
   certification: true,
+  choiceNames: true,
+  choicePrices: true,
   createdAt: true,
   ...GEM_DETAIL_SELECT,
   businessId: true,
@@ -106,6 +109,8 @@ export type MarketplaceListing = {
   category: string;
   /** null = the owner chose "Price on request"; the amount never leaves the server. */
   price: Price | null;
+  /** It comes in several metals or sizes, and the price is only that of the cheapest. */
+  from: boolean;
   image: string | null;
   /** What the owner stated about the stone and the metal; null where they said nothing. */
   gemstoneType: string | null;
@@ -125,12 +130,13 @@ export type MarketplaceListing = {
 /** From the ERP's stored copy of certificates only — a public page view never calls the lab. */
 async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
   const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId })));
-  return items.map((item) => ({
+  return items.map((item) => ({ item, price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null })).map(({ item, price }) => ({
     itemId: item.id,
     sku: item.sku,
     name: item.name,
     category: item.category,
-    price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null,
+    price,
+    from: startsAt(choicesOf(item, price)),
     image: item.images[0] ?? null,
     gemstoneType: item.gemstoneType,
     caratWeight: item.caratWeight,
@@ -227,8 +233,10 @@ const DETAIL_SELECT = {
   business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true, tools: true, marketChecks: true, returnDays: true, returnShopPays: true, returnNote: true } },
 } as const satisfies Prisma.InventoryItemSelect;
 
-export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency"> & {
+export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency" | "choiceNames" | "choicePrices"> & {
   price: Price | null;
+  /** What a buyer picks from, for example the metal. Empty for most pieces. */
+  choices: Choice[];
   /** What it is priced in, also when the price itself is on request. */
   currency: CurrencyCode;
   /** The shop has the page where orders are answered (src/lib/marketOrders.ts). */
@@ -241,12 +249,14 @@ export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DE
 export async function publicItem(which: { id: string } | { businessId: string; sku: string }): Promise<PublicItem | null> {
   const row = await unscopedDb.inventoryItem.findFirst({ where: { ...PUBLIC_ITEM, ...which }, select: DETAIL_SELECT });
   if (!row) return null;
-  const { sellingPrice, sellingPriceCurrency, priceCurrency, ...item } = row;
+  const { sellingPrice, sellingPriceCurrency, priceCurrency, choiceNames, choicePrices, ...item } = row;
   const [certificates, ratings] = await Promise.all([publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]), shopRatings([item.businessId])]);
   const asked = askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency));
+  const price = item.publicShowPrice ? asked : null;
   return {
     ...item,
-    price: item.publicShowPrice ? asked : null,
+    price,
+    choices: choicesOf({ choiceNames, choicePrices }, price),
     currency: asked.currency,
     takesOrders: canOpen(item.business.tools, "/market-orders"),
     rating: ratings.get(item.businessId) ?? null,

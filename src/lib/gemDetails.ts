@@ -86,15 +86,20 @@ export function stonePaperRows(
     { label: "Weight", value: piece.caratWeight ? `${piece.caratWeight} ct` : loose ? NOT_STATED : null },
     { label: "Colour", value: piece.color },
     { label: "Size", value: piece.dimensionsMm ? `${piece.dimensionsMm.replace(/ × /g, "×")}\u00a0mm` : null },
-    { label: "Treatment", value: piece.treatment ?? (loose || piece.gemstoneType ? NOT_STATED : null), look: !statedUntreated(piece.treatment) },
+    { label: "Treatment", value: piece.treatment ?? (needsTreatment(piece) ? NOT_STATED : null), look: !statedUntreated(piece.treatment) },
     { label: "Origin", value: piece.origin ?? (loose ? NOT_STATED : null) },
     { label: "Report", value: piece.certificates.length > 0 ? "Yes" : piece.certification ? "Stated by seller" : loose ? "None shown" : null },
   ];
   return rows.filter((r): r is { label: string; value: string; look?: boolean } => Boolean(r.value));
 }
 
+/** Man-made or imitation stones. Asking whether they were heated makes no sense. */
+const IMITATION = /cubic zirconia|\bcz\b|crystal|imitation|simulant|synthetic|glass|resin|enamel|-tone\b/i;
+/** Must a buyer be told when the seller says nothing about treatment? */
+export const needsTreatment = (piece: { category: string; gemstoneType: string | null }) => piece.category === "LOOSE_STONE" || Boolean(piece.gemstoneType && !IMITATION.test(piece.gemstoneType));
+
 /** Only the whole statement counts: "Unheated, glass filled" is not an untreated stone. */
-const UNTREATED = /^(unheated|not heated|no heat(ing|ed)?|untreated|not treated|no treatment|no oil|no indications? of (heating|heat|treatment|clarity enhancement|oil)|natural,? unheated)\.?$/i;
+const UNTREATED = /^(none( \((natural|untreated)\))?|unheated|not heated|no heat(ing|ed)?|untreated|not treated|no treatment|no oil|no indications? of (heating|heat|treatment|clarity enhancement|oil)|natural,? unheated)\.?$/i;
 export const statedUntreated = (treatment: string | null) => UNTREATED.test(treatment?.trim() ?? "");
 
 /** Lab wording for "we didn't look", which must never end up on a shop page as if it were the answer. */

@@ -233,12 +233,12 @@ async function performBrandDeletion(entityId: string) {
   const brand = await db.brand.findUniqueOrThrow({
     where: { id: entityId },
     include: {
-      _count: { select: { staff: true, socialPosts: true, sales: true, expenses: true, inventoryItems: true, orders: true } },
+      _count: { select: { staff: true, socialPosts: true, sales: true, expenses: true, inventoryItems: true, orders: true, shopifyShelves: true, marketOrders: true } },
       project: { include: { _count: { select: { tasks: true } } } },
     },
   });
   if (Object.values(brand._count).some((n) => n > 0) || (brand.project?._count.tasks ?? 0) > 0) {
-    throw new Error("This brand is still in use (staff, posts, sales, expenses, inventory, orders, or project tasks reference it) and can't be deleted — deactivate it instead.");
+    throw new Error("This brand is still in use (staff, posts, sales, expenses, inventory, orders, its marketplace shop, or project tasks reference it) and can't be deleted — deactivate it instead.");
   }
   // Delete the brand's matching project first (it's now confirmed task-free above) —
   // Project.brandId has no cascade, so it would otherwise block the brand's own delete.

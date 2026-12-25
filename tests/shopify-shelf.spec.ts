@@ -18,7 +18,14 @@ const PAGE = "/inventory/marketplace/shopify";
 type Stone = { id: number; name: string; price: string; available: boolean; tags: string[]; body: string };
 const shop = { stones: [] as Stone[], currency: "LKR", closed: false, down: false };
 const stone = (id: number, over: Partial<Stone> = {}): Stone => ({ id, name: `Shelf Sapphire ${id} 1.${id}0ct - (UH)`, price: `${id}00000.00`, available: true, tags: ["ceylon"], body: `<p>A stone number ${id}.</p><p>STONE: Blue Sapphire<br>WEIGHT: 1.${id}0 Carats<br>COLOR: Royal Blue<br>TREATMENT: None (Unheated)<br>ORIGIN: Ceylon</p>`, ...over });
+/** A second collection: a ring in three metals, and one of the gemstones as well. */
+const METALS = [["Silver", "20000.00"], ["Rose Gold", "24000.00"], ["Rhodium", "26000.00"]];
+const soldOut = new Set<string>();
+const metals = () => METALS.map(([title, price], i) => ({ id: 7001 + i, title, sku: "", price, available: !soldOut.has(title) }));
+const ring = () => ({ id: 700, title: "Shelf Halo Ring", handle: "shelf-ring", body_html: "<p>Material: 925 sterling silver, made here<br>Stones: cubic zirconia (CZ)</p>", product_type: "Rings", tags: [`gemlog-${mine.slug}`], created_at: "2025-12-02T00:00:00Z", images: [], variants: metals() });
 const find = (id: number) => shop.stones.find((s) => s.id === id)!;
+
+const rawStone = (s: Stone) => ({ id: s.id, title: s.name, handle: `stone-${s.id}`, body_html: s.body, product_type: "", tags: s.tags, created_at: "2025-12-01T00:00:00Z", images: [], variants: [{ id: 9000 + s.id, title: "Default Title", sku: `SHELF-${s.id}`, price: s.price, available: s.available }] });
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url!, "http://store");
@@ -30,9 +37,12 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/collections/gems.json") return send({ collection: { title: "Gemstones" } });
   if (url.pathname === "/collections/gems/products.json") {
     const page = Number(url.searchParams.get("page"));
-    const raw = (s: Stone) => ({ id: s.id, title: s.name, handle: `stone-${s.id}`, body_html: s.body, product_type: "", tags: s.tags, created_at: "2025-12-01T00:00:00Z", images: [], variants: [{ id: 9000 + s.id, title: "Default Title", sku: `SHELF-${s.id}`, price: s.price, available: s.available }] });
+    const raw = rawStone;
     return send({ products: page === 1 ? shop.stones.map(raw) : [] });
   }
+  if (url.pathname === "/collections/rings.json") return send({ collection: { title: "Rings" } });
+  if (url.pathname === "/collections/rings/products.json") return send({ products: url.searchParams.get("page") === "1" ? [ring(), rawStone(find(1))] : [] });
+  if (url.pathname === "/products/shelf-ring.js") return send({ variants: metals() });
   const one = url.pathname.match(/^\/products\/stone-(\d+)\.js$/);
   const s = one && shop.stones.find((x) => x.id === Number(one[1]));
   return s ? send({ variants: [{ id: 9000 + s.id, available: s.available }] }) : send({}, 404);
@@ -211,6 +221,113 @@ test("nearly everything gone at once: kept until the owner says it is right", as
   expect(await shown()).toBe(4);
 });
 
+test("a second collection for a brand: a ring in three metals is one piece, and the buyer chooses", async ({ browser, baseURL }) => {
+  const brand = await prisma.brand.create({ data: { businessId: mine.id, name: "Shelf Silver" } });
+  const theirs = await prisma.brand.create({ data: { businessId: other.id, name: "Not Yours" } });
+  const page = await signIn(browser, "mine");
+  await page.goto(PAGE);
+  await page.getByRole("link", { name: "Bring in another collection" }).click();
+  await page.getByLabel("Address of your Shopify shop").fill("www.shelf-example.com");
+  await page.getByRole("button", { name: "Find my collections" }).click();
+  await page.getByLabel(/Which collection/).selectOption("rings");
+  await page.getByRole("button", { name: "Show me what comes in" }).click();
+  await expect(page.getByText("1 piece goes on the marketplace")).toBeVisible();
+  await expect(page.getByText(/^1 is shown already through Gemstones/)).toBeVisible();
+  const select = page.getByLabel("Which brand are these pieces?");
+  await expect(select.locator("option")).toHaveText(["No brand", "Shelf Silver"]);
+  await shot(page, "shopify-second");
+  // Another business's brand, sent by hand.
+  await select.evaluate((el, id) => { (el as HTMLSelectElement).add(new Option("x", id)); (el as HTMLSelectElement).value = id; }, theirs.id);
+  await page.getByRole("button", { name: "Put 1 on the marketplace" }).click();
+  await expect(page.getByText("Choose the brand again.").first()).toBeVisible();
+  expect(await prisma.shopifyShelf.count({ where: { businessId: mine.id } })).toBe(1);
+  await select.selectOption({ label: "Shelf Silver" });
+  await page.getByRole("button", { name: "Put 1 on the marketplace" }).click();
+  await page.waitForURL(/message=/);
+  const now = await items();
+  expect(now.get("SH-700")).toMatchObject({ name: "Shelf Halo Ring", brandId: brand.id, sellingPrice: 20000, choiceNames: ["Silver", "Rose Gold", "Rhodium"], choicePrices: [20000, 24000, 26000], metalType: "925 sterling silver", category: "RING" });
+  expect(now.get("SHELF-1")!.brandId).toBeNull(); // it stays with the gemstones
+  await page.goto(PAGE);
+  await expect(page.getByText("Shelf Silver · 1 on the marketplace")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await shot(page, "shopify-collections");
+
+  const id = now.get("SH-700")!.id;
+  const buyer = await (await browser.newContext()).newPage();
+  await buyer.goto(market(baseURL, `/listing/${id}`));
+  await expect(buyer.getByText(/^From LKR/).first()).toBeVisible();
+  await expect(buyer.getByText("Choose from")).toBeVisible();
+  await expect(buyer.locator("main dl").getByText("Not stated")).toHaveCount(0); // nobody heats cubic zirconia
+  await shot(buyer, "choice-listing");
+  await buyer.goto(market(baseURL, `/buy/${id}`));
+  soldOut.add("Rhodium"); // while the page was open
+  for (const [box, value] of [["name", "Shelf Buyer"], ["phone", "+94771234567"], ["country", "Sri Lanka"], ["address", "1 Test Street, Colombo"], ["email", `shelf-ring-${mine.slug}@example.com`], ["password", `Sb!${crypto.randomUUID()}`]]) await buyer.locator(`[name="${box}"]`).first().fill(value);
+  const send = () => buyer.getByRole("button", { name: "Place order" }).click();
+  await buyer.getByLabel("Which one would you like?").selectOption("Rhodium");
+  await send();
+  await expect(buyer.getByRole("alert").filter({ hasText: "Rhodium has just sold out" })).toBeVisible();
+  expect(await prisma.marketOrder.count({ where: { itemId: id } })).toBe(0);
+  await buyer.getByLabel("Which one would you like?").selectOption("Rose Gold");
+  await shot(buyer, "choice-order");
+  await send();
+  await buyer.waitForURL(/my-orders\//);
+  expect(await prisma.marketOrder.findFirstOrThrow({ where: { itemId: id } })).toMatchObject({ itemName: "Shelf Halo Ring, Rose Gold", amount: 24000, askingPrice: 24000, currency: "LKR", isOffer: false });
+});
+
+test("another business can't touch these collections by their number", async ({ browser }) => {
+  const shelf = await prisma.shopifyShelf.findFirstOrThrow({ where: { businessId: mine.id, collection: "rings" } });
+  const page = await signIn(browser, "other");
+  await page.goto(`${PAGE}?shelf=${shelf.id}`);
+  await expect(page.getByLabel("Address of your Shopify shop")).toBeVisible();
+  await expect(page.getByText("Shelf Silver")).toHaveCount(0);
+  // Their own page, with the other shop's number put into its form.
+  await prisma.shopifyShelf.create({ data: { businessId: other.id, store: "www.shelf-example.com", collection: "gems", collectionTitle: "Theirs", currency: "LKR", branchId: other.branchId, active: false } });
+  await page.goto(PAGE);
+  await page.getByText("Disconnect Shopify").click();
+  const own = (await prisma.shopifyShelf.findFirstOrThrow({ where: { businessId: other.id } })).id;
+  let swapped = false;
+  await page.route("**/*", async (route) => {
+    const body = route.request().postDataBuffer()?.toString("latin1");
+    if (route.request().method() !== "POST" || !body?.includes(own)) return route.continue();
+    swapped = true;
+    return route.continue({ postData: Buffer.from(body.replaceAll(own, shelf.id), "latin1") });
+  });
+  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect.poll(() => swapped).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(await prisma.shopifyShelf.count({ where: { id: shelf.id } })).toBe(1);
+  expect((await items()).get("SH-700")!.visibility).toBe("PUBLIC");
+});
+
+test("a piece in two collections can be moved to the other one", async ({ browser }) => {
+  const shelves = async () => new Map((await prisma.shopifyShelf.findMany({ where: { businessId: mine.id } })).map((s) => [s.collection, s.id]));
+  const page = await signIn(browser, "mine");
+  await page.goto(`${PAGE}?shelf=${(await shelves()).get("rings")}`);
+  await page.getByText("Disconnect Shopify").click();
+  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await page.waitForURL(/message=/);
+  expect((await items()).get("SHELF-1")!.visibility).toBe("PUBLIC"); // only that collection's pieces leave
+  expect((await items()).get("SH-700")!.visibility).toBe("SHOP");
+  const brand = await prisma.brand.findFirstOrThrow({ where: { businessId: mine.id } });
+  await page.goto(`${PAGE}?new=1&brand=${brand.id}&store=www.shelf-example.com&collection=rings`);
+  await expect(page.getByLabel("Which brand are these pieces?")).toHaveValue(brand.id);
+  await page.getByLabel(/^Move the 1 from Gemstones/).check();
+  await page.getByRole("button", { name: "Put 1 on the marketplace" }).click();
+  await page.waitForURL(/message=/);
+  const now = await items();
+  expect(now.get("SHELF-1")).toMatchObject({ brandId: brand.id, visibility: "PUBLIC", costPrice: 90000 });
+  expect((await prisma.shopifyStone.findFirstOrThrow({ where: { itemId: now.get("SHELF-1")!.id } })).shelfId).toBe((await shelves()).get("rings"));
+  await page.goto(`${PAGE}?shelf=${(await shelves()).get("gems")}`);
+  await page.getByRole("button", { name: "Check now" }).click();
+  await page.waitForURL(/message=/);
+  expect((await items()).get("SHELF-1")!.brandId).toBe(brand.id); // the first one doesn't take it back
+  await page.goto(`${PAGE}?shelf=${(await shelves()).get("rings")}`);
+  await page.getByText("Disconnect Shopify").click();
+  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await page.waitForURL(/message=/);
+});
+
 test("disconnected: off the marketplace, still in stock, and the joined one is as it was", async ({ browser, baseURL }) => {
   const page = await signIn(browser, "mine");
   await page.goto(PAGE);
@@ -218,7 +335,7 @@ test("disconnected: off the marketplace, still in stock, and the joined one is a
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();
   await page.waitForURL(/message=/);
   const now = await items();
-  expect(now.size).toBe(26);
+  expect(now.size).toBe(27); // with the ring
   expect(now.get("SHELF-2")).toMatchObject({ name: "My own name", sellingPrice: 1, visibility: "SHOP", costPrice: 4321, notes: "in the red box" });
   expect([...now.values()].filter((i) => i.visibility !== "SHOP" && i.status !== "SOLD")).toHaveLength(0);
   await page.goto(market(baseURL, "/?q=shelf+sapphire"));

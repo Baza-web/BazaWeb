@@ -2605,4 +2605,12 @@ looks at what comes in and presses the button. **Settings → Public storefront*
   its products in Shopify.
 - `SHOPIFY_STANDIN_URL` is for tests only. Never set it on the server.
 
+- **Several collections, one for each brand.** Each collection can belong to a brand (**Brands** in the menu); its new pieces
+  get that brand. A piece that is in two collections is shown once, through the first one. Tick "Move" while connecting the
+  second to take it over there, with its cost and notes.
+- **Jewellery in several metals or sizes is one piece with a choice,** not one piece for each metal. The buyer picks one when
+  ordering, and its name and price are written into the order. Loose stones stay one piece each. Such a piece has 1 in stock
+  here, so it leaves the marketplace after one sale here; raise the number on the piece if more can be made.
+- **Turning it on:** nothing to set. Migration `20270108090000_brand_shops` runs by itself when the app starts.
+
 To see whether it had trouble: `docker compose logs app | grep Shopify`.

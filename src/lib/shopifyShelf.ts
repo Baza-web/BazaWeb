@@ -8,10 +8,12 @@ import { recordMovements } from "./stockMovements";
 import { tellAcross } from "./tellOwner";
 import { canOpen } from "./tools";
 import { ACCESS, accessNow } from "./upgradeRules";
-import { isPublicHost, planShelf, readProduct, type ItemChange, type KnownStone, type Plan, type ShopifyPiece, type StockSide, type StoneDetails } from "./shopifyStones";
+import { choiceName, isPublicHost, planShelf, readProduct, sameProduct, type ItemChange, type KnownStone, type Plan, type ShopifyPiece, type StockSide, type StoneDetails } from "./shopifyStones";
 
 /**
- * A Shopify collection on the marketplace. The store's own public pages say
+ * Shopify collections on the marketplace, each in the shop of one brand or in
+ * the business's own. A product is in one shop only: the collection that was
+ * connected first keeps it, unless the owner moves it. The store's own public pages say
  * what is in it, what it costs and whether it can still be bought, so no key
  * is needed; nothing is ever written to Shopify. Run every few minutes by the
  * app itself (src/lib/timers.ts), by "Check now" and by the cron route.
@@ -117,31 +119,57 @@ export async function readCollection(store: string, collection: string): Promise
 }
 
 const ITEM = {
-  id: true, sku: true, status: true, visibility: true, name: true, images: true, onlineDescription: true,
+  id: true, sku: true, status: true, visibility: true, name: true, images: true, onlineDescription: true, brandId: true, choiceNames: true, choicePrices: true,
   sellingPrice: true, tradePrice: true, priceCurrency: true, sellingPriceCurrency: true, tradePriceCurrency: true,
-  gemstoneType: true, caratWeight: true, cut: true, clarity: true, certification: true, color: true, origin: true, treatment: true, dimensionsMm: true,
+  gemstoneType: true, caratWeight: true, cut: true, clarity: true, certification: true, color: true, origin: true, treatment: true, dimensionsMm: true, metalType: true,
 } as const satisfies Prisma.InventoryItemSelect;
 type Item = Prisma.InventoryItemGetPayload<{ select: typeof ITEM }>;
 
 const side = (item: Item, book: CurrencyCode, store: CurrencyCode): StockSide => ({ ...item, price: (item.priceCurrency ?? book) === store ? (item.priceCurrency ? item.sellingPriceCurrency : item.sellingPrice) : null });
+/** What is in stock under these pieces' codes, by code. */
+async function stockUnder(businessId: string, pieces: ShopifyPiece[], book: CurrencyCode, store: CurrencyCode) {
+  const items = await unscopedDb.inventoryItem.findMany({ where: { businessId, sku: { in: codesOf(pieces) } }, select: ITEM });
+  const stones = await unscopedDb.shopifyStone.findMany({ where: { businessId, itemId: { in: items.map((i) => i.id) } }, select: { itemId: true } });
+  const linked = new Set(stones.map((s) => s.itemId));
+  return { items, bySku: new Map(items.map((i) => [i.sku, { ...side(i, book, store), linked: linked.has(i.id) }])) };
+}
 /** Also the codes a second product with the same code would get (planShelf). */
 const codesOf = (pieces: ShopifyPiece[]) => pieces.flatMap((p) => [p.sku, `${p.sku}-${p.variantId.slice(-5)}`]);
 
+/**
+ * Products that another connected collection of this business shows. Not those
+ * that are gone from it: the next collection that has them may take them over.
+ */
+async function heldElsewhere(businessId: string, pieces: ShopifyPiece[], shelfId?: string) {
+  const stones = await unscopedDb.shopifyStone.findMany({
+    where: { businessId, ...(shelfId ? { shelfId: { not: shelfId } } : {}), productId: { in: [...new Set(pieces.map((p) => p.productId))] } },
+    select: { id: true, productId: true, itemId: true, offWhy: true, shelf: { select: { collectionTitle: true } } },
+  });
+  return { held: stones.filter((s) => s.offWhy !== "GONE"), free: stones.filter((s) => s.offWhy === "GONE") };
+}
+
 /** What would happen if this collection were connected now. Changes nothing. */
-export async function lookFirst(businessId: string, found: StoreShelf): Promise<{ plan: Plan; soldOut: number; doubts: ShopifyPiece[] }> {
-  const [business, items] = await Promise.all([
+export async function lookFirst(businessId: string, found: StoreShelf): Promise<{ plan: Plan; soldOut: number; doubts: ShopifyPiece[]; elsewhere: { count: number; titles: string[] } }> {
+  const [business, { held }] = await Promise.all([
     unscopedDb.business.findUniqueOrThrow({ where: { id: businessId }, select: { currency: true } }),
-    unscopedDb.inventoryItem.findMany({ where: { businessId, sku: { in: codesOf(found.pieces) } }, select: ITEM }),
+    heldElsewhere(businessId, found.pieces),
   ]);
-  const book = asCurrency(business.currency);
-  const plan = planShelf(found.pieces, [], new Map(items.map((i) => [i.sku, side(i, book, found.currency)])), new Date());
-  return { plan, soldOut: found.pieces.filter((p) => !p.available).length, doubts: found.pieces.filter((p) => p.available && p.doubts.length > 0) };
+  const theirs = new Set(held.map((h) => h.productId));
+  const pieces = found.pieces.filter((p) => !theirs.has(p.productId));
+  const { bySku } = await stockUnder(businessId, pieces, asCurrency(business.currency), found.currency);
+  const plan = planShelf(pieces, [], bySku, new Date());
+  return {
+    plan,
+    soldOut: pieces.filter((p) => !p.available).length,
+    doubts: pieces.filter((p) => p.available && p.doubts.length > 0),
+    elsewhere: { count: theirs.size, titles: [...new Set(held.map((h) => h.shelf.collectionTitle))] },
+  };
 }
 
 export type RunResult = { ok: true; added: number; changed: number; off: number; on: number } | { ok: false; problem: string };
 
-/** Brings the marketplace in line with Shopify once. `sure` = the owner said that so many may go. */
-export async function runShelf(shelfId: string, { sure = false, staffId = null }: { sure?: boolean; staffId?: string | null } = {}): Promise<RunResult> {
+/** Brings the marketplace in line with Shopify once. `sure` = the owner said that so many may go. `move` = also take the pieces that other collections show. */
+export async function runShelf(shelfId: string, { sure = false, move = false, staffId = null }: { sure?: boolean; move?: boolean; staffId?: string | null } = {}): Promise<RunResult> {
   const now = new Date();
   const claimed = await unscopedDb.shopifyShelf.updateMany({ where: { id: shelfId, active: true, OR: [{ runningSince: null }, { runningSince: { lt: new Date(now.getTime() - STUCK_AFTER) } }] }, data: { runningSince: now } });
   if (claimed.count === 0) return { ok: false, problem: "It is being checked at this moment. Look again in a minute." };
@@ -151,11 +179,11 @@ export async function runShelf(shelfId: string, { sure = false, staffId = null }
   try {
     const found = await readCollection(shelf.store, shelf.collection);
     if (found.currency !== shelf.currency) throw new ShelfProblem(`The store now shows prices in ${found.currency}, not ${shelf.currency}. Nothing was changed. Connect it again if that is right.`);
-    const { plan, counts } = await bringInLine(shelf, found, now, sure, staffId);
+    const { plan, counts } = await bringInLine(shelf, found, now, { sure, move, staffId });
     if (plan.held !== null) {
       await finish({ heldCount: plan.held, problem: null });
       if (shelf.heldCount === null) {
-        await tellOwners(shelf.businessId, { title: "Shopify: please check", body: `${plan.held} pieces are gone from “${found.title}” at once. They stay on the marketplace until you say it is right.` });
+        await tellOwners(shelf, { title: "Shopify: please check", body: `${plan.held} pieces are gone from “${found.title}” at once. They stay on the marketplace until you say it is right.` });
       }
       return { ok: false, problem: `${plan.held} pieces would leave the marketplace at once. Please look at it first.` };
     }
@@ -168,30 +196,48 @@ export async function runShelf(shelfId: string, { sure = false, staffId = null }
     // Told once, when it has not worked for six hours: until then the next runs usually put it right.
     const since = (shelf.updatedAt ?? shelf.createdAt).getTime() + 6 * 3600_000;
     if (now.getTime() >= since && (shelf.checkedAt?.getTime() ?? 0) < since) {
-      await tellOwners(shelf.businessId, { title: "Shopify: the marketplace is not up to date", body: problem });
+      await tellOwners(shelf, { title: "Shopify: the marketplace is not up to date", body: problem });
     }
     return { ok: false, problem };
   }
 }
 
-async function tellOwners(businessId: string, message: { title: string; body: string }) {
-  const owners = await unscopedDb.staff.findMany({ where: { businessId, active: true, role: { in: ["OWNER", "ADMIN"] } }, select: { id: true } });
-  await tellAcross(owners.map((o) => o.id), { ...message, link: "/inventory/marketplace/shopify" });
+async function tellOwners(shelf: ShopifyShelf, message: { title: string; body: string }) {
+  const owners = await unscopedDb.staff.findMany({ where: { businessId: shelf.businessId, active: true, role: { in: ["OWNER", "ADMIN"] } }, select: { id: true } });
+  await tellAcross(owners.map((o) => o.id), { ...message, link: `/inventory/marketplace/shopify?shelf=${shelf.id}` });
 }
 
-async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, sure: boolean, staffId: string | null) {
+/** Pieces of other collections that are gone there, or that the owner wants here, become this one's, with what they cost, their notes and their history. */
+async function takeOver(shelf: ShopifyShelf, found: StoreShelf, move: boolean): Promise<ShopifyPiece[]> {
+  const { held, free } = await heldElsewhere(shelf.businessId, found.pieces, shelf.id);
+  const mine = move ? [...held, ...free] : free;
+  if (mine.length > 0) {
+    const items = mine.flatMap((s) => (s.itemId ? [s.itemId] : []));
+    await unscopedDb.$transaction([
+      unscopedDb.shopifyStone.updateMany({ where: { id: { in: mine.map((s) => s.id) }, businessId: shelf.businessId }, data: { shelfId: shelf.id, missedAt: null } }),
+      unscopedDb.inventoryItem.updateMany({ where: { id: { in: items }, businessId: shelf.businessId, status: { not: "SOLD" } }, data: { brandId: shelf.brandId } }),
+    ]);
+  }
+  const theirs = new Set(move ? [] : held.map((h) => h.productId));
+  return found.pieces.filter((p) => !theirs.has(p.productId));
+}
+
+async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, { sure, move, staffId }: { sure: boolean; move: boolean; staffId: string | null }) {
   const { businessId } = shelf;
+  const pieces = await takeOver(shelf, found, move);
+  const had = await unscopedDb.shopifyStone.findMany({ where: { shelfId: shelf.id }, select: { variantId: true, productId: true } });
+  for (const { from, to } of sameProduct(had, pieces)) await unscopedDb.shopifyStone.updateMany({ where: { shelfId: shelf.id, variantId: from }, data: { variantId: to } });
   const store = found.currency;
   const business = await unscopedDb.business.findUniqueOrThrow({ where: { id: businessId }, select: { currency: true } });
   const book = asCurrency(business.currency);
   const rates = await ratesForBusiness(businessId, book);
   const [stones, stock] = await Promise.all([
     unscopedDb.shopifyStone.findMany({ where: { shelfId: shelf.id }, include: { item: { select: ITEM } } }),
-    unscopedDb.inventoryItem.findMany({ where: { businessId, sku: { in: codesOf(found.pieces) } }, select: ITEM }),
+    stockUnder(businessId, pieces, book, store),
   ]);
-  const items = new Map([...stock, ...stones.flatMap((s) => (s.item ? [s.item] : []))].map((i) => [i.id, i]));
+  const items = new Map([...stock.items, ...stones.flatMap((s) => (s.item ? [s.item] : []))].map((i) => [i.id, i]));
   const known: KnownStone[] = stones.map((s) => ({ ...s, item: s.item && side(s.item, book, store), seen: s.seen as Partial<StoneDetails> }));
-  const plan = planShelf(found.pieces, known, new Map(stock.map((i) => [i.sku, side(i, book, store)])), now, sure);
+  const plan = planShelf(pieces, known, stock.bySku, now, sure);
   const counts = { added: plan.add.length + plan.join.length, changed: plan.change.length, off: plan.off.filter((o) => o.from !== "SHOP").length, on: plan.on.length };
   if (plan.held !== null) return { plan, counts };
 
@@ -203,6 +249,7 @@ async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, su
           data: plan.add.map((piece) => ({
             businessId,
             branchId: shelf.branchId,
+            brandId: shelf.brandId,
             sku: piece.sku,
             name: piece.name,
             category: piece.category,
@@ -211,6 +258,8 @@ async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, su
             costPrice: 0, // Shopify's public pages don't say; the owner fills it in
             images: piece.images,
             onlineDescription: piece.text,
+            choiceNames: piece.choiceNames,
+            choicePrices: piece.choicePrices,
             visibility: "PUBLIC" as const,
             createdAt: piece.listedAt, // so that "newest" on the marketplace means the newest in the shop
           })),
@@ -220,7 +269,6 @@ async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, su
         await tx.shopifyStone.createMany({ data: made.map((item) => ({ ...link(bySku.get(item.sku)!), itemId: item.id })) });
         await recordMovements(
           tx as unknown as DbClient, // names the business in every row
-         
           made.map((item) => ({ itemId: item.id, businessId, staffId, type: "CREATED" as const, holder: { type: "SHOP" as const, branchId: shelf.branchId }, quantity: 1, caratAfter: item.caratWeight, note: "Added from Shopify" })),
         );
       }
@@ -228,7 +276,7 @@ async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, su
         const was = items.get(item.id)!;
         const sold = item.status === "SOLD";
         await tx.shopifyStone.create({ data: { ...link(piece), itemId: item.id, before: sold ? undefined : was } });
-        if (!sold) await tx.inventoryItem.updateMany({ where: { id: item.id, businessId }, data: { ...itemData(change, was, store, rates), visibility: "PUBLIC" } });
+        if (!sold) await tx.inventoryItem.updateMany({ where: { id: item.id, businessId }, data: { ...itemData(change, was, store, rates), visibility: "PUBLIC", brandId: shelf.brandId } });
       }
       for (const { itemId, change } of plan.change) await tx.inventoryItem.updateMany({ where: { id: itemId, businessId, status: { not: "SOLD" } }, data: itemData(change, items.get(itemId)!, store, rates) });
       for (const { variantId, details, doubts } of plan.seen) await tx.shopifyStone.updateMany({ where: { shelfId: shelf.id, variantId }, data: { seen: details, doubts } });
@@ -255,7 +303,7 @@ function priceData(selling: number, trade: number | null, store: CurrencyCode, r
 }
 
 /** The change as the stock list keeps it. A dealer price typed here keeps its value when the asking price moves to the store's currency. */
-function itemData(change: ItemChange, was: Item, store: CurrencyCode, rates: RateTable): Prisma.InventoryItemUpdateManyMutationInput {
+function itemData(change: ItemChange, was: Item, store: CurrencyCode, rates: RateTable): Prisma.InventoryItemUncheckedUpdateManyInput {
   const { price, ...rest } = change;
   if (price === undefined) return rest;
   if ((was.priceCurrency ?? rates.book) === store) return { ...rest, ...priceData(price, was.priceCurrency ? was.tradePriceCurrency : was.tradePrice, store, rates) };
@@ -268,8 +316,12 @@ function itemData(change: ItemChange, was: Item, store: CurrencyCode, rates: Rat
  * Takes the shelf away. Pieces that came from Shopify stay in stock, seen by
  * the shop only; pieces that were here before get back what they said then.
  */
-export async function removeShelf(businessId: string): Promise<void> {
-  const stones = await unscopedDb.shopifyStone.findMany({ where: { businessId, itemId: { not: null } }, select: { itemId: true, before: true } });
+export async function removeShelf(businessId: string, shelfId: string): Promise<void> {
+  const [stones, brands] = await Promise.all([
+    unscopedDb.shopifyStone.findMany({ where: { businessId, shelfId, itemId: { not: null } }, select: { itemId: true, before: true } }),
+    unscopedDb.brand.findMany({ where: { businessId }, select: { id: true } }),
+  ]);
+  const known = new Set(brands.map((b) => b.id));
   await unscopedDb.$transaction(
     async (tx) => {
       const mine = { businessId, status: { not: "SOLD" as const } };
@@ -277,9 +329,9 @@ export async function removeShelf(businessId: string): Promise<void> {
       for (const s of stones) {
         if (!s.before) continue;
         const { id: _id, sku: _sku, status: _status, ...was } = s.before as unknown as Item;
-        await tx.inventoryItem.updateMany({ where: { ...mine, id: s.itemId! }, data: was });
+        await tx.inventoryItem.updateMany({ where: { ...mine, id: s.itemId! }, data: { ...was, brandId: was.brandId && known.has(was.brandId) ? was.brandId : null } });
       }
-      await tx.shopifyShelf.deleteMany({ where: { businessId } });
+      await tx.shopifyShelf.deleteMany({ where: { id: shelfId, businessId } });
     },
     { timeout: 60_000 },
   );
@@ -303,24 +355,27 @@ export async function runAllShelves(): Promise<{ shelves: number; failed: number
  * clear "no" stops the order. If the store doesn't answer in time the order
  * goes on, because the shop says yes or no to every order anyway.
  */
-export async function stillInShopify(itemId: string): Promise<boolean> {
+export async function stillInShopify(itemId: string, choice?: string): Promise<"YES" | "NOT_THIS_CHOICE" | "SOLD"> {
   const stone = await unscopedDb.shopifyStone.findUnique({ where: { itemId }, include: { shelf: true, item: { select: { visibility: true } } } });
-  if (!stone?.item || !stone.shelf.active) return true;
+  if (!stone?.item || !stone.shelf.active) return "YES";
   let available: boolean;
   try {
-    const product = (await readStore(stone.shelf.store, `/products/${encodeURIComponent(stone.handle)}.js`, 4000)) as { variants?: { id?: unknown; available?: unknown }[] } | null;
-    if (product && !Array.isArray(product.variants)) return true;
-    available = product?.variants?.find((v) => String(v.id) === stone.variantId)?.available === true;
+    const product = (await readStore(stone.shelf.store, `/products/${encodeURIComponent(stone.handle)}.js`, 4000)) as { variants?: { id?: unknown; title?: unknown; available?: unknown }[] } | null;
+    if (product && !Array.isArray(product.variants)) return "YES";
+    const all = product?.variants ?? [];
+    // One piece with a choice of metals is for sale as long as one of them is.
+    available = stone.variantId === stone.productId ? all.some((v) => v.available === true) : all.find((v) => String(v.id) === stone.variantId)?.available === true;
+    if (available && choice && all.some((v) => v.available === false && typeof v.title === "string" && choiceName(v.title) === choice)) return "NOT_THIS_CHOICE";
   } catch {
-    return true;
+    return "YES";
   }
-  if (available) return true;
+  if (available) return "YES";
   const from: ItemVisibility = stone.item.visibility;
   await unscopedDb.$transaction([
     unscopedDb.inventoryItem.updateMany({ where: { id: itemId, businessId: stone.businessId }, data: { visibility: "SHOP" } }),
     unscopedDb.shopifyStone.update({ where: { id: stone.id }, data: { offAt: new Date(), offWhy: "SOLD", offFrom: from, missedAt: null } }),
   ]);
-  return false;
+  return "SOLD";
 }
 
 /** Whether a piece follows Shopify, for a note where its name and price can be changed. */

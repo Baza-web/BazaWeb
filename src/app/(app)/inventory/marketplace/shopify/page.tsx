@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { FieldForm } from "@/components/FieldForm";
+import type { Prisma } from "@prisma/client";
+import { FieldError, FieldForm } from "@/components/FieldForm";
 import { ArrowLeft } from "@/components/icons";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -18,16 +19,20 @@ const PAGE = "/inventory/marketplace/shopify";
 const ERROR = "rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800";
 const LIST = 30;
 
-type Search = { store?: string; collection?: string; branch?: string; error?: string; message?: string };
+type Search = { shelf?: string; new?: string; brand?: string; store?: string; collection?: string; branch?: string; error?: string; message?: string };
 
 export default async function ShopifyShelfPage({ searchParams }: { searchParams: Promise<Search> }) {
   const session = await requireSessionOrRedirect();
   if (!canRunShop(session)) return <p className="text-sm text-stone-600">You don&apos;t have access to this page.</p>;
   const search = await searchParams;
-  const [shelf, business] = await Promise.all([
-    db.shopifyShelf.findFirst(),
+  const [shelves, business] = await Promise.all([
+    db.shopifyShelf.findMany({ include: { brand: { select: { name: true } } }, orderBy: { createdAt: "asc" } }),
     db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { slug: true, storefrontEnabled: true, marketStatus: true, practiceFilledAt: true } }),
   ]);
+
+  const adding = shelves.length === 0 || search.new === "1" || Boolean(search.store);
+  // With one collection there is nothing to choose from.
+  const shelf = adding ? undefined : (shelves.find((s) => s.id === search.shelf) ?? (shelves.length === 1 ? shelves[0] : undefined));
 
   return (
     <div className="max-w-3xl space-y-5">
@@ -50,10 +55,51 @@ export default async function ShopifyShelfPage({ searchParams }: { searchParams:
       ) : (
         business.marketStatus !== "APPROVED" && <Notice>Your shop is not open to buyers on the marketplace at the moment.</Notice>
       )}
-      {shelf ? <Connected shelf={shelf} /> : <Connect session={session} slug={business.slug} search={search} />}
+      {adding ? (
+        <>
+          <Connect session={session} slug={business.slug} search={search} />
+          {shelves.length > 0 && <Link href={PAGE} className="btn-secondary min-h-[44px]">Back to {shelves.length === 1 ? "my collection" : `my ${shelves.length} collections`}</Link>}
+        </>
+      ) : (
+        <>
+          {shelf ? <Connected shelf={shelf} /> : <Shelves shelves={shelves} />}
+          <div className="flex flex-wrap gap-3">
+            {shelf && shelves.length > 1 && <Link href={PAGE} className="btn-secondary min-h-[44px]">All {shelves.length} collections</Link>}
+            <Link href={`${PAGE}?new=1`} className="btn-secondary min-h-[44px]">Bring in another collection</Link>
+          </div>
+        </>
+      )}
     </div>
   );
 }
+
+/** Several collections: how each one is doing, and the way into it. */
+async function Shelves({ shelves }: { shelves: Shelf[] }) {
+  const counts = await Promise.all(shelves.map((s) => db.inventoryItem.count({ where: onMarket(s.id) })));
+  return (
+    <section className="card" aria-label="Collections">
+      <ul className="divide-y divide-stone-100">
+        {shelves.map((s, i) => {
+          const state = stateOf(s);
+          return (
+            <li key={s.id}>
+              <Link href={`${PAGE}?shelf=${s.id}`} className="flex min-h-[56px] flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm hover:underline">
+                <span className="min-w-0">
+                  <span className="block font-medium text-ink-900 [overflow-wrap:anywhere]">{s.collectionTitle}</span>
+                  <span className="block text-stone-600 [overflow-wrap:anywhere]">{s.brand ? s.brand.name : "No brand"} · {counts[i]} on the marketplace</span>
+                </span>
+                <span className={`badge whitespace-nowrap ${state.tone}`}>{state.word}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+const onMarket = (shelfId: string) => ({ visibility: "PUBLIC" as const, status: "IN_STOCK" as const, quantity: { gt: 0 }, marketBlockedNote: null, shopifyStone: { is: { shelfId } } });
+const stateOf = (shelf: Shelf) => (!shelf.active ? { word: "Paused", tone: "bg-stone-100 text-stone-700" } : shelf.heldCount || shelf.problem ? { word: "Needs a look", tone: "bg-amber-100 text-amber-900" } : { word: "Working", tone: "bg-green-100 text-green-800" });
 
 const Notice = ({ children }: { children: ReactNode }) => <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{children}</p>;
 
@@ -63,25 +109,26 @@ const Notice = ({ children }: { children: ReactNode }) => <p className="rounded-
 
 async function Connect({ session, slug, search }: { session: ActiveSession; slug: string; search: Search }) {
   const typed = (search.store ?? "").slice(0, 300);
-  if (!typed) return <AddressStep />;
+  if (!typed) return <AddressStep brand={search.brand} />;
   const address = storeAddress(typed);
-  if (!address) return <AddressStep typed={typed} problem="Write the address of the shop, for example www.yourshop.com" />;
+  if (!address) return <AddressStep brand={search.brand} typed={typed} problem="Write the address of the shop, for example www.yourshop.com" />;
   const collection = (search.collection ?? address.collection ?? "").slice(0, 200);
   const branches = await db.branch.findMany({ select: { id: true, name: true }, orderBy: { createdAt: "asc" } });
   try {
-    if (!collection) return <CollectionStep store={address.store} collections={await listCollections(address.store)} branches={branches} />;
+    if (!collection) return <CollectionStep store={address.store} collections={await listCollections(address.store)} branches={branches} brand={search.brand} />;
     const branch = branches.find((b) => b.id === search.branch) ?? branches.find((b) => b.id === session.branchId) ?? branches[0];
     if (!branch) return <p className={ERROR}>Add a branch first: every piece is kept at one.</p>;
-    return await LookStep({ session, slug, store: address.store, collection, branch, several: branches.length > 1 });
+    return await LookStep({ session, slug, store: address.store, collection, branch, several: branches.length > 1, brand: search.brand });
   } catch (err) {
-    if (err instanceof ShelfProblem) return <AddressStep typed={typed} problem={err.message} />;
+    if (err instanceof ShelfProblem) return <AddressStep brand={search.brand} typed={typed} problem={err.message} />;
     throw err;
   }
 }
 
-function AddressStep({ typed, problem }: { typed?: string; problem?: string }) {
+function AddressStep({ brand, typed, problem }: { brand?: string; typed?: string; problem?: string }) {
   return (
     <form action={PAGE} className="card space-y-4">
+      {brand && <input type="hidden" name="brand" value={brand} />}
       <div>
         <label className="label" htmlFor="store">Address of your Shopify shop</label>
         <input id="store" name="store" required maxLength={300} defaultValue={typed} placeholder="www.yourshop.com" autoComplete="off" autoCapitalize="none" spellCheck={false} inputMode="url" className="input min-h-[44px]" aria-describedby="store-help store-problem" aria-invalid={problem ? true : undefined} />
@@ -93,12 +140,13 @@ function AddressStep({ typed, problem }: { typed?: string; problem?: string }) {
   );
 }
 
-function CollectionStep({ store, collections, branches }: { store: string; collections: Collection[]; branches: { id: string; name: string }[] }) {
+function CollectionStep({ store, collections, branches, brand }: { brand?: string; store: string; collections: Collection[]; branches: { id: string; name: string }[] }) {
   if (collections.length === 0) return <AddressStep typed={store} problem="This shop has no collections that buyers can see." />;
   const likely = collections.find((c) => /^gem ?stones?$/i.test(c.title)) ?? collections.find((c) => /gem/i.test(c.title));
   return (
     <form action={PAGE} className="card space-y-4">
       <input type="hidden" name="store" value={store} />
+      {brand && <input type="hidden" name="brand" value={brand} />}
       <div>
         <label className="label" htmlFor="collection">Which collection from {store}?</label>
         <select id="collection" name="collection" required defaultValue={likely?.handle} className="input min-h-[44px]">
@@ -115,16 +163,20 @@ function CollectionStep({ store, collections, branches }: { store: string; colle
       )}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="btn-primary min-h-[48px] w-full px-6 sm:w-auto">Show me what comes in</button>
-        <Link href={PAGE} className="btn-secondary min-h-[44px]">Another shop</Link>
+        <Link href={`${PAGE}?new=1`} className="btn-secondary min-h-[44px]">Another shop</Link>
       </div>
       <p className="text-sm text-stone-600">Nothing changes yet.</p>
     </form>
   );
 }
 
-async function LookStep({ session, slug, store, collection, branch, several }: { session: ActiveSession; slug: string; store: string; collection: string; branch: { id: string; name: string }; several: boolean }) {
+async function LookStep({ session, slug, store, collection, branch, several, brand }: { brand?: string; session: ActiveSession; slug: string; store: string; collection: string; branch: { id: string; name: string }; several: boolean }) {
   const found = await readCollection(store, collection);
-  const [{ plan, soldOut, doubts }, trusted] = await Promise.all([lookFirst(session.businessId, found), isPlatformSuperadmin(session)]);
+  const [{ plan, soldOut, doubts, elsewhere }, trusted, brands] = await Promise.all([
+    lookFirst(session.businessId, found),
+    isPlatformSuperadmin(session),
+    db.brand.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
   const coming = [...plan.add, ...plan.join.map((j) => j.piece)];
   const pictures = coming.filter((p) => p.images[0]).slice(0, 8);
   const tag = proofTag(slug);
@@ -139,6 +191,7 @@ async function LookStep({ session, slug, store, collection, branch, several }: {
           <li><strong className="text-lg font-semibold text-ink-900">{coming.length}</strong> {coming.length === 1 ? "piece goes" : "pieces go"} on the marketplace</li>
           {plan.join.length > 0 && <li><strong className="font-semibold text-ink-900">{plan.join.length}</strong> of them {plan.join.length === 1 ? "is" : "are"} in your stock already with the same code. They are joined, not added twice; their name, photos and price then come from Shopify. What you paid stays.</li>}
           {soldOut > 0 && <li><strong className="font-semibold text-ink-900">{soldOut}</strong> {soldOut === 1 ? "is" : "are"} sold out in Shopify and {soldOut === 1 ? "stays" : "stay"} off</li>}
+          {elsewhere.count > 0 && <li><strong className="font-semibold text-ink-900">{elsewhere.count}</strong> {elsewhere.count === 1 ? "is" : "are"} shown already through {elsewhere.titles.join(" and ")}, and {elsewhere.count === 1 ? "stays" : "stay"} there unless you move {elsewhere.count === 1 ? "it" : "them"} below</li>}
         </ul>
         {pictures.length > 0 && (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -162,9 +215,24 @@ async function LookStep({ session, slug, store, collection, branch, several }: {
           </div>
         )}
         <p className="text-sm leading-relaxed text-stone-700">From then on Shopify leads: a new name, price, photo or description there is copied here, and a stone sold there leaves the marketplace. Nothing is ever changed in Shopify.</p>
-        {coming.length > 0 ? (
-          <FieldForm action={connectShelf.bind(null, store, collection, branch.id)} submit={`Put ${coming.length} on the marketplace`} pending="Bringing them in, about a minute…" buttonClassName="btn-primary min-h-[48px] w-full px-6 text-base sm:w-auto" errorClassName={ERROR}>
-            {null}
+        {coming.length > 0 || elsewhere.count > 0 ? (
+          <FieldForm action={connectShelf.bind(null, store, collection, branch.id)} submit={coming.length > 0 ? `Put ${coming.length} on the marketplace` : "Connect this collection"} pending="Bringing them in, about a minute…" buttonClassName="btn-primary min-h-[48px] w-full px-6 text-base sm:w-auto" errorClassName={ERROR}>
+            {brands.length > 0 && (
+              <div className="mb-4">
+                <label className="label" htmlFor="brandId">Which brand are these pieces?</label>
+                <select id="brandId" name="brandId" defaultValue={brands.some((b) => b.id === brand) ? brand : ""} className="input min-h-[44px]" aria-describedby="brandId-problem">
+                  <option value="">No brand</option>
+                  {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+                <FieldError name="brandId" />
+              </div>
+            )}
+            {elsewhere.count > 0 && (
+              <label className="mb-4 flex min-h-[44px] items-center gap-3 text-sm text-ink-900">
+                <input type="checkbox" name="move" className="h-5 w-5 shrink-0" />
+                Move the {elsewhere.count} from {elsewhere.titles.join(" and ")} to this collection
+              </label>
+            )}
           </FieldForm>
         ) : (
           <p className="text-sm font-medium text-amber-800">Nothing in this collection is for sale at the moment.</p>
@@ -187,7 +255,7 @@ const ago = (date: Date) => {
   return hours < 24 ? `${hours} hour${hours === 1 ? "" : "s"} ago` : `on ${formatDate(date)}`;
 };
 
-type Shelf = NonNullable<Awaited<ReturnType<typeof db.shopifyShelf.findFirst>>>;
+type Shelf = Prisma.ShopifyShelfGetPayload<{ include: { brand: { select: { name: true } } } }>;
 
 async function Connected({ shelf }: { shelf: Shelf }) {
   const stone = { shelfId: shelf.id };
@@ -196,14 +264,14 @@ async function Connected({ shelf }: { shelf: Shelf }) {
   const soldHere = { ...stone, offAt: null, missedAt: null, item: { status: "SOLD" as const } };
   const doubtful = { ...stone, doubts: { isEmpty: false }, offAt: null, item: { status: { not: "SOLD" as const } } };
   const [shown, there, thereCount, here, hereCount, doubts] = await Promise.all([
-    db.inventoryItem.count({ where: { visibility: "PUBLIC", status: "IN_STOCK", quantity: { gt: 0 }, marketBlockedNote: null, shopifyStone: { is: stone } } }),
+    db.inventoryItem.count({ where: onMarket(shelf.id) }),
     db.shopifyStone.findMany({ where: soldThere, include: { item: piece }, orderBy: { offAt: "desc" }, take: LIST }),
     db.shopifyStone.count({ where: soldThere }),
     db.shopifyStone.findMany({ where: soldHere, include: { item: piece }, take: LIST }),
     db.shopifyStone.count({ where: soldHere }),
     db.shopifyStone.findMany({ where: doubtful, include: { item: piece }, take: LIST }),
   ]);
-  const state = !shelf.active ? { word: "Paused", tone: "bg-stone-100 text-stone-700" } : shelf.heldCount || shelf.problem ? { word: "Needs a look", tone: "bg-amber-100 text-amber-900" } : { word: "Working", tone: "bg-green-100 text-green-800" };
+  const state = stateOf(shelf);
   const product = (handle: string) => `https://${shelf.store}/products/${encodeURIComponent(handle)}`;
 
   return (
@@ -217,19 +285,19 @@ async function Connected({ shelf }: { shelf: Shelf }) {
           <span className={`badge whitespace-nowrap ${state.tone}`}>{state.word}</span>
         </div>
         <p className="text-sm text-stone-700">
-          <strong className="text-lg font-semibold text-ink-900">{shown}</strong> on the marketplace.{" "}
+          <strong className="text-lg font-semibold text-ink-900">{shown}</strong> on the marketplace{shelf.brand && <> as {shelf.brand.name}</>}.{" "}
           {shelf.updatedAt ? <>Up to date with Shopify {ago(shelf.updatedAt)}.</> : "Not read yet."}
         </p>
         {shelf.problem && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">{shelf.problem}{shelf.checkedAt && <> Last tried {ago(shelf.checkedAt)}.</>}</p>}
         {shelf.heldCount !== null && (
           <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
             <p className="text-sm leading-relaxed text-amber-950"><strong className="font-semibold">{shelf.heldCount} pieces are gone from this collection at once.</strong> That can be a slip in Shopify, so they are still on the marketplace. Look at the collection there first.</p>
-            <form action={letThemGo}><button type="submit" className="btn-secondary min-h-[44px]">That&apos;s right, take them off</button></form>
+            <form action={letThemGo.bind(null, shelf.id)}><button type="submit" className="btn-secondary min-h-[44px]">That&apos;s right, take them off</button></form>
           </div>
         )}
         <div className="flex flex-wrap gap-3">
-          {shelf.active && <form action={checkNow}><button type="submit" className="btn-primary min-h-[44px]">Check now</button></form>}
-          <form action={pauseShelf.bind(null, !shelf.active)}><button type="submit" className={`${shelf.active ? "btn-secondary" : "btn-primary"} min-h-[44px]`}>{shelf.active ? "Pause" : "Follow Shopify again"}</button></form>
+          {shelf.active && <form action={checkNow.bind(null, shelf.id)}><button type="submit" className="btn-primary min-h-[44px]">Check now</button></form>}
+          <form action={pauseShelf.bind(null, shelf.id, !shelf.active)}><button type="submit" className={`${shelf.active ? "btn-secondary" : "btn-primary"} min-h-[44px]`}>{shelf.active ? "Pause" : "Follow Shopify again"}</button></form>
         </div>
       </section>
 
@@ -248,7 +316,7 @@ async function Connected({ shelf }: { shelf: Shelf }) {
       <details className="card">
         <summary className="min-h-[44px] cursor-pointer py-2.5 font-medium text-ink-900">Disconnect Shopify</summary>
         <p className="mb-3 text-sm leading-relaxed text-stone-700">The {shown} pieces leave the marketplace. They stay in your stock, where only your shop sees them. Pieces that were in stock before get back the name, photos and price they had. Nothing changes in Shopify.</p>
-        <form action={stopShelf}><button type="submit" className="btn-danger min-h-[44px]">Disconnect</button></form>
+        <form action={stopShelf.bind(null, shelf.id)}><button type="submit" className="btn-danger min-h-[44px]">Disconnect</button></form>
       </details>
     </>
   );
