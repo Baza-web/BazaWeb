@@ -216,6 +216,68 @@ body {
   }
 }
 
+/* A list on a phone: each row is one card-like line. What it is on the left, two short facts on the
+   right (.p-end), and a tap anywhere opens it (.p-open). .p-hide is for the wide table and for paper.
+   The tick boxes come back while the buttons that use them are open (components/PhoneFold.tsx). */
+@media screen and (max-width: 639px) {
+  .phone-rows {
+    @apply -mx-4 overflow-visible rounded-none border-x-0 !px-4 !py-0 shadow-none;
+  }
+  .phone-rows :is(table, tbody) {
+    display: block;
+  }
+  .phone-rows :is(thead, .p-hide, .p-tick) {
+    display: none;
+  }
+  .phone-rows tr[data-print-row] {
+    @apply relative grid items-center gap-x-3 border-b border-stone-200 py-3;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+  }
+  .phone-rows tr:last-child {
+    border-bottom: 0;
+  }
+  .phone-rows tr[data-print-row] td {
+    @apply border-0 p-0;
+  }
+  .phone-rows .p-main {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .phone-rows .p-end {
+    grid-column: 2;
+    justify-self: end;
+    text-align: right;
+  }
+  .phone-rows .p-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .phone-rows .p-above {
+    position: relative;
+    z-index: 1;
+  }
+  .list-page:has([data-picks]) .phone-rows tr[data-print-row] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .list-page:has([data-picks]) .phone-rows .p-main {
+    grid-column: 2 / 3;
+  }
+  .list-page:has([data-picks]) .phone-rows .p-end {
+    grid-column: 3;
+  }
+  .list-page:has([data-picks]) .phone-rows .p-tick {
+    display: block;
+    grid-area: 1 / 1 / 3 / 2;
+    position: relative;
+    z-index: 1;
+  }
+  .list-page:has([data-picks]) .phone-rows .p-tick input {
+    width: 24px;
+    height: 24px;
+  }
+}
+
 .badge {
   @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
 }

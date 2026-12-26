@@ -5,6 +5,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, canRecordSale } from "@/lib/rbac";
 import { formatMoney, formatDate } from "@/lib/utils";
 import { Plus } from "@phosphor-icons/react/ssr";
+import { PhoneFold } from "@/components/PhoneFold";
 import { PrintButton } from "@/components/PrintButton";
 import { ExportButton } from "@/components/ExportButton";
 
@@ -36,19 +37,19 @@ export default async function SalesPage() {
   const withOrders = sales.some((s) => s.orders.length > 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title">Sales</h1>
-        <div className="flex items-center gap-2">
+    <div className="list-page space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="page-title mr-auto">Sales</h1>
+        <PhoneFold label="More" picks className="flex flex-wrap gap-2">
           <ExportButton href="/api/export/sales" />
           <PrintButton selector="#sales-table" />
+        </PhoneFold>
           {canRecordSale(session.roles) && (
-            <Link href="/sales/new" className="btn-primary print:hidden">
+            <Link href="/sales/new" className="btn-primary max-sm:min-h-[44px] print:hidden">
               <Plus size={16} aria-hidden="true" />
               New sale
             </Link>
           )}
-        </div>
       </div>
 
       <div className="print-report-header">
@@ -56,7 +57,7 @@ export default async function SalesPage() {
         <p className="text-sm text-stone-500">Printed {formatDate(new Date())} — {sales.length} sale(s)</p>
       </div>
 
-      <div id="sales-table" className="card overflow-x-auto">
+      <div id="sales-table" className="card phone-rows overflow-x-auto">
         <table className="table-base">
           <thead>
             <tr>
@@ -79,7 +80,7 @@ export default async function SalesPage() {
               const order = s.orders[0];
               return (
                 <tr key={s.id} data-print-row>
-                  <td className="print:hidden">
+                  <td className="p-tick print:hidden">
                     <input
                       type="checkbox"
                       data-print-checkbox
@@ -88,13 +89,13 @@ export default async function SalesPage() {
                       aria-label={`Include invoice ${s.invoiceNumber} in print`}
                     />
                   </td>
-                  <td className="whitespace-nowrap">
+                  <td className="p-hide whitespace-nowrap">
                     <Link href={`/sales/${s.id}`} className="text-[13px] text-brand-700 hover:underline print:text-ink-900 print:no-underline">
                       {s.invoiceNumber}
                     </Link>
                   </td>
                   {withOrders && (
-                    <td className="whitespace-nowrap">
+                    <td className="p-hide whitespace-nowrap">
                       {order && !canOpen(session.tools, "/orders") ? (
                         order.orderNumber
                       ) : order ? (
@@ -106,13 +107,20 @@ export default async function SalesPage() {
                       )}
                     </td>
                   )}
-                  <td className="whitespace-nowrap">{formatDate(s.createdAt)}</td>
-                  <td>{s.customer?.name ?? "Walk-in"}</td>
-                  <td>{s.branch.name}</td>
-                  <td>{s.staff.name}</td>
-                  {withOrders && <td className="whitespace-nowrap">{order ? formatDate(order.currentDeadline) : "—"}</td>}
-                  <td className="whitespace-nowrap">{formatMoney(s.total, session.currency)}</td>
-                  <td>
+                  <td className="p-hide whitespace-nowrap">{formatDate(s.createdAt)}</td>
+                  <td className="p-main">
+                    <span className="max-sm:hidden print:inline">{s.customer?.name ?? "Walk-in"}</span>
+                    <span className="block sm:hidden print:hidden">
+                      <Link href={`/sales/${s.id}`} className="p-open font-medium text-ink-900 [overflow-wrap:anywhere]">{s.customer?.name ?? "Walk-in"}</Link>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-stone-600">{formatDate(s.createdAt)}, sold by {s.staff.name}</span>
+                      <span className="block text-[13px] leading-snug text-stone-500 [overflow-wrap:anywhere]">{s.invoiceNumber}</span>
+                    </span>
+                  </td>
+                  <td className="p-hide">{s.branch.name}</td>
+                  <td className="p-hide">{s.staff.name}</td>
+                  {withOrders && <td className="p-hide whitespace-nowrap">{order ? formatDate(order.currentDeadline) : "—"}</td>}
+                  <td className="p-end whitespace-nowrap max-sm:font-semibold">{formatMoney(s.total, session.currency)}</td>
+                  <td className="p-end">
                     <span className={`badge ${PAYMENT_COLORS[s.paymentStatus]}`}>{s.paymentStatus}</span>
                   </td>
                 </tr>

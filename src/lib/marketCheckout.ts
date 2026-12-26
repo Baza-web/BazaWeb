@@ -1,4 +1,5 @@
 import "server-only";
+import { connection } from "next/server";
 import { cache } from "react";
 import type { MarketCheckout, MarketOrder, Plan, Prisma } from "@prisma/client";
 import { CheckoutProblem, deletePayPage, makePayPage, readPayPages, readStoreDetails, type PayPage, type StoreKey } from "./checkoutStore";
@@ -53,6 +54,8 @@ function keyOf(c: MarketCheckout | null): StoreKey | null {
 
 /** What a sale costs a free shop, for the public pages. Null while buyers pay the shops themselves. */
 export async function publicTerms(): Promise<PublicTerms | null> {
+  // Asked for by visitors only: without this a page with nothing else of its own is made while building, where there is no database.
+  await connection();
   const c = await checkout();
   return c?.on && isConnected(c) ? { commission: c.commission, cardRate: c.cardRate, payDays: c.payDays, newShopSales: c.newShopSales } : null;
 }
@@ -65,6 +68,7 @@ export async function payingAt(shop: { payWays: string[] }) {
 
 /** How a shop can pay for a GemLog OS plan, in words. Null until the owner has said. */
 export async function planPayWords(): Promise<string | null> {
+  await connection(); // As in publicTerms.
   const names = payWayNames((await checkout())?.planPayWays ?? []);
   return names.length > 0 ? `You can pay by: ${names.join("; ")}.` : null;
 }

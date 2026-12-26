@@ -7,6 +7,9 @@ import { formatMoney } from "@/lib/utils";
 import { deleteInventoryItemPermanently } from "./actions";
 import { DeleteRecordButton } from "@/components/DeleteRecordButton";
 import { Plus } from "@phosphor-icons/react/ssr";
+import { GemflowMark } from "@/components/GemflowLogo";
+import { PhoneFold } from "@/components/PhoneFold";
+import { photoAt } from "@/lib/shopifyStones";
 import { PrintButton } from "@/components/PrintButton";
 import { ExportButton } from "@/components/ExportButton";
 import { ItemCertificationBadge } from "@/components/certification/badges";
@@ -23,6 +26,7 @@ import { ItemStatusBadge } from "@/components/custody/MovementIcon";
 import { canOpen } from "@/lib/tools";
 import { ITEM_STATUS_LABELS } from "@/lib/custodyLabels";
 
+const sentence = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll("_", " ");
 
 export default async function InventoryPage({
   searchParams,
@@ -76,10 +80,10 @@ export default async function InventoryPage({
   const lowStock = items.filter((i) => i.status === "IN_STOCK" && i.quantity <= i.lowStockAt);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="page-title">Inventory</h1>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="list-page space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="page-title mr-auto sm:max-2xl:w-full">Inventory</h1>
+        <PhoneFold label="More" picks className="flex flex-wrap gap-2">
           <ExportButton
             href={`/api/export/inventory?${new URLSearchParams({
               ...(q ? { q } : {}),
@@ -111,13 +115,13 @@ export default async function InventoryPage({
               Import
             </Link>
           )}
+        </PhoneFold>
           {canAdd && (
-            <Link href="/inventory/new" className="btn-primary print:hidden">
+            <Link href="/inventory/new" className="btn-primary max-sm:min-h-[44px] print:hidden">
               <Plus size={16} aria-hidden="true" />
               Add item
             </Link>
           )}
-        </div>
       </div>
 
       <div className="print-report-header">
@@ -131,14 +135,18 @@ export default async function InventoryPage({
         </div>
       )}
 
-      <form className="card flex flex-wrap gap-3 print:hidden" action="/inventory">
+      <form className="card flex flex-wrap gap-2 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0 max-sm:!shadow-none sm:gap-3 print:hidden" action="/inventory">
         <input
-          className="input max-w-xs"
+          className="input min-w-0 max-sm:min-h-[44px] max-sm:flex-1 max-sm:text-base sm:max-w-xs"
+          type="search"
+          enterKeyHint="search"
+          aria-label="Search the stock"
           name="q"
           placeholder="Search by name, SKU, gemstone…"
           defaultValue={q}
         />
-        <select className="input max-w-[180px]" name="status" defaultValue={status ?? ""}>
+        <PhoneFold label="Filter" count={[status, brandId, branchId, cert].filter(Boolean).length} className="grid grid-cols-2 gap-2">
+        <select className="input max-sm:min-h-[44px] sm:max-w-[180px]" name="status" aria-label="Status" defaultValue={status ?? ""}>
           <option value="">All statuses</option>
           {Object.entries(ITEM_STATUS_LABELS).map(([value, label]) => (
             <option key={value} value={value}>
@@ -147,7 +155,7 @@ export default async function InventoryPage({
           ))}
         </select>
         {brands.length > 0 && (
-          <select className="input max-w-[180px]" name="brandId" defaultValue={brandId ?? ""}>
+          <select className="input max-sm:min-h-[44px] sm:max-w-[180px]" name="brandId" aria-label="Brand" defaultValue={brandId ?? ""}>
             <option value="">All brands</option>
             {brands.map((b) => (
               <option key={b.id} value={b.id}>
@@ -157,7 +165,7 @@ export default async function InventoryPage({
           </select>
         )}
         {branches.length > 1 && (
-          <select className="input max-w-[180px]" name="branchId" defaultValue={branchId ?? ""}>
+          <select className="input max-sm:min-h-[44px] sm:max-w-[180px]" name="branchId" aria-label="Branch" defaultValue={branchId ?? ""}>
             <option value="">All branches</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
@@ -166,7 +174,7 @@ export default async function InventoryPage({
             ))}
           </select>
         )}
-        <select className="input max-w-[220px]" name="cert" defaultValue={cert ?? ""} aria-label="Lab certificate">
+        <select className="input max-sm:min-h-[44px] sm:max-w-[220px]" name="cert" defaultValue={cert ?? ""} aria-label="Lab certificate">
           <option value="">Any certification</option>
           {ITEM_CERTIFICATION_FILTERS.map((f) => (
             <option key={f.value} value={f.value}>
@@ -174,18 +182,20 @@ export default async function InventoryPage({
             </option>
           ))}
         </select>
-        <button type="submit" className="btn-secondary">
-          Filter
+        <button type="submit" className="btn-secondary max-sm:col-span-2 max-sm:min-h-[44px]">
+          <span className="sm:hidden">Show</span>
+          <span className="max-sm:hidden">Filter</span>
         </button>
+        </PhoneFold>
       </form>
 
       {canPrintLabels && items.length > 0 && (
-        <p className="text-xs text-stone-500 print:hidden">
+        <p className="text-xs text-stone-500 max-sm:hidden print:hidden">
           Ticked items are included in Print and in Print labels. Use the tick box in the table header to tick or clear them all.
         </p>
       )}
 
-      <div id="inventory-table" className="card overflow-x-auto">
+      <div id="inventory-table" className="card phone-rows overflow-x-auto">
         <table className="table-base">
           <thead>
             <tr>
@@ -194,7 +204,7 @@ export default async function InventoryPage({
               </th>
               <th>SKU</th>
               <th>Name</th>
-              <th>Category</th>
+              <th className="hidden print:table-cell">Category</th>
               <th>Branch</th>
               <th>Brand</th>
               <th>Qty</th>
@@ -207,31 +217,47 @@ export default async function InventoryPage({
           <tbody>
             {items.map((item) => (
               <tr key={item.id} data-print-row>
-                <td className="print:hidden">
+                <td className="p-tick print:hidden">
                   <input type="checkbox" data-print-checkbox data-item-id={item.id} defaultChecked className="h-4 w-4 rounded border-stone-300" aria-label={`Select ${item.sku} for printing`} />
                 </td>
-                <td>
+                <td className="p-hide">
                   <Link href={`/inventory/${item.id}`} className="text-brand-700 hover:underline">
                     {item.sku}
                   </Link>
                 </td>
-                <td>
-                  {item.name}
-                  {item.visibility !== "SHOP" && (
-                    <span className={`badge ml-2 ${itemVisibility(item.visibility).badge}`}>{itemVisibility(item.visibility).label}</span>
-                  )}
-                  {itemCertificationKinds(item).length > 0 && (
-                    <span className="mt-1 flex flex-wrap gap-1">
-                      {itemCertificationKinds(item).map((kind) => (
-                        <ItemCertificationBadge key={kind} kind={kind} />
-                      ))}
+                <td className="p-main">
+                  <span className="flex items-center gap-3">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-stone-100 text-stone-300 sm:h-10 sm:w-10 sm:rounded-lg print:hidden">
+                      {item.images[0] ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={photoAt(item.images[0], 160)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      ) : (
+                        <GemflowMark size={20} />
+                      )}
                     </span>
-                  )}
+                    <span className="min-w-0">
+                      <Link href={`/inventory/${item.id}`} className="p-open font-medium text-ink-900 [overflow-wrap:anywhere] hover:underline sm:font-normal">{item.name}</Link>
+                      {item.visibility !== "SHOP" && (
+                        <span className={`badge ml-2 max-sm:hidden ${itemVisibility(item.visibility).badge}`}>{itemVisibility(item.visibility).label}</span>
+                      )}
+                      <span className="block text-xs text-stone-500 max-sm:hidden print:hidden">{sentence(item.category)}</span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-stone-600 [overflow-wrap:anywhere] sm:hidden print:hidden">
+                        {[item.sku, branches.length > 1 && !branchId ? item.branch.name : null, item.quantity !== 1 ? `${item.quantity} pieces` : null, item.visibility !== "SHOP" ? itemVisibility(item.visibility).label : null].filter(Boolean).join(" · ")}
+                      </span>
+                      {itemCertificationKinds(item).length > 0 && (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {itemCertificationKinds(item).map((kind) => (
+                            <ItemCertificationBadge key={kind} kind={kind} />
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </span>
                 </td>
-                <td>{item.category.replace("_", " ")}</td>
-                <td>{item.branch.name}</td>
-                <td className="text-xs text-stone-500">{item.brand?.name ?? "—"}</td>
-                <td>
+                <td className="hidden print:table-cell">{item.category.replace("_", " ")}</td>
+                <td className="p-hide">{item.branch.name}</td>
+                <td className="p-hide text-xs text-stone-500">{item.brand?.name ?? "—"}</td>
+                <td className="p-hide">
                   <span className={item.quantity <= item.lowStockAt ? "font-semibold text-amber-700" : undefined}>
                     {item.quantity}
                   </span>
@@ -241,13 +267,13 @@ export default async function InventoryPage({
                     </span>
                   )}
                 </td>
-                {showCost && <td>{formatMoney(item.costPrice, session.currency)}</td>}
-                {showSelling && <td className="whitespace-nowrap">{formatMoney(askingPrice(item, session.currency).amount, askingPrice(item, session.currency).currency)}</td>}
-                <td>
+                {showCost && <td className="p-hide">{formatMoney(item.costPrice, session.currency)}</td>}
+                {showSelling && <td className="p-end whitespace-nowrap max-sm:font-semibold">{formatMoney(askingPrice(item, session.currency).amount, askingPrice(item, session.currency).currency)}</td>}
+                <td className="p-end">
                   <ItemStatusBadge status={item.status} />
                 </td>
                 {canDelete && (
-                  <td className="print:hidden">
+                  <td className="p-hide print:hidden">
                     <div className="flex items-center gap-3">
                       <Link href={`/inventory/${item.id}`} className="text-xs text-brand-700 hover:underline">
                         Edit
