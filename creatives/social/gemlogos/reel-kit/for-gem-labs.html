@@ -1,0 +1,36 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}
+@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;font-family:Hubot,Mona,sans-serif;position:relative}
+.h{position:absolute;left:76px;right:110px;top:312px;font-size:108px;line-height:1.02;font-weight:720;font-stretch:108%;letter-spacing:-.035em}
+.h b{display:inline-block;overflow:hidden;padding:0 .04em .14em 0;margin-bottom:-.14em;vertical-align:top;font-weight:inherit}.h i{display:inline-block;font-style:normal}
+#smp{position:absolute;left:76px;top:258px;font:600 30px Mona}
+.ph{position:absolute;left:90px;width:900px;height:1700px;border-radius:92px;background:#04060c;box-shadow:0 0 0 3px #8fa3cf,0 60px 120px rgb(3 10 34/.45);overflow:hidden}
+.sc{position:absolute;left:21px;top:21px;width:858px;height:1660px;border-radius:72px;overflow:hidden;background:#fff}.sc img{position:absolute;left:0;top:0;width:858px}
+#tap{position:absolute;left:0;top:0;width:130px;height:130px;margin:-65px;border-radius:50%;background:rgb(47 107 230/.55);border:7px solid #fff;box-shadow:0 6px 30px rgb(0 0 0/.6)}
+#end{position:absolute;inset:0;text-align:center;color:#fff}#sg{position:absolute;left:50%;top:470px;width:300px;height:300px;margin-left:-150px}#nm{position:absolute;left:50%;top:800px;width:640px;margin-left:-320px}
+#e1{left:60px;right:60px;top:1000px;font-size:108px}#e2{position:absolute;left:0;right:0;font:600 54px/1.45 Mona}
+
+body{background:#eaf5ee;color:#0b3a24}#bg{position:absolute;inset:0;background:radial-gradient(95% 58% at 50% 60%,#fff,#e3f1e8 55%,#c3dfce)}#smp{color:#2c5c45}
+#st{position:absolute;left:0;top:0;width:640px;height:640px;margin:-320px;filter:drop-shadow(0 46px 34px rgb(60 44 0/.38))}#st canvas{width:640px;height:640px;display:block}
+#lens{position:absolute;left:150px;top:710px;width:780px;height:780px;border-radius:50%;background:radial-gradient(circle at 50% 42%,#fdfefd,#e7efe9 62%,#cbd9d0);box-shadow:0 0 0 26px #123a28,0 0 0 32px #3d7a5b,0 60px 90px 20px rgb(10 50 30/.3),inset 0 10px 60px rgb(10 50 30/.35)}#lens i{position:absolute;background:rgb(18 58 40/.3)}
+#pp{position:absolute;left:0;top:0;width:900px;background:#fff;box-shadow:0 50px 100px rgb(8 40 24/.34);transform-origin:50% 0}#pp img{display:block;width:900px}
+#h0{right:340px}#h4{font-size:96px;right:60px}#e1{top:985px;font-size:116px;left:40px;right:40px}#e2{top:1140px}#sg{top:420px}#nm{top:750px}#end{color:#fff}#eb{position:absolute;inset:0;background:radial-gradient(100% 60% at 50% 42%,#1f9a5b,#0c6238 48%,#053420)}
+#s1,#s2,#s3{overflow:hidden;background:#0b0f1c}</style><body><div id=bg></div><div id=lens></div><div id=st><canvas id=cv width=640 height=640></canvas></div>
+<div class=ph id=f1><div class=sc id=s1></div></div><div class=ph id=f2><div class=sc id=s2></div></div><div id=pp><img src=f/paper.png></div><div class=ph id=f3><div class=sc id=s3></div></div>
+<div id=smp>Sample laboratory. Computer-made picture.</div>
+<div class=h id=h0>You run a gem lab?</div><div class=h id=h1>Write every stone in.</div><div class=h id=h2>Test it. Note what you find.</div><div class=h id=h3>Print the certificate.</div><div class=h id=h4>Anyone can scan and check it.</div>
+<div id=end><div id=eb></div><div id=sg></div><div id=nm></div><div class=h id=e1>Opening soon.</div><div id=e2>Ask us for a place.<br><span style="color:#d3f5e1">gemlog.baza-boutique.com/help</span></div></div>
+<script src=kit.js></script><script>document.querySelectorAll('.h').forEach(split);const F=[];for(let i=0;i<21;i++){const m=new Image;m.src=`y/${String(i).padStart(2,'0')}.png`;F.push(m)}const g=$('cv').getContext('2d');
+function stone(p){const a=Math.floor(p),k=p-a,b=Math.min(20,a+1);g.clearRect(0,0,640,640);g.globalAlpha=1;g.drawImage(F[a],0,0);if(k>.01){g.globalAlpha=k;g.drawImage(F[b],0,0)}g.globalAlpha=1}
+const im={};for(const[s,n]of[['s1','g0'],['s1','g1'],['s1','g2'],['s2','c0'],['s2','c1'],['s2','c2'],['s2','c2b'],['s2','c3'],['s3','ver']]){const i=new Image;i.src='f/'+n+'.png';im[n]=i;$(s).append(i)}window.X=[...F,...Object.values(im)];
+const K=2.2,TOP=770,show=(L,t,y)=>{let c=L[0][1];for(const[q,n]of L)if(t>=q)c=n;for(const[,n]of L){im[n].style.display=n==c?'block':'none';im[n].style.transform=`translateY(${-y*K}px)`}};
+function slide(id,t,a,b){const p=out(P(t,a,a+.65)),q=io(P(t,b,b+.4));$(id).style.top=TOP+'px';$(id).style.transform=`translate(${-q*1150}px,${(1-p)*1250}px)`;$(id).style.visibility=t>a&&q<1?'visible':'hidden'}
+function draw(t){stone(10+10*Math.sin(t*1.7));const o=io(P(t,2,2.65));$('lens').style.transform=`translateY(${-o*1700}px)`;$('lens').style.visibility=o<1?'visible':'hidden';$('st').style.transform=`translate(540px,${mix(1100,-600,o)}px) scale(${mix(.86,.93,P(t,0,2.2))})`;$('st').style.visibility=o<1?'visible':'hidden';
+ slide('f1',t,2.2,5.35);show([[0,'g0'],[3.5,'g1'],[4.2,'g2']],t,176);
+ slide('f2',t,5.45,9.05);show([[0,'c0'],[6.6,'c1'],[7.2,'c2'],[7.75,'c2b'],[8.3,'c3']],t,key(t,[[5.4,900],[5.9,900],[6.5,1075]]));
+ const a=out(P(t,9.1,9.9)),z=key(t,[[10.1,0],[11.3,1]]),q=io(P(t,12.3,12.9));$('pp').style.transform=`translate(90px,${TOP-30+(1-a)*1250+q*1300-315*mix(1,1.36,z)}px) rotate(${(1-a)*4}deg) scale(${mix(1,1.36,z)})`;$('pp').style.clipPath=`inset(315px -200px -200px -200px)`;$('pp').style.visibility=t>9.1&&t<16?'visible':'hidden';$('pp').style.opacity=1-q*.0;
+ const s3=out(P(t,12.75,13.4));$('f3').style.top=TOP+'px';$('f3').style.transform=`translateY(${(1-s3)*1250}px)`;$('f3').style.visibility=t>12.75?'visible':'hidden';show([[0,'ver']],t,key(t,[[13.6,25],[15,150]]));
+ $('smp').style.opacity=1-P(t,15.3,15.5);[[0,-.6,2.1],[1,2.3,5.4],[2,5.6,9.05],[3,9.25,12.4],[4,12.6,15.5]].forEach(([i,a,b])=>words($('h'+i),t,a,b));
+ $('end').style.visibility=t>15.25?'visible':'hidden';$('eb').style.opacity=P(t,15.25,15.65);const k=out(P(t,15.5,16.1));$('sg').style.transform=`scale(${mix(.55,1,k)})`;$('sg').style.opacity=k;$('nm').style.opacity=out(P(t,15.7,16.2));words($('e1'),t,15.85,99);$('e2').style.opacity=out(P(t,16.2,16.7))}
+window.D=18.6;</script><script src=go.js></script>

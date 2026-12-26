@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1350px;overflow:hidden;position:relative;background:radial-gradient(90% 50% at 50% 0,#1c3f9a,#0a1640 60%,#050a1c);color:#fff;font-family:Mona}
+h1{position:absolute;left:64px;right:20px;top:70px;font:740 124px/.98 Hubot,Mona;font-stretch:104%;letter-spacing:-.04em}
+.r{position:absolute;left:64px;right:64px;height:262px;border-radius:131px 36px 36px 131px;padding:0 40px 0 292px;display:flex;flex-direction:column;justify-content:center;box-shadow:inset 0 0 0 3px rgb(255 255 255/.22),0 30px 60px rgb(0 4 20/.4)}
+.r img{position:absolute;left:6px;top:50%;width:268px;transform:translateY(-50%);filter:drop-shadow(0 24px 20px rgb(0 5 20/.5))}.r b{font:720 66px/1 Hubot,Mona;letter-spacing:-.03em}.r p{font:600 35px/1.3 Mona;margin-top:14px}.r p+p{margin-top:4px;font-weight:750}
+#a{top:350px;background:linear-gradient(100deg,#27ad69,#08502c)}#b{top:640px;background:linear-gradient(100deg,#4d86f5,#1a419f)}#c{top:930px;background:linear-gradient(100deg,#e24a62,#7f0f2a)}#a p,#b p,#c p{color:#fff}
+#f{position:absolute;left:66px;right:66px;bottom:46px;display:flex;justify-content:space-between;align-items:center;font:600 36px Mona}#f svg{height:40px;display:block}#s{position:absolute;left:68px;bottom:14px;font:600 22px Mona;opacity:0}
+#k{position:absolute;left:66px;top:1207px;font:600 24px Mona;color:#b9c9f3}</style>
+<h1>Which door<br>is yours?</h1><div class=r id=a><img src=gem/emerald-10.png><b>Gem lab</b><p>Tests and certificates.</p><p>Opening soon.</p></div><div class=r id=b><img src=gem/sapphire-10.png><b>Trader</b><p>Stock, labels, memos, invoices.</p><p>7 days free.</p></div><div class=r id=c><img src=gem/ruby-10.png><b>Seller</b><p>Your own shop for buyers abroad.</p><p>Free to join.</p></div><div id=k>Computer-made pictures, not stones for sale.</div><div id=f><span id=nm></span><span>gemlog.baza-boutique.com</span></div>
+<script>fetch('name.svg.txt').then(r=>r.text()).then(a=>{nm.innerHTML=a;Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]).then(()=>window.ready=1)});window.draw=()=>{}</script>

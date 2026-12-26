@@ -1,0 +1,40 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}
+@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;font-family:Hubot,Mona,sans-serif;position:relative;background:#060b20;color:#fff}
+.g{position:absolute;inset:0}#g0{background:radial-gradient(100% 60% at 50% 55%,#1c3f9a,#0a1640 52%,#050a1c)}#g1{background:radial-gradient(100% 60% at 50% 45%,#1f9a5b,#0c6238 48%,#053420)}#g2{background:radial-gradient(100% 60% at 50% 45%,#3d78ef,#173f9c 48%,#0a1c50)}#g3{background:radial-gradient(100% 60% at 50% 45%,#d63a55,#86122b 48%,#430713)}
+.h{position:absolute;left:76px;right:340px;z-index:5;top:312px;font-size:110px;line-height:1.02;font-weight:720;font-stretch:108%;letter-spacing:-.035em}
+.h b{display:inline-block;overflow:hidden;padding:0 .04em .14em 0;margin-bottom:-.14em;vertical-align:top;font-weight:inherit}.h i{display:inline-block;font-style:normal}
+#smp{position:absolute;left:76px;top:258px;font:600 30px Mona;opacity:.86}
+.d{position:absolute;perspective:2600px}.in{position:absolute;inset:0;overflow:hidden;background:#05070f;box-shadow:0 60px 110px rgb(2 6 20/.5)}.in img{position:absolute;left:0;top:0;width:900px}
+.lf{position:absolute;inset:0;transform-origin:0 50%;box-shadow:inset 0 0 0 4px rgb(255 255 255/.28),0 50px 90px rgb(2 6 20/.45)}.lf u{position:absolute;left:11%;right:11%;border-radius:18px;box-shadow:inset 0 0 0 3px rgb(255 255 255/.2),inset 0 14px 40px rgb(0 0 0/.28)}.lf u:nth-of-type(1){top:23%;height:40%}.lf u:nth-of-type(2){top:67.5%;height:25%}.lf s{position:absolute;right:5%;top:64%;width:5.4%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d9e2f7 40%,#8fa0c8)}.lf p{position:absolute;left:0;right:0;top:9.5%;text-align:center;font-weight:700;letter-spacing:-.01em}
+#D0 .lf{background:linear-gradient(100deg,#27ad69,#0d6b3d)}#D1 .lf{background:linear-gradient(100deg,#4d86f5,#1c47ad)}#D2 .lf{background:linear-gradient(100deg,#e24a62,#8f1530)}
+canvas{position:absolute;left:0;top:0;width:640px;height:640px;margin:-320px;filter:drop-shadow(0 40px 34px rgb(0 5 20/.5))}
+#soon{position:absolute;top:586px;left:0;background:#fff;color:#0a5a33;font:700 54px/96px Hubot,Mona;padding:0 40px;border-radius:50px}
+#end{position:absolute;inset:0;text-align:center}#sg{position:absolute;left:50%;top:360px;width:270px;height:270px;margin-left:-135px}#nm{display:none}
+.w{position:absolute;top:1010px;width:340px;font-size:68px;font-weight:720;letter-spacing:-.03em}#e1{left:0;right:0;top:1150px;font-size:112px;white-space:nowrap}#e2{position:absolute;left:0;right:0;top:1306px;font:600 56px Mona;color:#c9d8ff}
+</style><body><div class=g id=g0></div><div class=g id=g1></div><div class=g id=g2></div><div class=g id=g3></div>
+<div class=d id=D0><div class=in><img src=f/ldash.png></div><div class=lf><p>Gem lab</p><u></u><u></u><s></s></div></div>
+<div class=d id=D1><div class=in style="background:#f4f5f7"><img src=f/where.png></div><div class=lf><p>Trader</p><u></u><u></u><s></s></div></div>
+<div class=d id=D2><div class=in><img src=f/shop.png></div><div class=lf><p>Seller</p><u></u><u></u><s></s></div></div>
+<canvas id=c0 width=640 height=640></canvas><canvas id=c1 width=640 height=640></canvas><canvas id=c2 width=640 height=640></canvas>
+<div id=soon>Opening soon</div><div id=smp>Sample businesses. Computer-made pictures.</div>
+<div class=h id=h0>Which one are you?</div><div class=h id=h1>You run a gem lab.</div><div class=h id=h2>You keep the stones.</div><div class=h id=h3>You sell to the world.</div>
+<div id=end><div id=sg></div><div id=nm></div><div class=w id=w0 style="left:40px">Test it.</div><div class=w id=w1 style="left:370px">Keep it.</div><div class=w id=w2 style="left:700px">Sell it.</div><div class=h id=e1>One GemLogOS.</div><div id=e2>gemlog.baza-boutique.com</div></div>
+<script src=kit.js></script><script>document.querySelectorAll('.h').forEach(split);
+const F=['emerald','sapphire','ruby'].map(n=>[...Array(21)].map((_,i)=>{const m=new Image;m.src=`gem/${n}-${String(i).padStart(2,'0')}.png`;return m})),G=[0,1,2].map(i=>$('c'+i).getContext('2d'));window.X=F.flat();
+function stone(i,p){const g=G[i],a=Math.floor(p),k=p-a,b=Math.min(20,a+1);g.clearRect(0,0,640,640);g.globalAlpha=1;g.drawImage(F[i][a],0,0);if(k>.01){g.globalAlpha=k;g.drawImage(F[i][b],0,0)}g.globalAlpha=1}
+const E0=13.2,OP=[2.95,6.65,10.25],SC=[[[3.6,0],[4.1,0],[5.9,343]],[[7.2,166],[7.7,166],[9.4,503]],[[10.8,0],[11.4,0],[13,448]]];
+function draw(t){const z=io(P(t,2.2,2.95)),cur=key(t,[[0,0],[5.95,0],[6.65,1],[9.55,1],[10.25,2]]),e=io(P(t,E0,E0+.7)),hit=i=>Math.sin(Math.PI*P(t,.5+i*.45,1.15+i*.45));
+ for(let i=0;i<3;i++){const x=mix(54+i*334,90+(i-cur)*1130,z),y=mix(720,770,z)+e*1500,w=mix(304,900,z),h=mix(840,1300,z),D=$('D'+i),r=`${mix(152,110,z)}px ${mix(152,110,z)}px 0 0`,L=D.children[1];
+  D.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;visibility:${x>1100||x<-1300?'hidden':'visible'}`;D.children[0].style.borderRadius=L.style.borderRadius=r;L.children[0].style.fontSize=mix(52,120,z)+'px';
+  const o=io(P(t,OP[i],OP[i]+.85));L.style.transform=`rotateY(${-o*108-hit(i)*7*(1-z)}deg)`;L.style.opacity=1-P(o,.72,.98);L.style.visibility=o>=1?'hidden':'visible';
+  D.children[0].firstChild.style.transform=`translateY(${-key(t,SC[i])*900/390}px)`;D.children[0].style.visibility=o>0||hit(i)>0&&t<2.2?'visible':'hidden';
+  // the stone: in front of its door, then on the corner of the open door, then in the last row
+  const a=out(P(t,E0+.1+i*.16,E0+.95+i*.16)),bx=mix(206+i*334,892+(i-cur)*1130,z),by=mix(1196,775,z),X=mix(t>E0?(i<2?-700+i*250:892):bx,210+i*330,a),Y=mix(by,845,a)-hit(i)*46+Math.sin(t*2+i*1.3)*7;
+  stone(i,10+10*Math.sin(t*1.6+i*.9));$('c'+i).style.transform=`translate(${X}px,${Y}px) scale(${mix(mix(.47,.5,z),.5,a)+hit(i)*.05})`}
+ const k=[z*(1-cl(cur)),z*Math.max(0,1-Math.abs(cur-1)),z*cl(cur-1)];[1,2,3].forEach(i=>$('g'+i).style.opacity=k[i-1]*(1-e));
+ $('soon').style.transform=`translateX(${76-cur*1130}px) scale(${mix(.7,1,out(P(t,2.75,3.15)))})`;$('soon').style.visibility=t>2.75&&cur<1?'visible':'hidden';$('soon').style.opacity=P(t,2.75,2.9);
+ [[0,-.6,2.15],[1,2.4,6.1],[2,6.3,9.7],[3,9.9,E0+.05]].forEach(([i,a,b])=>words($('h'+i),t,a,b));
+ $('end').style.visibility=t>E0+.2?'visible':'hidden';const s=out(P(t,E0+.35,E0+.95));$('sg').style.transform=`scale(${mix(.55,1,s)})`;$('sg').style.opacity=s;[0,1,2].forEach(i=>{const q=out(P(t,E0+.75+i*.28,E0+1.15+i*.28));$('w'+i).style.opacity=q;$('w'+i).style.transform=`translateY(${(1-q)*30}px)`});words($('e1'),t,E0+1.75,99);$('e2').style.opacity=out(P(t,E0+2.2,E0+2.7))}
+window.D=17.8;</script><script src=go.js></script>

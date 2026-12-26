@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'),fs=require('fs');const pw=fs.readFileSync('/tmp/claude-0/s/714531540354/scratchpad/ce2/pw','utf8').trim(),U='http://market.localhost:3006/';
+const {chromium}=require('playwright'),fs=require('fs');const pw=fs.readFileSync(process.env.PW_FILE,'utf8').trim(),U='http://market.localhost:3006/';
 (async()=>{const b=await chromium.launch({args:['--lang=en-GB']});const V={viewport:{width:390,height:780},deviceScaleFactor:2.2,isMobile:true,hasTouch:true,timezoneId:'Asia/Colombo',locale:'en-GB',reducedMotion:'reduce'};
 const p=await (await b.newContext(V)).newPage();p.setDefaultTimeout(15000);const M={};let n=0;
 const css=()=>p.addStyleTag({content:'nextjs-portal{display:none!important}html{scrollbar-width:none}'});

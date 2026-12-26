@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'),fs=require('fs');const S='/tmp/claude-0/s/714531540354/scratchpad/',pw=fs.readFileSync(S+'ce2/pw','utf8').trim(),U='http://localhost:3007/';
+const {chromium}=require('playwright'),fs=require('fs');const S=(process.env.WORK_DIR+'/'),pw=fs.readFileSync(S+'ce2/pw','utf8').trim(),U='http://localhost:3007/';
 (async()=>{const b=await chromium.launch({args:['--lang=en-GB']});const p=await (await b.newContext({viewport:{width:390,height:1400},deviceScaleFactor:2.6,isMobile:true,hasTouch:true,timezoneId:'Asia/Colombo',locale:'en-GB',reducedMotion:'reduce'})).newPage();p.setDefaultTimeout(9000);
 const css=()=>p.addStyleTag({content:'nextjs-portal{display:none!important}*{caret-color:transparent!important}'});const el=async(l,n)=>{await l.screenshot({path:`c/${n}.png`});const r=await l.boundingBox();console.log(n,Math.round(r.width),Math.round(r.height))};
 const go=async u=>{await p.goto(U+u,{waitUntil:'load'});await css();await p.waitForTimeout(500)};
