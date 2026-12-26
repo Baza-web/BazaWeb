@@ -268,6 +268,21 @@ test("a second collection for a brand: a ring in three metals is one piece, and 
   await send();
   await buyer.waitForURL(/my-orders\//);
   expect(await prisma.marketOrder.findFirstOrThrow({ where: { itemId: id } })).toMatchObject({ itemName: "Shelf Halo Ring, Rose Gold", amount: 24000, askingPrice: 24000, currency: "LKR", isOffer: false });
+
+  // A ring that is made in several metals isn't gone with one order. It came in with one of each.
+  expect(now.get("SH-700")!.quantity).toBe(3);
+  expect(now.get("SHELF-1")!.quantity).toBe(1);
+  const again = async (promised: boolean) => {
+    await prisma.marketOrder.updateMany({ where: { itemId: id }, data: { status: promised ? "ACCEPTED" : "ASKED" } });
+    await prisma.inventoryItem.update({ where: { id }, data: { quantity: 1, status: "RESERVED" } });
+    await page.goto(`${PAGE}?shelf=${(await prisma.shopifyShelf.findFirstOrThrow({ where: { businessId: mine.id, collection: "rings" } })).id}`);
+    await page.getByRole("button", { name: "Check now" }).click();
+    await page.waitForURL(/message=/);
+    return prisma.inventoryItem.findUniqueOrThrow({ where: { id }, select: { quantity: true, status: true } });
+  };
+  expect(await again(true), "kept for a buyer as the only one").toEqual({ quantity: 2, status: "IN_STOCK" }); // Rhodium is sold out
+  expect(await again(false), "set aside by hand").toEqual({ quantity: 2, status: "RESERVED" });
+  await prisma.inventoryItem.update({ where: { id }, data: { status: "IN_STOCK" } });
 });
 
 test("another business can't touch these collections by their number", async ({ browser }) => {

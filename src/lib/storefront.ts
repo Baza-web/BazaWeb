@@ -310,6 +310,8 @@ export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DE
   currency: CurrencyCode;
   /** The shop has the page where orders are answered (src/lib/marketOrders.ts). */
   takesOrders: boolean;
+  /** From the shop for personal pieces: a buyer can ask for their name on it. */
+  personal: boolean;
   rating: Rating | null;
   certificates: PublicCertificate[];
   reports: OutsideReport[];
@@ -333,6 +335,7 @@ export async function publicItem(which: { id: string } | { businessId: string; s
     choices: choicesOf({ choiceNames, choicePrices }, price),
     currency: asked.currency,
     takesOrders: canOpen(item.business.tools, "/market-orders"),
+    personal: houseShop(item.businessId, shop.name)?.personal === true,
     rating: ratings.get(item.businessId) ?? null,
     certificates: certificates.get(item.id) ?? [],
     reports: reports.get(item.id) ?? [],

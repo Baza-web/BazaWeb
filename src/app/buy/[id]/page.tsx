@@ -5,6 +5,7 @@ import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { PasswordBox } from "@/components/PasswordBox";
 import { MarketShell } from "@/components/market/MarketShell";
+import { OnThePiece } from "@/components/market/OnThePiece";
 import { LawFirst, ShopWords } from "@/components/market/Policies";
 import { ReturnPromise } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
@@ -12,6 +13,7 @@ import { FIELD, LINER, PRIMARY, TITLE } from "@/components/market/look";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { priceSeen, startsAt } from "@/lib/choices";
+import { letteringFor } from "@/lib/lettering";
 import { ANSWER_DAYS, NOTE_LENGTH } from "@/lib/marketOrderRules";
 import { payingAt } from "@/lib/marketCheckout";
 import { openOrderFor } from "@/lib/marketOrders";
@@ -26,17 +28,22 @@ import { sendOrder } from "../../my-orders/actions";
 export const metadata: Metadata = { title: "Buy on GemLog Marketplace", robots: { index: false } };
 
 /** The one page of buying. Whoever has no account yet makes it here, with the order. */
-export default async function BuyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ offer?: string }> }) {
+export default async function BuyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ offer?: string; lettering?: string | string[]; design?: string | string[] }> }) {
   const { id } = await params;
   const item = (await isMarketplaceHost()) ? await publicItem({ id }) : null;
   if (!item || !item.takesOrders) notFound();
-  const offering = (await searchParams).offer === "1" || !item.price;
+  const asked = await searchParams;
+  const offering = asked.offer === "1" || !item.price;
+  const lettering = item.personal ? await letteringFor([asked.lettering].flat()[0] ?? "") : null;
+  // What was typed at the piece comes along when the buyer signs in or makes an offer instead.
+  const wish = lettering?.text ? { lettering: lettering.text, design: [asked.design].flat()[0] ?? "" } : null;
+  const buyHref = (offer: boolean) => { const query = new URLSearchParams({ ...(offer ? { offer: "1" } : {}), ...wish }).toString(); return `/buy/${item.id}${query && `?${query}`}`; };
   const [buyer, staff, stocked] = await Promise.all([getBuyer(), getSession(), marketplaceCategories()]);
   const open = buyer && (await openOrderFor(buyer.id, item.id));
   const from = startsAt(item.choices);
   const paying = await payingAt(item.business);
   const price = item.price && `${from ? "from " : ""}${formatMoney(item.price.amount, item.price.currency)}`;
-  const here = `/buy/${item.id}${offering && item.price ? "?offer=1" : ""}`;
+  const here = buyHref(offering && item.price !== null);
   const stop = open
     ? { title: "You have asked for this piece already", text: "See where it stands, or write to the shop there.", href: `/my-orders/${open.id}`, label: `Open order ${open.number}` }
     : staff?.businessId === item.businessId
@@ -87,7 +94,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
               </p>
               {item.price && (
                 <p className="mt-1">
-                  <Link href={offering ? `/buy/${item.id}` : `/buy/${item.id}?offer=1`} className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4 hover:no-underline">
+                  <Link href={buyHref(!offering)} className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4 hover:no-underline">
                     {offering ? from ? "Or order it at the shop's price" : `Or order it for ${price}` : "Or offer another price"}
                   </Link>
                 </p>
@@ -114,6 +121,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                     <FieldError name="choice" className={PROBLEM} />
                   </div>
                 )}
+                {lettering && <OnThePiece initial={lettering} chosen={Number(wish?.design) || undefined} />}
                 {offering && (
                   <div>
                     <label className={LABEL} htmlFor="offer">Your offer in {item.currency}</label>

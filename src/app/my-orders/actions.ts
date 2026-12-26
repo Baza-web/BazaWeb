@@ -12,6 +12,7 @@ import { roundMoney } from "@/lib/currency";
 import { unscopedDb } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { marketUrl } from "@/lib/externalApp";
+import { orderedLettering } from "@/lib/lettering";
 import { NOTE_LENGTH, typedMoney, type BuyerMove } from "@/lib/marketOrderRules";
 import { afterCancel, payPageFor, reportWrong } from "@/lib/marketCheckout";
 import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
@@ -95,7 +96,7 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
 
   let placed;
   try {
-    placed = await placeOrder(item, offer, to, words, who);
+    placed = await placeOrder(item, offer, to, words, who, found.personal ? orderedLettering(formData.get("lettering"), formData.get("design")) : null);
   } catch (err) {
     if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
     return { error: "You have an account with this email already. Sign in first; the link is above this form.", field: "email" };

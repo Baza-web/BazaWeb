@@ -4334,6 +4334,9 @@ model MarketOrder {
   itemName       String
   itemSku        String
   itemImage      String?
+  /// A name or letters the buyer wants on a piece of the shop for personal pieces, and the design number of Name Necklace fonts.
+  lettering       String?
+  letteringDesign Int?
   askingPrice    Float?
   // One piece per order. What is on the table now, then what was agreed.
   amount         Float

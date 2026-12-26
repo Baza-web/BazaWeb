@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanNecklaceName, designFor, formatMm, necklaceFileName, necklaceHeightMm, necklaceSvgFile, necklaceWidthMm } from "../nameNecklace";
+import { LONGEST_LETTERING, cleanLettering, cleanNecklaceName, designFor, formatMm, letteringWords, necklaceFileName, necklaceHeightMm, necklaceSvgFile, necklaceWidthMm } from "../nameNecklace";
 import { drawNecklaceDesigns } from "../nameNecklaceOutlines";
 
 test("twelve designs, numbered 1 to 12, each a drawing that starts at its own corner", () => {
@@ -74,4 +74,11 @@ test("engraving drops the bar that only holds a cut-out name together; every oth
   assert.ok(designs.every((d) => designFor(d, "crafting") === d));
   const plate = designFor(designs[11], "engraving");
   assert.ok(plate.path && plate.height > 0 && plate.number === 12);
+});
+
+test("a buyer's letters are short and clean, and read well in a message", () => {
+  assert.equal(cleanLettering("  Amina \n &  Jo "), "Amina & Jo");
+  assert.equal(cleanLettering("x".repeat(40)).length, LONGEST_LETTERING);
+  assert.equal(letteringWords("Jo", 5), "“Jo”, design 5");
+  assert.equal(letteringWords("Jo", null), "“Jo”");
 });

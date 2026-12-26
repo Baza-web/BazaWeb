@@ -23,6 +23,9 @@ export type NecklaceDesign = {
   engraving?: { path: string; width: number; height: number };
 };
 
+/** As much of a design as it takes to show it. */
+export type DrawnDesign = Pick<NecklaceDesign, "number" | "fontName" | "path" | "width" | "height">;
+
 /** Cut out of metal, or engraved into a plate. */
 export type NecklaceMaking = "crafting" | "engraving";
 
@@ -54,6 +57,13 @@ export function cleanNecklaceName(raw: string | undefined): string {
   const oneLine = (raw ?? "").normalize("NFC").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
   return Array.from(oneLine).slice(0, MAX_NECKLACE_NAME).join("").trim();
 }
+
+/** Drawing a long name takes the server a second, so a buyer's are shorter than the workshop's. */
+export const LONGEST_LETTERING = 16;
+export const cleanLettering = (typed: string) => cleanNecklaceName(typed).slice(0, LONGEST_LETTERING).trim();
+
+/** What is wanted on a piece, in a message or a notice. */
+export const letteringWords = (text: string, design: number | null) => `“${text}”${design ? `, design ${design}` : ""}`;
 
 /**
  * The width to make, from the side that was typed. A design is only ever

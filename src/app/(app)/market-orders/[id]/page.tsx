@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { WhatsappLogo } from "@/components/icons";
+import { OrderedLettering } from "@/components/market/OrderedLettering";
 import { OrderNotes } from "@/components/market/OrderNotes";
 import { asCurrency } from "@/lib/currency";
 import { db } from "@/lib/db";
@@ -14,7 +15,8 @@ import { REVIEW_LENGTH, STAR_WORDS, returnUntil, returnWords } from "@/lib/marke
 import { shopOrder, writesInvoices, orderShopName } from "@/lib/marketOrders";
 import { isShopkeeper, ordersSession, ownOrders } from "@/lib/myShop";
 import { followsShopify } from "@/lib/shopifyShelf";
-import { canRecordSale } from "@/lib/rbac";
+import { canRecordSale, canUseNameNecklaces } from "@/lib/rbac";
+import { canOpen } from "@/lib/tools";
 import { formatDate, formatMoney } from "@/lib/utils";
 import { answerBuyerReview, answerOrder, writeToBuyer } from "../actions";
 
@@ -124,7 +126,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
 
       {shopify && !isOver(o) && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-          This piece is in {keeper ? `the Shopify shop of ${business.name}` : "your Shopify shop"} too. When you say yes, {keeper ? "ask them to take it off" : "take it off"}{" "}
+          This piece is in {keeper ? `the Shopify shop of ${business.name}` : "your Shopify shop"} too. When you say yes, {keeper ? "ask them to take one off the stock" : "take one off the stock"}{" "}
           <a href={shopify.link} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4 hover:no-underline">
             there
           </a>{" "}
@@ -147,6 +149,18 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
             <p className="text-sm text-stone-600 [overflow-wrap:anywhere]">No. {o.itemSku}</p>
           </div>
         </div>
+        {o.lettering && (
+          <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-ink-900">
+            <h3 className="mb-1 text-stone-600">The buyer wants this on it</h3>
+            <OrderedLettering text={o.lettering} design={o.letteringDesign}>
+              {!keeper && canUseNameNecklaces(session.roles) && canOpen(session.tools, "/name-necklaces") && (
+                <Link href={`/name-necklaces?${new URLSearchParams({ name: o.lettering, ...(o.letteringDesign ? { design: String(o.letteringDesign) } : {}) })}`} className="inline-flex min-h-[44px] items-center font-medium text-brand-700 underline underline-offset-4 hover:no-underline">
+                  Open in Name Necklace fonts
+                </Link>
+              )}
+            </OrderedLettering>
+          </div>
+        )}
         <dl className="mt-4 text-sm">
           {o.askingPrice !== null && o.askingPrice !== o.amount && <Row label="Your price" value={formatMoney(o.askingPrice, currency)} />}
           <Row label={o.status === "ASKED" && o.isOffer ? "The buyer offers" : "Price"} value={price} strong />

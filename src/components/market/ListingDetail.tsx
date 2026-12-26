@@ -14,6 +14,7 @@ import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
+import { LetteringLink, LetteringScope, OnThePiece } from "./OnThePiece";
 import { LawFirst, ShopWords } from "./Policies";
 import { SaveButton } from "./SaveButton";
 import { ShopLogo } from "./ShopLogo";
@@ -97,24 +98,27 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
             {orders && <p className="mt-2 text-[15px] text-paper-muted">You pick one when you order.</p>}
           </div>
         )}
+        <LetteringScope>
         <div className="mt-3 space-y-3">
+          {item.personal && <OnThePiece />}
           {orders && (
             <>
-              {item.price && <Link href={`/buy/${item.id}`} prefetch={false} className={`${PRIMARY} w-full`}>Buy it</Link>}
-              <Link href={`/buy/${item.id}?offer=1`} prefetch={false} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</Link>
+              {item.price && <LetteringLink href={`/buy/${item.id}`} className={`${PRIMARY} w-full`}>Buy it</LetteringLink>}
+              <LetteringLink href={`/buy/${item.id}?offer=1`} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</LetteringLink>
               <p className="text-[15px] leading-relaxed text-paper-muted">You pay nothing now. The shop answers first.</p>
             </>
           )}
           {whatsappLink ? (
-            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
+            <LetteringLink href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
               <WhatsappLogo size={20} aria-hidden="true" />
               Message the seller on WhatsApp
-            </a>
+            </LetteringLink>
           ) : (
             <p className="rounded-2xl bg-paper-pale px-4 py-3 text-[15px]">This shop hasn&apos;t added a contact number yet.</p>
           )}
           {saved !== undefined && <SaveButton itemId={item.id} name={item.name} initial={saved} wide />}
         </div>
+        </LetteringScope>
 
         <PublicCertificateList certificates={item.certificates} />
         <OutsideReportList reports={item.reports} />

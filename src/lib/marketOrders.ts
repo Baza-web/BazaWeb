@@ -8,6 +8,7 @@ import { emailConfigured, sendEmail } from "./email";
 import { marketUrl } from "./externalApp";
 import { ANSWER_DAYS, MOST_NOTES, MOST_OPEN, TRIES_PER_PIECE, buyerMay, isOver, mayWrite, sellerMay, type BuyerMove, type SellerMove } from "./marketOrderRules";
 import { PROMISED, settlePiece } from "./marketStock";
+import { letteringWords } from "./nameNecklace";
 import { canManageInventory, canPublishItems } from "./rbac";
 import type { PublicItem } from "./storefront";
 import { tellAcross } from "./tellOwner";
@@ -86,7 +87,7 @@ export async function tellShop(o: MarketOrder, title: string) {
   const staff = await db.staff.findMany({ where: { businessId: o.businessId, active: true }, select: { id: true, email: true, role: true, additionalRoles: true, shopBrandId: true } });
   const who = staff.filter((s) => (s.role === "SHOPKEEPER" ? o.brandId !== null && s.shopBrandId === o.brandId : canPublishItems([s.role, ...s.additionalRoles]) && canManageInventory([s.role, ...s.additionalRoles])));
   const link = `/market-orders/${o.id}`;
-  await tellAcross(who.map((s) => s.id), { title, body: `Order ${o.number}: ${o.itemName}, ${money(o)}`, link });
+  await tellAcross(who.map((s) => s.id), { title, body: `Order ${o.number}: ${o.itemName}${o.lettering ? `, with ${letteringWords(o.lettering, o.letteringDesign)}` : ""}, ${money(o)}`, link });
   const base = process.env.NEXT_PUBLIC_APP_URL;
   if (base) await Promise.all(who.map((s) => mail(s.email, o.number, title, new URL(link, base).toString())));
 }
@@ -114,7 +115,7 @@ export const openOrderFor = (buyerId: string, itemId: string) =>
  * An order at the full price (`offer` null) or an offer. `who` is the signed-in
  * buyer, or a new one, saved together with their first order or not at all.
  */
-export async function placeOrder(item: PublicItem, offer: number | null, delivery: Delivery, words: string, who: MarketBuyer | { email: string; passwordHash: string }): Promise<{ order: MarketOrder } | { error: string }> {
+export async function placeOrder(item: PublicItem, offer: number | null, delivery: Delivery, words: string, who: MarketBuyer | { email: string; passwordHash: string }, lettering: { text: string; design: number | null } | null = null): Promise<{ order: MarketOrder } | { error: string }> {
   const amount = offer ?? item.price?.amount;
   if (amount === undefined) return { error: "This piece has no price shown. Make an offer instead." };
   try {
@@ -144,6 +145,8 @@ export async function placeOrder(item: PublicItem, offer: number | null, deliver
           itemName: item.name,
           itemSku: item.sku,
           itemImage: item.images[0] ?? null,
+          lettering: lettering?.text,
+          letteringDesign: lettering?.design,
           askingPrice: item.price?.amount ?? null,
           amount,
           currency: item.price?.currency ?? item.currency,

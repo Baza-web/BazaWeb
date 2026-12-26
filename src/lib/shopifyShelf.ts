@@ -5,6 +5,7 @@ import { asCurrency, fromBook, isCurrencyCode, type CurrencyCode } from "./curre
 import { ratesForBusiness } from "./exchangeRates";
 import { pricedIn, type RateTable } from "./rateMath";
 import type { StoreCollection } from "./collectionShops";
+import { PROMISED, settlePiece } from "./marketStock";
 import { recordMovements } from "./stockMovements";
 import { tellAcross } from "./tellOwner";
 import { canOpen } from "./tools";
@@ -307,6 +308,7 @@ async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, { 
             category: piece.category,
             ...piece.details,
             ...priceData(piece.price, null, store, rates),
+            quantity: atLeast(piece),
             costPrice: 0, // Shopify's public pages don't say; the owner fills it in
             images: piece.images,
             onlineDescription: piece.text,
@@ -315,13 +317,13 @@ async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, { 
             visibility: "PUBLIC" as const,
             createdAt: piece.listedAt, // so that "newest" on the marketplace means the newest in the shop
           })),
-          select: { id: true, sku: true, caratWeight: true },
+          select: { id: true, sku: true, caratWeight: true, quantity: true },
         });
         const bySku = new Map(plan.add.map((piece) => [piece.sku, piece]));
         await tx.shopifyStone.createMany({ data: made.map((item) => ({ ...link(bySku.get(item.sku)!), itemId: item.id })) });
         await recordMovements(
           tx as unknown as DbClient, // names the business in every row
-          made.map((item) => ({ itemId: item.id, businessId, staffId, type: "CREATED" as const, holder: { type: "SHOP" as const, branchId: shelf.branchId }, quantity: 1, caratAfter: item.caratWeight, note: "Added from Shopify" })),
+          made.map((item) => ({ itemId: item.id, businessId, staffId, type: "CREATED" as const, holder: { type: "SHOP" as const, branchId: shelf.branchId }, quantity: item.quantity, caratAfter: item.caratWeight, note: "Added from Shopify" })),
         );
       }
       for (const { piece, item, change } of plan.join) {
@@ -340,12 +342,47 @@ async function bringInLine(shelf: ShopifyShelf, found: StoreShelf, now: Date, { 
         await tx.inventoryItem.updateMany({ where: { id: o.itemId, businessId }, data: { visibility: o.to } });
         await tx.shopifyStone.updateMany({ where: { shelfId: shelf.id, variantId: o.variantId }, data: { offAt: null, offWhy: null, offFrom: null } });
       }
+      await fillUp(tx, shelf, pieces, staffId);
       if (plan.missed.length > 0) await tx.shopifyStone.updateMany({ where: { shelfId: shelf.id, variantId: { in: plan.missed } }, data: { missedAt: now } });
       if (plan.found.length > 0) await tx.shopifyStone.updateMany({ where: { shelfId: shelf.id, variantId: { in: plan.found } }, data: { missedAt: null } });
     },
     { timeout: 90_000, maxWait: 10_000 },
   );
   return { plan, counts };
+}
+
+/**
+ * How many there are at the least. Shopify's public pages give no numbers, but
+ * they say which metals or sizes can be bought: one of each. A stone, which
+ * comes in one way only, is one.
+ */
+const atLeast = (piece: ShopifyPiece) => Math.max(1, piece.available ? piece.choiceNames.length : 0);
+
+/**
+ * A piece that comes in several metals is sold again and again: while Shopify
+ * still has it, an order here doesn't take it off the marketplace. Only for
+ * pieces that came from Shopify; one that was here before keeps its own number.
+ */
+async function fillUp(tx: Prisma.TransactionClient, shelf: ShopifyShelf, pieces: ShopifyPiece[], staffId: string | null) {
+  const most = new Map(pieces.filter((p) => atLeast(p) > 1).map((p) => [p.variantId, atLeast(p)]));
+  if (most.size === 0) return;
+  const stones = await tx.shopifyStone.findMany({
+    where: { shelfId: shelf.id, variantId: { in: [...most.keys()] }, before: { equals: Prisma.AnyNull }, item: { status: { in: ["IN_STOCK", "RESERVED"] } } },
+    select: { variantId: true, item: { select: { id: true, quantity: true, status: true, branchId: true } } },
+  });
+  const low = stones.flatMap((s) => (s.item && s.item.quantity < most.get(s.variantId)! ? [{ ...s.item, to: most.get(s.variantId)! }] : []));
+  for (const to of new Set(low.map((i) => i.to))) {
+    await tx.inventoryItem.updateMany({ where: { id: { in: low.filter((i) => i.to === to).map((i) => i.id) }, businessId: shelf.businessId, quantity: { lt: to } }, data: { quantity: to } });
+  }
+  if (low.length === 0) return;
+  await recordMovements(
+    tx as unknown as DbClient, // names the business in every row
+    low.map((i) => ({ itemId: i.id, businessId: shelf.businessId, staffId, type: "ADJUSTMENT" as const, holder: { type: "SHOP" as const, branchId: i.branchId }, quantity: i.to, note: `Shopify has it in ${i.to} choices, so at least ${i.to} are in stock` })),
+  );
+  // Kept for a buyer as the only one: now there are more, so it goes back on. One that was set aside by hand stays aside.
+  const kept = low.filter((i) => i.status === "RESERVED").map((i) => i.id);
+  const promised = kept.length > 0 ? await tx.marketOrder.groupBy({ by: ["itemId"], where: { itemId: { in: kept }, ...PROMISED } }) : [];
+  for (const { itemId } of promised) await settlePiece(tx, itemId!);
 }
 
 function priceData(selling: number, trade: number | null, store: CurrencyCode, rates: RateTable) {

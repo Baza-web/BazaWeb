@@ -539,6 +539,21 @@ one. At Silver Boutique buyers type a name, see it as a necklace and ask for it
 on WhatsApp with the design number of Name Necklace fonts. That part shows once
 the business has a WhatsApp number in Settings. Nothing else to switch on.
 
+Every piece of Silver Boutique has a small version of it under its price: a box
+for a name or letters (at most 16), the letters in silver, and the designs in
+one row. It is optional. What the buyer chose goes into the order
+(`MarketOrder.lettering` and `letteringDesign`, migration
+`20270116090000_market_order_lettering`, applied by the normal update) and into
+the WhatsApp message. The shop sees it drawn on the order page, with a link to
+the same name and design in Name Necklace fonts. It shows the style of the
+letters, not the finished piece: whether a name fits is for the shop to say.
+
+**Stock of pieces that come in several metals.** Shopify's public pages give no
+numbers, only which metals can be bought. A piece brought in from Shopify
+therefore counts as one of each metal, and is filled up again on the next check
+(every ten minutes) while Shopify still has it, so one order doesn't take it off
+the marketplace. A stone, and anything that comes in one way only, is one.
+
 ### From the free shop to the full system
 
 Migration `20270104090000_shop_upgrade` (applied by the normal update); no new
