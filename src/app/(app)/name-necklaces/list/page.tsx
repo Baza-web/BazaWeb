@@ -1,6 +1,7 @@
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canUseNameNecklaces } from "@/lib/rbac";
 import { NECKLACE_DESIGN_NAMES } from "@/lib/nameNecklaceOutlines";
+import { necklaceLists, ordersForNecklaces } from "@/lib/necklaceList";
 import { NecklaceList } from "@/components/necklace/NecklaceList";
 import { NecklaceTabs } from "@/components/necklace/NecklaceTabs";
 
@@ -9,6 +10,7 @@ export default async function NecklaceListPage() {
   if (!canUseNameNecklaces(session.roles)) {
     return <p className="text-sm text-stone-500">You don&apos;t have access to this page.</p>;
   }
+  const [initial, orders] = await Promise.all([necklaceLists(session), ordersForNecklaces(session)]);
   return (
     <div className="space-y-5">
       <div>
@@ -18,7 +20,7 @@ export default async function NecklaceListPage() {
         </p>
       </div>
       <NecklaceTabs current="/name-necklaces/list" />
-      <NecklaceList key={session.businessId} businessId={session.businessId} businessName={session.businessName} designNames={NECKLACE_DESIGN_NAMES} />
+      <NecklaceList key={session.businessId} businessId={session.businessId} businessName={session.businessName} designNames={NECKLACE_DESIGN_NAMES} initial={initial} orders={orders} />
     </div>
   );
 }

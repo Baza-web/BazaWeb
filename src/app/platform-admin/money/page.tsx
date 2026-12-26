@@ -16,7 +16,7 @@ function Figure({ label, values, tone = "text-ink-900" }: { label: string; value
   return (
     <div className="flex items-baseline justify-between gap-4 py-3">
       <dt className="text-stone-600">{label}</dt>
-      <dd className={`text-right text-lg font-semibold tabular-nums ${tone}`}>
+      <dd className={`text-right text-lg font-semibold ${tone}`}>
         {values.map((v) => (
           <span key={v} className="block">
             {v}
@@ -168,7 +168,7 @@ export default async function MoneyPage() {
                   <th scope="row" className="!text-sm !font-normal !normal-case !tracking-normal !text-ink-900">
                     {month.format(m.first)}
                   </th>
-                  <td className="text-right tabular-nums">
+                  <td className="text-right">
                     {showTotals(m.totals).map((t) => (
                       <span key={t} className="block">
                         {t}
@@ -181,7 +181,7 @@ export default async function MoneyPage() {
             <tfoot>
               <tr>
                 <th scope="row" className="!text-sm !font-semibold !normal-case !tracking-normal !text-ink-900">Since the start</th>
-                <td className="text-right font-semibold tabular-nums">
+                <td className="text-right font-semibold">
                   {showTotals(sums.ever).map((t) => (
                     <span key={t} className="block">
                       {t}

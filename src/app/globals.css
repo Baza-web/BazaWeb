@@ -4,7 +4,7 @@
 
 html,
 body {
-  background-color: #faf8f5;
+  background-color: #f7f7f8;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -37,7 +37,9 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-family: var(--font-display), var(--font-sans), ui-sans-serif, sans-serif;
+  font-stretch: 108%;
+  letter-spacing: -0.02em;
 }
 
 .page-title {
@@ -61,7 +63,7 @@ body {
 }
 
 .btn-primary {
-  @apply btn bg-brand-600 text-white shadow-gold hover:bg-brand-700 disabled:opacity-50 disabled:shadow-none;
+  @apply btn bg-brand-600 text-white shadow-action hover:bg-brand-700 disabled:opacity-50 disabled:shadow-none;
 }
 
 .btn-secondary {
@@ -72,8 +74,11 @@ body {
   @apply btn bg-red-50 text-red-700 hover:bg-red-100;
 }
 
-.input {
-  @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-ink-900 transition-colors placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400;
+/* In the components layer, so that a width or size written on one box ("input w-20") wins over this one. */
+@layer components {
+  .input {
+    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-ink-900 transition-colors placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400;
+  }
 }
 
 .label {
@@ -89,12 +94,61 @@ body {
   @apply min-h-[44px] text-base;
 }
 
+/* The ERP's shared form pieces on the pages a stranger sees (components/market/PublicFrame.tsx),
+   so a sign-in or a help form looks like the rest of the marketplace. */
+.public-page .card {
+  @apply rounded-2xl border-paper-line bg-paper-field p-5 text-paper-ink shadow-none sm:p-8;
+}
+.public-page .page-title,
+.public-page .section-title {
+  @apply font-gem text-3xl leading-[1.08] text-paper-ink;
+}
+.public-page .section-title {
+  @apply text-2xl;
+}
+.public-page .text-xs {
+  @apply text-[14px] leading-snug;
+}
+.public-page .text-sm {
+  @apply text-[16px] leading-relaxed;
+}
+.public-page .label {
+  @apply mb-1.5 text-[15px] font-semibold text-paper-ink;
+}
+.public-page .input {
+  @apply min-h-[48px] rounded-lg border-[#7e8da1] bg-paper-page px-3.5 text-base text-paper-ink placeholder:text-paper-muted focus:border-paper-blue focus:ring-paper-blue;
+}
+.public-page .btn-primary {
+  @apply min-h-[52px] rounded-lg bg-paper-ink px-6 text-base font-semibold text-paper-page shadow-none hover:bg-gem hover:text-gem-ink;
+}
+.public-page .btn-secondary {
+  @apply min-h-[46px] rounded-lg border-[#7e8da1] bg-transparent px-5 text-[15px] font-semibold text-paper-ink hover:border-gem hover:bg-gem hover:text-gem-ink;
+}
+.public-page :is(.text-stone-600, .text-stone-500) {
+  @apply text-paper-muted;
+}
+.public-page :is(.text-ink-900, .text-ink-800, .text-stone-900) {
+  @apply text-paper-ink;
+}
+.public-page :is(.border-stone-100, .border-stone-200, .divide-stone-100 > *) {
+  @apply border-paper-line;
+}
+.public-page :is(.bg-red-50, .bg-amber-50, .bg-brand-50, .bg-white, .bg-stone-200) {
+  @apply bg-paper-pale;
+}
+.public-page :is(.text-red-700) {
+  @apply text-paper-red;
+}
+.public-page :is(.text-amber-700, .text-green-700, .text-brand-700) {
+  @apply text-paper-ink;
+}
+
 .table-base {
   @apply w-full text-left text-sm;
 }
 
 .table-base th {
-  @apply border-b border-stone-200 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-stone-500;
+  @apply border-b border-stone-200 px-3 py-2.5 text-[13px] font-medium text-stone-500;
 }
 
 .table-base td {
@@ -103,6 +157,28 @@ body {
 
 .table-base tbody tr {
   @apply transition-colors hover:bg-brand-50/50;
+}
+
+/* On a phone each row of a short table is two lines: the first cell, then the others under it. Same table on paper. */
+@media screen and (max-width: 639px) {
+  .table-base.two-line-rows thead {
+    @apply sr-only;
+  }
+  .table-base.two-line-rows :is(tbody, tr) {
+    display: block;
+  }
+  .table-base.two-line-rows tr {
+    @apply flex flex-wrap items-baseline gap-x-1.5 border-b border-stone-100 py-3;
+  }
+  .table-base.two-line-rows td {
+    @apply border-0 p-0;
+  }
+  .table-base.two-line-rows td:first-child {
+    @apply mb-1 w-full;
+  }
+  .table-base.two-line-rows td:last-child {
+    @apply ml-auto font-medium;
+  }
 }
 
 .badge {
@@ -125,15 +201,20 @@ body {
   overflow-wrap: anywhere;
 }
 
-.stat-tile::before {
-  content: "";
-  @apply absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-400 via-brand-600 to-brand-400;
+/* The one "hero" stat of a page: the dark stage of the public pages, with light
+   falling in from the side its stone lies on. */
+.stat-tile-highlight {
+  @apply card relative isolate overflow-hidden border-transparent text-white;
+  background: radial-gradient(70% 150% at 88% 50%, #2450d8a6, transparent 74%), #080b11;
 }
 
-/* The one "hero" stat per dashboard — solid brand fill instead of the gold
-   top-bar treatment, so it doesn't compete with it for the same accent. */
-.stat-tile-highlight {
-  @apply card relative overflow-hidden border-transparent bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-gold;
+/* What a customer is handed (an invoice, a receipt) keeps the faces it always had. */
+.customer-paper {
+  font-family: var(--font-paper), ui-sans-serif, sans-serif;
+}
+.customer-paper :is(.page-title, .section-title) {
+  font-family: var(--font-paper-display), ui-serif, Georgia, serif;
+  font-stretch: normal;
 }
 
 @media print {
@@ -197,5 +278,78 @@ body {
   html.label-print-mode [data-print-job] * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+/* The marketplace: a dark stage, and light in the colour of the stone being looked at (src/lib/gemField.ts,
+   components/market/look.ts). --gem is registered, so a change can be a fade. */
+@property --gem {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6c9bff;
+}
+:root {
+  --gem: #6c9bff;
+  --gem-ink: #0b1018;
+  --p-page: #080b11;
+  --p-field: #10161f;
+  --p-pale: #151d29;
+  --p-line: #2a3340;
+  --p-ink: #edf2f8;
+  --p-muted: #a6b3c4;
+  --p-blue: #9dbbff;
+  --p-red: #ff8f8f;
+}
+.daylight {
+  --p-page: #e8edf2;
+  --p-field: #ffffff;
+  --p-pale: #dbe2ea;
+  --p-line: #c3ccd7;
+  --p-ink: #0b1018;
+  --p-muted: #3c4756;
+  --p-blue: #1f49c7;
+  --p-red: #a5121f;
+}
+.font-gem {
+  font-weight: 560;
+  font-stretch: 112%;
+  letter-spacing: -0.025em;
+}
+/* Light falling through a stone, from the side it lies on. */
+.gem-glow {
+  background: radial-gradient(60% 120% at 82% 50%, color-mix(in srgb, var(--gem) 34%, transparent), transparent 72%), var(--p-page);
+}
+/* The beam behind the stone at the top of a page: white until the stone, then in its colour. */
+@media (min-width: 640px) {
+  .gem-ray::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 1px) 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 30%, #ffffffd9 74%, var(--gem) 86%, color-mix(in srgb, var(--gem) 20%, transparent));
+    box-shadow: 0 0 22px 3px color-mix(in srgb, var(--gem) 30%, transparent);
+    opacity: 0.55;
+    -webkit-mask: linear-gradient(90deg, transparent 52%, #000 74%);
+    mask: linear-gradient(90deg, transparent 52%, #000 74%);
+  }
+}
+.gem-tile {
+  background: radial-gradient(72% 72% at 50% 46%, color-mix(in srgb, var(--gem) 46%, transparent), color-mix(in srgb, var(--gem) 9%, transparent) 100%), #0d131c;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gem) 30%, transparent);
+}
+.gem-word {
+  color: transparent;
+  background: linear-gradient(180deg, var(--gem), color-mix(in srgb, var(--gem) 12%, transparent) 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+@media (max-width: 639px) {
+  .gem-glow {
+    background: radial-gradient(110% 80% at 88% 24%, color-mix(in srgb, var(--gem) 32%, transparent), transparent 74%), var(--p-page);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    transition: --gem 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 }

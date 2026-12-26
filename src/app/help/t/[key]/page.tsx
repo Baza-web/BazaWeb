@@ -61,7 +61,7 @@ export default async function TicketPage({ params }: { params: Promise<{ key: st
         </p>
       </div>
       <p className="mt-6 text-center text-sm">
-        <Link href="/help" className="inline-flex min-h-[44px] items-center text-ink-300 hover:text-white">
+        <Link href="/help" className="inline-flex min-h-[44px] items-center text-[15px] font-medium underline underline-offset-4 hover:no-underline">
           Ask something else
         </Link>
       </p>

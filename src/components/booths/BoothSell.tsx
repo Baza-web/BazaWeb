@@ -260,7 +260,7 @@ function SellForm({
                       min={0}
                       step="any"
                       required
-                      className={`${field} text-lg font-semibold tabular-nums`}
+                      className={`${field} text-lg font-semibold`}
                       value={l.price ?? (l.priceEach || "")}
                       onChange={(e) => update(l.id, { price: e.target.value })}
                     />
@@ -387,7 +387,7 @@ function SellForm({
             {money.charged.tax > 0 && `, with ${formatMoney(money.charged.tax, currency)} tax`}
           </p>
           <div className="text-right">
-            <p className="text-xl font-semibold tabular-nums text-ink-900">{formatMoney(total, currency)}</p>
+            <p className="text-xl font-semibold text-ink-900">{formatMoney(total, currency)}</p>
             {foreign && isUsableRate(rate) && total > 0 && <p className="text-xs text-stone-600">{formatMoney(money.books.total, book)} in your books</p>}
           </div>
         </div>

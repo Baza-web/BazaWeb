@@ -32,9 +32,12 @@ export default async function SalesPage() {
     take: 200,
   });
 
+  // A shop that doesn't use orders shouldn't read two columns of dashes.
+  const withOrders = sales.some((s) => s.orders.length > 0);
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Sales</h1>
         <div className="flex items-center gap-2">
           <ExportButton href="/api/export/sales" />
@@ -61,12 +64,12 @@ export default async function SalesPage() {
                 <span className="sr-only">Include in print</span>
               </th>
               <th>Invoice</th>
-              <th>Order No</th>
+              {withOrders && <th className="whitespace-nowrap">Order No</th>}
               <th>Date</th>
               <th>Customer</th>
               <th>Branch</th>
               <th>Sold by</th>
-              <th>Deadline</th>
+              {withOrders && <th>Deadline</th>}
               <th>Total</th>
               <th>Payment</th>
             </tr>
@@ -85,28 +88,30 @@ export default async function SalesPage() {
                       aria-label={`Include invoice ${s.invoiceNumber} in print`}
                     />
                   </td>
-                  <td>
-                    <Link href={`/sales/${s.id}`} className="text-brand-700 hover:underline print:text-ink-900 print:no-underline">
+                  <td className="whitespace-nowrap">
+                    <Link href={`/sales/${s.id}`} className="text-[13px] text-brand-700 hover:underline print:text-ink-900 print:no-underline">
                       {s.invoiceNumber}
                     </Link>
                   </td>
-                  <td>
-                    {order && !canOpen(session.tools, "/orders") ? (
-                      order.orderNumber
-                    ) : order ? (
-                      <Link href={`/orders/${order.id}`} className="text-brand-700 hover:underline print:text-ink-900 print:no-underline">
-                        {order.orderNumber}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td>{formatDate(s.createdAt)}</td>
+                  {withOrders && (
+                    <td className="whitespace-nowrap">
+                      {order && !canOpen(session.tools, "/orders") ? (
+                        order.orderNumber
+                      ) : order ? (
+                        <Link href={`/orders/${order.id}`} className="text-brand-700 hover:underline print:text-ink-900 print:no-underline">
+                          {order.orderNumber}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap">{formatDate(s.createdAt)}</td>
                   <td>{s.customer?.name ?? "Walk-in"}</td>
                   <td>{s.branch.name}</td>
                   <td>{s.staff.name}</td>
-                  <td>{order ? formatDate(order.currentDeadline) : "—"}</td>
-                  <td>{formatMoney(s.total, session.currency)}</td>
+                  {withOrders && <td className="whitespace-nowrap">{order ? formatDate(order.currentDeadline) : "—"}</td>}
+                  <td className="whitespace-nowrap">{formatMoney(s.total, session.currency)}</td>
                   <td>
                     <span className={`badge ${PAYMENT_COLORS[s.paymentStatus]}`}>{s.paymentStatus}</span>
                   </td>
@@ -115,7 +120,7 @@ export default async function SalesPage() {
             })}
             {sales.length === 0 && (
               <tr>
-                <td colSpan={10} className="py-6 text-center text-stone-400">
+                <td colSpan={withOrders ? 10 : 8} className="py-6 text-center text-stone-400">
                   No sales recorded yet.
                 </td>
               </tr>

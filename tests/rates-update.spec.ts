@@ -7,7 +7,7 @@ import { throwaway } from "./support/throwaway";
 /**
  * "Update now" in Settings: published rates arrive, the change since the day
  * before shows, stones priced in dollars follow, and nothing is lost when the
- * source is down. (src/instrumentation.ts does the same by itself every day.)
+ * source is down. (src/lib/timers.ts does the same by itself every day.)
  *
  * The published rates are shared by every business, so they are put aside and
  * put back. Needs the app started with EXCHANGE_RATE_URL=http://localhost:4620/usd.json

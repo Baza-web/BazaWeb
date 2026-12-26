@@ -18,13 +18,13 @@ module.exports = {
     name: "DineFlow",
     about: "Orders, kitchen, tables, hotel rooms, stock and accounts for restaurants, street food stalls and hotels.",
     base: DINE,
-    // A front page with a picture of every screen, in the system's own look (cover.cjs).
+    // A front page with a picture of every screen, in the system's own look (cover.cjs). To draw only this page again: node scripts/previews/cover.cjs <system>
     cover: {
-      mark: "DINE<b>FLOW</b>",
+      // The sign is the same as apps/web/src/ui/mark.tsx in DineFlow.
+      mark: '<svg viewBox="0 0 48 48" aria-hidden="true" style="width:46px;height:46px;margin-right:12px;vertical-align:-11px"><circle cx="24" cy="7.5" r="3" fill="#eab868" /><path d="M5 33C5 21 13.5 11.5 24 11.5S43 21 43 33Z" fill="#c9801f" /><path d="M24 11.5 15.5 21 8 21.5C11 15.5 17 11.5 24 11.5Z" fill="#f3d49e" /><path d="M24 11.5 15.5 21h17Z" fill="#eab868" /><path d="M24 11.5 32.5 21l7.5.5C37 15.5 31 11.5 24 11.5Z" fill="#dd9a3c" /><path d="M8 21.5C6 25 5 29 5 33h6l4.5-12Z" fill="#dd9a3c" /><path d="M15.5 21 24 33H11Z" fill="#c9801f" /><path d="M15.5 21h17L24 33Z" fill="#dd9a3c" /><path d="M32.5 21 37 33H24Z" fill="#a66316" /><path d="M32.5 21l7.5.5C42 25 43 29 43 33h-6Z" fill="#824a15" /><path d="M3 37.5h42" stroke="#eab868" stroke-width="3.2" stroke-linecap="round" /><path d="M15 42.5h18" stroke="#a66316" stroke-width="2.4" stroke-linecap="round" /></svg>DINE<b>FLOW</b>',
       title: "Walk through DineFlow",
       start: [["A restaurant group", "restaurant-dashboard"], ["A hotel", "hotel-rooms"], ["A guest’s phone", "guest-order"]],
-      pictures: { wide: /\/dashboard(-1200)?(-[\w-]{8})?\.webp/, phone: /\/guest(-[\w-]{8})?\.webp/ },
-      fonts: { text: /montserrat-latin-wght-normal/, title: /cormorant-garamond-latin-wght-normal/ },
+      wide: "restaurant-dashboard", phone: "guest-order",
     },
     say: [["localhost:5180", "your own address"]], // the page of codes names the address it was opened at
     css: ".chart{overflow-x:auto}", // charts are drawn for the width of a computer
@@ -45,8 +45,12 @@ module.exports = {
     name: "SLAPS",
     about: "Members, committee, events, attendance, dues and accounts for an association.",
     base: SLAPS,
-    // SLAPS itself is wider than a phone; drop this once that is fixed there.
-    css: "body .flex-1{min-width:0}@media(max-width:767px){main form.flex{flex-wrap:wrap}main table{display:block;overflow-x:auto}}",
+    cover: {
+      mark: '<svg aria-hidden="true" style="width:50px;height:50px;margin-right:12px;vertical-align:-13px" viewBox="0 0 48 48"><circle cx="11" cy="15.2" r="3.6" fill="#df5db7"/><path d="M11 20.4L4 25L4 33L11 33Z" fill="#d0359f" stroke="#d0359f" stroke-width=".35" stroke-linejoin="round"/><path d="M11 20.4L16 23.5L16 33L11 33Z" fill="#a5277e" stroke="#a5277e" stroke-width=".35" stroke-linejoin="round"/><circle cx="37" cy="15.2" r="3.6" fill="#a5277e"/><path d="M37 20.4L32 23.5L32 33L37 33Z" fill="#a5277e" stroke="#a5277e" stroke-width=".35" stroke-linejoin="round"/><path d="M37 20.4L44 25L44 33L37 33Z" fill="#781c5b" stroke="#781c5b" stroke-width=".35" stroke-linejoin="round"/><circle cx="24" cy="8.6" r="4.9" fill="#f0b2dd"/><path d="M24 15.4L14 21.4L17.5 27Z" fill="#e888ca" stroke="#e888ca" stroke-width=".35" stroke-linejoin="round"/><path d="M24 15.4L17.5 27L30.5 27Z" fill="#f7d4ec" stroke="#f7d4ec" stroke-width=".35" stroke-linejoin="round"/><path d="M24 15.4L30.5 27L34 21.4Z" fill="#d0359f" stroke="#d0359f" stroke-width=".35" stroke-linejoin="round"/><path d="M14 21.4L17.5 27L14 33Z" fill="#df5db7" stroke="#df5db7" stroke-width=".35" stroke-linejoin="round"/><path d="M17.5 27L24 33L14 33Z" fill="#d0359f" stroke="#d0359f" stroke-width=".35" stroke-linejoin="round"/><path d="M17.5 27L30.5 27L24 33Z" fill="#e888ca" stroke="#e888ca" stroke-width=".35" stroke-linejoin="round"/><path d="M30.5 27L34 33L24 33Z" fill="#a5277e" stroke="#a5277e" stroke-width=".35" stroke-linejoin="round"/><path d="M30.5 27L34 21.4L34 33Z" fill="#781c5b" stroke="#781c5b" stroke-width=".35" stroke-linejoin="round"/><path d="M3 37.5h42" stroke="#e888ca" stroke-width="3.2" stroke-linecap="round"/><path d="M15 42.5h18" stroke="#a5277e" stroke-width="2.4" stroke-linecap="round"/></svg>SL<b style="color:#e888ca">APS</b>',
+      title: "Walk through SLAPS",
+      start: [["The office", "dashboard"], ["Members", "members"], ["Accounts", "accounts"]],
+      wide: "dashboard", phone: "members",
+    },
     // Its texts name the real association it was made for.
     say: [["SLAAPS membership &amp; committee system", "Membership and committee system"], ["committee management for SLAAPS", "committee management"], ["SLAAPS", "the association"]],
     follow: /^(?!.*(export|\/qr\/|logout|\?)).*$/,
@@ -68,6 +72,12 @@ module.exports = {
   "gemlab-os": {
     name: "GemLab OS",
     about: "Samples, stones, certificates and QR codes for a gem testing laboratory.",
+    cover: {
+      mark: '<svg aria-hidden="true" style="width:50px;height:50px;margin-right:12px;vertical-align:-13px" viewBox="0 0 48 48"><path d="M18.5 8L24 8L24 15L18.5 15Z" fill="#f9b8aa" stroke="#f9b8aa" stroke-width=".35" stroke-linejoin="round"/><path d="M24 8L29.5 8L29.5 15L24 15Z" fill="#d05135" stroke="#d05135" stroke-width=".35" stroke-linejoin="round"/><path d="M18.5 15L6.5 27.5L16.5 24Z" fill="#f5917a" stroke="#f5917a" stroke-width=".35" stroke-linejoin="round"/><path d="M18.5 15L29.5 15L31.5 24L16.5 24Z" fill="#fbd8d0" stroke="#fbd8d0" stroke-width=".35" stroke-linejoin="round"/><path d="M29.5 15L41.5 27.5L31.5 24Z" fill="#a53e27" stroke="#a53e27" stroke-width=".35" stroke-linejoin="round"/><path d="M6.5 27.5L16.5 24L11.5 33Z" fill="#f1694b" stroke="#f1694b" stroke-width=".35" stroke-linejoin="round"/><path d="M16.5 24L24 33L11.5 33Z" fill="#d05135" stroke="#d05135" stroke-width=".35" stroke-linejoin="round"/><path d="M16.5 24L31.5 24L24 33Z" fill="#f5917a" stroke="#f5917a" stroke-width=".35" stroke-linejoin="round"/><path d="M31.5 24L36.5 33L24 33Z" fill="#a53e27" stroke="#a53e27" stroke-width=".35" stroke-linejoin="round"/><path d="M31.5 24L41.5 27.5L36.5 33Z" fill="#782d1c" stroke="#782d1c" stroke-width=".35" stroke-linejoin="round"/><path d="M16.5 5H31.5" stroke="#f5917a" stroke-width="3" stroke-linecap="round"/><path d="M3 37.5h42" stroke="#f5917a" stroke-width="3.2" stroke-linecap="round"/><path d="M15 42.5h18" stroke="#a53e27" stroke-width="2.4" stroke-linecap="round"/></svg>GEMLAB <b style="color:#f5917a">OS</b>',
+      title: "Walk through GemLab OS",
+      start: [["The laboratory", "dashboard"], ["Certificates", "certificates"], ["What a buyer sees", "verified"]],
+      wide: "dashboard", phone: "verified", night: "#0b1020",
+    },
     base: LAB,
     also: [[/^\/verify$/, "verify"], [/^\/verify\/qr\//, "verified"]],
     // Nothing here may pass for a real certificate.

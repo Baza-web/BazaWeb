@@ -1,9 +1,12 @@
+import { SHOWPIECES, stoneOfTheDay } from "@/components/market/showpieces";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { DriveBackupNotice } from "@/components/DriveBackupNotice";
 import { ToolsHome } from "@/components/ToolsHome";
 import { TodaysPrices } from "@/components/TodaysPrices";
+import { onlyFreeShop } from "@/lib/tools";
 import { CustodyTiles } from "@/components/custody/CustodyTiles";
 import {
   branchScope,
@@ -16,6 +19,7 @@ import {
   canManageRepairs,
   canManageBrokers,
   canAssignTasks,
+  canPublishItems,
 } from "@/lib/rbac";
 import { formatMoney, formatDate, round2 } from "@/lib/utils";
 import { Amount } from "@/components/Amount";
@@ -41,6 +45,14 @@ import {
   CaretUp,
   CaretDown,
 } from "@/components/icons";
+
+/** The stone of the day on the page's one dark tile: the same one the marketplace shows. */
+function HeroStone() {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/market/gem/${SHOWPIECES[stoneOfTheDay(new Date())].key}.webp`} alt="" width={1000} height={1000} className="pointer-events-none absolute -z-10 -bottom-6 -right-5 h-32 w-32 sm:-bottom-9 sm:right-1 sm:h-44 sm:w-44" />
+  );
+}
 
 function startOfDay(d = new Date()) {
   const copy = new Date(d);
@@ -281,8 +293,8 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile-highlight col-span-2">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-white/70">Your sales · this month</p>
-            <Receipt size={18} className="text-white/70" aria-hidden="true" />
+            <p className="text-[13px] font-medium text-white/70">Your sales · this month</p>
+            <HeroStone />
           </div>
           <p className="mt-1 text-2xl font-semibold sm:text-3xl">{formatMoney(monthSales._sum.total ?? 0, session.currency)}</p>
           <div className="mt-1 flex items-center gap-2 text-xs text-white/70">
@@ -292,7 +304,7 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Today&apos;s sales</p>
+            <p className="text-[13px] font-medium text-stone-500">Today&apos;s sales</p>
             <ChartLineUp size={18} className="text-green-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={todaySales._sum.total ?? 0} currency={session.currency} /></p>
@@ -300,7 +312,7 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Avg. sale (month)</p>
+            <p className="text-[13px] font-medium text-stone-500">Avg. sale (month)</p>
             <Wallet size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={avgSaleThisMonth} currency={session.currency} /></p>
@@ -308,7 +320,7 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
         {teamTargetPercent !== null && (
           <Link href="/targets" className="card-interactive block">
             <div className="mb-1 flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Team target</p>
+              <p className="text-[13px] font-medium text-stone-500">Team target</p>
               <span className={`badge ${teamTargetPercent >= 100 ? "bg-green-100 text-green-700" : "bg-brand-100 text-brand-700"}`}>
                 {teamTargetPercent}%
               </span>
@@ -396,6 +408,7 @@ async function SalesStaffDashboard({ session }: { session: ActiveSession }) {
 
 export default async function DashboardPage() {
   const session = await requireSessionOrRedirect();
+  if (onlyFreeShop(session.tools) && canPublishItems(session.roles)) redirect("/my-shop");
   if (session.tools.length > 0) {
     return (
       <>
@@ -618,8 +631,8 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile-highlight col-span-2">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-white/70">Total sales · this month</p>
-            <Receipt size={18} className="text-white/70" aria-hidden="true" />
+            <p className="text-[13px] font-medium text-white/70">Total sales · this month</p>
+            <HeroStone />
           </div>
           <p className="mt-1 text-2xl font-semibold sm:text-3xl">{formatMoney(monthSales._sum.total ?? 0, session.currency)}</p>
           <div className="mt-1 flex items-center gap-2 text-xs text-white/70">
@@ -629,7 +642,7 @@ export default async function DashboardPage() {
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Today&apos;s sales</p>
+            <p className="text-[13px] font-medium text-stone-500">Today&apos;s sales</p>
             <Sparkle size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={todaySales._sum.total ?? 0} currency={session.currency} /></p>
@@ -637,7 +650,7 @@ export default async function DashboardPage() {
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Avg. sale (month)</p>
+            <p className="text-[13px] font-medium text-stone-500">Avg. sale (month)</p>
             <Wallet size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-ink-900"><Amount value={avgSaleThisMonth} currency={session.currency} /></p>
@@ -649,7 +662,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Month income</p>
+            <p className="text-[13px] font-medium text-stone-500">Month income</p>
             <ChartLineUp size={18} className="text-green-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-green-700"><Amount value={monthIncome} currency={session.currency} /></p>
@@ -657,7 +670,7 @@ export default async function DashboardPage() {
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Month expenses</p>
+            <p className="text-[13px] font-medium text-stone-500">Month expenses</p>
             <ChartLineDown size={18} className="text-red-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-red-700"><Amount value={monthExpense} currency={session.currency} /></p>
@@ -665,7 +678,7 @@ export default async function DashboardPage() {
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Net this month</p>
+            <p className="text-[13px] font-medium text-stone-500">Net this month</p>
             <Sparkle size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p
@@ -679,7 +692,7 @@ export default async function DashboardPage() {
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Outstanding</p>
+            <p className="text-[13px] font-medium text-stone-500">Outstanding</p>
             <Receipt size={18} className="text-amber-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-lg sm:text-2xl font-semibold text-amber-700"><Amount value={outstandingAmount} currency={session.currency} /></p>
@@ -690,7 +703,7 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="card">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">New customers</p>
+            <p className="text-[13px] font-medium text-stone-500">New customers</p>
             <UsersThree size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p className="text-xl font-semibold text-ink-900 sm:text-2xl">
@@ -706,7 +719,7 @@ export default async function DashboardPage() {
         {targetPercent !== null && (
           <Link href="/targets" className="card-interactive block">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
+              <p className="text-[13px] font-medium text-stone-500">
                 {canManageSalesTargets(session.roles) ? "Team target" : "Your target"}
               </p>
               <span className={`badge ${targetPercent >= 100 ? "bg-green-100 text-green-700" : "bg-brand-100 text-brand-700"}`}>

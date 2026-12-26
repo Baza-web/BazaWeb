@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { login } from "./actions";
 import { googleSignInConfigured } from "@/lib/google-auth";
 import { db } from "@/lib/db";
-import { GemflowLogo } from "@/components/GemflowLogo";
+import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
 
 /** A shop's own address says whose sign-in it is; everywhere else it is the platform's. */
 export async function generateMetadata() {
@@ -31,21 +31,11 @@ export default async function LoginPage({
     : null;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          {tenantBusiness?.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={tenantBusiness.logoUrl} alt={tenantBusiness.name} className="mx-auto h-24 w-auto object-contain" />
-          ) : (
-            <div className="flex justify-center">
-              <GemflowLogo size={56} wordmarkClassName="text-2xl" />
-            </div>
-          )}
-          <h1 className="mt-3 text-sm text-ink-300">
-            {tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Sign in to your business"}
-          </h1>
-        </div>
+    <PublicFrame stone="sapphire" signingIn business={tenantBusiness}>
+      <GemBand stone="sapphire" title={tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Sign in to your business"}>
+        {!tenantBusiness && <p className={BAND_TEXT}>For traders, shops and their staff.</p>}
+      </GemBand>
+      <div className="mx-auto w-full max-w-xl px-4 pt-8 sm:px-6">
         <div className="card public-form space-y-4">
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
@@ -53,7 +43,7 @@ export default async function LoginPage({
             <>
               <a
                 href="/api/auth/google"
-                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-paper-ink bg-paper-field px-4 py-3 text-base font-semibold transition-colors hover:bg-paper-pale"
               >
                 <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
                   <path
@@ -102,15 +92,15 @@ export default async function LoginPage({
             </button>
           </form>
         </div>
-        <p className="mt-4 text-center text-sm text-ink-300">
+        <p className="mt-5 text-center text-[15px] text-paper-muted">
           Ask your branch manager or admin if you don&apos;t have an account yet.
         </p>
         <p className="mt-1 text-center text-sm">
-          <Link href="/help?product=gemlog-os" className="inline-flex min-h-[44px] items-center text-ink-300 underline hover:text-white">
+          <Link href="/help?product=gemlog-os" className="inline-flex min-h-[44px] items-center text-[15px] font-medium underline underline-offset-4 hover:no-underline">
             Get help
           </Link>
         </p>
       </div>
-    </div>
+    </PublicFrame>
   );
 }

@@ -1,4 +1,6 @@
-import { canOpen, TOOLS } from "@/lib/tools";
+import Link from "next/link";
+import { canOpen, onlyFreeShop, TOOLS } from "@/lib/tools";
+import { ACCESS, accessNow, onTrial } from "@/lib/upgradeRules";
 import { CurrencySettings } from "@/components/CurrencySettings";
 import { bookCurrencyLocked, ratesForBusiness } from "@/lib/exchangeRates";
 import { requireSessionOrRedirect } from "@/lib/auth";
@@ -13,7 +15,7 @@ import {
 } from "@/lib/gemlab";
 import { ConnectedLabBlock } from "@/components/certification/ConnectedLabBlock";
 import { formatDateTime } from "@/lib/utils";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { db } from "@/lib/db";
 import {
   disconnectGoogleDrive,
@@ -65,8 +67,8 @@ export default async function SettingsPage({
         showGemLogLink: true,
         simpleMenu: true,
         practiceFilledAt: true,
-        plan: true,
         grantedFree: true,
+        ...ACCESS,
       },
     }),
     db.branch.count(),
@@ -75,10 +77,12 @@ export default async function SettingsPage({
     bookCurrencyLocked(session.businessId),
   ]);
 
+  const plan = PLAN_DETAILS[business ? accessNow(business).plan : "FREE"];
+  const trying = business !== null && onTrial(business);
   const backup = connection ? driveBackupHealth(connection) : null;
   const backupTrouble = backup && healthText(backup);
   const labSystemUrl = gemLabStaffAppUrl();
-  const gemLog = gemLogUrl();
+  const gemLog = marketUrl();
   const suffix = process.env.TENANT_SUBDOMAIN_SUFFIX || ".gemflow.baza-boutique.com";
   const storefrontUrl = business ? `https://${business.slug}${suffix}/shop` : null;
 
@@ -106,19 +110,21 @@ export default async function SettingsPage({
             Plan &amp; usage
           </h2>
           <p className="mb-4 text-sm text-stone-500">
-            {!wholeSystem
+            {trying && business.trialEndsAt
+              ? `You are trying ${plan.label} free until ${formatDateTime(business.trialEndsAt)}.`
+              : !wholeSystem
               ? `You have ${TOOLS.filter((t) => session.tools.includes(t.key)).map((t) => t.name).join(", ")}, on the terms we agreed with you.`
               : business.grantedFree
-              ? `Free lifetime access on the ${PLAN_DETAILS[business.plan].label} plan — no seat or branch limits apply.`
-              : `You're on the ${PLAN_DETAILS[business.plan].label} plan (${PLAN_DETAILS[business.plan].priceLabel}).`}
+              ? `Free lifetime access on the ${plan.label} plan — no seat or branch limits apply.`
+              : `You're on the ${plan.label} plan (${plan.priceLabel}).`}
           </p>
           <div className="grid grid-cols-2 gap-4 sm:max-w-sm">
             <div>
               <p className="text-xs uppercase tracking-wide text-stone-400">Branches</p>
               <p className="text-lg font-medium text-ink-900">
                 {branchCount}
-                {!business.grantedFree && PLAN_DETAILS[business.plan].maxBranches !== null && (
-                  <span className="text-sm font-normal text-stone-500"> / {PLAN_DETAILS[business.plan].maxBranches}</span>
+                {!business.grantedFree && plan.maxBranches !== null && (
+                  <span className="text-sm font-normal text-stone-500"> / {plan.maxBranches}</span>
                 )}
               </p>
             </div>
@@ -126,13 +132,17 @@ export default async function SettingsPage({
               <p className="text-xs uppercase tracking-wide text-stone-400">Active staff</p>
               <p className="text-lg font-medium text-ink-900">
                 {staffCount}
-                {!business.grantedFree && PLAN_DETAILS[business.plan].maxStaff !== null && (
-                  <span className="text-sm font-normal text-stone-500"> / {PLAN_DETAILS[business.plan].maxStaff}</span>
+                {!business.grantedFree && plan.maxStaff !== null && (
+                  <span className="text-sm font-normal text-stone-500"> / {plan.maxStaff}</span>
                 )}
               </p>
             </div>
           </div>
-          {!business.grantedFree && (
+          {onlyFreeShop(business.tools) ? (
+            <Link href="/settings/plan" className={`${trying ? "btn-secondary" : "btn-primary"} mt-4 min-h-[44px]`}>
+              {trying ? "Keep the full system" : "Get the full system"}
+            </Link>
+          ) : !business.grantedFree && (
             <p className="mt-4 text-sm text-stone-500">
               Need more {wholeSystem ? "seats" : "staff"} or branches?{" "}
               {wholeSystem ? (
@@ -504,7 +514,7 @@ export default async function SettingsPage({
 
       {wholeSystem && (
       <div className="card">
-        <h2 className="mb-1 text-lg font-medium text-ink-900">GemLog OS</h2>
+        <h2 className="mb-1 text-lg font-medium text-ink-900">GemLog Marketplace</h2>
         <form action={updateGemLogLink}>
           <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2 text-sm text-ink-800">
             <input
@@ -514,18 +524,17 @@ export default async function SettingsPage({
               className="mt-0.5 h-5 w-5 shrink-0 rounded border-stone-300"
               aria-describedby="gemlog-link-help"
             />
-            <span>Show GemLog OS in the menu</span>
+            <span>Show GemLog Marketplace in the menu</span>
           </label>
           <p id="gemlog-link-help" className="text-xs text-stone-500">
-            Adds a &ldquo;GemLog OS&rdquo; link to the menu for people who can see Certification. It opens the
-            platform in a new tab: the marketplace, sign-in for traders and shops, and sign-in for gem labs such as Gem
-            Research Lab. It has its own sign-in.
+            Adds a &ldquo;GemLog Marketplace&rdquo; link to the menu for people who can see Certification. It opens
+            in a new tab: the public marketplace, where buyers see your public pieces.
           </p>
           {!gemLog && (
             <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
               <WarningCircle size={14} weight="bold" className="mt-0.5 shrink-0" aria-hidden="true" />
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                This server doesn&apos;t have the GemLog OS address yet (<code>GEMLOG_OS_URL</code>, see{" "}
+                This server doesn&apos;t have the marketplace&apos;s address yet (<code>MARKET_HOST</code>, see{" "}
                 <code>DEPLOY.md</code>), so the link won&apos;t appear until it is set.
               </span>
             </p>

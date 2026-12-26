@@ -87,7 +87,7 @@ export default async function BoothPage({ params }: { params: Promise<{ id: stri
         ].map(([label, n]) => (
           <div key={label} className="card !p-3 sm:!p-4">
             <dt className="text-xs text-stone-600 sm:text-sm">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums text-ink-900">{n}</dd>
+            <dd className="mt-1 text-2xl font-semibold text-ink-900">{n}</dd>
           </div>
         ))}
       </dl>
@@ -103,7 +103,7 @@ export default async function BoothPage({ params }: { params: Promise<{ id: stri
             <ul className="mt-2 space-y-1">
               {totals.map((t) => (
                 <li key={t.currency} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="text-lg font-semibold tabular-nums text-ink-900">{formatMoney(t.charged, t.currency)}</span>
+                  <span className="text-lg font-semibold text-ink-900">{formatMoney(t.charged, t.currency)}</span>
                   <span className="text-sm text-stone-600">
                     {t.sales} {t.sales === 1 ? "sale" : "sales"}
                     {t.paid < t.charged && `, ${formatMoney(t.charged - t.paid, t.currency)} still to be paid`}
@@ -124,7 +124,7 @@ export default async function BoothPage({ params }: { params: Promise<{ id: stri
                         {s.customer?.name ?? "Walk-in customer"} · {formatDate(s.createdAt)}
                       </span>
                     </span>
-                    <span className="shrink-0 text-right font-medium tabular-nums text-ink-900">
+                    <span className="shrink-0 text-right font-medium text-ink-900">
                       {s.currency && s.totalInCurrency !== null ? formatMoney(s.totalInCurrency, asCurrency(s.currency)) : formatMoney(s.total, book)}
                       {s.paymentStatus !== "PAID" && <span className="block text-xs font-normal text-amber-800">{s.paymentStatus === "PARTIAL" ? "Part paid" : "Not paid"}</span>}
                     </span>
@@ -158,7 +158,7 @@ export default async function BoothPage({ params }: { params: Promise<{ id: stri
                           <span className="block font-medium text-ink-900">{item.name}</span>
                           <span className="block text-sm text-stone-600">{[item.sku, stoneLine(item)].filter(Boolean).join(" · ")}</span>
                         </span>
-                        <span className="shrink-0 text-sm tabular-nums text-ink-900">{formatMoney(price.amount, price.currency)}</span>
+                        <span className="shrink-0 text-sm text-ink-900">{formatMoney(price.amount, price.currency)}</span>
                       </Link>
                     </li>
                   );

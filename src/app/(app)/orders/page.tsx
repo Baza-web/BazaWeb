@@ -303,7 +303,7 @@ function StatTile({ label, value, tone }: { label: string; value: number; tone?:
     tone === "red" ? "text-red-700" : tone === "amber" ? "text-amber-700" : tone === "green" ? "text-green-700" : tone === "blue" ? "text-blue-700" : "text-ink-900";
   return (
     <div className="stat-tile">
-      <p className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</p>
+      <p className="text-[13px] font-medium text-stone-500">{label}</p>
       <p className={`mt-1 text-xl sm:text-2xl font-semibold ${toneClass}`}>{value}</p>
     </div>
   );

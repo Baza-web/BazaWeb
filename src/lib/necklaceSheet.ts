@@ -1,4 +1,4 @@
-import { NECKLACE_MAKING, designFor, formatMm, necklaceHeightMm, necklaceWidthMm, type NecklaceDesign, type NecklaceMaking } from "./nameNecklace";
+import { NECKLACE_MAKING, NECKLACE_MM, cleanNecklaceName, designFor, formatMm, necklaceHeightMm, necklaceWidthMm, type NecklaceDesign, type NecklaceMaking } from "./nameNecklace";
 
 /**
  * Many clients' necklaces on as few A4 pages as possible, each at its real
@@ -8,6 +8,48 @@ import { NECKLACE_MAKING, designFor, formatMm, necklaceHeightMm, necklaceWidthMm
 export const MAX_NECKLACE_LIST = 60;
 export const MAX_NECKLACE_LIST_NOTE = 60;
 
+/** One customer on the list. The width stays as typed, so it can be edited. */
+export type NecklaceRow = { id: string; name: string; design: number | null; widthMm: string; making: NecklaceMaking; note: string; orderId: string | null };
+/** The order a necklace is made for. `open`: this person may open it; only then is its customer told. */
+export type NecklaceOrder = { id: string; number: string; label: string; open: boolean };
+/** `orders` are the ones the necklaces in these lists belong to. */
+export type NecklaceLists = { rows: NecklaceRow[]; printed: NecklaceRow[]; orders: NecklaceOrder[] };
+export type NecklaceEdit = Partial<Pick<NecklaceRow, "design" | "widthMm" | "making" | "note" | "orderId">>;
+export type NecklaceEdits = Record<string, NecklaceEdit>;
+
+/** Rows from a browser: what is not a name with an id we gave is left out, and every value is one the list can hold. Never with an order. */
+export function readNecklaceRows(value: unknown): NecklaceRow[] {
+  return (Array.isArray(value) ? value : [])
+    .filter((r) => r && /^[0-9a-f-]{36}$/.test(String(r.id)) && typeof r.name === "string" && cleanNecklaceName(r.name))
+    .slice(0, MAX_NECKLACE_LIST)
+    .map((r) => ({ id: r.id, name: cleanNecklaceName(r.name), design: null, widthMm: String(NECKLACE_MM.default), making: "crafting" as const, note: "", ...readNecklaceEdit(r), orderId: null }));
+}
+
+/** The parts of a change that make sense; the rest is dropped, never guessed. */
+export function readNecklaceEdit(value: unknown): NecklaceEdit {
+  const v = (value ?? {}) as Record<string, unknown>;
+  const edit: NecklaceEdit = {};
+  if (v.design === null || (Number.isInteger(v.design) && Number(v.design) > 0)) edit.design = v.design as number | null;
+  const width = Number(v.widthMm);
+  if (width > 0 && Number.isFinite(width)) edit.widthMm = formatMm(Math.min(NECKLACE_MM.max, Math.max(NECKLACE_MM.min, width)));
+  if (typeof v.making === "string" && Object.hasOwn(NECKLACE_MAKING, v.making)) edit.making = v.making as NecklaceMaking;
+  if (typeof v.note === "string") edit.note = v.note.slice(0, MAX_NECKLACE_LIST_NOTE);
+  if (v.orderId === null || (typeof v.orderId === "string" && /^[\w-]{8,40}$/.test(v.orderId))) edit.orderId = v.orderId;
+  return edit;
+}
+
+/** The later change wins, field by field. */
+export function mergeEdits(first: NecklaceEdits, later: NecklaceEdits): NecklaceEdits {
+  const all = { ...first };
+  for (const [id, edit] of Object.entries(later)) all[id] = { ...all[id], ...edit };
+  return all;
+}
+
+/** The shop's list as this screen should show it: what was typed here and is not saved yet stays. */
+export function withEdits(lists: NecklaceLists, edits: NecklaceEdits): NecklaceLists {
+  return { ...lists, rows: lists.rows.map((r) => (edits[r.id] ? { ...r, ...edits[r.id] } : r)) };
+}
+
 export type SheetEntry = {
   /** The client's place in the list on screen. */
   position: number;
@@ -16,6 +58,7 @@ export type SheetEntry = {
   making: NecklaceMaking;
   widthMm: number;
   note: string;
+  orderNumber?: string;
 };
 
 export type SheetCell = {
@@ -39,7 +82,7 @@ function measure(entry: SheetEntry) {
   const artWidth = necklaceWidthMm(design, "width", entry.widthMm);
   const artHeight = necklaceHeightMm(design, artWidth);
   const parts = entry.making === "crafting" && design.parts > 1 ? `, ${design.parts} parts to join` : "";
-  const lines = [`Design ${design.number}, ${formatMm(artWidth)} x ${formatMm(artHeight)} mm`, `${NECKLACE_MAKING[entry.making].label}${parts}`];
+  const lines = [`Design ${design.number}, ${formatMm(artWidth)} x ${formatMm(artHeight)} mm`, `${NECKLACE_MAKING[entry.making].label}${parts}`, ...(entry.orderNumber ? [entry.orderNumber] : [])];
   const words = LIST_SHEET.line * (1 + lines.length + (entry.note ? 2 : 0)) + CELL.afterWords;
   return {
     cell: { title: `${entry.position}. ${entry.name}`, lines, note: entry.note, path: design.path, width: Math.max(CELL.minWidth, artWidth) },

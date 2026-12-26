@@ -17,4 +17,4 @@ To save them again after a system has changed:
 3. `npx playwright test tests/previews.spec.ts` (restart the ERP first: it lists these files when it starts).
 
 `screens.cjs` says which screens are listed. Screens behind a link (a tab, one member) are saved too.
-A system with `cover` there gets a front page with a picture of every screen (`cover.cjs`); the others get a plain list.
+A system with `cover` there gets a front page with a picture of every screen; `node scripts/previews/cover.cjs <system>` draws just that page again from the saved ones.

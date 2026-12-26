@@ -61,6 +61,11 @@ export async function fillPractice(businessId: string) {
     await tx.customer.createMany({ data: d.customers });
     await tx.supplier.createMany({ data: d.suppliers });
     await tx.inventoryItem.createMany({ data: d.items });
+    await tx.booth.createMany({ data: d.booths });
+    await tx.boothStone.createMany({ data: d.boothStones });
+    await tx.broker.createMany({ data: d.brokers });
+    await tx.brokerMemo.createMany({ data: d.memos });
+    await tx.brokerMemoItem.createMany({ data: d.memoItems });
     await tx.sale.createMany({ data: d.sales });
     await tx.saleItem.createMany({ data: d.saleItems });
     await tx.salePayment.createMany({ data: d.payments });
@@ -77,6 +82,7 @@ export async function fillPractice(businessId: string) {
     await tx.payrollRun.createMany({ data: d.payroll });
     await tx.rosterShift.createMany({ data: d.roster });
     await tx.order.createMany({ data: d.orders });
+    await tx.necklaceName.createMany({ data: d.necklaces });
     await tx.orderStatusHistory.createMany({ data: d.history });
     await tx.repairOrder.createMany({ data: d.repairs });
     await tx.whatsAppInboundOrder.createMany({ data: d.messages });

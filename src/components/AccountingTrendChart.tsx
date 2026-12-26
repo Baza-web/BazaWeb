@@ -40,17 +40,17 @@ export function AccountingTrendChart({ data, height = 260 }: { data: Point[]; he
   return (
     <ResponsiveContainer width="100%" height={height}>
       <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-        <CartesianGrid vertical={false} stroke="#e7e5e4" />
+        <CartesianGrid vertical={false} stroke="#e1e1e4" />
         <XAxis
           dataKey="month"
           tickFormatter={monthLabel}
-          tick={{ fill: "#a8a29e", fontSize: 11 }}
-          axisLine={{ stroke: "#d6d3d1" }}
+          tick={{ fill: "#76767e", fontSize: 11 }}
+          axisLine={{ stroke: "#c8c8cd" }}
           tickLine={false}
         />
         <YAxis
           tickFormatter={(v) => formatCompact(v)}
-          tick={{ fill: "#a8a29e", fontSize: 11 }}
+          tick={{ fill: "#76767e", fontSize: 11 }}
           axisLine={false}
           tickLine={false}
           width={44}
@@ -63,7 +63,7 @@ export function AccountingTrendChart({ data, height = 260 }: { data: Point[]; he
           type="monotone"
           dataKey="profit"
           name="Profit"
-          stroke="#c9801f"
+          stroke="#2450d8"
           strokeWidth={2}
           strokeDasharray="4 3"
           dot={false}

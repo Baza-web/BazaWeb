@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
+import { db, unscopedDb } from "@/lib/db";
+import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
-import { gemLogUrl } from "@/lib/externalApp";
+import { marketUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
-import { canOpen } from "@/lib/tools";
+import { canOpen, onlyFreeShop } from "@/lib/tools";
+import { endTrials } from "@/lib/upgrade";
+import { onTrial } from "@/lib/upgradeRules";
+import { formatDateTime } from "@/lib/utils";
 import { getNavOrder, applyNavOrder } from "@/lib/navOrder";
 import { clientsLate } from "@/lib/clientMoney";
+import { accountsToCheck } from "@/lib/marketBank";
+import { unsettledMoney } from "@/lib/marketCheckout";
+import { shopOrdersWaiting } from "@/lib/marketOrders";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
 import { AppShell } from "@/components/AppShell";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
@@ -148,18 +155,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       db.message.count({ where: { recipientId: session.staffId, readAt: null } }),
       db.attendanceLog.findFirst({ where: { staffId: session.staffId, clockOutAt: null } }),
       getNavOrder(),
-      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true } }),
+      db.business.findUnique({ where: { id: session.businessId }, select: { logoUrl: true, showGemLabStaffLink: true, showGemLogLink: true, simpleMenu: true, tradeApprovedAt: true, practiceFilledAt: true, marketStatus: true, storefrontEnabled: true, tools: true, trialPlan: true, trialEndsAt: true, trialClosedAt: true, askedPlan: true } }),
       db.pushSubscription.count({ where: { staffId: session.staffId } }),
     ]);
+
+  const trying = Boolean(business && onTrial(business));
+  if (business?.trialEndsAt && !trying && !business.trialClosedAt) await endTrials(session.businessId);
 
   // Platform Admin isn't a Role (it has to work the same no matter which
   // business the superadmin is currently logged into — see platformAdmin.ts),
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
-  const late = platformAdmin ? await clientsLate() : 0;
+  const [late, newShops, reports, orders, money, accounts] = platformAdmin
+    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.business.count({ where: { askedPlan: { not: null } } }), unsettledMoney(), accountsToCheck()])
+    : [0, 0, 0, 0, null, []];
+  const marketMoney = money ? money.refund.length + money.held.length + money.due.length + money.problems.length + accounts.length : 0;
+  const shopsWaiting = newShops + reports + orders;
   const labSystemUrl = gemLabStaffAppUrl();
-  const gemLog = gemLogUrl();
+  const gemLog = marketUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
   const singleTools = session.tools.length > 0;
   const roleFilteredNav: NavEntry[] = NAV.filter((item) => (!item.roles || item.roles.some((r) => session.roles.includes(r))) && canOpen(session.tools, item.href));
@@ -168,10 +182,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (canOpen(session.tools, "/accounting/payroll") && canManagePayroll(session.roles)) roleFilteredNav.push({ href: "/accounting/payroll", label: "Payroll", iconKey: "accounting" });
     if (canOpen(session.tools, "/accounting/cash-drawer") && canManageAccounting(session.roles)) roleFilteredNav.push({ href: "/accounting/cash-drawer", label: "Cash drawer", iconKey: "accounting" });
   }
+  if (!singleTools && canPublishItems(session.roles) && canManageInventory(session.roles) && (await db.brand.count({ where: { active: true } })) > 0) roleFilteredNav.push({ href: "/inventory/marketplace/brands", label: "Brand shops", iconKey: "marketplace" });
+  if (session.tools.includes("shop") && canPublishItems(session.roles)) roleFilteredNav.push({ href: "/my-shop", label: "My shop", iconKey: "marketplace" });
+  // Buyers' orders: in the menu once the shop is open to buyers, or has had one. The page checks the role itself.
+  if (canOpen(session.tools, "/market-orders") && canPublishItems(session.roles) && canManageInventory(session.roles) && business && !business.practiceFilledAt) {
+    const [waiting, any] = await Promise.all([shopOrdersWaiting(session.businessId), db.marketOrder.count()]);
+    if (any > 0 || (business.storefrontEnabled && business.marketStatus === "APPROVED")) roleFilteredNav.push({ href: "/market-orders", label: waiting > 0 ? `Marketplace orders (${waiting})` : "Marketplace orders", iconKey: "orders" });
+  }
   const nav: NavEntry[] = platformAdmin
     ? [
         ...roleFilteredNav,
         ...saasSystems(await oneLoginSystems(session)).map(({ key, label, iconKey, links }) => ({ key, label, iconKey, links, href: links[0]?.href ?? key, external: true })),
+        { href: "/platform-admin/shops", label: shopsWaiting > 0 ? `Shops (${shopsWaiting} waiting)` : "Shops", iconKey: "marketplace" },
+        { href: "/platform-admin/marketplace-money", label: marketMoney > 0 ? `Marketplace money (${marketMoney} to do)` : "Marketplace money", iconKey: "clientMoney" },
         { href: "/platform-admin/clients", label: "Clients", iconKey: "clients" },
         { href: "/platform-admin/money", label: late > 0 ? `Money from clients (${late} late)` : "Money from clients", iconKey: "clientMoney" },
         { href: "/platform-admin/support", label: "Customer support", iconKey: "support" },
@@ -193,7 +216,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           external: true,
         })
       : nav;
-  // "GemLog OS": a link out to the platform's front page, shown on the same
+  // "GemLog Marketplace": a link out to the public marketplace, shown on the same
   // terms as the lab's above — an address, this business's own switch, and the
   // same people. It sits above the lab, which is a tenant of the platform.
   // The platform has its own sign-in. The platform owner already has it above.
@@ -202,7 +225,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ? insertAfter(navWithLab, "/certification", {
           href: gemLog,
           key: GEMLOG_NAV_KEY,
-          label: "GemLog OS",
+          label: "GemLog Marketplace",
           iconKey: "gemLog",
           external: true,
         })
@@ -218,12 +241,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     !singleTools && business?.simpleMenu && canPublishItems(session.roles)
       ? insertAfter(navWithTrade, "/inventory", { href: "/inventory/marketplace", label: "Marketplace", iconKey: "marketplace" })
       : navWithTrade;
-  const orderedNav = applyNavOrder(navWithMarketplace, navOrder);
+  // A free shop has one job, so its menu has only that: the pages it could open
+  // but has no use for yet (staff, branches, messages) come with the next tool.
+  const freeShop = onlyFreeShop(session.tools) && canPublishItems(session.roles);
+  const freeShopNav: NavEntry[] = [
+    ...navWithMarketplace.filter((item) => ["/my-shop", "/market-orders", "/settings"].includes(item.href)),
+    ...(gemLog ? [{ href: gemLog, key: GEMLOG_NAV_KEY, label: "Marketplace", iconKey: "gemLog", external: true }] : []),
+  ];
+  const orderedNav = freeShop ? freeShopNav : applyNavOrder(navWithMarketplace, navOrder);
   const visibleNav = business?.simpleMenu && !singleTools ? withSimpleMenu(orderedNav) : orderedNav;
+
+  // The way to the marketplace on every page, for whoever sells there; not twice, where the menu has a link already.
+  const marketHref = !freeShop && (platformAdmin || business?.storefrontEnabled) && !visibleNav.some((item) => item.key === GEMLOG_NAV_KEY) ? gemLog : null;
 
   return (
     <AppShell
       nav={visibleNav}
+      marketHref={marketHref}
       roleLabel={ROLE_LABELS[session.role]}
       staffName={session.name}
       unreadMessages={unreadMessages}
@@ -231,14 +265,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       isClockedIn={Boolean(openAttendanceLog)}
       showClockButton={!session.roles.includes("OWNER") && canOpen(session.tools, "/attendance")}
       logoutAction={logout}
-      canEditNav={canEditNavOrder(session.roles)}
+      canEditNav={!freeShop && canEditNavOrder(session.roles)}
       updateNavOrderAction={updateNavOrder}
       linkedAccounts={session.linkedAccounts}
       currentBusinessId={session.businessId}
       businessName={session.businessName}
       businessLogoUrl={business?.logoUrl ?? null}
       practice={Boolean(business?.practiceFilledAt)}
-      showPushNudge={!business?.practiceFilledAt && pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
+      waitingShop={freeShop}
+      notice={
+        trying && business?.trialEndsAt && session.roles.includes("OWNER") ? (
+          <>
+            Your free days of the full system last until {formatDateTime(business.trialEndsAt)}.{" "}
+            <Link href="/settings/plan" className="font-medium underline">
+              {business.askedPlan ? "See your order" : "Keep it"}
+            </Link>
+          </>
+        ) : null
+      }
+      showPushNudge={(!freeShop || business?.marketStatus === "WAITING") && !business?.practiceFilledAt && pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
     >
       <CurrencyProvider currency={session.currency}>{children}</CurrencyProvider>
     </AppShell>

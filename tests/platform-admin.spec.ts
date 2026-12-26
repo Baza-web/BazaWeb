@@ -73,7 +73,8 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
   // Only systems whose address the server knows.
   const { GEMLOG_OS_URL: gemLog, GEMLAB_PUBLIC_URL: labFront, GEMLAB_STAFF_APP_URL: labStaff, CONTENT_ENGINE_URL: content, TRADING_LAB_URL: trading, TEA_SHOP_URL: teaShop, TEA_ERP_URL: teaErp, DINEFLOW_URL: dineFlow, SLAPS_URL: slaps, REALTY_SITE_URL: realtySite, PRIME_OS_URL: primeOs, REALTY_PLATFORM_URL: realtyPlatform } = process.env;
   for (const [name, address, path] of [
-    ["GemLog OS: Front page", gemLog, "/"],
+    ["GemLog Marketplace: Open", gemLog, "/"],
+    ["GemLog OS: Front page", gemLog, "/about"],
     ["GemLog OS: Sign in", gemLog, "/login"],
     ["GemLab OS: Front page", labFront, "/"],
     ["GemLab OS: Sign in", labStaff, "/login"],
@@ -91,9 +92,9 @@ test("the owner's menu has SaaS Business: every system with its places to go; st
     ["SLAPS: Member sign in", slaps, "/member-login"],
     ["SLAPS: Manage associations", slaps, "/platform"],
     ["Aura Trading Lab: Open", trading, "/"],
-    ["Aura Lab (AI Agency): Sign in", "https://auralab.baza-boutique.com", "/login"],
+    ["Aura Lab AI Agency: Front page", "https://aura.baza-boutique.com", "/"],
+    ["Aura Lab AI Agency: Sign in", "https://auralab.baza-boutique.com", "/login"],
     ["Growth Centre (Marketing): Open", "https://growth.baza-boutique.com", "/"],
-    ["Aura website: Front page", "https://aura.baza-boutique.com", "/"],
   ] as const) {
     const link = section.getByRole("link", { name: `${name} (opens in a new tab)`, exact: true });
     await expect(link, name).toHaveCount(address ? 1 : 0);

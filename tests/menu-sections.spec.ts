@@ -69,7 +69,8 @@ for (const role of ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT", "CRAFTSM
       await collect();
       expect(seen.size - before, `${await button.textContent()} holds at least two pages`).toBeGreaterThan(1);
     }
-    expect([...seen].sort()).toEqual([...all].sort());
+    // Once each: the marketplace is under its own name and under GemLog OS.
+    expect([...seen].sort()).toEqual([...new Set(all)].sort());
     if (role !== "OWNER") expect(all).not.toContain("/settings");
   });
 }

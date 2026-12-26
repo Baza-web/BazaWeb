@@ -150,9 +150,10 @@ export function MemoForm({
           {lines.map((line, index) => {
             const item = inventory.find((i) => i.id === line.inventoryItemId);
             return (
-              <div key={index} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <div key={index} className="flex flex-wrap items-center gap-2">
                 <select
-                  className="input w-full sm:flex-1"
+                  className="input w-full"
+                aria-label="Piece"
                   value={line.inventoryItemId}
                   onChange={(e) => onItemChange(index, e.target.value)}
                 >
@@ -164,6 +165,7 @@ export function MemoForm({
                 </select>
                 <input
                   className="input w-20 shrink-0"
+                aria-label="Quantity"
                   type="number"
                   min={1}
                   max={item?.quantity ?? 1}
@@ -171,7 +173,8 @@ export function MemoForm({
                   onChange={(e) => updateLine(index, { quantity: Number(e.target.value) })}
                 />
                 <input
-                  className="input w-24 shrink-0 sm:w-28"
+                  className="input w-28 min-w-0 flex-1"
+                aria-label="Value each"
                   type="number"
                   step="0.01"
                   value={line.valueEach}

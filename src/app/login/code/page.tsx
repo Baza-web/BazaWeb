@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { GemflowLogo } from "@/components/GemflowLogo";
+import { GemBand, PublicFrame } from "@/components/market/PublicFrame";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getAccountsWaitingForCode } from "@/lib/auth";
 import { enterCode } from "../actions";
@@ -12,13 +12,10 @@ export default async function CodePage({ searchParams }: { searchParams: Promise
   const { error } = await searchParams;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
-      <main className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <GemflowLogo size={56} wordmarkClassName="text-2xl" />
-        </div>
+    <PublicFrame stone="sapphire" signingIn>
+      <GemBand stone="sapphire" title="Enter the code from your phone" />
+      <div className="mx-auto w-full max-w-xl px-4 pt-8 sm:px-6">
         <div className="card space-y-4">
-          <h1 className="section-title">Enter the code from your phone</h1>
           {error && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}
@@ -39,7 +36,7 @@ export default async function CodePage({ searchParams }: { searchParams: Promise
             </SubmitButton>
           </form>
           <details className="border-t border-stone-100 pt-2">
-            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-brand-700">I don&apos;t have my phone</summary>
+            <summary className="flex min-h-[44px] cursor-pointer items-center text-[15px] font-medium underline underline-offset-4">I don&apos;t have my phone</summary>
             <form action={enterCode} className="space-y-4 pt-2">
               <div>
                 <label className="label" htmlFor="recovery">
@@ -57,11 +54,11 @@ export default async function CodePage({ searchParams }: { searchParams: Promise
           </details>
         </div>
         <p className="mt-4 text-center text-sm">
-          <Link href="/login" className="inline-flex min-h-[44px] items-center text-ink-300 underline hover:text-white">
+          <Link href="/login" className="inline-flex min-h-[44px] items-center text-[15px] font-medium underline underline-offset-4 hover:no-underline">
             Start again
           </Link>
         </p>
-      </main>
-    </div>
+      </div>
+    </PublicFrame>
   );
 }

@@ -7,6 +7,7 @@ import { db, unscopedDb } from "./db";
 import type { Role } from "@prisma/client";
 import { asCurrency, type CurrencyCode } from "./currency";
 import { canOpen } from "./tools";
+import { ACCESS, accessNow } from "./upgradeRules";
 
 const COOKIE_NAME = "baza_session";
 const SESSION_DAYS = 14;
@@ -280,16 +281,17 @@ export async function requireSession(): Promise<ActiveSession> {
   // extension in db.ts reads the businessId straight from this same session cookie (see
   // src/lib/tenantContext.ts), so this lookup — and everything after it — is already
   // scoped to the business the JWT claims, with no separate "set it first" step needed.
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, tools: true } } } });
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, ...ACCESS } } } });
   if (!staff || !staff.active || !staff.business.active) {
     throw new Error("UNAUTHENTICATED");
   }
-  if (!(await isIncluded(staff.business.tools))) {
+  const { tools } = accessNow(staff.business);
+  if (!(await isIncluded(tools))) {
     throw new Error("NOT_INCLUDED");
   }
   // Refresh role/roles/branch from the row we already fetched, so a role grant or branch
   // move takes effect immediately instead of waiting for the next login.
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools: staff.business.tools };
+  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools };
 }
 
 /** For pages/layouts: redirects to /login instead of throwing. */
@@ -298,15 +300,16 @@ export async function requireSessionOrRedirect(): Promise<ActiveSession> {
   if (!session) {
     redirect("/login");
   }
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, tools: true } } } });
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, ...ACCESS } } } });
   if (!staff || !staff.active) {
     redirect("/login");
   }
   if (!staff.business.active) {
     redirect("/login?error=" + encodeURIComponent(switchedOffMessage([session.businessName])));
   }
-  if (!(await isIncluded(staff.business.tools))) {
+  const { tools } = accessNow(staff.business);
+  if (!(await isIncluded(tools))) {
     redirect("/not-included");
   }
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools: staff.business.tools };
+  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools };
 }

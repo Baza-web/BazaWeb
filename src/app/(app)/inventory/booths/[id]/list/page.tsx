@@ -73,7 +73,7 @@ export default async function PackingListPage({ params, searchParams }: { params
                     <td className="tabular-nums">{i.dimensionsMm ?? "—"}</td>
                     <td className="tabular-nums">{i.quantity}</td>
                     <td>{(certificates.get(i.id) ?? []).map((c) => `${c.laboratoryName} ${c.certificateNumber}`).join(", ") || i.certification || "—"}</td>
-                    {prices && <td className="whitespace-nowrap tabular-nums">{formatMoney(price.amount, price.currency)}</td>}
+                    {prices && <td className="whitespace-nowrap">{formatMoney(price.amount, price.currency)}</td>}
                   </tr>
                 );
               })}

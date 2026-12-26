@@ -1,4 +1,4 @@
-import { externalAppUrl, gemLogUrl } from "./externalApp";
+import { externalAppUrl, gemLogUrl, marketUrl } from "./externalApp";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "./gemlab";
 
 /** Where a system with one login starts it (docs/one-login.md). */
@@ -39,13 +39,21 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
   const slaps = externalAppUrl(process.env.SLAPS_URL);
   const systems: (Omit<SaasSystem, "links"> & { links: { label: string; href: string | null }[] })[] = [
     {
-      // Traders and shops: their stock, and the marketplace.
+      // Where the public looks for gems and buys them, and anybody can open a free shop.
+      key: "platform:gemlog-marketplace",
+      label: "GemLog Marketplace",
+      iconKey: "marketplace",
+      links: [{ label: "Open", href: marketUrl() }],
+    },
+    {
+      // The system traders and shops run their business in: stock, sales, accounts.
       key: "platform:gemlog-os",
       label: "GemLog OS",
       iconKey: "gemLog",
       links: [
-        { label: "Front page", href: gemLog },
+        { label: "Front page", href: page(gemLog, "/about") },
         { label: "Sign in", href: page(gemLog, "/login") },
+        { label: "Marketplace", href: marketUrl() },
       ],
     },
     {
@@ -139,11 +147,16 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       links: [{ label: "Open", href: externalAppUrl(process.env.TRADING_LAB_URL) }],
     },
     {
-      // The AI agency's back office: clients, leads, websites and payments. No public front page.
+      // The agency. Its front page shows every system to partners and buyers, and
+      // what they send there arrives under Customer support. Signing in opens
+      // its back office: clients, leads, websites and payments.
       key: "platform:aura-lab",
-      label: "Aura Lab (AI Agency)",
+      label: "Aura Lab AI Agency",
       iconKey: "agency",
-      links: [{ label: "Sign in", href: page(AGENCY_SITE, "/login") }],
+      links: [
+        { label: "Front page", href: page(GROUP_SITE, "/") },
+        { label: "Sign in", href: page(AGENCY_SITE, "/login") },
+      ],
     },
     {
       // Marketing for the group's own shops. The browser itself asks for its name and password.
@@ -151,14 +164,6 @@ export function saasSystems(oneLogin: ReadonlySet<string> = new Set()): SaasSyst
       label: "Growth Centre (Marketing)",
       iconKey: "growthCentre",
       links: [{ label: "Open", href: page(GROWTH_CENTRE, "/") }],
-    },
-    {
-      // Every system on one website, for partners and buyers. Nobody signs in
-      // there: what it sends arrives under Customer support.
-      key: "platform:aura",
-      label: "Aura website",
-      iconKey: "groupSite",
-      links: [{ label: "Front page", href: page(GROUP_SITE, "/") }],
     },
   ];
   return systems

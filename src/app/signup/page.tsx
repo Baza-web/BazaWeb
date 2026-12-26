@@ -2,7 +2,7 @@ import { CurrencySelect } from "@/components/CurrencySelect";
 import { suggestedCurrency } from "@/lib/viewerCurrency";
 import { signup } from "./actions";
 import { PLAN_DETAILS, TRIAL_DAYS, isPaidPlan, type PaidPlan } from "@/lib/stripe";
-import { GemflowLogo } from "@/components/GemflowLogo";
+import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
 
 export const metadata = { title: "Sign up to GemLog OS" };
 
@@ -17,26 +17,22 @@ export default async function SignupPage({
   const suggested = await suggestedCurrency();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink-950 bg-[radial-gradient(circle_at_50%_0%,rgba(234,184,104,0.12),transparent_60%)] px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <div className="flex justify-center">
-            <GemflowLogo size={52} wordmarkClassName="text-xl" />
-          </div>
-          <h1 className="mt-4 font-display text-2xl font-semibold text-white">Open your account</h1>
-          <p className="mt-1 text-sm text-ink-300">
-            {details.label} plan — {TRIAL_DAYS} days free, then {details.priceLabel}
-          </p>
-        </div>
+    <PublicFrame stone="emerald">
+      <GemBand stone="emerald" title="Open your account">
+        <p className={BAND_TEXT}>
+          {details.label} plan: {TRIAL_DAYS} days free, then {details.priceLabel}
+        </p>
+      </GemBand>
+      <div className="mx-auto w-full max-w-xl px-4 pt-8 sm:px-6">
         <div className="card public-form space-y-4">
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {canceled && !error && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700">
-              Checkout was canceled — no charge was made. You can try again below.
+              Checkout was canceled. No charge was made. You can try again below.
             </p>
           )}
-          <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-stone-600">
-            After this form, you&apos;ll be taken to Stripe&apos;s secure checkout to enter payment details — we
+          <p className="rounded-2xl bg-paper-pale px-4 py-3 text-[15px] leading-relaxed">
+            After this form, you&apos;ll be taken to Stripe&apos;s secure checkout to enter payment details. We
             never see or store your card number. You won&apos;t be charged for {TRIAL_DAYS} days, and can cancel
             anytime before then at no cost.
           </p>
@@ -66,7 +62,7 @@ export default async function SignupPage({
               <label className="label" htmlFor="businessName">
                 Business name
               </label>
-              <input className="input" id="businessName" name="businessName" required placeholder="Gem Boutique" />
+              <input className="input" id="businessName" name="businessName" required placeholder="Lotus Gems" />
             </div>
             <div>
               <label className="label" htmlFor="ownerName">
@@ -111,13 +107,13 @@ export default async function SignupPage({
             </button>
           </form>
         </div>
-        <p className="mt-4 text-center text-sm text-ink-300">
-          Already have an account? <a href="/login" className="inline-flex min-h-[44px] items-center text-brand-300 hover:underline">Sign in</a> ·{" "}
-          <a href="/pricing" className="inline-flex min-h-[44px] items-center text-brand-300 hover:underline">
+        <p className="mt-5 text-center text-[15px] text-paper-muted">
+          Already have an account? <a href="/login" className="inline-flex min-h-[44px] items-center font-medium text-paper-ink underline underline-offset-4 hover:no-underline">Sign in</a> ·{" "}
+          <a href="/pricing" className="inline-flex min-h-[44px] items-center font-medium text-paper-ink underline underline-offset-4 hover:no-underline">
             Change plan
           </a>
         </p>
       </div>
-    </div>
+    </PublicFrame>
   );
 }

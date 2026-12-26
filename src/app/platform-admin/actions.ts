@@ -4,10 +4,11 @@ import { isCurrencyCode } from "@/lib/currency";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db";
+import { db, unscopedDb } from "@/lib/db";
 import { deletePractice, fillPractice, NotPracticeError } from "@/lib/practice";
 import { firstBusinessId, requirePlatformSuperadmin } from "@/lib/platformAdmin";
-import { cleanTools } from "@/lib/tools";
+import { cleanTools, onlyFreeShop } from "@/lib/tools";
+import { addToClients } from "@/lib/upgrade";
 import { BusinessHasDataError, BusinessSlugTakenError, deleteBusinessPermanently, provisionBusiness } from "@/lib/provisioning";
 
 const planSchema = z.enum(["FREE", "STARTER", "BASIC", "PRO"]);
@@ -124,6 +125,8 @@ export async function updateBusinessSubscription(businessId: string, formData: F
       name,
       plan,
       tools,
+      // With more than the free shop, an order for it is done.
+      ...(onlyFreeShop(tools) ? {} : { askedPlan: null, askedPlanAt: null }),
       subscriptionStatus,
       grantedFree,
       grantedByEmail: grantedFree ? session.email : null,
@@ -131,6 +134,9 @@ export async function updateBusinessSubscription(businessId: string, formData: F
       subdomainEnabled,
     },
   });
+
+  // A free shop that takes something more becomes a client: it goes on the list where prices are written down.
+  if (!current.practiceFilledAt && !onlyFreeShop(tools)) await addToClients(businessId);
 
   revalidatePath("/platform-admin");
 }

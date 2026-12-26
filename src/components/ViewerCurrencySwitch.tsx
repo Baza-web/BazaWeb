@@ -27,7 +27,7 @@ export function ViewerCurrencySwitch({ current }: { current: CurrencyCode }) {
             router.refresh();
           });
         }}
-        className="min-h-[44px] min-w-0 border border-paper-ink bg-white px-2 text-base text-paper-ink"
+        className="min-h-[44px] min-w-0 rounded-lg border border-paper-line bg-paper-field px-3 text-base text-paper-ink"
       >
         {CURRENCY_CODES.map((c) => (
           <option key={c} value={c}>

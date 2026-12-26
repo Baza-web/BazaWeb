@@ -384,7 +384,7 @@ If `GEMFLOW_HOME_HOST` is set (see "Making the subdomain actually sign a
 tenant in" above), that address is the marketplace: every public item of
 every business that turned its public storefront on. No new env var, no
 migration, and no subdomain per shop is needed. An update is a normal
-redeploy. Its pages exist on that address only (404 on every other):
+redeploy. Its pages exist on that address only (404 on every other), or on `MARKET_HOST` once that is set (see below):
 
 | Page | What a buyer sees |
 | --- | --- |
@@ -392,6 +392,8 @@ redeploy. Its pages exist on that address only (404 on every other):
 | `/listing/<id>` | one piece: photos, price, details, certificate, WhatsApp button |
 | `/shops/<slug>` | one shop and its pieces |
 | `/favourites` | what the buyer kept aside, in a cookie on their device |
+| `/buy/<id>` | the one page of buying: order it, or `?offer=1` to offer a price |
+| `/my-orders` | the buyer's own orders, after signing in |
 
 To fill it, each business needs all of: **Settings > Public storefront** on,
 a WhatsApp number in the same card, photos on the items, and the items set to
@@ -401,9 +403,156 @@ dashboard. "Price on request" items are left out of a price range and sorted
 last by price, so their position never gives the price away. The colour chart uses
 the **Colour** the shop wrote (else the gemstone type or name), and a loose
 stone's label says "Not stated" where weight, treatment or origin is empty, so
-ask shops to fill those in. GemLog OS takes no
-payments: buyers agree everything with the shop. The marketing pitch is at
+ask shops to fill those in. Buyers pay the shop directly (see "Orders and
+offers" below) until "Paying on the marketplace" is switched on. The marketing pitch is at
 `/about`, linked from the footer.
+
+### Free shops anyone can open (`/open-shop`)
+
+Migration `20270101090000_free_shops` (applied by the normal update); no new
+setting. On the marketplace's own address only, **Open a free shop** makes a
+business with one tool, "Marketplace Shop" (`shop` in `src/lib/tools.ts`), on
+the Free plan, and signs its owner in. No card, no commission.
+
+- **Nothing is public until you say yes.** Every new shop waits in **SaaS
+  Business > Shops** (`/platform-admin/shops`, only for
+  `PLATFORM_SUPERADMIN_EMAILS`). You get a notice for each one. *Not yet* or
+  *Hold it back* asks for a reason, which the shop reads. Businesses that were
+  here before the migration, and those you or Stripe make, count as approved.
+- Check before you say yes: message the WhatsApp number (neither it nor the
+  email is verified by the system), the photos, the treatment, the licence
+  answer. The answer is the seller's own statement.
+- The seller works on **My shop**: add, change, hide, sold, back, delete, the
+  WhatsApp number and open/closed. Up to 20 pieces that are not sold
+  (`FREE_SHOP_PIECES`). Photos are made smaller in the browser, which also
+  removes the place they were taken.
+- **When a shop wants more**, its owner does it alone: see "From the free shop
+  to the full system" below. You can still tick more tools (or the whole
+  system) for it in Platform Admin.
+- Limits per server process: 8 new shops an hour from one address, 60 in all.
+- Once approved, the shop also answers on its own address,
+  `<slug>.<suffix>/shop`, like every other public shop.
+
+### Orders and offers (`/buy`, `/my-orders`, `/market-orders`)
+
+Migration `20270102090000_market_orders` (applied by the normal update); no new
+setting. It works for every shop that is on the marketplace, free or not.
+
+- **The buyer** looks around without an account. On `/buy/<id>` they order at
+  the price shown, or offer another one, and make their account in that same
+  step (`MarketBuyer`, its own sign-in; it opens nothing in any business).
+- **The shop** answers under **Marketplace orders** (`/market-orders`, Owner and
+  Admin only): yes, another price, or no, with what delivery costs and how to
+  pay. It has 3 days, and so has the buyer when a price is named; after that the
+  order is closed by itself. Nothing has to run in the background for it.
+- **Agreed**: the piece is kept for that buyer (`RESERVED`) and leaves the
+  marketplace. Only now the buyer sees how to pay, and the shop sees the
+  buyer's phone and address. The buyer's email is never shown to the shop.
+- **Stock**: a free shop's piece is sold when it is marked as sent. A business
+  with Sales presses **Record the sale**, and the invoice takes it out of stock;
+  deleting that invoice keeps it for the buyer again. An order with an invoice
+  can't be cancelled before the invoice is deleted.
+- **No money passes through the marketplace** unless "Paying on the
+  marketplace, through the owner's Shopify store" is switched on: no card is
+  taken, and there is no refund we could make. Say so to anybody who asks.
+- **Notices**: the shop gets one in the system (and on the phone, if switched
+  on). E-mails to shops and to buyers go out only with `RESEND_API_KEY` set (plus
+  `NEXT_PUBLIC_APP_URL` for shops, and `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` for
+  buyers). **Without it a buyer has to look at My orders**, and a buyer who
+  forgot their password is sent to the Help page.
+- Limits: 3 offers per buyer for one piece, 10 open orders per buyer, 40 messages
+  from each side per order, and per server process 8 new buyers and 15 orders an
+  hour from one address.
+
+### The marketplace's own address (MARKET_HOST), and a shop for each brand
+
+GemLog OS (the traders' system) and GemLog Marketplace (where the public buys)
+can have an address each: `GEMFLOW_HOME_HOST=gemlog.baza-boutique.com` and
+`MARKET_HOST=mpgem.baza-boutique.com`. While `MARKET_HOST` is blank, the first
+one is both, as before.
+
+1. DNS: an A record for the new address to the server's IP.
+2. The normal update (no new migration for the address; the brand shops use
+   `20270108090000_brand_shops`, applied by the update).
+3. On the server: `cd ~/bazaweb && bash scripts/market-address.sh mpgem.baza-boutique.com`.
+   It checks the address, gets a certificate of its own (`market`), writes
+   `nginx/conf.d/market.conf`, sets `MARKET_HOST` in `.env` and restarts the app.
+   **You should see** `MARKETPLACE OK`. `scripts/renew-cert.sh` renews this
+   certificate with the others.
+
+Links to pieces and shops that were sent round with the old address are sent on
+to the new one. To undo it, delete the `MARKET_HOST` line from `.env` and run
+`docker compose up -d app`. The address is kept out of Google by the
+`X-Robots-Tag` line in `market.conf` until the marketplace opens to the public.
+
+**Brand shops**: Inventory > Marketplace > Brand shops (Owner and Admin). Each
+brand can have a shop with its own name, logo, text, pieces and orders; pieces
+of a brand without one, or of no brand, are in the business's main shop. A shop
+is in the public list once it has a piece for sale. The business stays the
+seller: WhatsApp number, reviews, checks and payment are the same for all its
+shops, and buyers read "A <business> brand". Choosing a brand when a Shopify
+collection is brought in opens that brand's shop. Nothing to switch on.
+
+**The owner's own shops** (`src/lib/houseShops.ts`, only for the business
+`default-business`): a brand shop named Baza Boutique, Gem Boutique, Silver
+Boutique, Maison D'or, ThaiLanka Gems or GemLogOS gets its own cover, logo,
+colour and line by itself. A logo that was uploaded comes before the built-in
+one. At Silver Boutique buyers type a name, see it as a necklace and ask for it
+on WhatsApp with the design number of Name Necklace fonts. That part shows once
+the business has a WhatsApp number in Settings. Nothing else to switch on.
+
+### From the free shop to the full system
+
+Migration `20270104090000_shop_upgrade` (applied by the normal update); no new
+setting, no cron line, no Stripe. The owner of a free shop opens **Settings >
+Get the full system** (`/settings/plan`, Owner only).
+
+- **Free days**: `TRIAL_DAYS` (7) days of Starter or Growth, once per shop,
+  without a card, and only after you approved the shop. The pieces are in
+  Inventory at once. It ends by itself: the free shop is back, nothing is
+  deleted, and pieces over 20 are hidden, newest first. Pro is by order only,
+  because its AI parts cost you money for every use.
+- **An order takes no money.** You get a notice, and the order waits in **SaaS
+  Business > Shops** under "Want the full system". Agree the payment with them
+  outside the system. When it has arrived, press *Paid, switch it on*: the
+  whole system opens on that plan and the shop joins the Clients list.
+- **When a client stops paying**, set it back to only "Marketplace Shop" in
+  Platform Admin. Nothing is deleted. That does not hide pieces over 20.
+- What a business has at any moment is worked out by `accessNow` in
+  `src/lib/upgradeRules.ts`. New code must use it, never `Business.tools` or
+  `Business.plan` alone.
+
+### Trust: checked sellers, returns, reviews, reports
+
+Migration `20270103090000_market_trust` (applied by the normal update); no new
+setting. Everything you decide is in **SaaS Business > Shops**
+(`/platform-admin/shops`, only for `PLATFORM_SUPERADMIN_EMAILS`).
+
+- **Checked seller**: open a shop there and tick what you have really done:
+  seen the ID or company papers, spoken on the WhatsApp number, seen a gem
+  dealer's licence. The first two together give the badge. Buyers read those
+  same words, so never tick something you haven't done. Don't keep copies of
+  ID papers in the system. When the shop changes its WhatsApp number, that tick
+  and the badge go away by themselves.
+- **Sending a piece back**: each shop sets it at the bottom of **Marketplace
+  orders**. Until then buyers read that the shop hasn't said. An order keeps the
+  promise it was made with.
+- **Reviews**: one per order, after the piece has arrived, or 21 days after the
+  shop had the money or sent it, or when the shop took the money and then
+  cancelled. Buyers see stars, words, country and the piece, never the name or
+  the price. The shop can answer, not remove. You can hide one: only for
+  insults, private details, or when it isn't about the order. A person who buys
+  from their own shop is refused when the email or WhatsApp number is the
+  shop's; another number and email are not noticed.
+- **Report this piece**: anybody, without an account. You get a notice, and the
+  report waits at the top of the Shops page (the menu counts it). *Take the
+  piece off* removes it from the marketplace, the shop's own page and the trade
+  room, and the shop reads your reason; only you can put it back. For a shop
+  that keeps doing it, use *Hold it back*. Limits per server process: 6 reports
+  an hour from one address, 120 in all.
+- **Lab reports**: a certificate from a connected lab shows "Certified by" with
+  a Verify link. A report the seller only typed in shows "Lab report, says the
+  seller" and that we haven't confirmed it.
 
 ### The trade room (approved gem dealers only)
 
@@ -1891,7 +2040,7 @@ itself. No migration step beyond the usual one on redeploy
 (`20261223083000_business_gemlab_staff_link` adds the per-business
 switch).
 
-### "GemLog OS" menu link (optional)
+### "GemLog Marketplace" menu link (optional)
 
 Works like the lab link above, but opens the platform's own front page (the
 marketplace, with sign-in for traders and shops). When `GEMLAB_STAFF_APP_URL`
@@ -1901,20 +2050,107 @@ tenants of the platform with their own system and accounts:
 1. Add the address to `.env` and redeploy (`docker compose up -d --build app`):
 
    ```
-   GEMLOG_OS_URL=https://<the GemLog OS address>
+   GEMLOG_OS_URL=https://<the marketplace's address>
    ```
 
    If it is left blank, `https://` + `GEMFLOW_HOME_HOST` is used. The address
    needs its own DNS record, HTTPS certificate and nginx entry first (see
    "Making the subdomain actually sign a tenant in" for the home host).
 
-2. In that business: **Settings → GemLog OS → "Show GemLog OS in the menu"**
+2. In that business: **Settings → GemLog Marketplace → "Show GemLog Marketplace in the menu"**
    (Owner). Off by default for every business.
 
-Owner, Admin, Manager, Sales and Accountant then see "GemLog OS" under
+Owner, Admin, Manager, Sales and Accountant then see "GemLog Marketplace" under
 Certification. It opens in a new tab and has its own sign-in; nothing about
 the user is added to the address. The migration
 `20261223200000_business_gemlog_link` adds the switch.
+
+### Paying on the marketplace, through the owner's Shopify store (off at first)
+
+Until this is switched on, buyers pay each shop directly and there is no
+commission. Switched on, a buyer who has agreed with a shop pays in the
+platform owner's own Shopify checkout; the owner keeps a commission and pays
+the shop its share by bank. The app never moves money: it makes the payment
+page, asks Shopify every five minutes who has paid, lists who is owed what, and
+can e-mail the bank to pay it. For the checkout there is nothing to add to
+`.env`; the e-mails to the bank need `RESEND_API_KEY` and `EMAIL_FROM` (below).
+The migrations `20270106090000_market_checkout`,
+`20270106091000_market_order_problem` and `20270107090000_market_bank` run with
+the usual redeploy.
+
+Before switching it on, the owner needs:
+
+- **Onepay's written agreement** (or that of whichever card company the store
+  uses) that sales of other sellers may be paid through the account. Without
+  it the account can be closed with money in it.
+- **A lawyer's or accountant's answer** on holding and passing on other
+  people's money, tax on the commission, and paying shops abroad.
+- The real card cost, from the Onepay statement and the Shopify bill.
+
+Then, in **SaaS Business → Marketplace money** (platform owner only):
+
+1. **What selling costs**: the commission for free shops, for shops that pay
+   for GemLog OS, and the card part. Each order keeps the percentages the shop
+   read when it said yes; later changes don't touch it. The owner's own shop
+   (the first business) pays nothing.
+2. **Connect your Shopify store**: in Shopify's Dev Dashboard, with the account
+   that owns the store, make an app with the scopes `write_draft_orders` and
+   `read_orders` and access to customer data for orders, release it, install it
+   in the store, and type its Client ID and secret on the page. They are
+   checked at once; the secret is stored encrypted with a key made from
+   `AUTH_SECRET` (after changing `AUTH_SECRET`, type it again; shops have to
+   write their bank details again too).
+3. Tick the box, **Switch it on**.
+4. First try it with one real, small order of your own. A payment in Shopify's
+   test mode is recognised and never counts as money.
+
+Every day: the number beside **Marketplace money** in the menu says how many
+orders need something. *Give the buyer the money back*: press Refund on the
+order in Shopify. *A buyer says something is wrong*: the shop's money is held
+until you settle it or refund it. *Check these bank accounts*: a shop wrote down
+or changed where its money goes; call it on a number you already know before you
+press the button, because a changed account is how such payments get stolen.
+*Pay these shops now*: e-mail the bank, or pay yourself and write the reference
+down. *The bank has been asked*: say when the payment has left your account.
+
+**When a shop is paid** (How shops are paid, on the same page):
+
+- A shop you know: 3 working days after it has sent the piece with a tracking
+  number; with the bank's own time that is 3 to 5.
+- A new shop: 3 working days after the buyer says the piece has arrived, and not
+  before its own days for sending back are over; 30 days after sending if the
+  buyer says nothing. It stays new until its owner is checked (SaaS Business →
+  Shops) and it has finished 3 sales to different buyers. An open complaint puts
+  any shop back on these rules.
+- Working days are Monday to Friday. Bank holidays aren't known to the app.
+
+**E-mailing the bank** (off at first):
+
+1. Ask the bank whether it pays on e-mailed instructions, to which address, and
+   what has to be signed. Many banks want a signed agreement, a call back or
+   their own online banking instead. Without the bank's yes these e-mails do
+   nothing.
+2. In Resend, verify a domain of your own. In `.env` set `RESEND_API_KEY` and
+   `EMAIL_FROM` (for example `GemLog Marketplace <payments@your-domain>`), then
+   `docker compose up -d app`. An address at `resend.dev` is refused.
+3. On the page fill in the bank's address, your own (it gets a copy of each
+   e-mail and the bank's answers) and the account to pay from. Each order that
+   is due now has a button that e-mails the bank.
+4. Only when that has worked a few times, tick the box that sends them by
+   itself. It keeps to bank hours (Monday to Friday, 8 to 16 in Sri Lanka) and to
+   the highest amount you set. New shops, open complaints and accounts abroad
+   always wait for you.
+
+Each order has one reference for ever (`GEMLOG-` and the order number), and the
+bank is told to pay each only once. An e-mail that fails is never sent again by
+itself.
+
+Switching it off changes only new orders; what was agreed before is still paid
+here. `tests/market-checkout.spec.ts` runs all of it against a stand-in for
+Shopify and Resend; run it alone, with `SHOPIFY_STANDIN_URL` and
+`RESEND_BASE_URL` both `http://127.0.0.1:4650`, any `RESEND_API_KEY` and an
+`EMAIL_FROM` that isn't at `resend.dev`. Never set the first two on the live
+server.
 
 ### "SaaS Business" in the platform owner's menu
 
@@ -1924,7 +2160,8 @@ is no switch in Settings:
 
 | In the menu | Buttons | Shown when `.env` has |
 |---|---|---|
-| GemLog OS | Front page (the marketplace), Sign in (traders and shops) | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
+| GemLog Marketplace | Open (the public marketplace) | `MARKET_HOST`, or else `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
+| GemLog OS | Front page (about the system), Sign in (traders and shops), Marketplace | `GEMLOG_OS_URL` or `GEMFLOW_HOME_HOST` |
 | GemLab OS | Front page (public certificate check). Shows Front page (preview) and Sign in (preview) until one of its two addresses is set | `GEMLAB_PUBLIC_URL=https://gemlab.baza-boutique.com` |
 | GemLab OS | Sign in (gem labs) | `GEMLAB_STAFF_APP_URL` |
 | YouTube Automation (Content Engine) | Open, Sign in (the owner's; clients use its `/login`) | `CONTENT_ENGINE_URL=https://youtube.baza-boutique.com` |
@@ -1933,9 +2170,8 @@ is no switch in Settings:
 | DineFlow | Front page, Sign in. Shows one button, Preview, until its address is set | `DINEFLOW_URL=https://dineflow.baza-boutique.com`, only once that site is hosted |
 | SLAPS | Sign in, Member sign in, Manage associations. Shows one button, Preview, until its address is set | `SLAPS_URL=…`, only once it is hosted |
 | Aura Trading Lab | Open (its dashboard, or its own sign-in once sign-ins are on there) | `TRADING_LAB_URL=https://trade.baza-boutique.com` |
-| Aura Lab (AI Agency) | Sign in (the agency's back office) | always; its address is `AGENCY_SITE` in `src/lib/saasSystems.ts` |
+| Aura Lab AI Agency | Front page (every system on one website, for partners and buyers), Sign in (the agency's back office) | always; the addresses are `GROUP_SITE` and `AGENCY_SITE` in `src/lib/saasSystems.ts` |
 | Growth Centre (Marketing) | Open (the browser asks for its own name and password) | always; its address is `GROWTH_CENTRE` in the same file |
-| Aura website | Front page (every system on one website, for partners and buyers) | always; its address is `GROUP_SITE` in `src/lib/saasSystems.ts` |
 | Platform Admin | | always |
 
 Leave an address blank until that system answers there. After a change in `.env`:
@@ -2079,7 +2315,7 @@ another currency; the rate used is saved with the sale.
    when `/api/setup` creates it. `EXCHANGE_RATE_URL` is optional; leave it
    empty to use the default free daily source (no key needed).
 3. The app fetches the rates itself: a few seconds after it starts, then
-   whenever the last ones are half a day old (`src/instrumentation.ts`). No cron
+   whenever the last ones are half a day old (`src/lib/timers.ts`). No cron
    job is needed; an existing `exchange-rates` line in the crontab does no harm.
    An Owner can press **Update now** in Settings. The server must be able to
    reach `cdn.jsdelivr.net` or `latest.currency-api.pages.dev`; to see how the
@@ -2168,10 +2404,13 @@ data. Your own business always has the whole system.
 | Shop Counter | Sales, customers, stock, cash drawer |
 | Customer Memory | Customers, email, sales, stock |
 | Job Tracker | Orders, repairs, workshop, customers |
+| Goods Out | Brokers & memos, stock, sales, customers (memos are for the Owner and Admin only) |
+| Fair Stand | Booths, stock, sales, customers |
+| Name Necklaces | Name Necklace fonts and its list of names |
 
 Everyone also has their start page, staff, branches, settings, inbox and the
-activity log. Proof, Help Desk 24/7 and Online Shop are other systems and are not
-opened here.
+activity log. Proof, Help Desk 24/7, Online Shop, Weigh & Pay, Repeat Orders and
+Photo Desk are other systems and are not opened here.
 
 How it is enforced: the list is `src/lib/tools.ts`, checked in `src/lib/auth.ts`
 on every signed-in page and download, not only in the menu. A page added to the
@@ -2336,13 +2575,24 @@ Menu: **Name Necklace fonts**, for Owner, Admin, Manager, Sales and Craftsman. T
 client the one picture with all 12 designs (shown on the page; tap it or the button to save it), pick the number they answer with, choose crafting or engraving
 and the size in mm, then print or download the PDF (exact size), SVG (editable) or PNG.
 
-- **To turn it on: nothing.** No environment variables, migration or cron job. It arrives with the next
-  `docker compose up -d --build`.
+- **To turn it on: nothing.** No environment variables or cron job. Migration `20261230090000_necklace_list` adds one
+  table and runs by itself when the updated app starts.
 - **Many customers at once:** the second tab, **Many customers** (`/name-necklaces/list`). Paste up to 60 names, share
   each customer's picture, put in the design numbers, and print them all at real size on as few A4 pages as fit (20 names
-  at 40 mm fit on one). PDF and one combined SVG too. The list is kept **in that browser only**, per business: another
-  phone or computer has its own, and clearing the browser's data clears it.
-- **Nothing is saved** to an order or a customer. Keep the file or the printed sheet with the order.
+  at 40 mm fit on one). PDF and one combined SVG too.
+- **One list for the whole shop:** everyone allowed on the page sees the same names and choices, on any phone or
+  computer. Other people's changes come in within 15 seconds. A choice made without a connection stays on the screen and
+  is saved when the connection is back. "Print this one" is only for the screen it is ticked on.
+- **Printed ones** move to the bottom of the page (the newest 60 show; older ones stay in the database). Only the names
+  that were on the sheet are moved, not one a colleague added since.
+- **Lists from before:** they were kept in each browser. The first time such a phone or computer opens the page, its
+  names join the shared list by themselves. Open it once on every device that was used.
+- **With a customer's order:** open the order → *Is this a name necklace? Add the name*. It goes on the shared list with
+  the customer's name. When the design is chosen there, the order shows the drawing, design number, size and whether it
+  is printed, to everyone who may open that order. A name already on the list is tied to an order with *Order
+  (optional)*. The order number is printed on the sheet. Someone who may not open an order gets only its number
+  and what is written in the note.
+  Migration `20261231090000_necklace_order` runs by itself.
 - **Printing:** choose "Actual size" or 100%, never "Fit to page". Every sheet has a line that must
   measure 50 mm; check it with a ruler the first time on each printer.
 - **English letters only.** Other alphabets get a message, not a wrong drawing.
@@ -2368,3 +2618,36 @@ the normal `prisma migrate deploy` step. The page is **Booths** in the menu (`/i
   roles as recording a sale. A booth is limited to the staff of its branch, plus Owner and Admin.
 - A voided booth sale puts the stone back on the booth while the booth is open, and into the shop once it is closed.
 - A booth can only be closed when every stone is sold or back, so a missing stone stays on the list.
+
+## A Shopify collection on the marketplace
+
+Nothing to configure and no key. Migration `20270105090000_shopify_shelf` runs by itself on deploy. An Owner or Admin
+opens **Inventory → Marketplace → Bring in a collection from Shopify**, types the shop's address, chooses the collection,
+looks at what comes in and presses the button. **Settings → Public storefront** must be on for buyers to see the pieces.
+
+- **How it stays up to date:** the running app reads the shop's public pages every 10 minutes (`src/lib/timers.ts`), so
+  no cron job is needed. "Check now" on the page does it at once. The server must be able to reach the shop's address
+  over HTTPS. By hand: `curl "https://operation.baza-boutique.com/api/cron/shopify-shelf?token=$CRON_TOKEN"`.
+- **Shopify leads** for the name, photos, description, price and "still for sale". Cost, notes, certificate and place are
+  this system's own and are never touched. Cost starts at 0: Shopify's public pages don't say it.
+- **One way only.** Nothing is ever written to Shopify. A piece sold here is listed on the page until it is off there; a
+  piece sold there leaves the marketplace, and its sale still has to be written down here.
+- **Same code, same piece:** a piece in stock with the same stock number is joined, not doubled. "Disconnect" gives it
+  back the name, photos and price it had. Pieces that came from Shopify stay in stock, seen by the shop only.
+- **When something is odd, nothing changes:** a closed shop, an error, half a list or another currency leaves everything
+  as it is. If many pieces are gone at once they stay until someone presses "That's right, take them off".
+- **When a buyer orders,** Shopify is asked once more whether that piece is still for sale. No answer within 4 seconds
+  lets the order through; the shop says yes or no to every order anyway.
+- **Whose shop is it?** The platform's own owner is trusted. Any other shop first adds the tag shown on the page to one of
+  its products in Shopify.
+- `SHOPIFY_STANDIN_URL` is for tests only. Never set it on the server.
+
+- **Several collections, one for each brand.** Each collection can belong to a brand (**Brands** in the menu); its new pieces
+  get that brand. A piece that is in two collections is shown once, through the first one. Tick "Move" while connecting the
+  second to take it over there, with its cost and notes.
+- **Jewellery in several metals or sizes is one piece with a choice,** not one piece for each metal. The buyer picks one when
+  ordering, and its name and price are written into the order. Loose stones stay one piece each. Such a piece has 1 in stock
+  here, so it leaves the marketplace after one sale here; raise the number on the piece if more can be made.
+- **Turning it on:** nothing to set. Migration `20270108090000_brand_shops` runs by itself when the app starts.
+
+To see whether it had trouble: `docker compose logs app | grep Shopify`.

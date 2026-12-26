@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CustodyJobStatus, Prisma } from "@prisma/client";
 import { MagnifyingGlass, Scissors } from "@phosphor-icons/react/ssr";
+import { FoldOnPhone } from "@/components/FoldOnPhone";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageInventory, canViewCost } from "@/lib/rbac";
@@ -109,38 +110,40 @@ export default async function RecuttingPage({
         </div>
       </div>
 
-      <form action="/inventory/recutting" className="card grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end" role="search">
-        <input type="hidden" name="tab" value={tab} />
-        <div>
-          <label htmlFor="recut-q" className="label">
-            Stock number or job number
-          </label>
-          <input id="recut-q" name="q" defaultValue={q} className="input min-h-[44px] text-base sm:text-sm" placeholder="e.g. GS-1002 or RC-004" autoComplete="off" enterKeyHint="search" />
-        </div>
-        <div>
-          <label htmlFor="recut-from" className="label">
-            {tab === "out" ? "Sent from" : tab === "received" ? "Received from" : "Cancelled from"}
-          </label>
-          <input id="recut-from" name="from" type="date" defaultValue={params.from ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
-        </div>
-        <div>
-          <label htmlFor="recut-to" className="label">
-            To
-          </label>
-          <input id="recut-to" name="to" type="date" defaultValue={params.to ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
-        </div>
-        <div className="flex gap-2">
-          <button type="submit" className="btn-primary min-h-[44px] flex-1 sm:flex-none">
-            <MagnifyingGlass size={16} aria-hidden="true" />
-            Show
-          </button>
-          {filtered && (
-            <Link href={`/inventory/recutting?tab=${tab}`} className="btn-secondary min-h-[44px]">
-              Clear
-            </Link>
-          )}
-        </div>
-      </form>
+      <FoldOnPhone label="Search" open={filtered}>
+        <form action="/inventory/recutting" className="card grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end" role="search">
+          <input type="hidden" name="tab" value={tab} />
+          <div>
+            <label htmlFor="recut-q" className="label">
+              Stock number or job number
+            </label>
+            <input id="recut-q" name="q" defaultValue={q} className="input min-h-[44px] text-base sm:text-sm" placeholder="e.g. GS-1002 or RC-004" autoComplete="off" enterKeyHint="search" />
+          </div>
+          <div>
+            <label htmlFor="recut-from" className="label">
+              {tab === "out" ? "Sent from" : tab === "received" ? "Received from" : "Cancelled from"}
+            </label>
+            <input id="recut-from" name="from" type="date" defaultValue={params.from ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
+          </div>
+          <div>
+            <label htmlFor="recut-to" className="label">
+              To
+            </label>
+            <input id="recut-to" name="to" type="date" defaultValue={params.to ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="btn-primary min-h-[44px] flex-1 sm:flex-none">
+              <MagnifyingGlass size={16} aria-hidden="true" />
+              Show
+            </button>
+            {filtered && (
+              <Link href={`/inventory/recutting?tab=${tab}`} className="btn-secondary min-h-[44px]">
+                Clear
+              </Link>
+            )}
+          </div>
+        </form>
+      </FoldOnPhone>
 
       <nav aria-label="Recut jobs" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
         {TABS.map((t) => {
@@ -240,7 +243,8 @@ export default async function RecuttingPage({
                       {j.status === "OUT" && j.expectedReturnAt && <p>Expected back {formatDate(j.expectedReturnAt)}</p>}
                       {j.status === "RECEIVED" && j.receivedAt && j.weightReceived !== null && (
                         <p>
-                          Back {formatDate(j.receivedAt)} at {formatCarats(j.weightReceived)} · {lostText(j.weightLost)}
+                          Back {formatDate(j.receivedAt)} at {formatCarats(j.weightReceived)}
+                          {j.weightLost !== null && <> · {lostText(j.weightLost)}{j.weightLost > 0 && " lost"}</>}
                         </p>
                       )}
                       {j.status === "CANCELLED" && j.cancelledAt && <p>Cancelled {formatDate(j.cancelledAt)} — returned uncut</p>}
@@ -298,7 +302,7 @@ export default async function RecuttingPage({
                       <td>{j.cutter.name}</td>
                       <td className="whitespace-nowrap">
                         {formatDate(j.sentAt)}
-                        <span className="block text-xs tabular-nums text-stone-500">{formatCarats(j.weightSent)}</span>
+                        <span className="block text-xs text-stone-500">{formatCarats(j.weightSent)}</span>
                       </td>
                       {tab === "out" && (
                         <td>
@@ -315,9 +319,9 @@ export default async function RecuttingPage({
                         <>
                           <td className="whitespace-nowrap">
                             {j.receivedAt ? formatDate(j.receivedAt) : "—"}
-                            <span className="block text-xs tabular-nums text-stone-500">{j.weightReceived !== null ? formatCarats(j.weightReceived) : ""}</span>
+                            <span className="block text-xs text-stone-500">{j.weightReceived !== null ? formatCarats(j.weightReceived) : ""}</span>
                           </td>
-                          <td className="whitespace-nowrap tabular-nums">
+                          <td className="whitespace-nowrap">
                             {lostText(j.weightLost)}
                             {j.weightLost !== null && j.weightLost > 0 && j.weightSent > 0 && (
                               <span className="block text-xs text-stone-500">{Math.round((j.weightLost / j.weightSent) * 1000) / 10}%</span>
@@ -325,7 +329,7 @@ export default async function RecuttingPage({
                           </td>
                           {showCost && (
                             <td className="text-right">
-                              {j.fee !== null && j.fee > 0 && <span className="block whitespace-nowrap tabular-nums">{formatMoney(j.fee, session.currency)}</span>}
+                              {j.fee !== null && j.fee > 0 && <span className="block whitespace-nowrap">{formatMoney(j.fee, session.currency)}</span>}
                               <FeeStateBadge fee={j.fee} paid={j.feePaid} />
                             </td>
                           )}

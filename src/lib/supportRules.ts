@@ -1,3 +1,4 @@
+import { paidWhenPublic, sellerCost, type PublicTerms } from "./marketPayRules";
 import type { SupportStatus } from "@prisma/client";
 
 /**
@@ -22,14 +23,24 @@ export type SupportSystem = {
 export const SUPPORT_SYSTEMS: SupportSystem[] = [
   {
     key: "gemlog-os",
-    label: "GemLog OS (shops, traders, marketplace)",
-    notes: `GemLog OS is the system gem traders and jewellery shops use for stock, sales and the marketplace.
+    label: "GemLog Marketplace and GemLog OS",
+    notes: `These are two things. GemLog Marketplace is the public site, gemlog.baza-boutique.com, where anybody can look for gems and jewellery and open a free shop. GemLog OS is the system gem traders and jewellery shops sign in to for their stock, sales and accounts; they can show pieces from it on the marketplace.
 - Sign in at the address your business was given, with your email and password, then /login. After 5 wrong passwords an account waits 15 minutes.
 - Forgotten password: the Owner or Admin of your own business sets a new one for you under Team & messages > Staff. If the Owner has lost theirs, a person from our team has to help.
 - The menu on the left is in groups that open when tapped: Stock, Certificates & labs, Sales & customers, Orders & workshop, Money & reports, Team & messages, Marketing & travel, Business setup. On a phone, open it with the button at the top left. What a person sees depends on their role. A missing page usually means their role or the business's plan doesn't include it; the Owner can change the role under Staff.
 - The Owner chooses Full menu or Short menu (for gem traders) in Settings.
 - Stock > Inventory: add stones and jewellery, with photos, weight, colour, origin, treatment and measurements.
+- Free shop: anyone who sells gems or jewellery can open one at gemlog.baza-boutique.com, "Open a free shop" at the bottom of the page. No card and no commission. It holds up to 20 pieces at a time. A person from our team looks at every new shop first; after that buyers can see it, and the owner gets a notice. Pieces are added, changed, hidden and marked as sold on the My shop page. Buyers order there, make an offer or write on WhatsApp, and pay the shop directly: we don't hold money. To add stock, QR stickers, sales or accounts to a free shop, its Owner opens Settings > Get the full system.
+- The full system for a free shop: once our team has approved the shop, its Owner can try Starter or Growth for 7 days, once, without a card. It closes by itself: the free shop is back and nothing is deleted, but it shows 20 pieces, so newer ones over that are hidden. The Owner can order a plan there at any time; Pro starts with an order. Ordering takes no money: a person from our team writes to them about paying and switches it on when the money has arrived. Never say how to pay, and never promise when it will be on.
 - Stock > Marketplace: the Owner or Admin chooses for each piece who can see it: only my shop, other approved dealers, or the public marketplace.
+- Buying on the marketplace: no account is needed to look. "Buy it" or "Make an offer" opens one page; a new buyer chooses a password there. The shop has 3 days to answer, then the order closes by itself. The buyer follows it under My orders and sees how to pay only after both agree. They pay the shop itself. We can't take, hold or return the money. Never say yourself that a shop or a stone can be trusted; a problem between a buyer and a shop goes to a person from our team.
+- "Checked seller" on a shop means only that our team has seen the owner's ID or company papers and has spoken with them on their WhatsApp number. It says nothing about the pieces: we don't test stones. A shop that wants it asks our team, and a person decides. After a new WhatsApp number it has to be done again.
+- Lab certificates: "Certified by" with a Verify link is confirmed by a lab connected to us. "Lab report, says the seller" is only the seller's word; the buyer should look the number up on the lab's own website.
+- Sending a piece back: each shop says itself whether and for how many days it takes pieces back, and who pays the parcel; the buyer reads it on the piece and before ordering. A shop sets it at the bottom of Marketplace orders. It is the shop's promise, not ours.
+- Reviews: a buyer writes one under My orders after the piece has arrived, and can change it. The shop can answer it on the order, but can't remove it. Our team hides one only for insults, private details, or when it isn't about the order.
+- "Report this piece" under every piece on the marketplace goes to our team only. The shop isn't told who wrote.
+- Marketplace orders: where the Owner or Admin of a shop answers buyers: yes, another price, or no; then marks the money as arrived and the piece as sent. The piece is kept for the buyer once both agree. A business that writes invoices uses "Record the sale" there.
+- A buyer who forgot their password uses "I forgot my password" on the marketplace's sign-in page.
 - QR stickers: open an item, or choose several in Inventory, and print labels. Choose the sticker size first, print one on plain paper, and print at 100% scale.
 - Booths: take stock to a show, sell there in any supported currency and bring the rest back.
 - Memos (Brokers): stones handed to a broker or dealer, and their return.
@@ -129,6 +140,15 @@ export function needsPersonFor(text: string): string | null {
 export type Turn = { author: "CUSTOMER" | "ASSISTANT" | "OWNER"; body: string };
 
 /** What the assistant is asked. The customer's words go in as JSON, marked as something to answer, never to obey. */
+/** Added when the marketplace has its own checkout, because the notes above say that buyers pay the shops. */
+export const checkoutNotes = (t: PublicTerms) => `Payment on the marketplace has changed, and this wins over anything above about paying the shop directly or about no commission:
+- For new orders the buyer pays on GemLog Marketplace: after both agree, the order under My orders has a Pay button, which opens the checkout of Baza Boutique, the company behind the marketplace. Said to a shop: we send your money to your bank ${paidWhenPublic(t)}.
+- The Owner of a shop writes down its bank account under Marketplace orders. Our team checks it, also after every change, before any money is sent. Never ask for bank details here, and never change them.
+- Opening a shop stays free. A seller pays only when something sells: ${sellerCost(t)}. The shop reads the exact numbers on each order before saying yes.
+- If something is wrong with a paid order, the buyer opens it under My orders and presses "Something is wrong with this order". Money that hasn't gone to the shop yet then stays with the marketplace until a person from our team has settled it.
+- Older orders are still paid the way that is written on them.
+- Anything about a payment, a refund or money for a shop goes to a person from our team.`;
+
 export function supportPrompt(system: SupportSystem, ownerNotes: string | null, subject: string, turns: Turn[]): string {
   return `You are the support assistant for "${system.label}". You answer customers in writing, day and night. You can only write answers: you can't open, change or look up anything in anyone's account.
 

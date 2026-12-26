@@ -9,7 +9,7 @@ export const NAV_SECTIONS = [
     id: "saas",
     label: "SaaS Business",
     iconKey: "sectionSaas",
-    items: ["platform:gemlog-os", "platform:gemlab-os", "platform:content-engine", "platform:ceylon-tea", "platform:realty-os", "platform:dineflow", "platform:slaps", "platform:trading-lab", "platform:aura-lab", "platform:growth-centre", "platform:aura", "/platform-admin/clients", "/platform-admin/money", "/platform-admin/support", "/platform-admin"],
+    items: ["platform:gemlog-marketplace", "platform:gemlog-os", "platform:gemlab-os", "platform:content-engine", "platform:ceylon-tea", "platform:realty-os", "platform:dineflow", "platform:slaps", "platform:trading-lab", "platform:aura-lab", "platform:growth-centre", "/platform-admin/shops", "/platform-admin/marketplace-money", "/platform-admin/clients", "/platform-admin/money", "/platform-admin/support", "/platform-admin"],
   },
   {
     id: "stock",
@@ -18,6 +18,8 @@ export const NAV_SECTIONS = [
     items: [
       "/inventory",
       "/inventory/marketplace",
+      "/inventory/marketplace/brands",
+      "/my-shop",
       "/trade",
       "/inventory/where",
       "/inventory/recutting",
@@ -38,7 +40,7 @@ export const NAV_SECTIONS = [
     id: "sales",
     label: "Sales & customers",
     iconKey: "sectionSales",
-    items: ["/sales", "/customers", "/whatsapp-orders", "/targets"],
+    items: ["/sales", "/market-orders", "/customers", "/whatsapp-orders", "/targets"],
   },
   {
     id: "workshop",

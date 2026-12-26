@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CustodyJobStatus, Prisma } from "@prisma/client";
 import { MagnifyingGlass, Flask } from "@phosphor-icons/react/ssr";
+import { FoldOnPhone } from "@/components/FoldOnPhone";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canManageInventory, canViewCost } from "@/lib/rbac";
@@ -95,38 +96,40 @@ export default async function LabTripsPage({
         </div>
       </div>
 
-      <form action="/inventory/lab-trips" className="card grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end" role="search">
-        <input type="hidden" name="tab" value={tab} />
-        <div>
-          <label htmlFor="lab-q" className="label">
-            Stock number, trip number or certificate number
-          </label>
-          <input id="lab-q" name="q" defaultValue={q} className="input min-h-[44px] text-base sm:text-sm" placeholder="e.g. GS-1002 or LB-004" autoComplete="off" enterKeyHint="search" />
-        </div>
-        <div>
-          <label htmlFor="lab-from" className="label">
-            {tab === "out" ? "Sent from" : tab === "returned" ? "Back from" : "Cancelled from"}
-          </label>
-          <input id="lab-from" name="from" type="date" defaultValue={params.from ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
-        </div>
-        <div>
-          <label htmlFor="lab-to" className="label">
-            To
-          </label>
-          <input id="lab-to" name="to" type="date" defaultValue={params.to ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
-        </div>
-        <div className="flex gap-2">
-          <button type="submit" className="btn-primary min-h-[44px] flex-1 sm:flex-none">
-            <MagnifyingGlass size={16} aria-hidden="true" />
-            Show
-          </button>
-          {filtered && (
-            <Link href={`/inventory/lab-trips?tab=${tab}`} className="btn-secondary min-h-[44px]">
-              Clear
-            </Link>
-          )}
-        </div>
-      </form>
+      <FoldOnPhone label="Search" open={filtered}>
+        <form action="/inventory/lab-trips" className="card grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end" role="search">
+          <input type="hidden" name="tab" value={tab} />
+          <div>
+            <label htmlFor="lab-q" className="label">
+              Stock number, trip number or certificate number
+            </label>
+            <input id="lab-q" name="q" defaultValue={q} className="input min-h-[44px] text-base sm:text-sm" placeholder="e.g. GS-1002 or LB-004" autoComplete="off" enterKeyHint="search" />
+          </div>
+          <div>
+            <label htmlFor="lab-from" className="label">
+              {tab === "out" ? "Sent from" : tab === "returned" ? "Back from" : "Cancelled from"}
+            </label>
+            <input id="lab-from" name="from" type="date" defaultValue={params.from ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
+          </div>
+          <div>
+            <label htmlFor="lab-to" className="label">
+              To
+            </label>
+            <input id="lab-to" name="to" type="date" defaultValue={params.to ?? ""} className="input min-h-[44px] text-base sm:text-sm" />
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="btn-primary min-h-[44px] flex-1 sm:flex-none">
+              <MagnifyingGlass size={16} aria-hidden="true" />
+              Show
+            </button>
+            {filtered && (
+              <Link href={`/inventory/lab-trips?tab=${tab}`} className="btn-secondary min-h-[44px]">
+                Clear
+              </Link>
+            )}
+          </div>
+        </form>
+      </FoldOnPhone>
 
       <nav aria-label="Lab trips" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
         {TABS.map((t) => {
@@ -269,7 +272,7 @@ export default async function LabTripsPage({
                         <>
                           <td className="whitespace-nowrap">{t.returnedAt ? formatDate(t.returnedAt) : "—"}</td>
                           <td>{t.certificateNumber ?? <span className="text-stone-500">Not recorded</span>}</td>
-                          {showCost && <td className="whitespace-nowrap text-right tabular-nums">{t.fee === null ? <span className="text-stone-500">Not entered</span> : formatMoney(t.fee, session.currency)}</td>}
+                          {showCost && <td className="whitespace-nowrap text-right">{t.fee === null ? <span className="text-stone-500">Not entered</span> : formatMoney(t.fee, session.currency)}</td>}
                         </>
                       )}
                       {tab === "cancelled" && <td className="whitespace-nowrap">{t.cancelledAt ? formatDate(t.cancelledAt) : "—"}</td>}

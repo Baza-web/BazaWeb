@@ -73,15 +73,18 @@ async function createBusinessRecord(params: {
   currency?: CurrencyCode;
   /** A practice account (src/lib/practice.ts). The only place that ever makes a business one. */
   practice?: boolean;
+  /** A shop somebody opened by themselves on the marketplace (src/app/open-shop): buyers see it only after the platform owner approves it. */
+  freeShop?: { slug: string; whatsappContactNumber: string; gemLicence: string };
 }) {
   const businessName = params.businessName.trim();
   const ownerEmail = params.ownerEmail.trim().toLowerCase();
   const ownerName = params.ownerName?.trim() || "Owner";
   const branchName = params.branchName?.trim() || "Main Branch";
 
-  const slug = slugify(businessName);
+  const slug = params.freeShop?.slug ?? slugify(businessName);
   const existingBusiness = await rawDb.business.findUnique({ where: { slug } });
-  if (existingBusiness) {
+  // A brand's shop on the marketplace answers at the same kind of address (src/lib/brandShops.ts).
+  if (existingBusiness || (await rawDb.brand.findUnique({ where: { marketSlug: slug }, select: { id: true } }))) {
     throw new BusinessSlugTakenError(`A business named "${businessName}" (slug "${slug}") already exists.`);
   }
 
@@ -93,8 +96,12 @@ async function createBusinessRecord(params: {
       subdomainEnabled: params.subdomainEnabled ?? false,
       simpleMenu: params.simpleMenu ?? false,
       tools: params.tools ?? [],
-      // On the platform owner's list of clients from the first day. A practice account is nobody's.
-      ...(params.practice ? { practiceFilledAt: new Date() } : { platformClient: { create: { name: businessName, contactName: ownerName, email: ownerEmail } } }),
+      ...(params.freeShop
+        ? { marketStatus: "WAITING" as const, storefrontEnabled: true, whatsappContactNumber: params.freeShop.whatsappContactNumber, gemLicence: params.freeShop.gemLicence }
+        : {}),
+      // On the platform owner's list of clients from the first day. A practice account is nobody's, and
+      // free shops have their own list (Platform Admin → Shops) until they take something more.
+      ...(params.freeShop ? {} : params.practice ? { practiceFilledAt: new Date() } : { platformClient: { create: { name: businessName, contactName: ownerName, email: ownerEmail } } }),
       ...(params.plan ? { plan: params.plan } : {}),
       ...(params.stripeCustomerId ? { stripeCustomerId: params.stripeCustomerId } : {}),
       ...(params.stripeSubscriptionId ? { stripeSubscriptionId: params.stripeSubscriptionId } : {}),
@@ -134,6 +141,7 @@ export async function provisionBusiness(params: {
   plan?: Plan;
   currency?: CurrencyCode;
   practice?: boolean;
+  freeShop?: { slug: string; whatsappContactNumber: string; gemLicence: string };
 }) {
   assertStrongOwnerPassword(params.ownerPassword);
   const passwordHash = await hashPassword(params.ownerPassword);

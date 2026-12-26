@@ -46,27 +46,27 @@ export function RankedBarChart({
   return (
     <ResponsiveContainer width="100%" height={Math.max(height, data.length * 34)}>
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 4 }} barCategoryGap={10}>
-        <CartesianGrid horizontal={false} stroke="#e7e5e4" strokeDasharray="0" />
+        <CartesianGrid horizontal={false} stroke="#e1e1e4" strokeDasharray="0" />
         <XAxis
           type="number"
           tickFormatter={(v) => formatCompact(v)}
-          tick={{ fill: "#a8a29e", fontSize: 11 }}
-          axisLine={{ stroke: "#d6d3d1" }}
+          tick={{ fill: "#76767e", fontSize: 11 }}
+          axisLine={{ stroke: "#c8c8cd" }}
           tickLine={false}
         />
         <YAxis
           type="category"
           dataKey="label"
           width={90}
-          tick={{ fill: "#57534e", fontSize: 12 }}
-          axisLine={{ stroke: "#d6d3d1" }}
+          tick={{ fill: "#48484f", fontSize: 12 }}
+          axisLine={{ stroke: "#c8c8cd" }}
           tickLine={false}
         />
         <Tooltip
-          cursor={{ fill: "#f5f5f4" }}
+          cursor={{ fill: "#efeff1" }}
           content={<ChartTooltip valueSuffix={valueSuffix} />}
         />
-        <Bar dataKey="value" fill="#c9801f" radius={[0, 4, 4, 0]} maxBarSize={24} />
+        <Bar dataKey="value" fill="#2450d8" radius={[0, 4, 4, 0]} maxBarSize={24} />
       </BarChart>
     </ResponsiveContainer>
   );

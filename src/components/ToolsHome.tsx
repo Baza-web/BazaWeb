@@ -3,14 +3,20 @@ import type { ReactNode } from "react";
 import { Amount } from "@/components/Amount";
 import type { ActiveSession } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { memoOutstanding, OPEN_MEMO_STATUSES } from "@/lib/memoMath";
 import {
   branchScope,
   canManageAccounting,
+  canManageBrokers,
   canManageInventory,
   canManagePayroll,
   canManageRepairs,
+  canPublishItems,
+  canRecordSale,
   canReviewLeave,
+  canUseNameNecklaces,
   canViewAttendance,
+  canViewBooths,
   isCompanyWide,
 } from "@/lib/rbac";
 import { TOOLS, type ToolKey } from "@/lib/tools";
@@ -41,7 +47,7 @@ export async function ToolsHome({ session }: { session: ActiveSession }) {
                 {c.figures.map(([label, value]) => (
                   <div key={label} className="flex flex-col-reverse justify-end">
                     <dt className="text-sm text-stone-600">{label}</dt>
-                    <dd className="text-xl font-semibold tabular-nums text-ink-900">{value}</dd>
+                    <dd className="text-xl font-semibold text-ink-900">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -71,6 +77,11 @@ const canSell = (s: ActiveSession) => canManageAccounting(s.roles) || s.roles.in
 const salesOf = (s: ActiveSession) => (canManageAccounting(s.roles) ? branchScope(s) : { staffId: s.staffId });
 
 const CONTENT: Record<ToolKey, (s: ActiveSession) => Promise<Content>> = {
+  async shop(s) {
+    if (!canPublishItems(s.roles)) return { figures: [], links: [] };
+    const shown = await db.inventoryItem.count({ where: { ...branchScope(s), visibility: "PUBLIC", status: "IN_STOCK", quantity: { gt: 0 }, marketBlockedNote: null } });
+    return { figures: [["Pieces to show", shown]], links: [["/my-shop", "My shop"], ["/my-shop/new", "Add a piece"]] };
+  },
   async books(s) {
     if (!canManageAccounting(s.roles)) return { figures: [], links: canSell(s) ? [["/sales/new", "Record a sale"]] : [] };
     const scope = branchScope(s);
@@ -162,6 +173,53 @@ const CONTENT: Record<ToolKey, (s: ActiveSession) => Promise<Content>> = {
     return {
       figures: [["Orders in hand", orders], ["Past their date", late], ...(fixing === null ? [] : [["Repairs in hand", fixing] as [string, ReactNode]])],
       links: [["/orders", "See the orders"], ...(repairs ? [["/repairs", "Repairs"] as [string, string]] : [])],
+    };
+  },
+
+  async goods(s) {
+    if (!canManageBrokers(s.roles)) return { figures: [], links: canSell(s) ? [["/sales/new", "Record a sale"], ["/inventory", "See the stock"]] : [] };
+    const memos = await db.brokerMemo.findMany({
+      where: { ...branchScope(s), status: { in: OPEN_MEMO_STATUSES } },
+      select: { expectedReturnAt: true, items: { select: { quantity: true, returnedQuantity: true, soldQuantity: true, valueEach: true } } },
+    });
+    const lines = memos.flatMap((m) => m.items);
+    const today = startOfDay();
+    return {
+      figures: [
+        ["Pieces out", lines.reduce((n, l) => n + memoOutstanding(l), 0)],
+        ["What they are worth", <Amount key="w" value={lines.reduce((n, l) => n + memoOutstanding(l) * l.valueEach, 0)} currency={s.currency} />],
+        ["Late to come back", memos.filter((m) => m.expectedReturnAt && m.expectedReturnAt < today).length],
+      ],
+      links: [["/brokers", "Give goods out"], ["/brokers/buyers", "With customers"], ["/inventory", "See the stock"]],
+    };
+  },
+
+  async fair(s) {
+    if (!canViewBooths(s.roles)) return { figures: [], links: [] };
+    const open = await db.booth.findMany({
+      where: { ...branchScope(s), closedAt: null },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, name: true, stones: { where: { status: "OUT" }, select: { id: true } }, sales: { select: { total: true } } },
+    });
+    const there = open.reduce((n, b) => n + b.stones.length, 0);
+    const [only] = open;
+    const straightThere: Content["links"] = open.length === 1 ? [canRecordSale(s.roles) && there > 0 ? [`/inventory/booths/${only.id}/sell`, `Sell at ${only.name}`] : [`/inventory/booths/${only.id}`, only.name]] : [];
+    return {
+      figures: [["Stands open now", open.length], ["Items there", there], ["Sold there", <Amount key="f" value={open.flatMap((b) => b.sales).reduce((n, sale) => n + sale.total, 0)} currency={s.currency} />]],
+      links: [...straightThere, ["/inventory/booths", open.length === 0 && canManageInventory(s.roles) ? "Open a stand" : "All stands"], ["/inventory", "See the stock"]],
+    };
+  },
+
+  async necklaces(s) {
+    if (!canUseNameNecklaces(s.roles)) return { figures: [], links: [] };
+    const [waiting, undecided, printed] = await Promise.all([
+      db.necklaceName.count({ where: { printedAt: null } }),
+      db.necklaceName.count({ where: { printedAt: null, design: null } }),
+      db.necklaceName.count({ where: { printedAt: { gte: startOfMonth() } } }),
+    ]);
+    return {
+      figures: [["Names on the list", waiting], ["Design not chosen yet", undecided], ["Printed this month", printed]],
+      links: [["/name-necklaces", "Draw a name"], ["/name-necklaces/list", "Print many names"]],
     };
   },
 };

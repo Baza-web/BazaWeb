@@ -1,10 +1,17 @@
+import { GemlogLogo } from "@/components/GemlogSign";
 import Link from "next/link";
+import { after } from "next/server";
 import { getSession } from "@/lib/auth";
+import { getBuyer } from "@/lib/buyer";
 import { gemLabPublicUrl, gemLabStaffAppUrl } from "@/lib/gemlab";
+import { publicTerms } from "@/lib/marketCheckout";
+import { sellerCost } from "@/lib/marketPayRules";
 import { MARKET_CATEGORIES, type MarketCategory } from "@/lib/marketSearch";
 import { savedItemIds } from "@/lib/storefront";
+import { endTrials } from "@/lib/upgrade";
 import { KeptLink } from "./KeptLink";
-import { FIELD, MARKET_PAGE } from "./look";
+import { gemStyle, type GemField } from "@/lib/gemField";
+import { FIELD, HEADING, MARKET_PAGE, ON_GEM } from "./look";
 
 /** The frame round every marketplace page. The front page has its own, larger search, so it leaves the header's out. */
 export async function MarketShell({
@@ -13,6 +20,9 @@ export async function MarketShell({
   category = null,
   stocked,
   front = false,
+  askSellers = true,
+  signingIn = false,
+  gem,
 }: {
   children: React.ReactNode;
   q?: string;
@@ -20,44 +30,58 @@ export async function MarketShell({
   /** ItemCategory values with at least one public piece. */
   stocked: { has(category: string): boolean };
   front?: boolean;
+  /** False on the page that opens a shop: it needs no button to itself. */
+  askSellers?: boolean;
+  /** True on the pages where a trader signs in: the header's black button would be a second "Sign in", for buyers, so it becomes a plain link that says so. */
+  signingIn?: boolean;
+  /** The colour of the stone this page is about. Without it: sapphire blue, or what the front page is wearing. */
+  gem?: GemField;
 }) {
-  const [session, saved] = await Promise.all([getSession(), savedItemIds()]);
+  const [session, buyer, saved, terms] = await Promise.all([getSession(), getBuyer(), savedItemIds(), publicTerms()]);
+  after(() => endTrials());
   const labSignInUrl = gemLabStaffAppUrl();
   const checkUrl = gemLabPublicUrl();
   const kinds = MARKET_CATEGORIES.filter((c) => stocked.has(c.category));
   const links = [
     ...(kinds.length > 0 ? [{ href: "/?all=1", label: "Everything" }, { href: "/#colours", label: "By colour" }, { href: "/#shops", label: "Shops" }] : []),
     ...(checkUrl ? [{ href: checkUrl, label: "Check a report" }] : []),
+    ...(session ? [] : [{ href: "/open-shop", label: "Sell" }]),
+    ...(session && buyer ? [{ href: "/my-orders", label: "My orders" }] : []),
   ];
-  const account = session ? { href: "/dashboard", label: "My shop" } : { href: "/login", label: "Sign in" };
+  const account = session ? { href: "/dashboard", label: "My shop" } : buyer ? { href: "/my-orders", label: "My orders" } : { href: "/my-orders/sign-in", label: "Sign in" };
   const link = "inline-flex min-h-[44px] items-center whitespace-nowrap text-[15px] font-medium underline-offset-4 hover:underline";
 
   return (
-    <div className={`${MARKET_PAGE} flex flex-col`}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-20 focus:bg-white focus:px-4 focus:py-2 focus:outline focus:outline-2 focus:outline-paper-blue">
+    <div className={`${MARKET_PAGE} flex flex-col`} style={gem && gemStyle(gem)}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-20 focus:bg-paper-field focus:px-4 focus:py-2 focus:outline focus:outline-2 focus:outline-paper-blue">
         Skip to the pieces
       </a>
-      <header className="border-b border-paper-ink">
+      <header className="relative z-[2] border-b border-paper-line">
         <div className="mx-auto flex max-w-7xl items-center gap-x-7 px-4 py-2 sm:px-6">
-          <Link href="/" className="inline-flex min-h-[44px] items-center whitespace-nowrap text-xl font-extrabold tracking-tight" aria-label="GemLog OS marketplace, front page">
-            GemLog&nbsp;OS
+          <Link href="/" className="inline-flex min-h-[48px] items-center" aria-label="GemLog Marketplace, front page">
+            <GemlogLogo size={38} market />
           </Link>
           <nav aria-label="Marketplace" className="hidden flex-1 gap-6 lg:flex">
             {links.map((l) => <a key={l.label} href={l.href} className={link}>{l.label}</a>)}
           </nav>
           <nav aria-label="Your account" className="ml-auto flex items-center gap-4 sm:gap-6">
-            <KeptLink initial={saved.length} className={`${link} underline decoration-paper-line hover:decoration-paper-ink`} />
-            <Link href={account.href} className="inline-flex min-h-[44px] items-center whitespace-nowrap bg-paper-ink px-4 text-[15px] font-semibold text-white hover:bg-paper-blue">
+            <KeptLink initial={saved.length} className={link} />
+            {signingIn && !session ? (
+              <Link href={account.href} className={link}><span className="sm:hidden">For buyers</span><span className="hidden sm:inline">Buyers: my orders</span></Link>
+            ) : (
+            <Link href={account.href} className={`inline-flex min-h-[44px] items-center whitespace-nowrap rounded-lg px-5 text-[15px] font-semibold bg-paper-ink text-paper-page hover:bg-gem hover:text-gem-ink`}>
               {account.label}
             </Link>
+            )}
           </nav>
         </div>
-        {(links.length > 0 || !front) && (
+        {/* While nothing is for sale the only link is "Sell", which the first screen shows as a button. */}
+        {(!front || links.length > 1) && (
           <div className={`mx-auto max-w-7xl px-4 pb-3 sm:px-6 ${front ? "lg:hidden" : ""}`}>
             {!front && (
               <form action="/" role="search" className="flex max-w-3xl">
-                <input key={q} type="search" name="q" defaultValue={q} maxLength={80} aria-label="Search gems and jewellery" placeholder="A stone, colour, origin or shop" className={`${FIELD} min-w-0 flex-1 font-label placeholder:text-paper-muted`} />
-                <button type="submit" className="h-11 shrink-0 bg-paper-ink px-5 text-[15px] font-semibold text-white hover:bg-paper-blue">Search</button>
+                <input key={q} type="search" name="q" defaultValue={q} maxLength={80} aria-label="Search gems and jewellery" placeholder="A stone, colour, origin or shop" className={`${FIELD} min-w-0 flex-1 rounded-r-none border-r-0 placeholder:text-paper-muted`} />
+                <button type="submit" className="h-12 shrink-0 rounded-r-xl bg-paper-ink px-5 text-[15px] font-semibold text-paper-page hover:bg-gem hover:text-gem-ink">Search</button>
               </form>
             )}
             {links.length > 0 && (
@@ -82,19 +106,20 @@ export async function MarketShell({
         {children}
       </main>
 
-      <footer className="mt-20 bg-paper-ink text-white">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-[2fr_1fr_1fr] sm:px-6">
+      <footer className="gem-glow mt-20 overflow-hidden border-t border-paper-line">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-6 pt-14 sm:grid-cols-[2fr_1fr_1fr] sm:px-6">
           <div>
-            <p className="text-2xl font-bold tracking-tight">Do you sell gems or jewellery?</p>
-            <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-[#c9d3e0]">Keep your stock in GemLog OS and choose, piece by piece, what buyers can see here. Everything else stays private.</p>
-            <Link href="/pricing" className="mt-5 inline-flex min-h-[48px] items-center bg-white px-6 text-[15px] font-bold text-paper-ink hover:bg-paper-pale">
-              Open your shop
-            </Link>
+            {askSellers && <>
+            <p className={HEADING}>Do you sell gems or jewellery?</p>
+            <p className="mt-3 max-w-sm text-[17px] leading-relaxed">Open a shop in a few minutes. It is free, and you need no card. {terms ? `You pay only when you sell: ${sellerCost(terms)}.` : "We take no commission."}</p>
+            <Link href="/open-shop" className={`${ON_GEM} mt-6`}>Open a free shop</Link>
+            </>}
           </div>
-          <FooterLinks title="Sign in" links={[{ href: "/login", label: "Traders and shops" }, ...(labSignInUrl ? [{ href: labSignInUrl, label: "Gem labs" }] : [])]} />
-          <FooterLinks title="GemLog OS" links={[{ href: "/about", label: "About" }, { href: "/pricing", label: "Pricing" }, { href: "/help", label: "Help" }]} />
+          <FooterLinks title="Sign in" links={[{ href: "/my-orders", label: "Buyers: my orders" }, { href: "/login", label: "Traders and shops" }, ...(labSignInUrl ? [{ href: labSignInUrl, label: "Gem labs" }] : [])]} />
+          <FooterLinks title="GemLog Marketplace" links={[{ href: "/about", label: "About" }, { href: "/open-shop", label: "Open a free shop" }, { href: "/pricing", label: "Stock system and prices" }, { href: "/help", label: "Help" }]} />
         </div>
-        <p className="border-t border-white/20 px-4 py-5 text-center text-[13px] text-[#c9d3e0]">GemLog OS, a product of Baza Boutique.</p>
+        <p className="px-4 py-4 text-center text-[14px]">GemLog Marketplace, a product of Baza Boutique.</p>
+        <p aria-hidden="true" className="gem-word font-gem select-none whitespace-nowrap text-center text-[20vw] leading-[1.22]">GemLog</p>
       </footer>
     </div>
   );
@@ -107,7 +132,7 @@ function FooterLinks({ title, links }: { title: string; links: { href: string; l
       <ul className="mt-1">
         {links.map((l) => (
           <li key={l.label}>
-            <a href={l.href} className="inline-flex min-h-[44px] items-center text-[15px] text-[#c9d3e0] hover:text-white hover:underline">
+            <a href={l.href} className="inline-flex min-h-[44px] items-center text-[16px] underline-offset-4 hover:underline">
               {l.label}
             </a>
           </li>

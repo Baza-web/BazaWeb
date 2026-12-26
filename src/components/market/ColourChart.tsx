@@ -21,13 +21,13 @@ export function ColourChart({ listings, query, chosen = null, preview = false }:
         <div className="relative w-[912px] lg:w-full">
           <div className="grid grid-cols-12" aria-hidden="true">
             {HUES.map((hue) => (
-              <span key={hue} className="border-l border-paper-ink pb-2 pl-2 text-sm font-semibold">
+              <span key={hue} className="pb-2 pl-3 text-[15px] font-semibold">
                 {hueLabel(hue)}
                 {pieces.has(hue) && <span className="ml-1 font-normal text-paper-muted">{pieces.get(hue)}</span>}
               </span>
             ))}
           </div>
-          <div className="relative border border-paper-ink">
+          <div className="daylight relative overflow-hidden rounded-2xl border border-paper-line bg-paper-field">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/market/colour-chart.webp" alt="" width={2040} height={510} className="block h-auto w-full" />
             <ul className="absolute inset-0 grid grid-cols-12 grid-rows-3">
@@ -45,7 +45,7 @@ export function ColourChart({ listings, query, chosen = null, preview = false }:
                           className={`block h-full w-full outline-offset-[-4px] ${here ? "ring-4 ring-inset ring-paper-ink" : "hover:ring-4 hover:ring-inset hover:ring-paper-blue"}`}
                         />
                       ) : (
-                        !preview && <span className="block h-full w-full bg-white/75" />
+                        !preview && <span className="block h-full w-full bg-[#ffffffbf]" />
                       )}
                     </li>
                   );
@@ -55,7 +55,7 @@ export function ColourChart({ listings, query, chosen = null, preview = false }:
           </div>
         </div>
       </ScrollToCurrent>
-      <p className="mt-2 text-sm text-paper-muted">
+      <p className="mt-3 text-[15px] text-paper-muted">
         {preview ? "When the first stones arrive, you can tap a colour here." : "Light at the top, deep at the bottom. By the colour the seller wrote, so a way to look around, not a colour grade."}
       </p>
     </>

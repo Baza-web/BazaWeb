@@ -4,6 +4,7 @@ import { db } from "./db";
 import { requireCurrentBusinessId } from "./tenantContext";
 import { PLAN_DETAILS } from "./stripe";
 import { canOpen } from "./tools";
+import { ACCESS, accessNow } from "./upgradeRules";
 
 /**
  * Refuses to add a branch/staff row past the current plan's limit (see
@@ -24,9 +25,9 @@ async function currentPlanLimits() {
   const businessId = await requireCurrentBusinessId();
   const business = await db.business.findUniqueOrThrow({
     where: { id: businessId },
-    select: { plan: true, grantedFree: true },
+    select: { grantedFree: true, ...ACCESS },
   });
-  return { ...PLAN_DETAILS[business.plan], grantedFree: business.grantedFree };
+  return { ...PLAN_DETAILS[accessNow(business).plan], grantedFree: business.grantedFree };
 }
 
 /** Returns the error message instead of throwing — see staffLimitError's own note on why a thrown Error here would lose its message in production. */
@@ -104,9 +105,10 @@ export async function hasPlanFeature(feature: PlanFeature): Promise<boolean> {
   const businessId = await requireCurrentBusinessId();
   const business = await db.business.findUniqueOrThrow({
     where: { id: businessId },
-    select: { plan: true, grantedFree: true, tools: true },
+    select: { grantedFree: true, ...ACCESS },
   });
-  if (business.tools.length > 0) return canOpen(business.tools, FEATURE_PATH[feature]);
+  const { tools, plan } = accessNow(business);
+  if (tools.length > 0) return canOpen(tools, FEATURE_PATH[feature]);
   if (business.grantedFree) return true;
-  return FEATURE_MIN_PLAN[feature].includes(business.plan);
+  return FEATURE_MIN_PLAN[feature].includes(plan);
 }

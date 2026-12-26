@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { photoAt } from "@/lib/shopifyStones";
 import { notFound } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { getTradeStone, tradeAccess } from "@/lib/trade";
@@ -40,7 +41,7 @@ export default async function TradeStonePage({ params }: { params: Promise<{ id:
           <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-stone-100 text-stone-300">
             {stone.images[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={stone.images[0]} alt={stone.name} className="h-full w-full object-cover" />
+              <img src={photoAt(stone.images[0], 1000)} alt={stone.name} className="h-full w-full object-cover" />
             ) : (
               <GemflowMark size={64} />
             )}
@@ -49,7 +50,7 @@ export default async function TradeStonePage({ params }: { params: Promise<{ id:
             <div className="grid grid-cols-4 gap-2">
               {stone.images.slice(1, 5).map((src) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={src} src={src} alt="" className="aspect-square rounded-lg object-cover" />
+                <img key={src} src={photoAt(src, 300)} alt="" className="aspect-square rounded-lg object-cover" />
               ))}
             </div>
           )}
