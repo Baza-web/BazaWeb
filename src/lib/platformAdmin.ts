@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { requireSessionOrRedirect, type SessionPayload } from "./auth";
 import { unscopedDb } from "./db";
+import { COLLEAGUES } from "./rbac";
 
 /**
  * The person who runs this whole deployment, not any one business's Owner —
@@ -15,9 +16,11 @@ import { unscopedDb } from "./db";
  * with any address and choose the password. So the login must also have proved
  * the password of that address's account in the deployment's FIRST business,
  * the platform owner's own. Someone with accounts in several businesses proves
- * them together at sign-in (linkedAccounts), so it works from any of them.
+ * them together at sign-in (linkedAccounts), so it works from any of them. A
+ * shop login (src/lib/shopInvites.ts) proves nothing here: whoever has the link
+ * chooses its e-mail address.
  */
-function platformSuperadminEmails(): string[] {
+export function platformSuperadminEmails(): string[] {
   return (process.env.PLATFORM_SUPERADMIN_EMAILS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
@@ -39,7 +42,7 @@ export async function platformSuperadminAccount(session: SessionPayload): Promis
   const businessId = await firstBusinessId();
   if (!businessId) return null;
   const proven = [session.staffId, ...(session.linkedAccounts ?? []).map((a) => a.staffId)];
-  const accounts = await unscopedDb.staff.findMany({ where: { id: { in: proven }, businessId, active: true }, select: { id: true, email: true } });
+  const accounts = await unscopedDb.staff.findMany({ where: { id: { in: proven }, businessId, active: true, ...COLLEAGUES }, select: { id: true, email: true } });
   return accounts.find((a) => emails.includes(a.email.toLowerCase()))?.id ?? null;
 }
 
@@ -48,7 +51,7 @@ export async function platformSuperadminStaffIds(): Promise<string[]> {
   const emails = platformSuperadminEmails();
   const first = await unscopedDb.business.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true } });
   if (!first || emails.length === 0) return [];
-  const staff = await unscopedDb.staff.findMany({ where: { businessId: first.id, active: true }, select: { id: true, email: true } });
+  const staff = await unscopedDb.staff.findMany({ where: { businessId: first.id, active: true, ...COLLEAGUES }, select: { id: true, email: true } });
   return staff.filter((s) => emails.includes(s.email.toLowerCase())).map((s) => s.id);
 }
 

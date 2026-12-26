@@ -4,10 +4,12 @@ import { isCurrencyCode } from "@/lib/currency";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { db, unscopedDb } from "@/lib/db";
 import { deletePractice, fillPractice, NotPracticeError } from "@/lib/practice";
 import { firstBusinessId, requirePlatformSuperadmin } from "@/lib/platformAdmin";
 import { cleanTools, onlyFreeShop } from "@/lib/tools";
+import { warnPlatformOwner } from "@/lib/tellOwner";
 import { addToClients } from "@/lib/upgrade";
 import { BusinessHasDataError, BusinessSlugTakenError, deleteBusinessPermanently, provisionBusiness } from "@/lib/provisioning";
 
@@ -109,7 +111,7 @@ export async function updateBusinessSubscription(businessId: string, formData: F
   }
 
   // Keep the original approval date and approver when nothing changed.
-  const current = await db.business.findUniqueOrThrow({ where: { id: businessId }, select: { tradeApprovedAt: true, practiceFilledAt: true } });
+  const current = await db.business.findUniqueOrThrow({ where: { id: businessId }, select: { tradeApprovedAt: true, practiceFilledAt: true, grantedFree: true } });
   if (tradeApproved && current.practiceFilledAt) {
     redirect("/platform-admin?error=" + encodeURIComponent(`"${name}" is a practice account. Real dealers must not see made-up stones, so it can't join the trade room.`));
   }
@@ -134,6 +136,10 @@ export async function updateBusinessSubscription(businessId: string, formData: F
       subdomainEnabled,
     },
   });
+
+  if (grantedFree !== current.grantedFree) {
+    after(() => warnPlatformOwner({ title: grantedFree ? "A free subscription was given" : "A free subscription was ended", body: `${name}: by ${session.email}. If that wasn't you, change your password now.`, link: "/platform-admin" }));
+  }
 
   // A free shop that takes something more becomes a client: it goes on the list where prices are written down.
   if (!current.practiceFilledAt && !onlyFreeShop(tools)) await addToClients(businessId);

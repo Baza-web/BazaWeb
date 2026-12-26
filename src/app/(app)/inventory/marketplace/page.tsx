@@ -3,7 +3,7 @@ import type { ItemVisibility } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canRunShop } from "@/lib/myShop";
-import { canManageIntegrations, canPublishItems } from "@/lib/rbac";
+import { canManageBrands, canManageIntegrations, canPublishItems } from "@/lib/rbac";
 import { askingPrice, dealerPrice, type Price } from "@/lib/currency";
 import { formatMoney } from "@/lib/utils";
 import { ITEM_VISIBILITIES, PRICE_ON_REQUEST, itemVisibility } from "@/lib/itemVisibility";
@@ -127,6 +127,18 @@ export default async function MarketplacePage({
             <span className="font-medium text-ink-900">Brand shops</span>
             <span className="text-stone-600">{brandShops > 0 ? `${brandShops + 1} shops` : "Give a brand its own shop"}</span>
           </Link>
+        )}
+        {canRunShop(session) && canManageBrands(session.roles) && (
+          <>
+            <Link href="/inventory/marketplace/logins" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
+              <span className="font-medium text-ink-900">Shop logins</span>
+              <span className="text-stone-600">Let somebody run one shop</span>
+            </Link>
+            <Link href="/inventory/marketplace/collections" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
+              <span className="font-medium text-ink-900">A shop for every collection</span>
+              <span className="text-stone-600">From your Shopify shop, all at once</span>
+            </Link>
+          </>
         )}
         <Link href="/inventory/marketplace/shopify" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
           <span className="font-medium text-ink-900">{shelves.length === 0 ? "Bring in a collection from Shopify" : shelves.length === 1 ? `Shopify: ${shelves[0].collectionTitle}` : `Shopify: ${shelves.length} collections`}</span>

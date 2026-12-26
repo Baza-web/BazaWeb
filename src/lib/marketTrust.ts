@@ -38,9 +38,9 @@ export type PublicReview = Prisma.MarketReviewGetPayload<{ select: typeof REVIEW
 export const shopReviews = (businessId: string, take = 30): Promise<PublicReview[]> =>
   db.marketReview.findMany({ where: { ...SEEN, businessId }, select: REVIEW, orderBy: { createdAt: "desc" }, take });
 
-/** For the shop itself: with the order it is about. */
-export const ownReviews = (businessId: string, take = 100) =>
-  db.marketReview.findMany({ where: { businessId }, select: { ...REVIEW, orderId: true, hiddenAt: true }, orderBy: { createdAt: "desc" }, take });
+/** For the shop itself: with the order it is about. `brandId`: only of that one shop. */
+export const ownReviews = (businessId: string, brandId?: string, take = 100) =>
+  db.marketReview.findMany({ where: { businessId, ...(brandId ? { order: { is: { brandId } } } : {}) }, select: { ...REVIEW, orderId: true, hiddenAt: true }, orderBy: { createdAt: "desc" }, take });
 
 /** Writes it, or changes it: whoever got their problem solved can say that too. */
 export async function saveReview(buyer: MarketBuyer, orderId: string, stars: number, body: string): Promise<Outcome> {

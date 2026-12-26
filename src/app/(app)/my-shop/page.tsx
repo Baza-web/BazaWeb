@@ -1,20 +1,24 @@
 import Link from "next/link";
+import type { Prisma } from "@prisma/client";
 import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
+import { ShopFaceFields } from "@/components/market/ShopFaceFields";
 import { SELLER_ROW, SellerDetailsForm } from "@/components/market/SellerDetailsForm";
 import { ThreeParts } from "@/components/ThreeParts";
 import { SubmitButton } from "@/components/SubmitButton";
+import { ownShops, type OwnShop } from "@/lib/brandShopAdmin";
 import { askingPrice, type Price } from "@/lib/currency";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { db } from "@/lib/db";
 import { marketUrl } from "@/lib/externalApp";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { PROMISED } from "@/lib/marketStock";
-import { countPieces, pieceLimit, shopSession } from "@/lib/myShop";
-import { branchScope, canManageIntegrations } from "@/lib/rbac";
+import { countPieces, isShopkeeper, ownPieces, pieceLimit, shopSession } from "@/lib/myShop";
+import { photoAt } from "@/lib/shopifyStones";
+import { canManageIntegrations } from "@/lib/rbac";
 import { formatMoney } from "@/lib/utils";
 import { WHATSAPP_HELP } from "@/lib/whatsappNumber";
-import { movePiece, saveShopDetails } from "./actions";
+import { movePiece, saveMyFace, saveShopDetails } from "./actions";
 import { NotForYou } from "./NotForYou";
 
 export const metadata = { title: "My shop" };
@@ -41,24 +45,29 @@ const NOT_DONE: Record<string, string> = {
   "not-deleted": "This piece has records in your stock, so it can't be deleted. Hide it instead.",
 };
 
-export default async function MyShopPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
+export default async function MyShopPage({ searchParams }: { searchParams: Promise<{ done?: string; q?: string }> }) {
   const session = await shopSession();
   if (!session) return <NotForYou />;
-  const { done = "" } = await searchParams;
+  const { done = "", q = "" } = await searchParams;
   const limit = pieceLimit(session);
-  const [business, items, count, kept] = await Promise.all([
+  const keeper = isShopkeeper(session);
+  const words = q.trim().slice(0, 60);
+  const mine: Prisma.InventoryItemWhereInput = { AND: [ownPieces(session), words ? { OR: [{ name: { contains: words, mode: "insensitive" } }, { sku: { contains: words, mode: "insensitive" } }] } : {}] };
+  const [shop, business, items, count, kept] = await Promise.all([
+    keeper ? ownShops(session.businessId, session.shopBrandId!).then((shops) => shops[0]) : null,
     db.business.findUniqueOrThrow({
       where: { id: session.businessId },
       select: { name: true, slug: true, logoUrl: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true, returnDays: true, trialEndsAt: true, askedPlan: true, ...SELLER_ROW },
     }),
     db.inventoryItem.findMany({
-      where: { ...branchScope(session), status: { in: ["IN_STOCK", "SOLD"] }, saleItems: { none: {} } },
+      where: { ...mine, status: { in: ["IN_STOCK", "SOLD"] }, saleItems: { none: {} } },
+      include: { shopifyStone: { select: { shelf: { select: { active: true } } } } },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       take: SHOWN,
     }),
-    countPieces(),
+    countPieces(session),
     db.inventoryItem.findMany({
-      where: { ...branchScope(session), status: "RESERVED", marketOrders: { some: PROMISED } },
+      where: { ...mine, status: "RESERVED", marketOrders: { some: PROMISED } },
       include: { marketOrders: { where: PROMISED, orderBy: { createdAt: "asc" }, select: { id: true, number: true } } },
       orderBy: { updatedAt: "desc" },
       take: SHOWN,
@@ -76,7 +85,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
     <div className="max-w-3xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="page-title">My shop</h1>
+          <h1 className="page-title [overflow-wrap:anywhere]">{shop?.name ?? "My shop"}</h1>
           <p className="mt-1 text-sm text-stone-600">
             {limit === null ? `${count} ${count === 1 ? "piece" : "pieces"}` : `${count} of ${limit} pieces`}
           </p>
@@ -99,7 +108,11 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
         </p>
       )}
 
-      <ShopState business={business} pieces={count} shown={shown} link={live && shown > 0 && market ? `${market.replace(/\/$/, "")}/shops/${business.slug}` : null} />
+      {shop ? (
+        <KeeperState shop={shop} open={live} business={business.name} />
+      ) : (
+        <ShopState business={business} pieces={count} shown={shown} link={live && shown > 0 && market ? `${market.replace(/\/$/, "")}/shops/${business.slug}` : null} />
+      )}
       {owner && !business.practiceFilledAt && <SellerDetailsForm seller={business} />}
 
       {full && (
@@ -129,6 +142,26 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
         </p>
       )}
 
+      {(words || count > 40) && (
+        <form role="search" className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <label className="label" htmlFor="find-piece">
+              Find a piece
+            </label>
+            <input id="find-piece" name="q" type="search" maxLength={60} defaultValue={words} className="input min-h-[44px]" placeholder="Name or number" />
+          </div>
+          <button type="submit" className="btn-secondary min-h-[44px]">
+            Find
+          </button>
+          {words && (
+            <Link href="/my-shop" className="inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 underline">
+              Show all
+            </Link>
+          )}
+        </form>
+      )}
+      {words && forSale.length + kept.length + sold.length === 0 && <p className="card text-sm text-stone-600">Nothing found for “{words}”.</p>}
+
       {forSale.length > 0 && (
         <section aria-labelledby="for-sale">
           <h2 id="for-sale" className="section-title mb-3">
@@ -148,13 +181,15 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
                   </p>
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Link href={`/my-shop/${item.id}`} className="btn-secondary min-h-[44px]">
-                    Change
-                  </Link>
+                  {!(keeper && item.shopifyStone?.shelf.active) && (
+                    <Link href={`/my-shop/${item.id}`} className="btn-secondary min-h-[44px]">
+                      Change<span className="sr-only">: {item.name}</span>
+                    </Link>
+                  )}
                   <Link href={`/listing-help/${item.id}`} className="btn-secondary min-h-[44px]">
-                    Share<span className="sr-only">: {item.name}</span>
+                    {keeper && item.shopifyStone?.shelf.active ? "Turning view and posts" : "Share"}<span className="sr-only">: {item.name}</span>
                   </Link>
-                  <Move id={item.id} what="sold" label={item.quantity > 1 ? "Sold one" : "Sold"} name={item.name} />
+                  {!keeper && <Move id={item.id} what="sold" label={item.quantity > 1 ? "Sold one" : "Sold"} name={item.name} />}
                   <Move id={item.id} what={item.visibility === "PUBLIC" ? "hide" : "show"} label={item.visibility === "PUBLIC" ? "Hide" : "Show"} name={item.name} />
                 </div>
               </li>
@@ -193,7 +228,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
             {sold.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <PieceLine item={item} price={null} note={null} />
-                <Move id={item.id} what="back" label="Put it back" name={item.name} />
+                {!keeper && <Move id={item.id} what="back" label="Put it back" name={item.name} />}
               </li>
             ))}
           </ul>
@@ -245,7 +280,24 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
-      <ThreeParts session={session} here="marketplace" />
+      {shop && (
+        <section className="card" aria-labelledby="face">
+          <h2 id="face" className="section-title mb-4">
+            How buyers see your shop
+          </h2>
+          <FieldForm action={saveMyFace} submit="Save" pending="Saving…" className="public-form space-y-4" buttonClassName="btn-primary min-h-[48px] w-full px-6 sm:w-auto" errorClassName="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            <ShopFaceFields shop={shop} />
+          </FieldForm>
+        </section>
+      )}
+
+      {keeper && (
+        <p className="text-sm text-stone-600">
+          Did you sell a piece yourself? Hide it and tell {business.name}, so that they write the invoice.
+        </p>
+      )}
+
+      {!keeper && <ThreeParts session={session} here="marketplace" />}
 
       {limit !== null && (
         <section className="card" aria-labelledby="more-than-a-shop">
@@ -261,6 +313,26 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
         </section>
       )}
     </div>
+  );
+}
+
+/** The same answer for whoever runs one of a business's shops: only the business itself can open or close it. */
+function KeeperState({ shop, open, business }: { shop: OwnShop; open: boolean; business: string }) {
+  const [title, text, look] = !open || !shop.on
+    ? ["Buyers can't see your shop at the moment", `${business} has to open it. Please ask them.`, "border-amber-200 bg-amber-50"]
+    : shop.forSale === 0
+      ? ["Your shop is open", "Add a piece, or show one that is hidden, and buyers can find you.", "border-green-200 bg-green-50"]
+      : ["Buyers can see your shop", `${shop.forSale} ${shop.forSale === 1 ? "piece is" : "pieces are"} on the marketplace. It is one of the shops of ${business}.`, "border-green-200 bg-green-50"];
+  return (
+    <section aria-label="Can buyers see my shop?" className={`rounded-2xl border p-5 ${look}`}>
+      <h2 className="font-semibold text-ink-900">{title}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-stone-700 [overflow-wrap:anywhere]">{text}</p>
+      {open && shop.href && shop.forSale > 0 && (
+        <a href={shop.href} target="_blank" rel="noreferrer" className="btn-secondary mt-3 min-h-[44px]">
+          See it as buyers do
+        </a>
+      )}
+    </section>
   );
 }
 
@@ -310,7 +382,7 @@ function PieceLine({ item, price, note }: { item: { name: string; images: string
       <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-stone-100 text-stone-400">
         {item.images[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.images[0]} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img src={photoAt(item.images[0], 200)} alt="" loading="lazy" className="h-full w-full object-cover" />
         ) : (
           <GemflowMark size={24} />
         )}

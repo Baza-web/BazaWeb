@@ -32,6 +32,7 @@ export function AppShell({
   practice,
   showPushNudge,
   waitingShop = false,
+  showInbox = true,
   notice = null,
   marketHref = null,
   children,
@@ -55,6 +56,8 @@ export function AppShell({
   showPushNudge: boolean;
   /** A free shop nobody has approved yet: the only news it waits for. */
   waitingShop?: boolean;
+  /** Not for somebody who only runs a shop: the inbox is for the people who work together. */
+  showInbox?: boolean;
   /** One line above every page, for example how long the free days last. */
   notice?: React.ReactNode;
   /** The public marketplace, when the menu has no link of its own to it. */
@@ -201,7 +204,7 @@ export function AppShell({
               <BusinessSwitcher accounts={linkedAccounts} currentBusinessId={currentBusinessId} />
             )}
             {showClockButton && <ClockButton isClockedIn={isClockedIn} />}
-            <Link
+            {showInbox && <Link
               href="/inbox"
               className="relative flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-ink-900"
               title="Inbox"
@@ -213,7 +216,7 @@ export function AppShell({
                   {liveUnreadMessages}
                 </span>
               )}
-            </Link>
+            </Link>}
             <Link
               href="/notifications"
               className="relative flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-stone-600 transition-colors hover:bg-stone-100 hover:text-ink-900"
@@ -257,7 +260,7 @@ export function AppShell({
             <span className="min-w-0 py-2">
               <Bell size={15} className="mr-1 inline" aria-hidden="true" />
               {waitingShop
-                ? "Turn on notifications on this device, and we'll tell you as soon as buyers can see your shop."
+                ? "Turn on notifications on this device, and we'll tell you when something happens in your shop."
                 : "Get a message on this device when staff record a sale or an expense."}
             </span>
             <span className="flex shrink-0 items-center gap-1">

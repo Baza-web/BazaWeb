@@ -1,0 +1,159 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import type { Opened } from "@/lib/shopifyConnect";
+import { allOpened, openOne } from "./actions";
+
+export type Row = {
+  handle: string;
+  title: string;
+  count: number | null;
+  tick: boolean;
+  never: boolean;
+  why: string | null;
+  /** A brand the business has already that this collection fills. */
+  brand: { id: string; name: string } | null;
+  /** Connected before: the shop it is in. */
+  shop: string | null;
+};
+
+const BUSY_WAIT = 20_000;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Tick, press once, and watch the shops open one after the other. What is done stays done if the page is closed. */
+export function CollectionList({ store, rows, branches, branchId }: { store: string; rows: Row[]; branches: { id: string; name: string }[]; branchId: string }) {
+  const free = rows.filter((r) => !r.shop && !r.never);
+  const [ticked, setTicked] = useState(() => new Set(free.filter((r) => r.tick).map((r) => r.handle)));
+  const [branch, setBranch] = useState(branchId);
+  const [done, setDone] = useState<Record<string, Opened>>({});
+  const [now, setNow] = useState<string | null>(null);
+  const stop = useRef(false);
+
+  useEffect(() => {
+    if (!now) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [now]);
+
+  const isOpen = (r: Row) => Boolean(r.shop) || (done[r.handle] !== undefined && done[r.handle].state !== "problem");
+  const todo = free.filter((r) => ticked.has(r.handle) && !isOpen(r));
+  const opened = Object.values(done).filter((d) => d.state === "open").length;
+  const wrong = Object.values(done).filter((d) => d.state === "problem").length;
+
+  const ask = async (r: Row): Promise<Opened> => {
+    try {
+      return await openOne(store, r.handle, branch, r.brand?.id ?? null);
+    } catch {
+      return { state: "problem", text: "The connection broke off. Press the button again to go on." };
+    }
+  };
+
+  async function start() {
+    stop.current = false;
+    for (const r of todo) {
+      if (stop.current) break;
+      setNow(r.handle);
+      let result = await ask(r);
+      if (result.state === "problem" && /busy|could not be reached/.test(result.text)) {
+        await pause(BUSY_WAIT);
+        result = await ask(r);
+      }
+      setDone((d) => ({ ...d, [r.handle]: result }));
+    }
+    setNow(null);
+    await allOpened();
+  }
+
+  const setAll = (on: boolean) => setTicked(on ? new Set(free.map((r) => r.handle)) : new Set());
+
+  return (
+    <div className="space-y-5">
+      <div className="card space-y-4">
+        {branches.length > 1 && (
+          <div>
+            <label className="label" htmlFor="branch">Where are the pieces?</label>
+            <select id="branch" className="input min-h-[44px] max-w-sm" value={branch} disabled={Boolean(now)} onChange={(e) => setBranch(e.target.value)}>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+        )}
+        <p role="status" className="text-sm leading-relaxed text-stone-700">
+          {now
+            ? `Opening “${rows.find((r) => r.handle === now)?.title}”. ${opened} ${opened === 1 ? "shop is" : "shops are"} open, ${todo.length} to go. Keep this page open.`
+            : opened > 0 || wrong > 0
+              ? `${opened} ${opened === 1 ? "shop" : "shops"} opened.${wrong > 0 ? ` ${wrong} didn't work: see below, and press the button again.` : ""}`
+              : `${todo.length} ${todo.length === 1 ? "collection is" : "collections are"} ticked. Each one becomes a shop with its pieces, and follows Shopify from then on.`}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          {now ? (
+            <button type="button" className="btn-secondary min-h-[48px]" onClick={() => (stop.current = true)}>Stop after this one</button>
+          ) : (
+            <button type="button" className="btn-primary min-h-[48px] w-full px-6 sm:w-auto" disabled={todo.length === 0} onClick={start}>
+              {opened > 0 || wrong > 0 ? `Go on with ${todo.length}` : `Open ${todo.length} ${todo.length === 1 ? "shop" : "shops"}`}
+            </button>
+          )}
+          {!now && opened > 0 && <Link href="/inventory/marketplace/logins" className="btn-secondary min-h-[48px]">Next: shop logins</Link>}
+        </div>
+      </div>
+
+      <section className="card" aria-labelledby="collections">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4">
+          <h2 id="collections" className="section-title">Collections</h2>
+          {!now && (
+            <span className="flex gap-4 text-sm font-medium">
+              <button type="button" className="min-h-[44px] text-brand-700 underline" onClick={() => setAll(true)}>Tick all</button>
+              <button type="button" className="min-h-[44px] text-brand-700 underline" onClick={() => setAll(false)}>Tick none</button>
+            </span>
+          )}
+        </div>
+        <ul className="divide-y divide-stone-100">
+          {rows.map((r) => {
+            const said = done[r.handle];
+            const closed = r.never || isOpen(r);
+            return (
+              <li key={r.handle}>
+                <label className={`flex min-h-[56px] items-start gap-3 py-3 text-sm ${closed ? "" : "cursor-pointer"}`}>
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-5 w-5 shrink-0"
+                    checked={isOpen(r) || ticked.has(r.handle)}
+                    disabled={closed || Boolean(now)}
+                    onChange={(e) =>
+                      setTicked((t) => {
+                        const next = new Set(t);
+                        if (e.target.checked) next.add(r.handle);
+                        else next.delete(r.handle);
+                        return next;
+                      })
+                    }
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-ink-900 [overflow-wrap:anywhere]">
+                      {r.title}
+                      {r.count !== null && <span className="font-normal text-stone-600"> · {r.count}</span>}
+                    </span>
+                    <span className={`block leading-relaxed ${said?.state === "open" || r.shop ? "text-green-800" : said?.state === "problem" ? "text-red-700" : "text-stone-600"}`}>
+                      {now === r.handle
+                        ? "Opening…"
+                        : said?.state === "open"
+                          ? `Open, with ${said.pieces} ${said.pieces === 1 ? "piece" : "pieces"}`
+                          : said
+                            ? said.text
+                            : r.shop
+                              ? `Open: ${r.shop}`
+                              : r.brand
+                                ? `Goes into your shop ${r.brand.name}`
+                                : r.why}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}

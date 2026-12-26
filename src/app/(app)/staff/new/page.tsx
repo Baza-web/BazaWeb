@@ -5,10 +5,10 @@ import {
   isCompanyWide,
   MANAGER_GRANTABLE_ROLES,
   ROLE_LABELS,
+  STAFF_ROLES,
 } from "@/lib/rbac";
 import { createStaff } from "../actions";
 
-const ALL_ROLES = Object.keys(ROLE_LABELS) as (keyof typeof ROLE_LABELS)[];
 
 export default async function NewStaffPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -18,7 +18,7 @@ export default async function NewStaffPage({ searchParams }: { searchParams: Pro
   }
 
   const companyWide = isCompanyWide(session.roles);
-  const assignableRoles = companyWide ? ALL_ROLES : MANAGER_GRANTABLE_ROLES;
+  const assignableRoles = companyWide ? STAFF_ROLES : MANAGER_GRANTABLE_ROLES;
   const branches = companyWide ? await db.branch.findMany({ orderBy: { name: "asc" } }) : [];
 
   return (

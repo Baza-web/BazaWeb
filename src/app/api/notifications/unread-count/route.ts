@@ -11,7 +11,7 @@ import { requireSession } from "@/lib/auth";
 export async function GET() {
   let session;
   try {
-    session = await requireSession();
+    session = await requireSession({ shopkeeper: true });
   } catch {
     return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
   }

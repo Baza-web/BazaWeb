@@ -5,7 +5,7 @@ import type { ActiveSession } from "./auth";
 import { db, unscopedDb } from "./db";
 import { giftStones, leftWords, monthOf, nextSource, planStones, stonesLeft, type HelpAccount, type HelpLeft } from "./listingHelpRules";
 import { NEW_KEY, listingPrompt, wordsFrom, type ListingFacts, type ListingWords } from "./listingWords";
-import { findPiece } from "./myShop";
+import { findPiece, isShopkeeper } from "./myShop";
 import { branchScope } from "./rbac";
 import { ACCESS, accessNow, onTrial } from "./upgradeRules";
 import type { Help, HelpOn } from "@/components/listing-help/HelpContext";
@@ -62,9 +62,12 @@ export async function joinPiece(businessId: string, key: string, itemId: string)
   return count > 0 && (await unscopedDb.listingHelp.count({ where: { businessId, key, tries: { gt: 0 } } })) > 0;
 }
 
-/** For a free shop the pieces its My shop page can change; for the whole system everything that isn't sold. */
+/** Works on My shop: a free shop, or somebody who runs one of a business's shops. */
+export const onMyShop = (session: ActiveSession) => session.tools.includes("shop") || isShopkeeper(session);
+
+/** On My shop the pieces that page can change; for the whole system everything that isn't sold. */
 export const findForHelp = (session: ActiveSession, id: string) =>
-  session.tools.includes("shop") ? findPiece(session, id) : db.inventoryItem.findFirst({ where: { id, ...branchScope(session), status: { not: "SOLD" } } });
+  onMyShop(session) ? findPiece(session, id) : db.inventoryItem.findFirst({ where: { id, ...branchScope(session), status: { not: "SOLD" } } });
 
 /** Who may order more, and pays for it: the owner, once we have looked at the shop. */
 export async function orderState(session: ActiveSession): Promise<Help["order"]> {

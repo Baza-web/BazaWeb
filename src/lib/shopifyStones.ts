@@ -1,4 +1,5 @@
 import type { ItemCategory, ItemVisibility } from "@prisma/client";
+import { isFoodName } from "./collectionShops";
 import { cleanGemDetail, statedUntreated, type GemDetails } from "./gemDetails";
 
 /**
@@ -135,14 +136,18 @@ function category(type: string, name: string, stone: boolean): ItemCategory {
 }
 
 type RawVariant = { id?: unknown; title?: unknown; sku?: unknown; price?: unknown; available?: unknown };
-type RawProduct = { id?: unknown; title?: unknown; handle?: unknown; body_html?: unknown; product_type?: unknown; created_at?: unknown; images?: unknown; variants?: unknown };
+type RawProduct = { id?: unknown; title?: unknown; handle?: unknown; body_html?: unknown; product_type?: unknown; created_at?: unknown; tags?: unknown; images?: unknown; variants?: unknown };
 
 const word = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const number = (v: unknown) => (typeof v === "number" || typeof v === "string" ? String(v) : "");
 const MOST_PHOTOS = 12;
 const TEXT_LENGTH = 2000;
 
-/** One product of the store's public list: an item for each thing in it that is sold separately. Empty when it isn't a product. */
+/** What a store writes on tea and spices. They share a store with the gems, and stay off a marketplace for gems and jewellery. */
+const FOOD_TAG = /^(((ceylon|black|green|white|herbal|organic|loose ?leaf|looseleaf|premium) )*tea|((natural|sri lankan|ceylon) )?spices|ceylon herbs)$/i;
+const isFood = (title: string, type: string, tags: unknown) => /\b(ceylon|black|green|white|herbal) tea\b/i.test(title) || isFoodName(type) || (Array.isArray(tags) && tags.some((t) => typeof t === "string" && FOOD_TAG.test(t.trim())));
+
+/** One product of the store's public list: an item for each thing in it that is sold separately. Empty when it isn't a product, or isn't a gem or jewellery. */
 export function readProduct(raw: unknown): ShopifyPiece[] {
   const p = (raw ?? {}) as RawProduct;
   const productId = number(p.id);
@@ -188,6 +193,7 @@ export function readProduct(raw: unknown): ShopifyPiece[] {
     metalType: capital(short(said.get("metal")?.split(",")[0])),
   };
   const isStone = Boolean(caratWeight || inName || (said.has("stone") && said.has("weight")));
+  if (!isStone && isFood(title, word(p.product_type), p.tags)) return [];
 
   const images = (Array.isArray(p.images) ? p.images : [])
     .map((i) => word((i as { src?: unknown })?.src))

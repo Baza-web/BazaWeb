@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { isCompanyWide, canManageOrdersScoped } from "@/lib/rbac";
+import { isCompanyWide, canManageOrdersScoped, COLLEAGUES } from "@/lib/rbac";
 import { openOrderWhere, daysRemaining } from "@/lib/orderPriority";
 import { ORDER_STATUS_STYLES, ORDER_STATUS_LABELS } from "../shared";
 import { formatDate } from "@/lib/utils";
@@ -32,8 +32,8 @@ export default async function UpcomingDeadlinesPage({
   const [brands, staffList, departmentRows] = await Promise.all([
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     isCompanyWide(session.roles)
-      ? db.staff.findMany({ where: { active: true }, orderBy: { name: "asc" } })
-      : db.staff.findMany({ where: { active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" } }),
+      ? db.staff.findMany({ where: { ...COLLEAGUES, active: true }, orderBy: { name: "asc" } })
+      : db.staff.findMany({ where: { ...COLLEAGUES, active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" } }),
     db.order.findMany({ where: { department: { not: null } }, select: { department: true }, distinct: ["department"] }),
   ]);
   const departments = departmentRows.map((d) => d.department).filter(Boolean) as string[];

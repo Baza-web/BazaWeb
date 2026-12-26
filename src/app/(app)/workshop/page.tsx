@@ -1,5 +1,5 @@
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageSupplyCatalog, canCheckOutSuppliesOrTools, isCompanyWide } from "@/lib/rbac";
+import { canManageSupplyCatalog, canCheckOutSuppliesOrTools, isCompanyWide, COLLEAGUES } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 import {
@@ -35,8 +35,8 @@ export default async function WorkshopPage() {
     db.supplyItem.findMany({ orderBy: [{ category: "asc" }, { name: "asc" }] }),
     db.workshopTool.findMany({ include: { assignedStaff: true, maintenanceLogs: { orderBy: { date: "desc" }, take: 3 } }, orderBy: { name: "asc" } }),
     isCompanyWide(session.roles)
-      ? db.staff.findMany({ where: { active: true }, orderBy: { name: "asc" } })
-      : db.staff.findMany({ where: { active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" } }),
+      ? db.staff.findMany({ where: { ...COLLEAGUES, active: true }, orderBy: { name: "asc" } })
+      : db.staff.findMany({ where: { ...COLLEAGUES, active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" } }),
     canManage ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
   ]);
 

@@ -5,6 +5,7 @@ import { ShopLogo } from "@/components/market/ShopLogo";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { ownShops } from "@/lib/brandShopAdmin";
 import { canRunShop } from "@/lib/myShop";
+import { canManageBrands } from "@/lib/rbac";
 import { addBrandShop } from "./actions";
 
 export const metadata = { title: "Brand shops" };
@@ -29,6 +30,12 @@ export default async function BrandShopsPage({ searchParams }: { searchParams: P
         <h1 className="page-title">Brand shops</h1>
         <p className="mt-1 text-sm leading-relaxed text-stone-600">Each brand can have its own shop on the marketplace, with its own name, logo and pieces. Everything else stays in your main shop.</p>
       </div>
+      {canManageBrands(session.roles) && (
+        <div className="flex flex-wrap gap-3">
+          <Link href="/inventory/marketplace/logins" className="btn-secondary min-h-[44px]">Shop logins</Link>
+          <Link href="/inventory/marketplace/collections" className="btn-secondary min-h-[44px]">A shop for every Shopify collection</Link>
+        </div>
+      )}
       {message && <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">{message.slice(0, 300)}</p>}
 
       <section aria-labelledby="open">

@@ -178,6 +178,11 @@ change another business's subscription.
    PLATFORM_SUPERADMIN_EMAILS=you@example.com
    ```
    Redeploy (`docker compose up -d --build app`) so it takes effect.
+   Only these accounts can give a free subscription; no other role can.
+   Also set `PLATFORM_ALERT_EMAIL=` to the mailbox that should hear when
+   something looks wrong: five wrong passwords on the platform owner's account,
+   or a free subscription given or ended. It always comes as a notice in the
+   app too; the e-mail needs `RESEND_API_KEY` and `EMAIL_FROM`.
 2. Visit `https://operation.baza-boutique.com/platform-admin` and sign in
    as usual. You'll see every business on the deployment, each with a Plan
    (Free / Basic $29/mo / Pro), a Status (Active / Canceled), and a "Lifetime
@@ -2765,6 +2770,37 @@ the normal `prisma migrate deploy` step. The page is **Booths** in the menu (`/i
   roles as recording a sale. A booth is limited to the staff of its branch, plus Owner and Admin.
 - A voided booth sale puts the stone back on the booth while the booth is open, and into the shop once it is closed.
 - A booth can only be closed when every stone is sold or back, so a missing stone stays on the list.
+
+## Shop logins: somebody runs one of your shops
+
+**Inventory → Marketplace → Shop logins** (Owner and Admin) makes a link for a
+brand shop. Send it by WhatsApp or copy it. Whoever opens it writes their name
+and e-mail address and chooses their own password, so no password is ever sent.
+The link works once, for 14 days, and can be cancelled. The person sees only
+that shop: its pieces, its orders and its name, words and logo. They don't see
+customers, costs, other shops, reports or settings, and they can't mark a
+payment as arrived or say how buyers pay: the money stays with the business.
+*Take the login away* stops them at once. A forgotten password: make a new link
+for the same shop, and they use the same e-mail address again.
+
+Nothing to configure: migration `20270114090000_shopkeepers` runs with the
+deploy, and the links use `AUTH_SECRET` (changing that secret cancels them).
+Each login counts as one of the plan's staff logins.
+
+## A shop for every Shopify collection
+
+**Inventory → Marketplace → A shop for every collection** (Owner and Admin)
+lists the collections of your Shopify shop, ticked where they are a kind of
+piece and not ticked where they are only a list (Best Sellers, sales, For Her).
+One press opens a shop for each ticked one and brings its pieces in. Keep the
+page open meanwhile; if it stops, press again and it goes on where it was. Each
+shop then follows its collection like any other (next section).
+
+A piece is in one shop only. The small collections are opened first and the big
+ones get what is left; a brand you already have comes before the parts of its
+own collection. A collection whose pieces are all in other shops gets no shop.
+Tea and spices never come in, from any collection. Nothing is written to
+Shopify.
 
 ## A Shopify collection on the marketplace
 

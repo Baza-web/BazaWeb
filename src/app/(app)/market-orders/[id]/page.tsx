@@ -12,7 +12,7 @@ import { DAYS_AFTER_SENDING, accountEnd, paidWhen, payStage, payoutFrom, percent
 import { NOTE_LENGTH, isOver, mayWrite, sellerMay, shopSeesAddress, stateWords } from "@/lib/marketOrderRules";
 import { REVIEW_LENGTH, STAR_WORDS, returnUntil, returnWords } from "@/lib/marketTrustRules";
 import { shopOrder, writesInvoices, orderShopName } from "@/lib/marketOrders";
-import { ordersSession } from "@/lib/myShop";
+import { isShopkeeper, ordersSession, ownOrders } from "@/lib/myShop";
 import { followsShopify } from "@/lib/shopifyShelf";
 import { canRecordSale } from "@/lib/rbac";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -30,10 +30,11 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
   if (!session) return <p className="text-sm text-stone-600">You don&apos;t have access to this page.</p>;
   const { id } = await params;
   const [o, business] = await Promise.all([
-    shopOrder(session.businessId, id),
+    shopOrder(session.businessId, id, ownOrders(session)),
     db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, name: true, plan: true, marketPayInfo: true, marketPayoutEnc: true } }),
   ]);
   if (!o) notFound();
+  const keeper = isShopkeeper(session);
   const shopName = orderShopName({ brand: o.brand, business });
   const [checkout, own] = [await termsFor(business), o.throughUs && !o.commissionRate && !o.cardRate];
   const plan = (await payPlans([session.businessId])).get(session.businessId)!;
@@ -64,7 +65,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
       </div>
       {checkout && <input type="hidden" name="terms" value={`${checkout.commission} ${checkout.cardRate}`} />}
       {checkout?.own && <p className="text-sm leading-relaxed text-stone-700">The buyer pays in your own Shopify store. This is your own shop, so nothing is taken off here.</p>}
-      {checkout && !checkout.own && (
+      {checkout && !checkout.own && !keeper && (
         <>
           <div className="rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm leading-relaxed text-stone-700">
             <p className="font-medium text-ink-900">The buyer pays GemLog Marketplace, and we pay you</p>
@@ -82,7 +83,18 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           </p>
         </>
       )}
-      {!checkout && <div>
+      {!checkout && keeper && (
+        <p className="text-sm leading-relaxed text-stone-700">
+          {o.payInfo ?? business.marketPayInfo ? (
+            <>
+              The buyer pays {business.name}, and reads: <span className="whitespace-pre-line [overflow-wrap:anywhere]">“{o.payInfo ?? business.marketPayInfo}”</span>
+            </>
+          ) : (
+            `${business.name} hasn't written how buyers pay yet. Ask them to answer one order first.`
+          )}
+        </p>
+      )}
+      {!checkout && !keeper && <div>
         <label className="label" htmlFor={`${of}-pay`}>
           How the buyer pays you
         </label>
@@ -112,7 +124,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
 
       {shopify && !isOver(o) && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-          This piece is in your Shopify shop too. When you say yes, take it off{" "}
+          This piece is in {keeper ? `the Shopify shop of ${business.name}` : "your Shopify shop"} too. When you say yes, {keeper ? "ask them to take it off" : "take it off"}{" "}
           <a href={shopify.link} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4 hover:no-underline">
             there
           </a>{" "}
@@ -189,7 +201,8 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
           <h2 id="next" className="section-title">
             Next steps
           </h2>
-          {sellerMay(o, "paid") && (
+          {sellerMay(o, "paid") && keeper && <p className="text-sm leading-relaxed text-stone-700">The money goes to {business.name}. They mark it here when it has arrived; wait for that before you send the piece.</p>}
+          {sellerMay(o, "paid") && !keeper && (
             <div>
               <p className="mb-3 text-sm leading-relaxed text-stone-700">
                 {together ? `${together} in all. ` : ""}Look in your own bank or payment account. A picture of a payment is not the money.
@@ -207,8 +220,8 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
                 </label>
                 <input id="sent-how" name="how" required={o.throughUs} maxLength={300} autoComplete="off" className="input" aria-describedby="sent-how-problem" />
                 <FieldError name="how" id="sent-how-problem" />
-                {o.throughUs && !own && <p className="mt-1 text-sm text-stone-600">The buyer reads it too. The days until you are paid count from {plan.trusted ? "today" : "the day the buyer says it has arrived"}.</p>}
-                {!o.paidAt && <p className="mt-1 text-sm font-medium text-amber-800">You haven&apos;t marked the money as arrived yet.</p>}
+                {o.throughUs && !own && !keeper && <p className="mt-1 text-sm text-stone-600">The buyer reads it too. The days until you are paid count from {plan.trusted ? "today" : "the day the buyer says it has arrived"}.</p>}
+                {!o.paidAt && <p className="mt-1 text-sm font-medium text-amber-800">{keeper ? `${business.name} hasn't marked the money as arrived yet.` : "You haven't marked the money as arrived yet."}</p>}
                 <p className="mt-1 text-sm text-stone-600">Gems that leave Sri Lanka need an export licence and papers from the NGJA. Other countries have their own rules.</p>
               </div>
             </FieldForm>
@@ -216,7 +229,7 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
         </section>
       )}
 
-      {o.throughUs && o.paidAt && (
+      {o.throughUs && o.paidAt && !keeper && (
         <section className="card" aria-labelledby="money">
           <h2 id="money" className="section-title">
             Your money
@@ -351,7 +364,8 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
         )}
       </section>
 
-      {sellerMay(o, "cancel") && (
+      {sellerMay(o, "cancel") && keeper && o.paidAt && <p className="card text-sm text-stone-700">The buyer has paid. If the order has to be cancelled, ask {business.name}: they give the money back.</p>}
+      {sellerMay(o, "cancel") && !(keeper && o.paidAt) && (
         <details className="card">
           <summary className="min-h-[44px] cursor-pointer py-2.5 font-medium text-ink-900">Cancel this order</summary>
           <FieldForm action={act("cancel")} submit="Cancel the order" pending="Saving…" className="public-form mt-3 space-y-4" buttonClassName="btn-danger min-h-[44px]" errorClassName={ERROR}>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageRoster, isCompanyWide, branchScope } from "@/lib/rbac";
+import { canManageRoster, isCompanyWide, branchScope, COLLEAGUES } from "@/lib/rbac";
 import { formatDate, isWeekendDate } from "@/lib/utils";
 import { CalendarBlank, WarningCircle } from "@/components/icons";
 import { RosterShiftForm } from "@/components/RosterShiftForm";
@@ -43,7 +43,7 @@ export default async function RosterPage({ searchParams }: { searchParams: Promi
   const [staffList, weekShifts, myShifts] = await Promise.all([
     manager
       ? db.staff.findMany({
-          where: { ...branchScope(session), active: true, deletedAt: null },
+          where: { ...COLLEAGUES, ...branchScope(session), active: true, deletedAt: null },
           orderBy: [{ role: "asc" }, { name: "asc" }],
         })
       : Promise.resolve([]),

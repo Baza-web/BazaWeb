@@ -83,8 +83,8 @@ async function takeOut(tx: Tx, o: MarketOrder) {
 
 /** The bell, the phone, and e-mail if it is set up, for everybody who may answer. E-mails carry fixed words and a link only, nothing a stranger typed. */
 export async function tellShop(o: MarketOrder, title: string) {
-  const staff = await db.staff.findMany({ where: { businessId: o.businessId, active: true }, select: { id: true, email: true, role: true, additionalRoles: true } });
-  const who = staff.filter((s) => canPublishItems([s.role, ...s.additionalRoles]) && canManageInventory([s.role, ...s.additionalRoles]));
+  const staff = await db.staff.findMany({ where: { businessId: o.businessId, active: true }, select: { id: true, email: true, role: true, additionalRoles: true, shopBrandId: true } });
+  const who = staff.filter((s) => (s.role === "SHOPKEEPER" ? o.brandId !== null && s.shopBrandId === o.brandId : canPublishItems([s.role, ...s.additionalRoles]) && canManageInventory([s.role, ...s.additionalRoles])));
   const link = `/market-orders/${o.id}`;
   await tellAcross(who.map((s) => s.id), { title, body: `Order ${o.number}: ${o.itemName}, ${money(o)}`, link });
   const base = process.env.NEXT_PUBLIC_APP_URL;
@@ -177,7 +177,8 @@ const WITH_NOTES = { notes: { orderBy: { createdAt: "asc" } }, review: true } as
 /** The brand's shop it was ordered in, if it was. */
 const IN_BRAND = { brand: { select: BRAND_FACE } } as const;
 
-export const shopOrder = (businessId: string, id: string) => db.marketOrder.findFirst({ where: { id, businessId }, include: { ...WITH_NOTES, ...IN_BRAND } });
+/** `brandId`: only when it was ordered in that one shop; undefined = in any of the business's. */
+export const shopOrder = (businessId: string, id: string, brandId?: string) => db.marketOrder.findFirst({ where: { id, businessId, brandId }, include: { ...WITH_NOTES, ...IN_BRAND } });
 /** `brandId`: only one shop's; null = the business's own. */
 export const shopOrders = (businessId: string, take: number, brandId?: string | null) => db.marketOrder.findMany({ where: { businessId, brandId }, include: IN_BRAND, orderBy: { createdAt: "desc" }, take });
 /** What waits for the shop's own answer or next step. */

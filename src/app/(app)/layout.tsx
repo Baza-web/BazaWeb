@@ -27,6 +27,7 @@ import { MarketShell } from "@/components/market/MarketShell";
 import { SellerBar } from "@/components/market/SellerBar";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
 import { logout, updateNavOrder } from "./actions";
+import { ShopkeeperFrame } from "./ShopkeeperFrame";
 
 const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = [
   { href: "/dashboard", label: "Dashboard", iconKey: "dashboard" },
@@ -141,7 +142,7 @@ function insertAfter(items: NavEntry[], href: string, entry: NavEntry): NavEntry
 
 /** Each business sees its own name on the browser tab and when the app is put on a phone's home screen. */
 export async function generateMetadata(): Promise<Metadata> {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   const business = await db.business.findUnique({ where: { id: session.businessId }, select: { slug: true, logoUrl: true } });
   return {
     title: session.businessName,
@@ -152,7 +153,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
+  if (session.shopBrandId) return <ShopkeeperFrame session={session} brandId={session.shopBrandId}>{children}</ShopkeeperFrame>;
 
   const [unreadNotifications, unreadMessages, openAttendanceLog, navOrder, business, pushSubscriptionCount] =
     await Promise.all([

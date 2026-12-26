@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { branchScope, canAssignTasks, isCompanyWide } from "@/lib/rbac";
+import { branchScope, canAssignTasks, isCompanyWide, COLLEAGUES } from "@/lib/rbac";
 import { TaskBoard } from "@/components/TaskBoard";
 
 export default async function ProjectTasksPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +28,7 @@ export default async function ProjectTasksPage({ params }: { params: Promise<{ i
       orderBy: [{ priority: "desc" }, { dueDate: "asc" }],
     }),
     db.staff.findMany({
-      where: isCompanyWide(session.roles) ? { active: true } : { branchId: session.branchId, active: true },
+      where: { ...COLLEAGUES, active: true, ...(isCompanyWide(session.roles) ? {} : { branchId: session.branchId }) },
       orderBy: { name: "asc" },
     }),
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),

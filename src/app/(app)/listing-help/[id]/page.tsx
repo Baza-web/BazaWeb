@@ -6,9 +6,9 @@ import { SharePosts } from "@/components/listing-help/SharePosts";
 import { askingPrice } from "@/lib/currency";
 import { db } from "@/lib/db";
 import { marketUrl } from "@/lib/externalApp";
-import { countedFor, findForHelp, helpFor } from "@/lib/listingHelp";
+import { countedFor, findForHelp, helpFor, onMyShop } from "@/lib/listingHelp";
 import { factsOf, stillTrue, type ListingWords } from "@/lib/listingWords";
-import { ordersSession } from "@/lib/myShop";
+import { isShopkeeper, ordersSession } from "@/lib/myShop";
 import { followsShopify } from "@/lib/shopifyShelf";
 import { publicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
@@ -30,13 +30,15 @@ export default async function ListingHelpPage({ params, searchParams }: { params
   const [{ id }, { done = "" }] = await Promise.all([params, searchParams]);
   const item = await findForHelp(session, id);
   if (!item) notFound();
-  const shop = session.tools.includes("shop");
-  const [help, had, shown, shopify, waiting] = await Promise.all([
+  const keeper = isShopkeeper(session);
+  const shopify = session.tools.includes("shop") ? null : await followsShopify(session.businessId, item.id);
+  // On My shop the piece's own page has all of this, except for a piece that follows Shopify: that has no such page.
+  const shop = onMyShop(session) && !shopify;
+  const [help, had, shown, waiting] = await Promise.all([
     helpFor(session, { itemId: item.id }),
     countedFor(session.businessId, { itemId: item.id }),
     publicItem({ id: item.id }),
-    shop ? null : followsShopify(session.businessId, item.id),
-    shop ? null : db.editRequest.findFirst({ where: { entityType: "INVENTORY", entityId: item.id, status: "PENDING" }, select: { id: true } }),
+    shop || keeper ? null : db.editRequest.findFirst({ where: { entityType: "INVENTORY", entityId: item.id, status: "PENDING" }, select: { id: true } }),
   ]);
   const saved = had && had !== "used" ? (had.words as ListingWords | null) : null;
   const { note: _, ...facts } = factsOf(item, saved);
@@ -44,7 +46,7 @@ export default async function ListingHelpPage({ params, searchParams }: { params
   const market = marketUrl();
   const link = shown && market ? new URL(`/listing/${item.id}`, market).toString() : null;
   const price = item.publicShowPrice ? askingPrice(item, session.currency) : null;
-  const back = shop ? { href: `/my-shop/${item.id}`, name: "Change this piece" } : { href: `/inventory/${item.id}`, name: "Open the item" };
+  const back = keeper && shopify ? { href: "/my-shop", name: "Back to my shop" } : shop ? { href: `/my-shop/${item.id}`, name: "Change this piece" } : { href: `/inventory/${item.id}`, name: "Open the item" };
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -62,7 +64,7 @@ export default async function ListingHelpPage({ params, searchParams }: { params
       <HelpProvider key={`${item.updatedAt.getTime()}`} help={help}>
         {shop ? null : shopify ? (
           <p className="card text-sm text-stone-700">
-            Photos, name and text of this piece come from your Shopify shop.{" "}
+            {keeper ? `Photos, name, text and price of this piece come from the Shopify shop of ${session.businessName}. Ask them to change it there, and it changes here by itself.` : "Photos, name and text of this piece come from your Shopify shop."}{" "}
             <a href={shopify.link} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline">
               See it there
             </a>
@@ -92,7 +94,7 @@ export default async function ListingHelpPage({ params, searchParams }: { params
           )}
         </section>
       </HelpProvider>
-      <Link href={shop ? "/my-shop/new" : "/inventory/marketplace"} className="btn-secondary min-h-[48px] w-full text-base sm:w-auto sm:px-8">
+      <Link href={shop ? "/my-shop/new" : keeper ? "/my-shop" : "/inventory/marketplace"} className="btn-secondary min-h-[48px] w-full text-base sm:w-auto sm:px-8">
         {shop ? "Add the next piece" : "Choose the next piece"}
       </Link>
     </div>

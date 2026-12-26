@@ -12,7 +12,7 @@ export default async function NewPiecePage() {
   const session = await shopSession();
   if (!session) return <NotForYou />;
   const limit = pieceLimit(session);
-  const [rates, count, help] = await Promise.all([itemPriceRates(session), countPieces(), helpFor(session, { key: `new:${randomUUID()}` })]);
+  const [rates, count, help] = await Promise.all([itemPriceRates(session), countPieces(session), helpFor(session, { key: `new:${randomUUID()}` })]);
   return (
     <div className="max-w-2xl space-y-5">
       <div>

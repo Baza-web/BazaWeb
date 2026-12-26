@@ -21,6 +21,7 @@ import {
   canManageBrokers,
   canAssignTasks,
   canPublishItems,
+  COLLEAGUES,
 } from "@/lib/rbac";
 import { formatMoney, formatDate, round2 } from "@/lib/utils";
 import { Amount } from "@/components/Amount";
@@ -521,7 +522,7 @@ export default async function DashboardPage() {
     canViewAttendance(session.roles)
       ? db.attendanceLog.findMany({ where: { ...scope, clockInAt: { gte: today } }, select: { staffId: true } })
       : Promise.resolve(null),
-    canViewAttendance(session.roles) ? db.staff.count({ where: { ...scope, active: true } }) : Promise.resolve(null),
+    canViewAttendance(session.roles) ? db.staff.count({ where: { ...COLLEAGUES, ...scope, active: true } }) : Promise.resolve(null),
     canManagePurchasing(session.roles) || canManageAccounting(session.roles)
       ? db.purchaseOrder.aggregate({
           // Received but not paid yet is owed just the same, as on Reports and the balance sheet.

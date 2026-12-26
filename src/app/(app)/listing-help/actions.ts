@@ -9,10 +9,10 @@ import { logActivity } from "@/lib/activityLog";
 import { requireSession, type ActiveSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { initiateEdit } from "@/lib/editRequests";
-import { countStone, countedFor, findForHelp, helpLeft, orderState, writeWords } from "@/lib/listingHelp";
+import { countStone, countedFor, findForHelp, helpLeft, onMyShop, orderState, writeWords } from "@/lib/listingHelp";
 import { EXTRA_STONES, MAX_TRIES, leftWords } from "@/lib/listingHelpRules";
 import { NEW_KEY, buyersWillAsk, factsFromForm, factsOf, type ListingWords } from "@/lib/listingWords";
-import { canRunShop } from "@/lib/myShop";
+import { canRunShop, isShopkeeper } from "@/lib/myShop";
 import { photosFrom } from "@/lib/piecePhotos";
 import { spinFrom } from "@/lib/pieceSpin";
 import { followsShopify } from "@/lib/shopifyShelf";
@@ -24,8 +24,8 @@ const NONE_LEFT = "You have no stones left for the helper. You can write it your
 const GONE = "This piece can't be changed here any more.";
 
 async function helperSession(): Promise<ActiveSession> {
-  const session = await requireSession();
-  if (!canRunShop(session)) throw new Error("Forbidden");
+  const session = await requireSession({ shopkeeper: true });
+  if (!canRunShop(session) && !isShopkeeper(session)) throw new Error("Forbidden");
   return session;
 }
 
@@ -76,10 +76,10 @@ export async function askWords(asked: HelpOn, form: FormData): Promise<{ words: 
   return { ...result, ask: buyersWillAsk(facts), left: await now(session) };
 }
 
-/** Photos, name and text of a piece in the whole system's stock. A free shop has all of a piece on My shop. */
+/** Photos, name and text of a piece in the whole system's stock. On My shop all of a piece is on its own page there. */
 export async function saveListing(itemId: string, form: FormData): Promise<FieldFormResult> {
   const session = await helperSession();
-  if (session.tools.includes("shop")) throw new Error("Forbidden");
+  if (onMyShop(session)) throw new Error("Forbidden");
   const item = await findForHelp(session, String(itemId));
   if (!item) return { error: GONE };
   if (await followsShopify(session.businessId, item.id)) return { error: "This piece follows your Shopify shop. Change it there." };

@@ -138,7 +138,7 @@ test("a new shop never gets the address of a business or of another brand", asyn
 test("ticked pieces move to a brand, and only this business's", async ({ browser }) => {
   const page = await signIn(browser, "house", "OWNER");
   await page.goto("/inventory/marketplace?brand=none");
-  await expect(page.getByText(`Piece plain ${run}`)).toBeVisible();
+  await expect(page.getByText(`Piece plain ${run}`, { exact: true })).toBeVisible();
   await expect(page.getByText(`Piece gem ${run}`)).toHaveCount(0);
   await shot(page, "divide-stock", 1280, 900);
   // Somebody else's piece and brand, put into the page by hand.

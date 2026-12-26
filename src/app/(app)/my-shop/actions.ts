@@ -13,7 +13,9 @@ import { ratesForBusiness } from "@/lib/exchangeRates";
 import { gemDetailsFromForm } from "@/lib/gemDetails";
 import { ensureItemLabelCodes } from "@/lib/itemQr";
 import { joinPiece } from "@/lib/listingHelp";
-import { findPiece, pieceLimit, requireShopSession } from "@/lib/myShop";
+import { findPiece, isShopkeeper, pieceLimit, requireShopSession } from "@/lib/myShop";
+import { saveShopFace } from "@/lib/brandShopAdmin";
+import { followsShopify } from "@/lib/shopifyShelf";
 import { newContactNumber } from "@/lib/marketTrust";
 import { photosFrom } from "@/lib/piecePhotos";
 import { spinFrom } from "@/lib/pieceSpin";
@@ -69,6 +71,7 @@ export async function savePiece(itemId: string | null, formData: FormData): Prom
   if (tooMany(`piece:${session.businessId}`, 120)) return { error: "That's a lot of changes in one hour. Please try again a little later." };
   const item = itemId ? await findPiece(session, itemId) : null;
   if (itemId && !item) return { error: "This piece can't be changed here any more." };
+  if (item && (await followsShopify(session.businessId, item.id))) return { error: "This piece follows a Shopify shop. Change it there." };
 
   const parsed = pieceSchema.safeParse(Object.fromEntries(Object.keys(pieceSchema.shape).map((k) => [k, String(formData.get(k) ?? "")])));
   if (!parsed.success) {
@@ -114,7 +117,7 @@ export async function savePiece(itemId: string | null, formData: FormData): Prom
       created = await db.$transaction(async (tx) => {
         await takeAPlace(tx as Prisma.TransactionClient, session.businessId, limit);
         const row = await tx.inventoryItem.create({
-          data: { ...data, sellingPrice, ...prices, quantity, sku: `S-${Date.now().toString(36).toUpperCase()}`, costPrice: 0, visibility: "PUBLIC", branchId, businessId: session.businessId },
+          data: { ...data, sellingPrice, ...prices, quantity, sku: `S-${Date.now().toString(36).toUpperCase()}`, costPrice: 0, visibility: "PUBLIC", brandId: session.shopBrandId, branchId, businessId: session.businessId },
         });
         await recordMovement(tx, { itemId: row.id, type: "CREATED", holder: { type: "SHOP", branchId }, quantity, caratAfter: row.caratWeight, staffId: session.staffId });
         return row;
@@ -142,6 +145,8 @@ export async function movePiece(itemId: string, what: "hide" | "show" | "sold" |
   const item = await findPiece(session, itemId);
   let done: string = what;
   if (!item) redirect("/my-shop?done=gone");
+  // In a business that writes invoices a piece is sold with its invoice, or with a buyer's order.
+  if (isShopkeeper(session) && (what === "sold" || what === "back")) throw new Error("Forbidden");
   const only = (status: "IN_STOCK" | "SOLD", data: Prisma.InventoryItemUpdateManyMutationInput) => db.inventoryItem.updateMany({ where: { id: item.id, status }, data });
 
   if (what === "hide") await only("IN_STOCK", { visibility: "SHOP" });
@@ -199,6 +204,19 @@ export async function saveShopDetails(formData: FormData): Promise<FieldFormResu
   const number = whatsAppDigits(String(formData.get("whatsapp") ?? ""));
   if (!number) return { error: `That number isn't complete. ${WHATSAPP_HELP}`, field: "whatsapp" };
   await db.business.update({ where: { id: session.businessId }, data: { ...(await newContactNumber(session.businessId, number)), storefrontEnabled: formData.get("open") === "on" } });
+  revalidatePath("/my-shop", "layout");
+  redirect("/my-shop?done=details");
+}
+
+/** Name, words and logo of the shop, by whoever runs it. Its web address stays. */
+export async function saveMyFace(formData: FormData): Promise<FieldFormResult> {
+  const session = await requireShopSession();
+  if (!isShopkeeper(session)) throw new Error("Forbidden");
+  if (tooMany(`face:${session.shopBrandId}`, 30)) return { error: "That's a lot of changes in one hour. Please try again a little later." };
+  const brand = await db.brand.findFirstOrThrow({ where: { id: session.shopBrandId! }, select: { id: true, name: true } });
+  const wrong = await saveShopFace(brand, formData);
+  if (wrong) return wrong;
+  await logActivity(session, { action: "BRAND_SHOP", entityType: "BRAND", entityId: brand.id, entityLabel: brand.name, summary: `Changed how buyers see the shop of ${brand.name}` });
   revalidatePath("/my-shop", "layout");
   redirect("/my-shop?done=details");
 }

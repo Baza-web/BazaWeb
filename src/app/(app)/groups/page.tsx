@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { branchScope, canManageGroups, isCompanyWide } from "@/lib/rbac";
+import { branchScope, canManageGroups, isCompanyWide, COLLEAGUES } from "@/lib/rbac";
 import { initials } from "@/lib/utils";
 import { createGroup, addGroupMember, removeGroupMember } from "./actions";
 import { UsersFour, X } from "@/components/icons";
@@ -20,7 +20,7 @@ export default async function GroupsPage() {
       orderBy: { createdAt: "desc" },
     }),
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
-    db.staff.findMany({ where: { ...scope, active: true }, orderBy: { name: "asc" } }),
+    db.staff.findMany({ where: { ...COLLEAGUES, ...scope, active: true }, orderBy: { name: "asc" } }),
   ]);
 
   return (

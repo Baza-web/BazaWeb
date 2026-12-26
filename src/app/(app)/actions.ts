@@ -23,12 +23,12 @@ export async function logout() {
  * code path anywhere in this app that queries across businesses.
  */
 export async function switchBusiness(targetStaffId: string) {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   const target = session.linkedAccounts?.find((a) => a.staffId === targetStaffId);
   if (!target) throw new Error("That business isn't one you're currently signed into.");
 
   await createSessionCookie({ ...target, linkedAccounts: session.linkedAccounts, phoneCode: session.phoneCode });
-  redirect(await homePath(target.businessId));
+  redirect(await homePath(target));
 }
 
 /**
@@ -37,7 +37,7 @@ export async function switchBusiness(targetStaffId: string) {
  * notification previews to whoever uses it next.
  */
 export async function unsubscribeDevicePush(endpoint: string) {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   await db.pushSubscription.deleteMany({
     where: { endpoint, staffId: session.staffId },
   });

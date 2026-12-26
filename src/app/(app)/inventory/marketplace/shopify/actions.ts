@@ -1,17 +1,13 @@
 "use server";
 
-import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FieldFormResult } from "@/components/FieldForm";
-import { logActivity } from "@/lib/activityLog";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
-import { openBrandShop } from "@/lib/brandShopAdmin";
 import { db } from "@/lib/db";
 import { canRunShop } from "@/lib/myShop";
-import { isPlatformSuperadmin } from "@/lib/platformAdmin";
-import { proofTag, storeAddress } from "@/lib/shopifyStones";
-import { ShelfProblem, readCollection, removeShelf, runShelf, type RunResult } from "@/lib/shopifyShelf";
+import { connectCollection, shelfNote as note } from "@/lib/shopifyConnect";
+import { removeShelf, runShelf, type RunResult } from "@/lib/shopifyShelf";
 
 const PAGE = "/inventory/marketplace/shopify";
 
@@ -21,8 +17,6 @@ async function shelfSession(): Promise<ActiveSession> {
   return session;
 }
 
-const note = (session: ActiveSession, summary: string) => logActivity(session, { action: "SHOPIFY_SHELF", entityType: "INVENTORY", entityLabel: "Shopify", summary });
-
 function told(result: RunResult): string {
   if (!result.ok) return `error=${encodeURIComponent(result.problem)}`;
   const parts = [result.added && `${result.added} added`, result.changed && `${result.changed} changed`, result.off && `${result.off} taken off`, result.on && `${result.on} back on`].filter(Boolean);
@@ -31,38 +25,10 @@ function told(result: RunResult): string {
 
 export async function connectShelf(store: string, collection: string, branchId: string, formData: FormData): Promise<FieldFormResult> {
   const session = await shelfSession();
-  const address = storeAddress(`${store}/collections/${collection}`);
-  if (!address?.collection) return { error: "Start again with the address of the shop." };
-  const branch = await db.branch.findFirst({ where: { id: branchId }, select: { id: true } });
-  if (!branch) return { error: "Choose the branch where the pieces are." };
-  const brandId = String(formData.get("brandId") ?? "") || null;
-  const brand = brandId ? await db.brand.findFirst({ where: { id: brandId }, select: { id: true, name: true, marketSlug: true } }) : null;
-  if (brandId && !brand) return { error: "Choose the brand again.", field: "brandId" };
-
-  let shelfId: string;
-  let title: string;
-  try {
-    const found = await readCollection(address.store, address.collection);
-    // Anybody can type the address of somebody else's shop, so it has to be shown that it is theirs.
-    if (!(await isPlatformSuperadmin(session))) {
-      const business = await db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { slug: true } });
-      if (!found.tags.has(proofTag(business.slug))) return { error: `We can't see the tag ${proofTag(business.slug)} yet. Add it to one product in this collection in Shopify, save, wait a minute and try again.` };
-    }
-    if (!found.pieces.some((p) => p.available)) return { error: "Nothing in this collection is for sale at the moment." };
-    title = found.title;
-    shelfId = (await db.shopifyShelf.create({ data: { businessId: session.businessId, store: address.store, collection: address.collection, collectionTitle: title, currency: found.currency, branchId, brandId } })).id;
-  } catch (err) {
-    if (err instanceof ShelfProblem) return { error: err.message };
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { error: "This collection is connected already. Open this page again to see it." };
-    throw err;
-  }
-  // The first collection of a brand opens its shop. One that was closed on purpose stays closed.
-  const opened = brand && !brand.marketSlug ? await openBrandShop(session.businessId, brand.id) : null;
-  if (opened && "name" in opened) await note(session, `Opened a marketplace shop for ${opened.name}`);
-  const result = await runShelf(shelfId, { move: formData.get("move") === "on", staffId: session.staffId });
-  await note(session, `Connected the Shopify collection “${title}” (${address.store}) to the marketplace${brand ? ` for ${brand.name}` : ""}${result.ok ? `: ${result.added} pieces` : ""}`);
+  const done = await connectCollection(session, { store, collection, branchId, brandId: String(formData.get("brandId") ?? "") || null, move: formData.get("move") === "on" });
+  if ("error" in done) return done;
   revalidatePath("/inventory", "layout");
-  redirect(`${at(shelfId)}&${told(result)}`);
+  redirect(`${at(done.shelfId)}&${told(done.result)}`);
 }
 
 const at = (shelfId: string) => `${PAGE}?shelf=${shelfId}`;

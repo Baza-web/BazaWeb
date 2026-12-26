@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db, unscopedDb } from "./db";
-import type { Role } from "@prisma/client";
+import type { Prisma, Role } from "@prisma/client";
 import { asCurrency, type CurrencyCode } from "./currency";
 import { canOpen } from "./tools";
 import { ACCESS, accessNow } from "./upgradeRules";
@@ -62,6 +62,8 @@ export type ActiveSession = SessionPayload & {
   currency: CurrencyCode;
   /** The single tools this business has; empty = the whole system (src/lib/tools.ts). */
   tools: string[];
+  /** The one shop this person runs, and everything they may see. Null for everybody but a shopkeeper. */
+  shopBrandId: string | null;
 };
 
 /** Said only to someone who has proved who they are. The platform owner switches a business off in Platform Admin → Clients. */
@@ -245,7 +247,8 @@ export async function continueSignIn(accounts: LinkedAccount[]): Promise<string>
 }
 
 /** Where someone starts once they are in. On the marketplace's own address (src/middleware.ts) that is their shop there; the whole system is at GemLog OS. */
-export async function homePath(businessId: string): Promise<string> {
+export async function homePath({ businessId, role }: Pick<LinkedAccount, "businessId" | "role">): Promise<string> {
+  if (role === "SHOPKEEPER") return SHOPKEEPER_HOME;
   if ((await headers()).get("x-gemflow-apart") !== "1") return "/dashboard";
   const business = await unscopedDb.business.findUnique({ where: { id: businessId }, select: { tools: true } });
   return business?.tools.includes("shop") ? "/my-shop" : "/inventory/marketplace";
@@ -256,7 +259,7 @@ export async function letIn(accounts: LinkedAccount[], phoneCode: PhoneCodeProof
   await clearPendingLoginCookie();
   if (accounts.length === 1) {
     await createSessionCookie({ ...accounts[0], phoneCode });
-    return homePath(accounts[0].businessId);
+    return homePath(accounts[0]);
   }
   await createPendingLoginCookie(accounts, phoneCode);
   return "/login/choose-business";
@@ -278,8 +281,36 @@ async function isIncluded(tools: string[]): Promise<boolean> {
   return canOpen(tools, path);
 }
 
+/**
+ * Somebody who runs one of the business's shops on the marketplace
+ * (Role SHOPKEEPER, src/lib/shopInvites.ts) has a login in the same business
+ * as everybody else, and must see that shop only. So the two functions below
+ * turn them away unless the caller says that it knows them, and then every
+ * query there must ask for `shopBrandId`. A page or action that is written
+ * without a thought for them stays closed.
+ */
+type Knows = { shopkeeper?: boolean };
+const SHOPKEEPER_HOME = "/my-shop";
+
+const STAFF_NOW = { business: { select: { currency: true, active: true, ...ACCESS } }, shopBrand: { select: { active: true } } } as const satisfies Prisma.StaffInclude;
+type StaffNow = Prisma.StaffGetPayload<{ include: typeof STAFF_NOW }>;
+
+/** A shopkeeper whose shop is gone has nothing left to open. */
+const mayComeIn = (staff: StaffNow | null): staff is StaffNow => Boolean(staff?.active && (staff.role !== "SHOPKEEPER" || (staff.shopBrandId && staff.shopBrand?.active)));
+
+/** Role, branch and shop come from the row just read, so a change takes effect immediately instead of at the next login. */
+const activeSession = (session: SessionPayload, staff: StaffNow, tools: string[]): ActiveSession => ({
+  ...session,
+  role: staff.role,
+  roles: staff.role === "SHOPKEEPER" ? [staff.role] : effectiveRoles(staff),
+  shopBrandId: staff.role === "SHOPKEEPER" ? staff.shopBrandId : null,
+  branchId: staff.branchId,
+  currency: asCurrency(staff.business.currency),
+  tools,
+});
+
 /** For API routes: throws instead of redirecting so the caller can return 401. */
-export async function requireSession(): Promise<ActiveSession> {
+export async function requireSession({ shopkeeper = false }: Knows = {}): Promise<ActiveSession> {
   const session = await getSession();
   if (!session) {
     throw new Error("UNAUTHENTICATED");
@@ -288,35 +319,36 @@ export async function requireSession(): Promise<ActiveSession> {
   // extension in db.ts reads the businessId straight from this same session cookie (see
   // src/lib/tenantContext.ts), so this lookup — and everything after it — is already
   // scoped to the business the JWT claims, with no separate "set it first" step needed.
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, ...ACCESS } } } });
-  if (!staff || !staff.active || !staff.business.active) {
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: STAFF_NOW });
+  if (!mayComeIn(staff) || !staff.business.active) {
     throw new Error("UNAUTHENTICATED");
   }
   const { tools } = accessNow(staff.business);
-  if (!(await isIncluded(tools))) {
+  if (staff.role === "SHOPKEEPER" ? !shopkeeper : !(await isIncluded(tools))) {
     throw new Error("NOT_INCLUDED");
   }
-  // Refresh role/roles/branch from the row we already fetched, so a role grant or branch
-  // move takes effect immediately instead of waiting for the next login.
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools };
+  return activeSession(session, staff, tools);
 }
 
 /** For pages/layouts: redirects to /login instead of throwing. */
-export async function requireSessionOrRedirect(): Promise<ActiveSession> {
+export async function requireSessionOrRedirect({ shopkeeper = false }: Knows = {}): Promise<ActiveSession> {
   const session = await getSession();
   if (!session) {
     redirect("/login");
   }
-  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: { business: { select: { currency: true, active: true, ...ACCESS } } } });
-  if (!staff || !staff.active) {
+  const staff = await db.staff.findUnique({ where: { id: session.staffId }, include: STAFF_NOW });
+  if (!mayComeIn(staff)) {
     redirect("/login");
   }
   if (!staff.business.active) {
     redirect("/login?error=" + encodeURIComponent(switchedOffMessage([session.businessName])));
   }
+  if (staff.role === "SHOPKEEPER" && !shopkeeper) {
+    redirect(SHOPKEEPER_HOME);
+  }
   const { tools } = accessNow(staff.business);
-  if (!(await isIncluded(tools))) {
+  if (staff.role !== "SHOPKEEPER" && !(await isIncluded(tools))) {
     redirect("/not-included");
   }
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId, currency: asCurrency(staff.business.currency), tools };
+  return activeSession(session, staff, tools);
 }

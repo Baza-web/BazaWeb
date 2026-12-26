@@ -5,7 +5,7 @@ import { PushSubscribeButton } from "@/components/PushSubscribeButton";
 import { markAllNotificationsRead } from "./actions";
 
 export default async function NotificationsPage() {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
 
   const notifications = await db.notification.findMany({
     where: { staffId: session.staffId },

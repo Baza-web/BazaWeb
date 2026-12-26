@@ -4,6 +4,7 @@ import { unscopedDb, type DbClient } from "./db";
 import { asCurrency, fromBook, isCurrencyCode, type CurrencyCode } from "./currency";
 import { ratesForBusiness } from "./exchangeRates";
 import { pricedIn, type RateTable } from "./rateMath";
+import type { StoreCollection } from "./collectionShops";
 import { recordMovements } from "./stockMovements";
 import { tellAcross } from "./tellOwner";
 import { canOpen } from "./tools";
@@ -77,14 +78,14 @@ async function upTo(res: Response, most: number): Promise<string> {
   return Buffer.concat(parts).toString("utf8");
 }
 
-export type Collection = { handle: string; title: string };
+export type Collection = StoreCollection;
 
 export async function listCollections(store: string): Promise<Collection[]> {
   const found: Collection[] = [];
   for (let page = 1; page <= 4; page++) {
-    const body = (await readStore(store, `/collections.json?limit=${PER_PAGE}&page=${page}`)) as { collections?: { handle?: unknown; title?: unknown }[] } | null;
+    const body = (await readStore(store, `/collections.json?limit=${PER_PAGE}&page=${page}`)) as { collections?: { handle?: unknown; title?: unknown; products_count?: unknown }[] } | null;
     if (!Array.isArray(body?.collections)) throw new ShelfProblem("That address doesn't answer like a Shopify store. Check it for a typing mistake.");
-    for (const c of body.collections) if (typeof c.handle === "string" && typeof c.title === "string") found.push({ handle: c.handle, title: c.title.trim().slice(0, 120) || c.handle });
+    for (const c of body.collections) if (typeof c.handle === "string" && typeof c.title === "string") found.push({ handle: c.handle, title: c.title.trim().slice(0, 120) || c.handle, count: typeof c.products_count === "number" ? c.products_count : null });
     if (body.collections.length < PER_PAGE) break;
   }
   return found.sort((a, b) => a.title.localeCompare(b.title));
@@ -168,8 +169,8 @@ export async function lookFirst(businessId: string, found: StoreShelf): Promise<
 
 export type RunResult = { ok: true; added: number; changed: number; off: number; on: number } | { ok: false; problem: string };
 
-/** Brings the marketplace in line with Shopify once. `sure` = the owner said that so many may go. `move` = also take the pieces that other collections show. */
-export async function runShelf(shelfId: string, { sure = false, move = false, staffId = null }: { sure?: boolean; move?: boolean; staffId?: string | null } = {}): Promise<RunResult> {
+/** Brings the marketplace in line with Shopify once. `sure` = the owner said that so many may go. `move` = also take the pieces that other collections show. `justRead` = the collection, when it was read a moment ago. */
+export async function runShelf(shelfId: string, { sure = false, move = false, staffId = null, justRead }: { sure?: boolean; move?: boolean; staffId?: string | null; justRead?: StoreShelf } = {}): Promise<RunResult> {
   const now = new Date();
   const claimed = await unscopedDb.shopifyShelf.updateMany({ where: { id: shelfId, active: true, OR: [{ runningSince: null }, { runningSince: { lt: new Date(now.getTime() - STUCK_AFTER) } }] }, data: { runningSince: now } });
   if (claimed.count === 0) return { ok: false, problem: "It is being checked at this moment. Look again in a minute." };
@@ -177,7 +178,7 @@ export async function runShelf(shelfId: string, { sure = false, move = false, st
   // Only the run that holds the shelf may finish it.
   const finish = (data: Prisma.ShopifyShelfUpdateManyMutationInput) => unscopedDb.shopifyShelf.updateMany({ where: { id: shelfId, runningSince: now }, data: { ...data, checkedAt: now, runningSince: null } });
   try {
-    const found = await readCollection(shelf.store, shelf.collection);
+    const found = justRead ?? (await readCollection(shelf.store, shelf.collection));
     if (found.currency !== shelf.currency) throw new ShelfProblem(`The store now shows prices in ${found.currency}, not ${shelf.currency}. Nothing was changed. Connect it again if that is right.`);
     const { plan, counts } = await bringInLine(shelf, found, now, { sure, move, staffId });
     if (plan.held !== null) {

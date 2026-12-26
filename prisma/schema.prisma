@@ -16,6 +16,8 @@ enum Role {
   ACCOUNTANT
   CRAFTSMAN
   CREATIVE
+  /// Runs one of the business's shops on the marketplace (Staff.shopBrandId) and sees nothing else. No permission list names it.
+  SHOPKEEPER
 }
 
 enum Plan {
@@ -442,6 +444,7 @@ model Business {
   inventoryItems            InventoryItem[]
   listingHelps              ListingHelp[]
   shopifyShelves            ShopifyShelf[]
+  shopInvites               ShopInvite[]
   shopifyStones             ShopifyStone[]
   inventoryAttributeOptions InventoryAttributeOption[]
   customers                 Customer[]
@@ -653,6 +656,8 @@ model Brand {
   inventoryItems      InventoryItem[]
   orders              Order[]
   project             Project?
+  shopkeepers         Staff[]              @relation("Shopkeepers")
+  shopInvites         ShopInvite[]
   business            Business             @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
@@ -740,6 +745,8 @@ model Staff {
   /// Permissions are the union of role + additionalRoles; `role` alone still drives their
   /// dashboard home and the "Manager/Sales/etc." badges shown elsewhere in the app.
   additionalRoles     Role[]    @default([])
+  /// The one shop a SHOPKEEPER runs. Null for everybody else. Without it a shopkeeper can't get in at all (src/lib/auth.ts).
+  shopBrandId         String?
   branchId            String?
   active              Boolean   @default(true)
   failedLoginAttempts Int       @default(0)
@@ -761,7 +768,8 @@ model Staff {
   baseSalary            Float?
   documents             String[]        @default([])
 
-  branch Branch? @relation(fields: [branchId], references: [id])
+  branch    Branch? @relation(fields: [branchId], references: [id])
+  shopBrand Brand?  @relation("Shopkeepers", fields: [shopBrandId], references: [id], onDelete: SetNull)
 
   phoneCode       StaffPhoneCode?
   oneLoginSystems PlatformConnection[]
@@ -870,6 +878,7 @@ model Staff {
   supportTickets SupportTicket[]
 
   @@unique([businessId, email])
+  @@index([shopBrandId])
   @@index([branchId])
   @@index([businessId])
 }
@@ -4555,6 +4564,25 @@ model ShopifyShelf {
   @@unique([businessId, store, collection])
   @@index([brandId])
   @@index([active])
+}
+
+/// A link with which somebody makes their own login for one shop on the
+/// marketplace, once (src/lib/shopInvites.ts). The link itself isn't kept: it
+/// is worked out from the id and the server's own secret when it is shown.
+model ShopInvite {
+  id          String    @id @default(cuid())
+  businessId  String
+  brandId     String
+  createdById String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  usedAt      DateTime?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  brand    Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([brandId])
 }
 
 /// Which stock item is which piece in Shopify.
