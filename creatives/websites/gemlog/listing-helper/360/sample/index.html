@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>GemLog 360 view sample</title>
+<meta name="claude:search" content="A working sample of a 360 degree gemstone viewer for sellers on GemLog Marketplace. Drag, swipe or use the slider to turn a blue sapphire on a white background, then see the shaky phone video it was made from beside the finished tall reel. A product demo with sample data.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF;font-display:swap}
+@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900;font-display:swap}
+:root{color-scheme:light;--ink:#0b1220;--soft:#4c5666;--blue:#1f4bd0;--night:#0b1430}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 Mona,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Hubot,Mona,sans-serif;font-stretch:112%;font-weight:680;letter-spacing:-.025em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}
+p{margin:12px 0 0;max-width:56ch}
+.w{max-width:1120px;margin:auto;padding:0 20px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:32px;align-items:center;padding-block:28px 36px}
+.top p{color:var(--soft)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 20px;margin:22px 0 0}dt{color:var(--soft)}dd{margin:0;font-weight:600}
+#stage{position:relative;aspect-ratio:1;width:100%;max-width:600px;margin:auto;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;border-radius:20px}
+#stage:active{cursor:grabbing}#stage:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+canvas{width:100%;height:100%;display:block}
+.bar{display:flex;gap:16px;align-items:center;max-width:520px;margin:16px auto 0}
+button{font:600 16px Mona,sans-serif;min-height:46px;min-width:92px;border-radius:10px;border:0;background:var(--ink);color:#fff;padding:0 18px;cursor:pointer}
+input{flex:1;height:44px;accent-color:var(--blue)}
+.hint{text-align:center;color:var(--soft);font-size:15px;margin:6px auto 0;max-width:none}
+.from{background:var(--night);color:#eef2ff;padding:64px 0}
+.from p{color:#c3cdec}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,300px));gap:28px 40px;margin-top:32px}
+figure{margin:0}video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:18px;background:#000;display:block}
+figcaption{margin-top:10px;font-weight:600;line-height:1.35}
+.split{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:48px;align-items:center}
+.end{padding-block:36px;color:var(--soft);font-size:15px}
+@media(max-width:820px){.top{grid-template-columns:1fr;gap:8px;padding-top:20px}.stage{order:-1}.split{grid-template-columns:1fr}.two{gap:14px;margin-top:4px}.from{padding:44px 0}}
+</style></head><body>
+<main>
+<div class="w top">
+ <div><h1>Turn the stone and look all the way round</h1>
+ <p>One 10-second phone video, filmed once. The background, the steady turn and this view are made automatically.</p>
+ <dl><dt>Stone</dt><dd>Blue sapphire, oval</dd><dt>Weight</dt><dd>3.12 ct</dd><dt>Origin</dt><dd>Sri Lanka</dd><dt>Treatment</dt><dd>Heated</dd></dl></div>
+ <div class="stage"><div id="stage" tabindex="0" role="slider" aria-label="Turn the stone" aria-valuemin="0" aria-valuemax="354" aria-valuenow="0"><canvas id="c" width="560" height="560"></canvas></div>
+ <div class="bar"><button id="play" type="button">Pause</button><input id="pos" type="range" min="0" max="59" value="0" aria-label="Position of the turn"></div>
+ <p class="hint" id="hint">Drag the stone, or swipe it with your finger</p></div>
+</div>
+<section class="from"><div class="w split">
+ <div><h2>It was made from this phone video</h2><p>A shaky hand, a wooden table and a piece of paper. Every picture is cut out, held steady and placed on a clean background. The stone itself is not repainted, so the buyer sees the colour that was filmed.</p><p>The second video is the finished reel, ready for Instagram, TikTok or WhatsApp.</p></div>
+ <div class="two"><figure><video src="phone.mp4" poster="phone.jpg" autoplay muted loop playsinline aria-label="The seller's phone video"></video><figcaption>What the seller films</figcaption></figure><figure><video src="reel.mp4" poster="reel.jpg" autoplay muted loop playsinline aria-label="The finished reel"></video><figcaption>The finished reel</figcaption></figure></div>
+</div></section>
+<div class="w end">Sample. The stone, its details and the phone video were made on a computer to test the idea. In the real shop, the seller's own video goes in.</div>
+</main>
+<script>{
+const N=60,$=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),s=$('stage'),pos=$('pos'),b=$('play');
+const im=Array.from({length:N},(_,i)=>{const x=new Image;x.src='spin/'+String(i).padStart(2,'0')+'.webp';x.onload=()=>{if(i===Math.floor(at))draw()};return x});
+let at=0,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0,hold=null,vel=0;
+function draw(){const i=((Math.floor(at)%N)+N)%N;let x=im[i];if(!x.complete||!x.naturalWidth)return;g.drawImage(x,0,0,560,560);pos.value=i;s.setAttribute('aria-valuenow',i*6);s.setAttribute('aria-valuetext',i*6+' degrees')}
+function set(v){run=v;b.textContent=v?'Pause':'Play'}
+function tick(t){const d=Math.min(60,t-last)/1000;last=t;if(!hold){if(run)at+=d*8;else if(Math.abs(vel)>.5){at+=vel*d;vel*=.94}else vel=0;if(run||vel)draw()}requestAnimationFrame(tick)}
+s.addEventListener('pointerdown',e=>{hold={x:e.clientX,at};vel=0;set(false);s.setPointerCapture(e.pointerId);$('hint').style.visibility='hidden'});
+s.addEventListener('pointermove',e=>{if(!hold)return;const n=hold.at+(e.clientX-hold.x)/s.clientWidth*N*.75;vel=(n-at)*40;at=n;draw()});
+for(const k of['pointerup','pointercancel'])s.addEventListener(k,()=>{hold=null;vel=Math.max(-50,Math.min(50,vel))});
+s.addEventListener('keydown',e=>{const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(k){e.preventDefault();set(false);vel=0;at+=k;draw()}});
+pos.addEventListener('input',()=>{set(false);vel=0;at=+pos.value;draw()});b.addEventListener('click',()=>{vel=0;set(!run)});set(run);
+document.querySelectorAll('video').forEach(v=>{if(!run){v.autoplay=false;v.controls=true;v.pause()}else v.play().catch(()=>{v.controls=true})});requestAnimationFrame(tick);
+}</script></body></html>
