@@ -76,7 +76,7 @@ export default async function BrandShopPage({ params, searchParams }: { params: 
       {business.practiceFilledAt ? (
         <p className={AMBER}>This is a practice account: its pieces are never shown to the public.</p>
       ) : !business.storefrontEnabled ? (
-        <p className={AMBER}>Your public shop page is switched off, so buyers can&apos;t see any of your shops yet. An Owner can turn it on in <Link href="/settings" className="font-medium underline underline-offset-4">Settings</Link>.</p>
+        <p className={AMBER}>Your shop is closed, so buyers can&apos;t see any of your shops yet. An Owner can open it on the <Link href="/inventory/marketplace" className="font-medium underline underline-offset-4">Marketplace page</Link>.</p>
       ) : business.marketStatus !== "APPROVED" ? (
         <p className={AMBER}>Your shops are not open to buyers on the marketplace at the moment.</p>
       ) : (

@@ -14,10 +14,17 @@ test("stones that come with a plan", () => {
   assert.equal(planStones({ ...free, tools: ["stock"], plan: "PRO" }), 0);
 });
 
-test("a gift only when it is set, and only for a free shop", () => {
-  assert.equal(giftStones(free, undefined), 0);
-  assert.equal(giftStones(free, "3"), 3);
+test("three to try, once, and only for a free shop", () => {
+  assert.equal(giftStones(free, undefined), 3);
+  assert.equal(giftStones(free, ""), 3); // docker-compose passes on an empty line
+  assert.equal(giftStones(free, "5"), 5);
+  assert.equal(giftStones(free, "0"), 0);
   assert.equal(giftStones(whole, "3"), 0);
+  const l = { plan: 0, planUsed: 0, extra: 0, gift: 3, giftUsed: 0 };
+  assert.equal(leftWords(l), "3 free stones left to try");
+  assert.equal(leftWords({ ...l, giftUsed: 2 }), "1 free stone left to try");
+  assert.equal(leftWords({ ...l, giftUsed: 3 }), "No stones left");
+  assert.equal(leftWords({ ...l, extra: 100 }), "103 stones left");
   for (const wrong of ["-1", "x", "1.5", "5000"]) assert.equal(giftStones(free, wrong), 0);
 });
 

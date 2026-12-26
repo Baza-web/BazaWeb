@@ -87,7 +87,15 @@ test.afterAll(async () => {
   await db.$disconnect();
 });
 
-test("a free shop has no stones: it lists by hand, and its owner can order once it is approved", async () => {
+/** The three free ones, used up. */
+const useGift = (businessId: string) => db.listingHelp.createMany({ data: [1, 2, 3].map((n) => ({ businessId, key: `gift-${n}`, month: "2026-01", source: "GIFT" })) });
+
+test("a free shop has three to try; after that it lists by hand, and its owner can order once it is approved", async () => {
+  await seller.goto("/my-shop/new");
+  await expect(seller.getByText("3 free stones left to try")).toBeVisible();
+  await expect(seller.getByRole("button", { name: "Write it for me" })).toBeVisible();
+  await t.shot(seller, "gift", 390, 844);
+  await useGift(shop.id);
   await seller.goto("/my-shop/new");
   await expect(seller.getByText("The owner can order them once the shop is approved.")).toBeVisible();
   await expect(seller.getByRole("button", { name: "Write it for me" })).toHaveCount(0);
@@ -202,7 +210,7 @@ test("the words say only what the seller said, and the same stone is counted onc
   await seller.getByRole("button", { name: "Write it for me" }).click();
   await expect(seller.getByLabel("Name buyers see")).toHaveValue("The cornflower blue sapphire");
   expect((await row(shop.id)).helpExtra).toBe(99);
-  expect(await db.listingHelp.findMany({ where: { businessId: shop.id } })).toMatchObject([{ source: "EXTRA", tries: 2, itemId: null, tokensIn: 1800, tokensOut: 600 }]);
+  expect(await db.listingHelp.findMany({ where: { businessId: shop.id, source: "EXTRA" } })).toMatchObject([{ source: "EXTRA", tries: 2, itemId: null, tokensIn: 1800, tokensOut: 600 }]);
 });
 
 test("saved, the posts are ready with today's price and the link", async () => {
@@ -213,7 +221,7 @@ test("saved, the posts are ready with today's price and the link", async () => {
   await expect(seller.getByText("Added to your shop.")).toBeVisible();
   const item = await db.inventoryItem.findFirstOrThrow({ where: { businessId: shop.id } });
   expect(item.images).toHaveLength(2);
-  expect((await db.listingHelp.findFirstOrThrow({ where: { businessId: shop.id } })).itemId).toBe(item.id);
+  expect((await db.listingHelp.findFirstOrThrow({ where: { businessId: shop.id, source: "EXTRA" } })).itemId).toBe(item.id);
   const share = seller.locator('[aria-labelledby="share"]');
   await expect(share).toContainText("Look at this sapphire.");
   await expect(share).toContainText("#Gemstone #Jewellery");
@@ -245,12 +253,17 @@ test("other people and other shops get nothing", async ({ browser }) => {
 });
 
 test("the last stone can't be taken twice", async ({ browser }) => {
-  await db.business.update({ where: { id: other.id }, data: { helpExtra: 1 } });
+  await db.business.update({ where: { id: other.id }, data: { helpExtra: 0 } });
   const them = await t.signIn(browser, "other", "OWNER");
   await them.goto("/my-shop");
-  await Promise.all([2, 3, 4, 5].map((n) => callAction(them, count, count.body.replace(/new:[0-9a-f-]{36}/, `new:00000000-0000-4000-8000-00000000000${n}`))));
+  const press = (keys: number[]) => Promise.all(keys.map((n) => callAction(them, count, count.body.replace(/new:[0-9a-f-]{36}/, `new:00000000-0000-4000-8000-00000000000${n}`))));
+  const used = (source: "GIFT" | "EXTRA") => db.listingHelp.count({ where: { businessId: other.id, source } });
+  await press([1, 2, 3, 4, 5]); // three are free, and not one more
+  expect([await used("GIFT"), await used("EXTRA")]).toEqual([3, 0]);
+  await db.business.update({ where: { id: other.id }, data: { helpExtra: 1 } });
+  await press([6, 7, 8, 9]);
   expect((await row(other.id)).helpExtra).toBe(0);
-  expect(await db.listingHelp.count({ where: { businessId: other.id } })).toBe(1);
+  expect([await used("GIFT"), await used("EXTRA")]).toEqual([3, 1]);
 });
 
 test("the whole system: a piece in stock gets words and photos, and a plan's stones run out", async ({ browser }) => {

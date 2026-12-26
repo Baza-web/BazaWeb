@@ -27,9 +27,10 @@ export function planStones(a: HelpAccount): number {
   return a.grantedFree ? PLAN_STONES.PRO : PLAN_STONES[a.plan];
 }
 
-/** Stones given once to a free shop, to see what it does. Off unless LISTING_HELPER_GIFT says a number. */
+/** Stones given once to a free shop, to see what it does. LISTING_HELPER_GIFT changes the number; 0 gives none. */
+export const GIFT_STONES = 3;
 export function giftStones(a: HelpAccount, setting: string | undefined): number {
-  const n = Number(setting ?? 0);
+  const n = Number(setting?.trim() || GIFT_STONES);
   return onlyFreeShop(a.tools) && !a.trying && !a.practice && Number.isInteger(n) && n > 0 && n <= 100 ? n : 0;
 }
 
@@ -51,5 +52,6 @@ export function leftWords(l: HelpLeft): string {
   const count = `${left} ${left === 1 ? "stone" : "stones"}`;
   if (left === 0) return "No stones left";
   if (l.plan > 0 && l.extra === 0 && l.gift <= l.giftUsed) return `${left} of ${l.plan} stones left this month`;
+  if (l.plan === 0 && l.extra === 0) return `${left} free ${left === 1 ? "stone" : "stones"} left to try`;
   return `${count} left`;
 }

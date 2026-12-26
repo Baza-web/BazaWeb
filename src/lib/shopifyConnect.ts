@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { logActivity } from "./activityLog";
 import type { ActiveSession } from "./auth";
 import { newBrand, openBrandShop } from "./brandShopAdmin";
-import { adviceFor } from "./collectionShops";
+import { MAIN_SHOP, OWN_SHOP, adviceFor } from "./collectionShops";
 import { db } from "./db";
 import { isPlatformSuperadmin } from "./platformAdmin";
 import { ShelfProblem, readCollection, runShelf, type RunResult, type StoreShelf } from "./shopifyShelf";
@@ -56,8 +56,8 @@ export async function connectCollection(
 
 export type Opened = { state: "open"; pieces: number; name: string } | { state: "nothing" | "problem"; text: string };
 
-/** One collection as a shop of its own: its brand, its shop, its pieces. `brandId`: a brand the business has already; else one with the collection's name. */
-export async function openCollection(session: ActiveSession, { store, collection, branchId, brandId }: { store: string; collection: string; branchId: string; brandId: string | null }): Promise<Opened> {
+/** One collection into one of the shops. `into`: the main shop, a new brand with the collection's name, or the id of a brand (src/lib/collectionShops.ts). */
+export async function openCollection(session: ActiveSession, { store, collection, branchId, into }: { store: string; collection: string; branchId: string; into: string }): Promise<Opened> {
   const address = storeAddress(`${store}/collections/${collection}`);
   if (!address?.collection) return { state: "problem", text: "Start again with the address of the shop." };
   let found: StoreShelf;
@@ -73,19 +73,25 @@ export async function openCollection(session: ActiveSession, { store, collection
   if (theirs) return { state: "problem", text: theirs };
 
   const forSale = [...new Set(found.pieces.filter((p) => p.available).map((p) => p.productId))];
-  if (forSale.length === 0) return { state: "nothing", text: "Nothing in it is for sale at the moment, so no shop was opened." };
+  if (forSale.length === 0) return { state: "nothing", text: "Nothing in it is for sale at the moment." };
   const elsewhere = await db.shopifyStone.findMany({ where: { productId: { in: forSale }, shelf: { store: address.store } }, select: { productId: true }, distinct: ["productId"] });
-  if (elsewhere.length >= forSale.length) return { state: "nothing", text: "All its pieces are in your other shops already, so no shop was opened." };
+  if (elsewhere.length >= forSale.length) return { state: "nothing", text: "All its pieces are in your shops already." };
 
-  const name = found.title.replace(/\s+/g, " ").trim().slice(0, 60).trim();
-  let brand = brandId ? await db.brand.findFirst({ where: { id: brandId }, select: { id: true } }) : await db.brand.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true } });
-  if (!brand) {
-    const made = await newBrand(session, name);
-    if ("error" in made) return { state: "problem", text: made.error };
-    brand = made;
+  let brand: { id: string; name: string } | null = null;
+  if (into === OWN_SHOP) {
+    const name = found.title.replace(/\s+/g, " ").trim().slice(0, 60).trim();
+    brand = await db.brand.findFirst({ where: { name: { equals: name, mode: "insensitive" } }, select: { id: true, name: true } });
+    if (!brand) {
+      const made = await newBrand(session, name);
+      if ("error" in made) return { state: "problem", text: made.error };
+      brand = { id: made.id, name };
+    }
+  } else if (into !== MAIN_SHOP) {
+    brand = await db.brand.findFirst({ where: { id: into }, select: { id: true, name: true } });
+    if (!brand) return { state: "problem", text: "Choose the shop again: this brand isn't there any more." };
   }
-  const done = await connectCollection(session, { store: address.store, collection: address.collection, branchId, brandId: brand.id, move: false, justRead: found });
+  const done = await connectCollection(session, { store: address.store, collection: address.collection, branchId, brandId: brand?.id ?? null, move: false, justRead: found });
   if ("error" in done) return { state: "problem", text: done.error };
   if (!done.result.ok) return { state: "problem", text: done.result.problem };
-  return { state: "open", pieces: done.result.added, name };
+  return { state: "open", pieces: done.result.added, name: brand?.name ?? session.businessName };
 }

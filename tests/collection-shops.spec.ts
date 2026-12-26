@@ -2,6 +2,7 @@ import http from "node:http";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { DENIED_TEXT } from "./support/accounts";
+import { callAction, recordServerActions } from "./support/gemlab";
 import { throwaway } from "./support/throwaway";
 
 /**
@@ -64,6 +65,39 @@ test("only who may make brands can open it", async ({ browser }) => {
   }
 });
 
+test("the shop is opened to buyers here, by who may and after we said so", async ({ browser }) => {
+  const set = (data: { storefrontEnabled?: boolean; subdomainEnabled?: boolean }) => prisma.business.update({ where: { id: mine.id }, data });
+  const isOpen = async () => (await prisma.business.findUniqueOrThrow({ where: { id: mine.id } })).storefrontEnabled;
+  await set({ storefrontEnabled: false });
+  const page = await signIn(browser, "mine");
+  const calls = recordServerActions(page);
+  await page.goto(PAGE);
+  await shot(page, "collections-closed", 390, 844);
+  await page.getByLabel(/WhatsApp number for buyers/).fill("123");
+  await page.getByRole("button", { name: "Open my shop to buyers" }).click();
+  await expect(page.getByText("That WhatsApp number doesn't look right.")).toBeVisible();
+  expect(await isOpen()).toBe(false);
+  await page.getByLabel(/WhatsApp number for buyers/).fill("+94 77 123 4567");
+  await page.getByRole("button", { name: "Open my shop to buyers" }).click();
+  await expect(page.getByText("Your shop is open to buyers.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open my shop to buyers" })).toHaveCount(0);
+  expect(await prisma.business.findUniqueOrThrow({ where: { id: mine.id } })).toMatchObject({ storefrontEnabled: true, whatsappContactNumber: "94771234567" });
+
+  // Not by somebody who sells for the business, and not before the platform owner has let the business in.
+  const press = calls.at(-1)!;
+  await set({ storefrontEnabled: false });
+  for (const role of ["SALES", "MANAGER"]) await callAction(await signIn(browser, "mine", role), press, press.body);
+  expect(await isOpen()).toBe(false);
+  await set({ subdomainEnabled: false });
+  await page.goto(PAGE);
+  await expect(page.getByText("Write to us on the Help page")).toBeVisible();
+  await callAction(page, press, press.body);
+  expect(await isOpen()).toBe(false);
+  await set({ subdomainEnabled: true });
+  await callAction(page, press, press.body);
+  expect(await isOpen()).toBe(true);
+});
+
 test("a store that isn't theirs can't be used", async ({ browser }) => {
   const real = tag;
   tag = "somebody-else";
@@ -71,7 +105,7 @@ test("a store that isn't theirs can't be used", async ({ browser }) => {
   await page.goto(`${PAGE}?store=www.coll-example.com`);
   await page.getByRole("button", { name: "Tick none" }).click();
   await page.getByRole("checkbox", { name: /Coll Ruby/ }).check();
-  await page.getByRole("button", { name: "Open 1 shop" }).click();
+  await page.getByRole("button", { name: "Bring in 1 collection" }).click();
   await expect(page.getByText(/We can't see the tag/)).toBeVisible();
   expect(await prisma.shopifyShelf.count({ where: { businessId: mine.id } })).toBe(0);
   expect((await shops()).length).toBe(1);
@@ -88,22 +122,53 @@ test("one press: a shop for each, the small ones first, no tea", async ({ browse
   await expect(box(/Spices & Tea/)).toBeDisabled();
   await expect(box(/Best Sellers/)).not.toBeChecked();
   await expect(box(/Coll Gemstones/)).toBeChecked();
-  await expect(page.getByText("Goes into your shop Coll Silver Boutique")).toBeVisible();
-  await shot(page, "collections", 390, 844);
-  await page.getByRole("button", { name: "Open 4 shops" }).click();
+  // The business has a brand, so the brands are its shops until it says otherwise.
+  await expect(page.getByRole("radio", { name: /Your brands/ })).toBeChecked();
+  await page.getByRole("radio", { name: /Each collection its own/ }).check();
+  await expect(page.getByLabel("Coll Sterling goes into").locator("option:checked")).toHaveText("Coll Silver Boutique");
+  await expect(page.getByLabel("Coll Ruby goes into").locator("option:checked")).toHaveText("A shop of its own");
+  await page.getByRole("button", { name: "Bring in 4 collections" }).click();
   await expect(page.getByText(/1 didn't work/)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("All its pieces are in your other shops already, so no shop was opened.")).toBeVisible();
+  await expect(page.getByText("All its pieces are in your shops already.")).toBeVisible();
   expect(await shops()).toEqual([["Coll Ruby", true, ["COLL-1"]], ["Coll Silver Boutique", true, ["COLL-4", "COLL-5"]]]);
 
   // The one that failed is tried again, on its own.
   busy = "";
   await page.getByRole("button", { name: "Go on with 1" }).click();
-  await expect(page.getByText("Open, with 1 piece", { exact: true })).toHaveCount(2);
+  await expect(page.getByText(/^1 piece now in Coll/)).toHaveCount(2);
   await shot(page, "collections-done", 390, 844);
   expect(await shops()).toEqual([["Coll Gemstones", true, ["COLL-2"]], ["Coll Ruby", true, ["COLL-1"]], ["Coll Silver Boutique", true, ["COLL-4", "COLL-5"]]]);
   expect(await prisma.inventoryItem.count({ where: { businessId: mine.id, name: { contains: "Tea" } } })).toBe(0);
 
   await page.reload();
   await expect(box(/Coll Ruby/)).toBeDisabled();
-  await expect(page.getByText("Open: Coll Ruby")).toBeVisible();
+  await expect(page.getByText("In Coll Ruby", { exact: true })).toBeVisible();
+});
+
+test("the brands are the shops: gems, made for you, and the rest in the main shop", async ({ browser }) => {
+  const house = await makeBusiness("house", ["OWNER"], { name: "Coll Main House", currency: "LKR" });
+  tag = `gemlog-${house.slug}`;
+  await prisma.brand.createMany({ data: ["Gem Boutique", "Silver Boutique", "Coll Dor", "Coll Main House"].map((name) => ({ businessId: house.id, name })) });
+  const page = await signIn(browser, "house");
+  await page.goto(`${PAGE}?store=www.coll-example.com`);
+  const into = (title: string) => page.getByLabel(`${title} goes into`, { exact: true });
+  await expect(into("Coll Gemstones").locator("option:checked")).toHaveText("Gem Boutique");
+  await expect(into("Coll Ruby").locator("option:checked")).toHaveText("Gem Boutique");
+  await expect(into("Coll Sterling").locator("option:checked")).toHaveText("Coll Main House (main shop)");
+  // The brand with the business's own name is the main shop, so it isn't there twice.
+  await expect(into("Coll Ruby").locator("option")).toHaveText(["Coll Main House (main shop)", "Gem Boutique", "Silver Boutique", "Coll Dor", "A shop of its own"]);
+  await page.getByRole("checkbox", { name: /Coll Red/ }).uncheck();
+  // The owner decides: this one goes somewhere else.
+  await into("Coll Ruby").selectOption({ label: "Coll Dor" });
+  await shot(page, "collections-brands", 390, 844);
+  await page.getByRole("button", { name: "Bring in 3 collections" }).click();
+  await expect(page.getByText("3 collections are in your shops.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("2 pieces now in Coll Main House")).toBeVisible();
+  const has = async (brand: string | null) => (await prisma.inventoryItem.findMany({ where: { businessId: house.id, visibility: "PUBLIC", brand: brand ? { is: { name: brand } } : { is: null } }, orderBy: { sku: "asc" } })).map((i) => i.sku);
+  expect([await has("Gem Boutique"), await has("Coll Dor"), await has("Silver Boutique"), await has(null)]).toEqual([["COLL-2"], ["COLL-1"], [], ["COLL-4", "COLL-5"]]);
+  // A brand without pieces gets no empty shop, and nobody made a new one.
+  expect((await prisma.brand.findMany({ where: { businessId: house.id }, orderBy: { name: "asc" } })).map((b) => [b.name, b.marketOn])).toEqual([["Coll Dor", true], ["Coll Main House", false], ["Gem Boutique", true], ["Silver Boutique", false]]);
+  await expect(page.getByRole("button", { name: /Go on with/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Next: shop logins" })).toBeVisible();
+  await shot(page, "collections-brands-done", 390, 844);
 });

@@ -33,7 +33,7 @@ export default async function BrandShopsPage({ searchParams }: { searchParams: P
       {canManageBrands(session.roles) && (
         <div className="flex flex-wrap gap-3">
           <Link href="/inventory/marketplace/logins" className="btn-secondary min-h-[44px]">Shop logins</Link>
-          <Link href="/inventory/marketplace/collections" className="btn-secondary min-h-[44px]">A shop for every Shopify collection</Link>
+          <Link href="/inventory/marketplace/collections" className="btn-secondary min-h-[44px]">Bring in your Shopify collections</Link>
         </div>
       )}
       {message && <p role="status" className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">{message.slice(0, 300)}</p>}

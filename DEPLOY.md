@@ -2661,8 +2661,8 @@ To turn it on:
    key the button isn't shown and sellers write by hand. The details of the piece and
    its first photo, made small, are sent to that AI company. What the month used is on
    the same Shops page; check it against your bill before changing the prices.
-4. **A few stones free, once** (optional): `LISTING_HELPER_GIFT=3` in `.env` gives each
-   free shop three to try. Blank means none.
+4. **Three stones free, once**: every free shop has three to try, without any setting.
+   `LISTING_HELPER_GIFT` in `.env` changes the number; `0` gives none.
 
 What the AI writes is checked before the seller sees it (`src/lib/listingWords.ts`): a
 sentence that names an origin, a treatment, a lab or a weight the seller didn't give,
@@ -2787,20 +2787,32 @@ Nothing to configure: migration `20270114090000_shopkeepers` runs with the
 deploy, and the links use `AUTH_SECRET` (changing that secret cancels them).
 Each login counts as one of the plan's staff logins.
 
-## A shop for every Shopify collection
+## Shopify collections into your brand shops
 
-**Inventory → Marketplace → A shop for every collection** (Owner and Admin)
-lists the collections of your Shopify shop, ticked where they are a kind of
-piece and not ticked where they are only a list (Best Sellers, sales, For Her).
-One press opens a shop for each ticked one and brings its pieces in. Keep the
-page open meanwhile; if it stops, press again and it goes on where it was. Each
-shop then follows its collection like any other (next section).
+**Inventory → Marketplace → Your Shopify collections** (Owner and Admin) lists
+the collections of your Shopify shop, ticked where they are a kind of piece and
+not ticked where they are only a list (Best Sellers, sales, For Her). Beside
+each one stands the shop it goes into, already chosen and yours to change:
 
-A piece is in one shop only. The small collections are opened first and the big
-ones get what is left; a brand you already have comes before the parts of its
-own collection. A collection whose pieces are all in other shops gets no shop.
-Tea and spices never come in, from any collection. Nothing is written to
-Shopify.
+- **Your brands** (the usual way, once the business has a brand): a collection
+  that starts with a brand's name goes to that brand, loose gems go to *Gem
+  Boutique*, made-for-you pieces (names, initials, engraving) to *Silver
+  Boutique*, the rest to the main shop. The rules are in
+  `src/lib/collectionShops.ts` (`brandFor`).
+- **Each collection its own**: every ticked collection becomes a shop.
+
+One press brings them in. Keep the page open meanwhile; if it stops, press again
+and it goes on where it was. Each collection is followed like any other from
+then on (next section).
+
+A piece is in one shop only: the brands are filled before the main shop, and
+with a shop for each collection the small ones go first. Tea and spices never
+come in, from any collection. Nothing is written to Shopify.
+
+While the business's shop is closed to buyers, this page and *Marketplace* show
+**Open my shop to buyers** to an Owner or Admin. A business sees the button once
+it has its own web address (Platform Admin → Subdomain setup); the platform
+owner always sees it.
 
 ### White photos and 360 views for pieces from Shopify
 

@@ -12,6 +12,7 @@ import { isMarketApart } from "@/lib/storefront";
 import { SELLER_ROW, SellerDetailsForm } from "@/components/market/SellerDetailsForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft } from "@/components/icons";
+import { OpenToBuyers } from "./OpenToBuyers";
 import { setItemsBrand, setItemsVisibility } from "./actions";
 
 const LIMIT = 300;
@@ -110,11 +111,7 @@ export default async function MarketplacePage({
         </p>
       )}
       {business && !business.practiceFilledAt && canManageIntegrations(session.roles) && (business.marketStatus !== "APPROVED" || business.storefrontEnabled) && <SellerDetailsForm seller={business} />}
-      {countOf("PUBLIC") > 0 && !business?.practiceFilledAt && !business?.storefrontEnabled && (
-        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Your public shop page is switched off, so nobody outside can see your public stones yet. An Owner can turn it on in Settings.
-        </p>
-      )}
+      <OpenToBuyers back="marketplace" />
       {countOf("TRADE") > 0 && !business?.practiceFilledAt && !business?.tradeApprovedAt && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Your business isn&apos;t an approved dealer yet, so other dealers can&apos;t see your trade stones.
@@ -135,8 +132,8 @@ export default async function MarketplacePage({
               <span className="text-stone-600">Let somebody run one shop</span>
             </Link>
             <Link href="/inventory/marketplace/collections" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
-              <span className="font-medium text-ink-900">A shop for every collection</span>
-              <span className="text-stone-600">From your Shopify shop, all at once</span>
+              <span className="font-medium text-ink-900">Your Shopify collections</span>
+              <span className="text-stone-600">Into your shops, all at once</span>
             </Link>
           </>
         )}

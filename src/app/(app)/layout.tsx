@@ -244,10 +244,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     !singleTools && business?.tradeApprovedAt && canViewTradeRoom(session.roles)
       ? insertAfter(navWithGemLog, "/inventory", { href: "/trade", label: "Trade room", iconKey: "trade" })
       : navWithGemLog;
-  // The short menu adds a direct way to "which stones do the public see",
-  // otherwise a button on Inventory.
+  // The way to everything about selling to the public; also a button on Inventory.
   const navWithMarketplace =
-    !singleTools && business?.simpleMenu && canPublishItems(session.roles)
+    !singleTools && canPublishItems(session.roles)
       ? insertAfter(navWithTrade, "/inventory", { href: "/inventory/marketplace", label: "Marketplace", iconKey: "marketplace" })
       : navWithTrade;
   const notice =
