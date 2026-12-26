@@ -53,11 +53,9 @@ const STEPS: Step[] = [
     title: "Sold, half paid, then paid",
     text: "The invoice, what the buyer still owes and your accounts all come from the one sale. The stone's record is closed, and you can open it again years later.",
     lines: [{ date: "5 Dec", what: "Sold", where: "Example Buyer", weight: "3.12 ct" }],
-    alt: "The sales list: what was sold, the total and what is still to pay.",
+    alt: "The sale: what was sold, the total and what is still to pay.",
   },
 ];
-/** Turn on when public/about holds <key>-computer.webp and <key>-phone.webp for every step. */
-const HAS_SCREENS: boolean = false;
 /** How many lines the record holds once each step has been reached. */
 const UP_TO = STEPS.map((_, i) => STEPS.slice(0, i + 1).reduce((n, s) => n + s.lines.length, 0));
 const LINES = STEPS.flatMap((s) => s.lines);
@@ -69,7 +67,8 @@ export function StoneLog() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const place = () => {
-      const line = window.innerHeight * 0.62;
+      // On a phone the pictures are tall, so a step counts once its heading is well up the screen.
+      const line = window.innerHeight * (window.innerWidth < 1024 ? 0.38 : 0.62);
       let n = 0;
       steps.current.forEach((el, i) => {
         if (el && el.getBoundingClientRect().top < line) n = i;
@@ -89,7 +88,7 @@ export function StoneLog() {
   const latest = LINES[Math.max(0, written - 1)];
 
   return (
-    <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-x-16 xl:gap-x-24">
+    <div className="relative mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-x-16 lg:pb-16 xl:gap-x-24">
       {/* On a phone the record waits at the end; this bar holds its newest line. */}
       <div aria-hidden="true" className="sticky top-0 z-[2] -mx-4 flex items-center gap-3 border-b border-paper-line bg-paper-field px-4 py-2 sm:-mx-6 sm:px-6 lg:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -115,16 +114,12 @@ export function StoneLog() {
             <h2 className={HEADING}>{s.title}</h2>
             <p className="mt-3 max-w-[56ch] text-lg leading-relaxed text-paper-muted">{s.text}</p>
             {s.key === "cutter" && <Cut />}
-            {HAS_SCREENS && (
-              <>
-                <picture>
-                  <source media="(max-width: 639px)" srcSet={`/about/${s.key}-phone.webp`} width={780} height={1600} />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/about/${s.key}-computer.webp`} alt={s.alt} width={1600} height={1000} loading="lazy" className="mt-7 h-auto w-[78vw] rounded-xl border border-paper-line shadow-[0_30px_60px_-34px_rgba(11,16,24,.55)] sm:w-full" />
-                </picture>
-                {i === 0 && <p className="mt-3 text-[15px] text-paper-muted">Real screens, with made-up stock, people and prices.</p>}
-              </>
-            )}
+            <picture>
+              <source media="(max-width: 639px)" srcSet={`/about/${s.key}-phone.webp`} width={780} height={1600} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/about/${s.key}-computer.webp`} alt={s.alt} width={1600} height={1000} loading="lazy" className="mt-7 h-auto w-[78vw] rounded-xl border border-paper-line shadow-[0_30px_60px_-34px_rgba(11,16,24,.55)] sm:w-full" />
+            </picture>
+            {i === 0 && <p className="mt-3 text-[15px] text-paper-muted">Real screens, with made-up stock, people and prices.</p>}
           </section>
         ))}
       </div>
