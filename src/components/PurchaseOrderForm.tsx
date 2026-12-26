@@ -87,22 +87,25 @@ export function PurchaseOrderForm({
         </div>
         <div className="space-y-2">
           {lines.map((line, index) => (
-            <div key={index} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div key={index} className="flex flex-wrap items-center gap-2">
               <input
-                className="input w-full sm:flex-1"
+                className="input w-full"
+                aria-label="Description"
                 placeholder="Description"
                 value={line.description}
                 onChange={(e) => updateLine(index, { description: e.target.value })}
               />
               <input
                 className="input w-20 shrink-0"
+                aria-label="Quantity"
                 type="number"
                 min={1}
                 value={line.quantity}
                 onChange={(e) => updateLine(index, { quantity: Number(e.target.value) })}
               />
               <input
-                className="input w-24 shrink-0 sm:w-28"
+                className="input w-28 min-w-0 flex-1"
+                aria-label="Price each"
                 type="number"
                 step="0.01"
                 min={0}

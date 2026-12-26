@@ -74,8 +74,11 @@ body {
   @apply btn bg-red-50 text-red-700 hover:bg-red-100;
 }
 
-.input {
-  @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-ink-900 transition-colors placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400;
+/* In the components layer, so that a width or size written on one box ("input w-20") wins over this one. */
+@layer components {
+  .input {
+    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-ink-900 transition-colors placeholder:text-stone-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400;
+  }
 }
 
 .label {
@@ -154,6 +157,28 @@ body {
 
 .table-base tbody tr {
   @apply transition-colors hover:bg-brand-50/50;
+}
+
+/* On a phone each row of a short table is two lines: the first cell, then the others under it. Same table on paper. */
+@media screen and (max-width: 639px) {
+  .table-base.two-line-rows thead {
+    @apply sr-only;
+  }
+  .table-base.two-line-rows :is(tbody, tr) {
+    display: block;
+  }
+  .table-base.two-line-rows tr {
+    @apply flex flex-wrap items-baseline gap-x-1.5 border-b border-stone-100 py-3;
+  }
+  .table-base.two-line-rows td {
+    @apply border-0 p-0;
+  }
+  .table-base.two-line-rows td:first-child {
+    @apply mb-1 w-full;
+  }
+  .table-base.two-line-rows td:last-child {
+    @apply ml-auto font-medium;
+  }
 }
 
 .badge {

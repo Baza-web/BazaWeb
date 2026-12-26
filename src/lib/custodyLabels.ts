@@ -108,10 +108,10 @@ export const HOLDER_LABELS: Record<StockHolderType, string> = {
   BOOTH: "Booth",
 };
 
-/** Whole days between two instants, never negative. "Sent this morning" is day 0. */
+/** Calendar days between two instants in the business's time zone, never negative: sent last night is 1 day today. */
 export function daysBetween(from: Date | string, to: Date | string = new Date()): number {
-  const ms = new Date(to).getTime() - new Date(from).getTime();
-  return Math.max(0, Math.floor(ms / 86_400_000));
+  const day = (d: Date | string) => Date.parse(dayInputValue(new Date(d)));
+  return Math.max(0, Math.round((day(to) - day(from)) / 86_400_000));
 }
 
 /** A stone out this long with nobody expecting it back by a date gets flagged as long outstanding. */

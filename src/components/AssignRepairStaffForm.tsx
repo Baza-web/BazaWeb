@@ -39,7 +39,7 @@ export function AssignRepairStaffForm({
   return (
     <div>
       <form action={handleSubmit} className="flex items-center gap-1">
-        <select className="input text-xs" name={fieldName} defaultValue={defaultValue}>
+        <select className="input w-36 text-xs" name={fieldName} defaultValue={defaultValue}>
           <option value="">Unassigned</option>
           {options.map((o) => (
             <option key={o.id} value={o.id}>

@@ -379,7 +379,8 @@ export function SaleForm({
             return (
               <div key={index} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 <select
-                  className="input w-full sm:flex-1"
+                  className="input w-full min-w-0 sm:w-auto sm:flex-1"
+                  aria-label="Piece"
                   value={line.inventoryItemId}
                   onChange={(e) => onItemChange(index, e.target.value)}
                 >

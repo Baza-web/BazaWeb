@@ -6,9 +6,12 @@ const day = 86_400_000;
 const now = new Date("2026-12-23T10:00:00Z");
 const ago = (days: number) => new Date(now.getTime() - days * day);
 
-test("daysBetween counts whole days and never goes negative", () => {
+test("daysBetween counts calendar days in the shop's time zone and never goes negative", () => {
   assert.equal(daysBetween(ago(0), now), 0);
-  assert.equal(daysBetween(new Date(now.getTime() - day + 1), now), 0);
+  // 23:50 and 00:10 the next day in Colombo: another day, though only 20 minutes.
+  assert.equal(daysBetween("2026-12-22T18:20:00Z", "2026-12-22T18:40:00Z"), 1);
+  // 00:10 and 23:50 of one day: the same day, though nearly 24 hours.
+  assert.equal(daysBetween("2026-12-22T18:40:00Z", "2026-12-23T18:20:00Z"), 0);
   assert.equal(daysBetween(ago(1), now), 1);
   assert.equal(daysBetween(ago(45), now), 45);
   assert.equal(daysBetween(new Date(now.getTime() + 5 * day), now), 0);

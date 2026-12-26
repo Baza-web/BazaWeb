@@ -41,6 +41,8 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
   if (!sale) notFound();
 
   const canRecord = canRecordSale(session.roles);
+  // The customer knows the business, not "Main Branch". A branch that already carries the name stands alone.
+  const sellerName = sale.branch.name.toLowerCase().includes(session.businessName.toLowerCase()) ? sale.branch.name : session.businessName;
   // The invoice shows the currency the customer was charged in; the books' own figures are added for staff only.
   const openSale: OpenSale = {
     total: sale.total,
@@ -90,9 +92,10 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
       )}
 
       <div className="card customer-paper">
-        <div className="mb-6 flex items-start justify-between">
+        <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <h1 className="page-title">{sale.branch.name}</h1>
+            <h1 className="page-title">{sellerName}</h1>
+            {sellerName !== sale.branch.name && <p className="text-sm text-stone-600">{sale.branch.name}</p>}
             <p className="text-sm text-stone-500">Invoice {sale.invoiceNumber}</p>
           </div>
           <div className="text-right text-sm text-stone-500">
@@ -109,7 +112,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
         </div>
 
         <div className="mb-4 overflow-x-auto">
-        <table className="table-base">
+        <table className="table-base two-line-rows">
           <thead>
             <tr>
               <th>Item</th>
@@ -148,9 +151,9 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
                     </p>
                   ))}
                 </td>
-                <td>{item.quantity}</td>
+                <td>{item.quantity}<span className="sm:hidden print:hidden"> ×</span></td>
                 <td>{money(item.priceInCurrency ?? item.priceEach)}</td>
-                <td>{money((item.priceInCurrency ?? item.priceEach) * item.quantity)}</td>
+                <td className="whitespace-nowrap">{money((item.priceInCurrency ?? item.priceEach) * item.quantity)}</td>
               </tr>
             ))}
           </tbody>
@@ -203,7 +206,8 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
         {sale.payments.length === 0 ? (
           <p className="text-sm text-stone-400">No payments logged yet.</p>
         ) : (
-          <table className="table-base mb-4">
+          <div className="mb-4 overflow-x-auto">
+          <table className="table-base">
             <thead>
               <tr>
                 <th>Date</th>
@@ -217,7 +221,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
               {sale.payments.map((p) => (
                 <tr key={p.id}>
                   <td>{formatDateTime(p.paidAt)}</td>
-                  <td>
+                  <td className="whitespace-nowrap">
                     {p.currency && p.amountInCurrency !== null ? formatMoney(p.amountInCurrency, asCurrency(p.currency)) : formatMoney(p.amount, session.currency)}
                     {p.currency && p.exchangeRate !== null && (
                       <span className="block text-xs text-stone-500">at {formatRate(p.exchangeRate)}</span>
@@ -230,6 +234,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
               ))}
             </tbody>
           </table>
+          </div>
         )}
 
         {canRecord && outstanding > 0 && (

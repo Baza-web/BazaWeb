@@ -182,14 +182,14 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div className="flex items-start justify-between print:hidden">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <h1 className="page-title">{customer.name}</h1>
           <p className="text-sm text-stone-500">
             {[customer.phone, customer.email].filter(Boolean).join(" · ") || "No contact info"}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <PrintButton label="Print" />
           {customer.email && canOpen(session.tools, "/email") && (
             <Link href={`/email?customerId=${customer.id}`} className="btn-secondary inline-flex items-center gap-1.5 text-sm">

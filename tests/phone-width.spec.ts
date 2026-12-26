@@ -20,3 +20,26 @@ test("everyday pages fit a phone", async ({ page }) => {
     expect.soft(width, `${path} is ${width}px wide on a 390px phone`).toBeLessThanOrEqual(390);
   }
 });
+
+test("a customer's page fits a phone", async ({ page }) => {
+  await loginAs(page, "OWNER");
+  await page.goto("/customers");
+  await page.locator('a[href^="/customers/c"]').first().click();
+  await page.waitForURL(/\/customers\/c/);
+  await expect(page.getByRole("tab").or(page.getByRole("link", { name: "Timeline" })).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1200, height: 800 }, isMobile: false, hasTouch: false });
+
+  test("in a new sale the piece can be read, and quantity and price are the small boxes", async ({ page }) => {
+    await loginAs(page, "OWNER");
+    await page.goto("/sales/new", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add item" }).click();
+    const width = async (name: string | RegExp) => (await page.getByLabel(name, { exact: typeof name === "string" }).first().boundingBox())!.width;
+    expect(await width("Piece")).toBeGreaterThan(250);
+    expect(await width("Quantity")).toBeLessThan(120);
+    expect(await width(/^Price each/)).toBeLessThan(140);
+  });
+});
