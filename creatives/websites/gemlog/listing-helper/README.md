@@ -15,9 +15,10 @@ If nothing comes back, it is not counted. Trying again for the same stone is fre
 
 ## Rules that protect buyers and sellers
 
-1. **Photos: only the background changes.** Cut the stone out and put it on plain grey, white or dark.
-   The stone's own pixels stay as they are: no colour, clarity or size change, no scratches removed,
-   nothing drawn by AI. The seller's own photo is always kept and stays in the listing.
+1. **Photos: the background changes, not the stone.** Cut the stone out and put it on one of the
+   backgrounds. No colour or clarity change, no scratches removed, nothing drawn by AI. The one
+   exception is "Brighter or darker": a small, limited change of the light, never of the colour.
+   The seller's own photo is always kept and stays in the listing.
 2. **Words: only what the seller typed, and what anybody can see** (colour and shape). Weight,
    treatment, origin, lab report and metal are never guessed from a photo. If one is empty, the helper
    asks for it and leaves it out of the text.
@@ -25,6 +26,21 @@ If nothing comes back, it is not counted. Trying again for the same stone is fre
 4. The seller checks everything and presses the button. Nothing is listed or posted by itself.
 5. If the cut-out goes wrong (prongs, chains, clear stones), the seller keeps the own photo with one tap.
 6. Without AI set up on the server, or with no stones left, listing by hand works as it does today.
+
+## The photo editor
+
+The owner's words, same day: "Photo edit too. White background and backend changes and like that"
+("backend" read as "background"). `photo-editor-draft.webp` shows it.
+
+- **Background:** white first, then light grey, black, cream, blue velvet, green velvet, blush, marble.
+  The files are in `backgrounds/` (1000 x 1000, made here, free to use).
+- **Crop and light:** straighten, crop, a little brighter or darker, the shadow under the stone.
+- **Size:** square for the shop, 4:5 for a post, 9:16 for a story, small square for WhatsApp.
+  The whole stone stays inside the picture in every size.
+- **All together:** one background for all photos of the shop, then check them one by one.
+- Holding the picture shows the seller's own photo. A button does the same for keyboard users.
+- Straighten, crop, light, size and a second background need no AI once the stone is cut out, so they
+  use no stones from the plan.
 
 ## Plans
 
