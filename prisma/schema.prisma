@@ -972,6 +972,9 @@ model InventoryItem {
   costPrice            Float
   sellingPrice         Float
   images               String[]       @default([])
+  // For a piece that follows Shopify: a photo made here that stays in front of
+  // the store's own ones, which are written over (src/lib/shopifyStones.ts).
+  ownCover             String?
   // A view buyers can turn, from the seller's own video (src/lib/spin.ts):
   // tall files with 9 pictures each. spinFull = one whole turn, "360 view".
   spinFiles            String[]       @default([])

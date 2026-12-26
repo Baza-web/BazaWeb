@@ -2802,6 +2802,21 @@ own collection. A collection whose pieces are all in other shops gets no shop.
 Tea and spices never come in, from any collection. Nothing is written to
 Shopify.
 
+### White photos and 360 views for pieces from Shopify
+
+Inventory → Marketplace → *White photos and 360 views*. Up to 25 pieces at a
+time: the browser takes each piece's first photo and its video from the store,
+puts the piece on white and makes the view buyers can turn. Nothing is saved
+until somebody has looked at it and pressed Save, and nothing is written to
+Shopify: the new photo is kept here (`InventoryItem.ownCover`) and stays in
+front of the store's photos at every check.
+
+No setting is needed. The migration `20270115090000_own_cover` runs by itself
+on deploy. The server must reach `cdn.shopify.com`, where Shopify keeps its
+files; it only passes them on, the work is done on the computer that has the
+page open (best a laptop with Chrome, page left in front). Each photo counts as
+one stone of the listing helper; the turning views don't.
+
 ## A Shopify collection on the marketplace
 
 Nothing to configure and no key. Migration `20270105090000_shopify_shelf` runs by itself on deploy. An Owner or Admin

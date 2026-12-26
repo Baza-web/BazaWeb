@@ -140,6 +140,12 @@ export default async function MarketplacePage({
             </Link>
           </>
         )}
+        {canRunShop(session) && shelves.some((s) => s.active) && (
+          <Link href="/listing-help/many" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
+            <span className="font-medium text-ink-900">White photos and 360 views</span>
+            <span className="text-stone-600">Many Shopify pieces at once</span>
+          </Link>
+        )}
         <Link href="/inventory/marketplace/shopify" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
           <span className="font-medium text-ink-900">{shelves.length === 0 ? "Bring in a collection from Shopify" : shelves.length === 1 ? `Shopify: ${shelves[0].collectionTitle}` : `Shopify: ${shelves.length} collections`}</span>
           <span className={look ? "font-medium text-amber-800" : "text-stone-600"}>{shelves.length === 0 ? "It then stays up to date by itself" : look ? "Needs a look" : shelves.every((s) => !s.active) ? "Paused" : "Follows your Shopify shop"}</span>

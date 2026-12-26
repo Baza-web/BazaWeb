@@ -38,9 +38,9 @@ const STUCK_AFTER = 10 * 60_000;
 export const EVERY_MINUTES = 10;
 
 /** For tests: a stand-in store on this machine (tests/shopify-shelf.spec.ts) answers instead of the internet. */
-const standIn = () => process.env.SHOPIFY_STANDIN_URL || null;
+export const standIn = () => process.env.SHOPIFY_STANDIN_URL || null;
 
-async function readStore(store: string, path: string, wait = 30_000): Promise<unknown | null> {
+export async function readStore(store: string, path: string, wait = 30_000): Promise<unknown | null> {
   const signal = AbortSignal.timeout(wait);
   let url = new URL(path, standIn() ?? `https://${store}`);
   try {
@@ -120,7 +120,7 @@ export async function readCollection(store: string, collection: string): Promise
 }
 
 const ITEM = {
-  id: true, sku: true, status: true, visibility: true, name: true, images: true, onlineDescription: true, brandId: true, choiceNames: true, choicePrices: true,
+  id: true, sku: true, status: true, visibility: true, name: true, images: true, ownCover: true, onlineDescription: true, brandId: true, choiceNames: true, choicePrices: true,
   sellingPrice: true, tradePrice: true, priceCurrency: true, sellingPriceCurrency: true, tradePriceCurrency: true,
   gemstoneType: true, caratWeight: true, cut: true, clarity: true, certification: true, color: true, origin: true, treatment: true, dimensionsMm: true, metalType: true,
 } as const satisfies Prisma.InventoryItemSelect;

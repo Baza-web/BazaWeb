@@ -274,6 +274,8 @@ export type StockSide = StoneDetails & {
   visibility: ItemVisibility;
   name: string;
   images: string[];
+  /** A photo made here, that stays before Shopify's as long as it is one of `images`. */
+  ownCover?: string | null;
   onlineDescription: string | null;
   choiceNames: string[];
   choicePrices: number[];
@@ -305,11 +307,12 @@ export type Plan = {
 
 const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => x === b[i]) : (a ?? null) === (b ?? null));
 
-/** Name, photos, words and price follow Shopify. A stone detail does when Shopify changed it, or nothing is written here. */
+/** Name, photos, words and price follow Shopify; a first photo made here stays first. A stone detail does when Shopify changed it, or nothing is written here. */
 export function changesFor(piece: ShopifyPiece, item: StockSide, seen: Partial<StoneDetails>): ItemChange {
   const change: Record<string, unknown> = {};
   if (!same(item.name, piece.name)) change.name = piece.name;
-  if (piece.images.length > 0 && !same(item.images, piece.images)) change.images = piece.images;
+  const images = item.ownCover && item.images.includes(item.ownCover) ? [item.ownCover, ...piece.images] : piece.images;
+  if (piece.images.length > 0 && !same(item.images, images)) change.images = images;
   if (piece.text && !same(item.onlineDescription, piece.text)) change.onlineDescription = piece.text;
   if (piece.price > 0 && !same(item.price, piece.price)) change.price = piece.price;
   if (!same(item.choiceNames, piece.choiceNames) || !same(item.choicePrices, piece.choicePrices)) Object.assign(change, { choiceNames: piece.choiceNames, choicePrices: piece.choicePrices });

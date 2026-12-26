@@ -13,7 +13,7 @@ type State = { at: "none" } | { at: "had"; spin: Spin } | { at: "chosen"; video:
  * The video stays on the device. Sends `spin` (keep, none or new), `spinFull`
  * and `spinFiles`, read by spinFrom (src/lib/pieceSpin.ts).
  */
-export function SpinField({ had, onBusy }: { had: Spin | null; onBusy?: (busy: boolean) => void }) {
+export function SpinField({ had, fromShop, onBusy }: { had: Spin | null; /** Where the piece's own video in the Shopify shop can be fetched. */ fromShop?: string; onBusy?: (busy: boolean) => void }) {
   const [state, setState] = useState<State>(had ? { at: "had", spin: had } : { at: "none" });
   const [closer, setCloser] = useState(1);
   const [problem, setProblem] = useState("");
@@ -49,6 +49,23 @@ export function SpinField({ had, onBusy }: { had: Spin | null; onBusy?: (busy: b
       if (run.current !== mine) return;
       setState({ at: "none" });
       setProblem(err instanceof Error && err.message.endsWith(".") ? err.message : "This video can't be used. Please try another one.");
+    }
+  }
+
+  const [fetching, setFetching] = useState(false);
+  async function takeFromShop() {
+    const mine = ++run.current;
+    setProblem("");
+    setFetching(true);
+    try {
+      const res = await fetch(fromShop!);
+      if (!res.ok) throw new Error(res.status === 404 ? "none" : "failed");
+      const video = address(await res.blob());
+      if (run.current === mine) (setCloser(1), setState({ at: "chosen", video }));
+    } catch (err) {
+      if (run.current === mine) setProblem((err as Error).message === "none" ? "This piece has no video in your Shopify shop, or the shop didn't answer. You can choose one yourself." : "The video didn't come through. Try again, or choose one yourself.");
+    } finally {
+      setFetching(false);
     }
   }
 
@@ -89,7 +106,12 @@ export function SpinField({ had, onBusy }: { had: Spin | null; onBusy?: (busy: b
           Film the piece once, all the way round, about 10 seconds. Lay the phone against something so it stays still, and turn the plate or the paper. Daylight, no flash. The video stays on your phone; only small pictures from it are kept.
         </p>
       )}
-      {state.at === "none" && choose("Choose or take a video")}
+      {state.at === "none" && fromShop && (
+        <button type="button" disabled={fetching} onClick={() => void takeFromShop()} className="btn-primary min-h-[48px] w-full text-base disabled:cursor-wait">
+          {fetching ? "Fetching it…" : "Use the video from Shopify"}
+        </button>
+      )}
+      {state.at === "none" && choose(fromShop ? "Or choose another video" : "Choose or take a video")}
 
       {state.at === "chosen" && (
         <div className="space-y-3">

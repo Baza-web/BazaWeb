@@ -26,7 +26,7 @@ export async function openVideo(src: string): Promise<HTMLVideoElement> {
   return video;
 }
 
-async function goTo(video: HTMLVideoElement, seconds: number) {
+export async function goTo(video: HTMLVideoElement, seconds: number) {
   if (Math.abs(video.currentTime - seconds) < 0.001 && video.readyState >= 2) return;
   await new Promise<void>((done, fail) => {
     const timer = setTimeout(() => fail(new SpinProblem("The video stopped half-way. Please try again.")), 15_000);
@@ -63,17 +63,19 @@ function small(pen: CanvasRenderingContext2D, side: number): Uint8ClampedArray {
   return out;
 }
 
+export type Square = ReturnType<typeof square>;
 export type Made = { files: File[]; turn: boolean };
 
 /**
  * Looks through the video for one whole turn, then takes the pictures: from
  * that turn, or from all of the video when there is none. Nothing is drawn,
- * cut out or made up: each picture is the video's own.
+ * cut out or made up: each picture is the video's own. `frame`: how much
+ * closer than the middle square (1 to 3), or something that finds the square.
  */
-export async function makeSpin(src: string, closer: number, onStep: (part: number) => void, stopped: () => boolean): Promise<Made | null> {
+export async function makeSpin(src: string, frame: number | ((video: HTMLVideoElement) => Promise<Square>), onStep: (part: number) => void, stopped: () => boolean): Promise<Made | null> {
   const video = await openVideo(src);
   try {
-    const from = square(video.videoWidth, video.videoHeight, closer);
+    const from = typeof frame === "number" ? square(video.videoWidth, video.videoHeight, frame) : await frame(video);
     const take = (pen: CanvasRenderingContext2D, y: number, side: number) => pen.drawImage(video, from.x, from.y, from.side, from.side, 0, y, side, side);
     const steps = LOOKS + SPIN_FILES * SPIN_ROWS;
     let step = 0;

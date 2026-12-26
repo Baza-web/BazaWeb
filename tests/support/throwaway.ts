@@ -24,7 +24,7 @@ export function throwaway(prefix: string, prisma: PrismaClient) {
   }
 
   /** Signs in once per person: the server allows only so many sign-ins from one address. */
-  async function signIn(browser: Browser, key: string, role = "OWNER", scale = 1): Promise<Page> {
+  async function signIn(browser: Browser, key: string, role = "OWNER", scale = process.env.SHOTS_DIR ? 2 : 1): Promise<Page> {
     const who = email(key, role);
     const page = await (await browser.newContext({ storageState: signedIn[who], deviceScaleFactor: scale })).newPage();
     if (signedIn[who]) return page;

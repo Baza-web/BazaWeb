@@ -12,6 +12,7 @@ import { isShopkeeper, ordersSession } from "@/lib/myShop";
 import { followsShopify } from "@/lib/shopifyShelf";
 import { publicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
+import { CoverForm } from "./CoverForm";
 import { ListingForm } from "./ListingForm";
 import { SpinForm } from "./SpinForm";
 
@@ -74,7 +75,8 @@ export default async function ListingHelpPage({ params, searchParams }: { params
         ) : (
           <ListingForm id={item.id} images={item.images} name={item.name} about={item.onlineDescription} facts={facts} />
         )}
-        {!shop && <SpinForm id={item.id} had={item.spinFiles.length > 0 ? { files: item.spinFiles, full: item.spinFull } : null} />}
+        {shopify && <CoverForm id={item.id} photos={item.images.filter((src) => src !== item.ownCover)} cover={item.images[0] === item.ownCover ? item.ownCover : null} loose={item.category === "LOOSE_STONE"} />}
+        {!shop && <SpinForm id={item.id} shopify={shopify !== null} had={item.spinFiles.length > 0 ? { files: item.spinFiles, full: item.spinFull } : null} />}
         <section className="card space-y-4" aria-labelledby="share">
           <div>
             <h2 id="share" className="section-title">

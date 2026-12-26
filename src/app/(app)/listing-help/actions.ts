@@ -17,7 +17,7 @@ import { photosFrom } from "@/lib/piecePhotos";
 import { spinFrom } from "@/lib/pieceSpin";
 import { followsShopify } from "@/lib/shopifyShelf";
 import { tellPlatformOwner } from "@/lib/tellOwner";
-import { detectFileKind } from "@/lib/uploads";
+import { detectFileKind, saveUploadedFile } from "@/lib/uploads";
 import { tooMany } from "@/lib/visitorLimit";
 
 const NONE_LEFT = "You have no stones left for the helper. You can write it yourself, or order more.";
@@ -117,6 +117,37 @@ export async function saveSpin(itemId: string, form: FormData): Promise<FieldFor
   }
   revalidatePath(`/listing-help/${item.id}`);
   redirect(`/listing-help/${item.id}?done=saved`);
+}
+
+/**
+ * For a piece that follows Shopify: the first photo made here, the turning
+ * view, or both. Straight onto the piece, like the view above: Shopify's own
+ * photos stay where they are, right behind it.
+ */
+export async function saveReady(itemId: string, form: FormData): Promise<{ error?: string }> {
+  const session = await helperSession();
+  if (session.tools.includes("shop")) throw new Error("Forbidden");
+  if (tooMany(`ready:${session.businessId}`, 240)) return { error: "That's a lot in one hour. Please try again a little later." };
+  const item = await findForHelp(session, String(itemId));
+  if (!item || !(await followsShopify(session.businessId, item.id))) return { error: GONE };
+
+  const spin = await spinFrom(form);
+  if (spin && "error" in spin) return spin;
+  const file = form.get("cover");
+  const theirs = item.images.filter((src) => src !== item.ownCover);
+  let cover: { ownCover: string | null; images: string[] } | null = null;
+  if (file === "none") cover = { ownCover: null, images: theirs };
+  else if (file instanceof File && file.size > 0) {
+    const saved = file.size < 8_000_000 && file.type.startsWith("image/") ? await saveUploadedFile(file, "inventory") : null;
+    if (!saved) return { error: "The photo couldn't be saved. Please make it again." };
+    cover = { ownCover: saved, images: [saved, ...theirs] };
+  }
+  if (!spin && !cover) return { error: "There is nothing to save." };
+  await db.inventoryItem.update({ where: { id: item.id }, data: { ...spin, ...cover } });
+  const did = [cover && (cover.ownCover ? "Gave a new first photo" : "Took out the first photo made here"), spin && (spin.spinFiles.length > 0 ? "Added the turning view" : "Took out the turning view")].filter(Boolean).join(". ");
+  await logActivity(session, { action: "LISTING_CHANGED", entityType: "INVENTORY", entityId: item.id, entityLabel: item.sku, summary: `${did}: ${item.name}` });
+  revalidatePath(`/listing-help/${item.id}`);
+  return {};
 }
 
 /** Says the business wants more. Charges nobody: we write to them, and add the stones when the money is there. */

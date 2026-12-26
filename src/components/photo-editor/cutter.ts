@@ -31,6 +31,17 @@ export async function load(src: string): Promise<HTMLImageElement> {
   return picture;
 }
 
+/** A part of a picture, as the worker wants it: a small square, whatever its shape was. */
+function read(source: CanvasImageSource, part: Box, size: number): Uint8ClampedArray {
+  const c = canvas(size, size);
+  const pen = penOf(c);
+  pen.imageSmoothingQuality = "high";
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, size, size);
+  pen.drawImage(source, part.x, part.y, part.w, part.h, 0, 0, size, size);
+  return pen.getImageData(0, 0, size, size).data;
+}
+
 /** The masks as an opaque-or-not picture, at the size of the photo's part. */
 function maskCanvas(mask: Uint8Array, size: number, w: number, h: number): HTMLCanvasElement {
   const small = canvas(size, size);
@@ -100,23 +111,23 @@ export class Cutter {
     w?.fail(why);
   }
 
+  /** Roughly where the piece is in a photo or in the picture a video stands at. Null: not seen. */
+  async where(source: HTMLImageElement | HTMLVideoElement): Promise<Box | null> {
+    const whole = source instanceof HTMLVideoElement ? { w: source.videoWidth, h: source.videoHeight } : { w: source.naturalWidth, h: source.naturalHeight };
+    const found = await this.ask("find", read(source, { x: 0, y: 0, ...whole }, FIND));
+    dropCrumbs(found.mask, FIND, FIND);
+    const rough = found.sure > 0.5 ? boxOf(found.mask, FIND, FIND) : null;
+    return rough && widen(rough, { w: FIND, h: FIND }, whole, 0);
+  }
+
   async cutOut(picture: HTMLImageElement, loose: boolean, onProgress: (p: Progress) => void): Promise<Cut> {
     this.onProgress = onProgress;
     onProgress({ words: "Looking for the piece", part: null });
     const whole = { w: picture.naturalWidth, h: picture.naturalHeight };
-    const read = (part: Box, size: number) => {
-      const c = canvas(size, size);
-      const pen = penOf(c);
-      pen.imageSmoothingQuality = "high";
-      pen.fillStyle = "#fff";
-      pen.fillRect(0, 0, size, size);
-      pen.drawImage(picture, part.x, part.y, part.w, part.h, 0, 0, size, size);
-      return pen.getImageData(0, 0, size, size).data;
-    };
     const nothing = "We couldn't see where the piece is. Try a photo with the piece larger and a plain background.";
     let found: Answer;
     try {
-      found = await this.ask("find", read({ x: 0, y: 0, ...whole }, FIND));
+      found = await this.ask("find", read(picture, { x: 0, y: 0, ...whole }, FIND));
     } catch (err) {
       if (err instanceof CutProblem || (err as Error).message === "closed") throw err;
       throw new CutProblem((err as Error).message === "download" ? "The tool didn't load. Check your connection and try again." : "That didn't work on this phone. Your own photo is still there.");
@@ -129,14 +140,14 @@ export class Cutter {
     let exact: Answer | null = null;
     if (!this.weak) {
       try {
-        exact = await this.ask("cut", read(part, CUT));
+        exact = await this.ask("cut", read(picture, part, CUT));
       } catch (err) {
         if ((err as Error).message === "closed") throw err;
         this.weak = (err as Error).message !== "download";
         this.stop();
       }
     }
-    if (!exact || exact.sure < 0.5) exact = await this.ask("find", read(part, FIND)).catch(() => { throw new CutProblem("That didn't work on this phone. Your own photo is still there."); });
+    if (!exact || exact.sure < 0.5) exact = await this.ask("find", read(picture, part, FIND)).catch(() => { throw new CutProblem("That didn't work on this phone. Your own photo is still there."); });
     const { mask, size } = exact;
     dropCrumbs(mask, size, size);
     if (loose) fillInside(mask, size, size);
