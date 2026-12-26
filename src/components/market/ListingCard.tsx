@@ -49,6 +49,7 @@ export function ListingCard({
               No photo yet
             </span>
           )}
+          {listing.spin && <span className="absolute left-2 top-2 rounded-md bg-ink-950/80 px-2 py-1 text-[13px] font-semibold leading-none text-white"><span className="sr-only">Has a </span>360<span aria-hidden="true">°</span><span className="sr-only"> view</span></span>}
         </span>
         <h3 className="mt-3 line-clamp-2 text-[15px] font-medium leading-snug [overflow-wrap:anywhere] group-hover:underline sm:text-base">{listing.name}</h3>
         <span className="mt-1 block text-lg font-semibold leading-tight sm:text-xl">{listing.price ? <PublicPrice price={listing.price} viewer={viewer} from={listing.from} /> : PRICE_ON_REQUEST}</span>

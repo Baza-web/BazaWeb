@@ -963,6 +963,10 @@ model InventoryItem {
   costPrice            Float
   sellingPrice         Float
   images               String[]       @default([])
+  // A view buyers can turn, from the seller's own video (src/lib/spin.ts):
+  // tall files with 9 pictures each. spinFull = one whole turn, "360 view".
+  spinFiles            String[]       @default([])
+  spinFull             Boolean        @default(false)
   documents            String[]       @default([])
   driveLink            String?
   status               ItemStatus     @default(IN_STOCK)

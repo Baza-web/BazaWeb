@@ -133,7 +133,7 @@ test("the first piece: photos first, and a stone's treatment must be said", asyn
   await save.click();
   await expect(seller.locator("#photos-problem")).toContainText("at least one photo");
 
-  const choose = seller.locator('input[type="file"][accept]');
+  const choose = seller.locator('input[type="file"][accept^="image"]');
   await choose.setInputFiles({ name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.from("not a photo") });
   await expect(seller.getByText("One photo couldn't be opened.")).toBeVisible();
   // A photo as a phone makes it, with a hidden note inside it (where phones write the place).
@@ -174,7 +174,7 @@ async function fillPiece(page: Page, url: string, name: string) {
   await page.getByLabel("Which stone").fill("Spinel");
   await page.locator("#piece-treatment").fill("Unheated");
   await page.getByLabel(/^Selling price \(/).fill("300");
-  await page.locator('input[type="file"][accept]').setInputFiles(PHOTO);
+  await page.locator('input[type="file"][accept^="image"]').setInputFiles(PHOTO);
   await expect(page.getByAltText("Photo 1")).toBeVisible();
   return page.getByRole("button", { name: "Put it in my shop" });
 }

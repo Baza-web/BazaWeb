@@ -16,6 +16,7 @@ import { joinPiece } from "@/lib/listingHelp";
 import { findPiece, pieceLimit, requireShopSession } from "@/lib/myShop";
 import { newContactNumber } from "@/lib/marketTrust";
 import { photosFrom } from "@/lib/piecePhotos";
+import { spinFrom } from "@/lib/pieceSpin";
 import { pricedIn } from "@/lib/rateMath";
 import { canManageIntegrations } from "@/lib/rbac";
 import { recordMovement } from "@/lib/stockMovements";
@@ -99,7 +100,10 @@ export async function savePiece(itemId: string | null, formData: FormData): Prom
   if ("error" in images) return { ...images, field: "photos" };
   if (images.length === 0) return { error: "Add at least one photo. Buyers look at the photo first.", field: "photos" };
 
-  const data = { ...details, ...gem, ...prices, images, publicShowPrice: formData.get("hidePrice") !== "on" };
+  const spin = await spinFrom(formData);
+  if (spin && "error" in spin) return { ...spin, field: "spin" };
+
+  const data = { ...details, ...gem, ...prices, ...spin, images, publicShowPrice: formData.get("hidePrice") !== "on" };
   if (item) {
     await db.inventoryItem.update({ where: { id: item.id }, data: { ...data, ...(item.status === "SOLD" ? {} : { quantity }) } });
     await logActivity(session, { action: "SHOP_PIECE_CHANGED", entityType: "INVENTORY", entityId: item.id, entityLabel: item.sku, summary: `Changed ${details.name} in the shop` });

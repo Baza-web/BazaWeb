@@ -102,6 +102,7 @@ const LISTING_SELECT = {
   sellingPriceCurrency: true,
   publicShowPrice: true,
   images: true,
+  spinFull: true,
   gemstoneType: true,
   caratWeight: true,
   metalType: true,
@@ -128,6 +129,8 @@ export type MarketplaceListing = {
   /** It comes in several metals or sizes, and the price is only that of the cheapest. */
   from: boolean;
   image: string | null;
+  /** Buyers can turn it all the way round (src/lib/spin.ts). */
+  spin: boolean;
   /** What the owner stated about the stone and the metal; null where they said nothing. */
   gemstoneType: string | null;
   caratWeight: number | null;
@@ -157,6 +160,7 @@ async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
     price,
     from: startsAt(choicesOf(item, price)),
     image: item.images[0] ?? null,
+    spin: item.spinFull,
     gemstoneType: item.gemstoneType,
     caratWeight: item.caratWeight,
     color: item.color,
@@ -287,6 +291,7 @@ export async function marketplaceShops({ slug, businessId }: { slug?: string; bu
 
 const DETAIL_SELECT = {
   ...LISTING_SELECT,
+  spinFiles: true,
   quantity: true,
   grossWeightG: true,
   clarity: true,

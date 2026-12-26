@@ -84,6 +84,8 @@ member fees.
 
 Works, and offered inside GemLog OS and the marketplace, not on its own: the listing
 helper (new photo backgrounds, titles and captions for a gem shop, 26 December 2026).
+So does the view buyers can turn, made from the seller's own video (26 December 2026):
+say "360 view" only for a video of one whole turn, and never "3D".
 On this page Photo Desk covers the photos. Never say that it checks a stone: it only
 writes what the seller typed.
 

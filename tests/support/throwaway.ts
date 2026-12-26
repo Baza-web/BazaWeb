@@ -31,7 +31,7 @@ export function throwaway(prefix: string, prisma: PrismaClient) {
     await page.goto("/login", { waitUntil: "networkidle" });
     await page.fill('input[name="email"]', who);
     await page.fill('input[name="password"]', password);
-    await page.click('button[type="submit"]');
+    await page.click('form:has(input[type="password"]) button[type="submit"]');
     await page.waitForURL((u) => !u.pathname.includes("/login"));
     signedIn[who] = await page.context().storageState();
     return page;

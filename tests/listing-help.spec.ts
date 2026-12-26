@@ -94,7 +94,7 @@ test("a free shop has no stones: it lists by hand, and its owner can order once 
   await expect(seller.getByLabel("Name buyers see")).toBeEditable();
   await db.business.update({ where: { id: shop.id }, data: { marketStatus: "APPROVED" } });
   await seller.reload({ waitUntil: "networkidle" });
-  await seller.locator('input[type="file"][accept]').setInputFiles(photo);
+  await seller.locator('input[type="file"][accept^="image"]').setInputFiles(photo);
   await expect(seller.getByRole("button", { name: "Take out photo 1" })).toBeVisible();
   await expect(seller.getByRole("button", { name: "New background for photo 1" })).toHaveCount(0);
   const calls = recordServerActions(seller);
@@ -131,7 +131,7 @@ test("the platform owner adds the stones when they are paid, once however often 
 test("a new background: the piece is cut out here, and the seller's own photo stays", async () => {
   test.setTimeout(120_000);
   await seller.reload({ waitUntil: "networkidle" });
-  await seller.locator('input[type="file"][accept]').setInputFiles(photo);
+  await seller.locator('input[type="file"][accept^="image"]').setInputFiles(photo);
   const calls = recordServerActions(seller);
   await seller.getByRole("button", { name: "New background for photo 1" }).click();
   const editor = seller.getByRole("dialog", { name: "New background" });

@@ -14,6 +14,7 @@ import { EXTRA_STONES, MAX_TRIES, leftWords } from "@/lib/listingHelpRules";
 import { NEW_KEY, buyersWillAsk, factsFromForm, factsOf, type ListingWords } from "@/lib/listingWords";
 import { canRunShop } from "@/lib/myShop";
 import { photosFrom } from "@/lib/piecePhotos";
+import { spinFrom } from "@/lib/pieceSpin";
 import { followsShopify } from "@/lib/shopifyShelf";
 import { tellPlatformOwner } from "@/lib/tellOwner";
 import { detectFileKind } from "@/lib/uploads";
@@ -99,6 +100,23 @@ export async function saveListing(itemId: string, form: FormData): Promise<Field
   revalidatePath(`/inventory/${item.id}`);
   revalidatePath(`/listing-help/${item.id}`);
   redirect(`/listing-help/${item.id}?done=${status === "applied" ? "saved" : "asked"}`);
+}
+
+/** The view buyers can turn. Its own form: a piece that follows Shopify can have one too, because Shopify never writes it. */
+export async function saveSpin(itemId: string, form: FormData): Promise<FieldFormResult> {
+  const session = await helperSession();
+  if (session.tools.includes("shop")) throw new Error("Forbidden");
+  if (tooMany(`spin:${session.businessId}`, 120)) return { error: "That's a lot in one hour. Please try again a little later." };
+  const item = await findForHelp(session, String(itemId));
+  if (!item) return { error: GONE };
+  const spin = await spinFrom(form);
+  if (spin && "error" in spin) return { ...spin, field: "spin" };
+  if (spin) {
+    await db.inventoryItem.update({ where: { id: item.id }, data: spin });
+    await logActivity(session, { action: "LISTING_CHANGED", entityType: "INVENTORY", entityId: item.id, entityLabel: item.sku, summary: `${spin.spinFiles.length > 0 ? "Added" : "Took out"} the turning view of ${item.name}` });
+  }
+  revalidatePath(`/listing-help/${item.id}`);
+  redirect(`/listing-help/${item.id}?done=saved`);
 }
 
 /** Says the business wants more. Charges nobody: we write to them, and add the stones when the money is there. */

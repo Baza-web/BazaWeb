@@ -58,7 +58,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
     <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
       <div className="min-w-0 md:sticky md:top-6 md:self-start">
         {item.images.length > 0 ? (
-          <PhotoGallery images={item.images} name={item.name} />
+          <PhotoGallery images={item.images} name={item.name} spin={item.spinFiles.length > 0 ? { files: item.spinFiles, full: item.spinFull } : null} />
         ) : (
           <div className={`flex aspect-square w-full items-center justify-center rounded-2xl ${LINER}`}>
             <GemlogMarkPlain size={120} />

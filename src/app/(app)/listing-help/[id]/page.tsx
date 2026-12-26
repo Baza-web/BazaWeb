@@ -13,6 +13,7 @@ import { followsShopify } from "@/lib/shopifyShelf";
 import { publicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
 import { ListingForm } from "./ListingForm";
+import { SpinForm } from "./SpinForm";
 
 export const metadata = { title: "Photos and words" };
 
@@ -71,6 +72,7 @@ export default async function ListingHelpPage({ params, searchParams }: { params
         ) : (
           <ListingForm id={item.id} images={item.images} name={item.name} about={item.onlineDescription} facts={facts} />
         )}
+        {!shop && <SpinForm id={item.id} had={item.spinFiles.length > 0 ? { files: item.spinFiles, full: item.spinFull } : null} />}
         <section className="card space-y-4" aria-labelledby="share">
           <div>
             <h2 id="share" className="section-title">

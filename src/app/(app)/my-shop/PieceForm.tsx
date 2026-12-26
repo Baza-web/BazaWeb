@@ -6,6 +6,7 @@ import { GemDetailFields } from "@/components/GemDetailFields";
 import { PhotoField } from "@/components/PhotoField";
 import { HelpProvider, type Help } from "@/components/listing-help/HelpContext";
 import { WordsFields } from "@/components/listing-help/WordsFields";
+import { SpinField, type Spin } from "@/components/spin/SpinField";
 import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 import type { CurrencyCode, Price } from "@/lib/currency";
 import type { GemDetails } from "@/lib/gemDetails";
@@ -41,6 +42,7 @@ export type Piece = GemDetails & {
   quantity: number;
   sold: boolean;
   images: string[];
+  spin: Spin | null;
   publicShowPrice: boolean;
   onlineDescription: string | null;
   price: Price;
@@ -87,6 +89,14 @@ export function PieceForm({ piece, rates, help }: { piece?: Piece; rates: Partia
         </p>
         <PhotoField had={piece?.images ?? []} max={MAX_PHOTOS} describedBy="piece-photos-help photos-problem" loose={loose} />
         <FieldError name="photos" />
+      </section>
+
+      <section className="card" aria-labelledby="piece-spin">
+        <h2 id="piece-spin" className="section-title mb-2">
+          A view buyers can turn (optional)
+        </h2>
+        <SpinField had={piece?.spin ?? null} />
+        <FieldError name="spin" />
       </section>
 
       <section className="card space-y-4" aria-labelledby="piece-what">

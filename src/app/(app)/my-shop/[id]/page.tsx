@@ -18,7 +18,7 @@ export default async function EditPiecePage({ params }: { params: Promise<{ id: 
   const [item, rates] = await Promise.all([findPiece(session, (await params).id), itemPriceRates(session)]);
   if (!item) notFound();
   const help = await helpFor(session, { itemId: item.id });
-  const { id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm } = item;
+  const { id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, spinFiles, spinFull, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm } = item;
   return (
     <div className="max-w-2xl space-y-5">
       <div>
@@ -33,7 +33,7 @@ export default async function EditPiecePage({ params }: { params: Promise<{ id: 
       <PieceForm
         rates={rates}
         help={help}
-        piece={{ id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm, sold: item.status === "SOLD", price: askingPrice(item, session.currency) }}
+        piece={{ id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm, spin: spinFiles.length > 0 ? { files: spinFiles, full: spinFull } : null, sold: item.status === "SOLD", price: askingPrice(item, session.currency) }}
       />
       <Papers session={session} item={item} />
       <details className="card">

@@ -2667,6 +2667,29 @@ To try it without a key: `PORT=4640 node scripts/fake-ai.mjs`, and start the app
 `ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`. The test is
 `tests/listing-help.spec.ts`.
 
+## The view buyers can turn (360 view)
+
+A seller chooses a short video of the piece, or films one: under *My shop → Add a
+piece*, or under *Photos and words* on a stock item. 45 small pictures are taken from
+it on their own phone or computer, and buyers turn the piece with a finger, the mouse
+or the arrow keys. The video itself is never uploaded, nothing is drawn or made up by a
+computer, and it costs you nothing: every seller has it, and it isn't counted as a
+listing-help stone. Pieces that follow Shopify can have one too.
+
+**When it says "360 view".** Only when the video holds one whole turn (looked for in
+`src/lib/spin.ts`) *and* the seller says so after looking at it. Everything else is
+called "Moving view" and swings back and forth. It is never made from photos.
+
+To turn it on: only the database migration `20270113090000_spin_view`, which the app
+applies when it starts. No key and no setting. One view takes about 1 MB of disk, in
+the same uploads folder as the photos, so `scripts/backup.sh` keeps it with them.
+
+What helps a seller: daylight from a window, plain paper under the stone, the phone
+leaning on something so it stands still, and the plate turned slowly once round in
+about 10 seconds.
+
+The test is `tests/spin-view.spec.ts` (needs `ffmpeg`).
+
 ## Short invoice numbers
 
 New invoices are numbered INV-0001, INV-0002 and so on, separately for each business. Nothing to switch on: the normal update sets each business's counter from the invoices it already has. With 219 invoices, the next one is INV-0220. Old invoices keep the number they were printed with. A deleted or cancelled invoice's number is not used again, and a sale that couldn't be saved uses none. The counter is `Business.lastInvoiceNumber`.
