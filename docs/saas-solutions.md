@@ -77,7 +77,9 @@ run on a test copy. It is for jewellers and for shops selling personal gifts. En
 letters only. It draws flat outlines, not 3D models. Nothing is saved to an order:
 the file or the printed sheet is kept with it.
 
-The list is full at sixteen. From here a new tool replaces a weaker one.
+The owner asked on 26 December 2026 to keep finding more. The list may grow past
+sixteen, but only with tools at least as strong as these. Weak ones are left out, and
+the owner decides what is removed or joined.
 
 Next in line, seen on 26 December 2026: **Payment Reminders** (RealtyOS,
 Collections). It shows who is late or due this week and begins the message; a person
