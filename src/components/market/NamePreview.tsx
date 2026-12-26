@@ -49,7 +49,7 @@ export function NamePreview({ name, designs, whatsappNumber, shopName }: { /** E
           {designs.map((d) => (
             <label key={d.number} className="relative flex h-[74px] cursor-pointer items-center justify-center rounded-lg border border-paper-line bg-paper-field px-3 pb-2 pt-5 has-[:checked]:border-gem has-[:checked]:ring-1 has-[:checked]:ring-gem has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-paper-blue hover:border-gem">
               <input type="radio" name="necklace-design" value={d.number} checked={d.number === design.number} onChange={() => setNumber(d.number)} aria-label={`Design ${d.number}, ${d.fontName}`} className="sr-only" />
-              <span aria-hidden="true" className="absolute left-2 top-1 text-[13px] tabular-nums text-paper-muted">{d.number}</span>
+              <span aria-hidden="true" className="absolute left-2 top-1 text-[13px] text-paper-muted">{d.number}</span>
               <svg aria-hidden="true" viewBox={`0 0 ${d.width} ${d.height}`} className="h-full w-full fill-paper-ink"><path d={d.path} fillRule="evenodd" /></svg>
             </label>
           ))}

@@ -3,21 +3,29 @@ import localFont from "next/font/local";
 import "./globals.css";
 
 // Self-hosted (not next/font/google) so the Docker build never depends on reaching
-// Google Fonts over the network — both files are the same variable-font woff2 Google
-// itself serves for these families, just vendored into the repo. See DEPLOY.md.
-const cormorant = localFont({
-  src: "./fonts/cormorant-garamond-variable.woff2",
-  weight: "500 700",
+// Google Fonts over the network. A pair made to go together (SIL Open Font License 1.1):
+// Hubot Sans for titles, the typeface of the public pages (components/market/look.ts),
+// and Mona Sans for everything that is read or counted. Hubot's zero has a bar and
+// reads as an 8, so zeros always come from Mona. Mona's own lined-up figures (tabular-nums) have a
+// slashed zero with the same fault: don't use that class.
+const hubot = localFont({
+  src: "./fonts/hubot-sans-variable.woff2",
+  weight: "200 900",
   variable: "--font-display",
   display: "swap",
+  declarations: [{ prop: "font-stretch", value: "75% 125%" }, { prop: "unicode-range", value: "U+0-2F, U+31-10FFFF" }],
 });
 
-const montserrat = localFont({
-  src: "./fonts/montserrat-variable.woff2",
-  weight: "400 700",
+const mona = localFont({
+  src: "./fonts/mona-sans-variable.woff2",
+  weight: "200 900",
   variable: "--font-sans",
   display: "swap",
 });
+
+// Only for what a customer is handed (.customer-paper in globals.css), so fetched only there.
+const paperTitle = localFont({ src: "./fonts/cormorant-garamond-variable.woff2", weight: "500 700", variable: "--font-paper-display", display: "swap", preload: false });
+const paper = localFont({ src: "./fonts/montserrat-variable.woff2", weight: "400 700", variable: "--font-paper", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   // Signed-in pages carry the business's own name and icon: src/app/(app)/layout.tsx.
@@ -38,7 +46,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#a66316",
+  themeColor: "#080b11",
   // The app only has a light theme — without this, some phones (notably
   // Android's "Force dark"/"Darken web pages" setting) auto-invert the
   // colors instead of leaving them alone, producing a washed-out dashboard.
@@ -47,7 +55,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${montserrat.variable}`}>
+    <html lang="en" className={`${hubot.variable} ${mona.variable} ${paperTitle.variable} ${paper.variable}`}>
       <body className="min-h-screen overflow-x-hidden bg-stone-50 font-sans text-stone-900">{children}</body>
     </html>
   );

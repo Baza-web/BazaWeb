@@ -251,9 +251,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const orderedNav = freeShop ? freeShopNav : applyNavOrder(navWithMarketplace, navOrder);
   const visibleNav = business?.simpleMenu && !singleTools ? withSimpleMenu(orderedNav) : orderedNav;
 
+  // The way to the marketplace on every page, for whoever sells there; not twice, where the menu has a link already.
+  const marketHref = !freeShop && (platformAdmin || business?.storefrontEnabled) && !visibleNav.some((item) => item.key === GEMLOG_NAV_KEY) ? gemLog : null;
+
   return (
     <AppShell
       nav={visibleNav}
+      marketHref={marketHref}
       roleLabel={ROLE_LABELS[session.role]}
       staffName={session.name}
       unreadMessages={unreadMessages}

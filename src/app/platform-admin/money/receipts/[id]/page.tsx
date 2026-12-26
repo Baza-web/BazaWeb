@@ -77,7 +77,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </dl>
         <p className="flex flex-wrap items-baseline justify-between gap-2 border-t border-stone-300 pt-4 text-ink-900">
           <span className="font-medium">Amount received</span>
-          <span className="text-2xl font-semibold tabular-nums">{amount}</span>
+          <span className="text-2xl font-semibold">{amount}</span>
         </p>
         <p className="text-sm text-stone-600">Thank you.</p>
       </article>

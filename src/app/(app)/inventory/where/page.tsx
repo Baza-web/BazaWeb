@@ -218,7 +218,7 @@ export default async function WhereIsMyStockPage({
                       {r.name}
                       {r.gemstoneType && <span className="text-stone-500"> · {r.gemstoneType}</span>}
                     </td>
-                    <td className="whitespace-nowrap tabular-nums">{r.caratWeight ? formatCarats(r.caratWeight) : "—"}</td>
+                    <td className="whitespace-nowrap">{r.caratWeight ? formatCarats(r.caratWeight) : "—"}</td>
                     <td className="tabular-nums">{r.pieces}</td>
                     <td>
                       {r.holderName}
@@ -229,7 +229,7 @@ export default async function WhereIsMyStockPage({
                         <td className="whitespace-nowrap">{r.sentAt ? formatDate(r.sentAt) : "—"}</td>
                         <td>
                           <span className="flex flex-wrap items-center gap-2">
-                            <span className="whitespace-nowrap tabular-nums">{r.daysOut !== null ? daysOutText(r.daysOut) : "—"}</span>
+                            <span className="whitespace-nowrap">{r.daysOut !== null ? daysOutText(r.daysOut) : "—"}</span>
                             <OutFlagBadge flag={r.flag} />
                           </span>
                         </td>

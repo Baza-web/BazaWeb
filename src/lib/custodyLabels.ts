@@ -20,16 +20,17 @@ export const ITEM_STATUS_LABELS: Record<ItemStatus, string> = {
   RETURNED_TO_OWNER: "Returned to owner",
 };
 
+/** None of them blue: blue is what can be pressed. */
 export const ITEM_STATUS_BADGE: Record<ItemStatus, string> = {
   IN_STOCK: "bg-green-100 text-green-800",
   RESERVED: "bg-amber-100 text-amber-800",
   SOLD: "bg-stone-200 text-stone-700",
-  IN_REPAIR: "bg-blue-100 text-blue-800",
+  IN_REPAIR: "bg-lime-100 text-lime-900",
   CONSIGNMENT: "bg-purple-100 text-purple-800",
   IN_TRANSIT: "bg-orange-100 text-orange-800",
-  WITH_CUTTER: "bg-sky-100 text-sky-800",
+  WITH_CUTTER: "bg-fuchsia-100 text-fuchsia-800",
   AT_LAB: "bg-teal-100 text-teal-800",
-  AT_BOOTH: "bg-indigo-100 text-indigo-800",
+  AT_BOOTH: "bg-pink-100 text-pink-800",
   RETURNED_TO_OWNER: "bg-stone-200 text-stone-700",
 };
 

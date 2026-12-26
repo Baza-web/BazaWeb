@@ -56,7 +56,7 @@ export async function OrderNecklaces({ orderId, session }: { orderId: string; se
                   <span className={`badge ${state.look}`}>{state.text}</span>
                 </p>
                 {design && width && (
-                  <p className="text-sm tabular-nums text-ink-900">
+                  <p className="text-sm text-ink-900">
                     Design {design.number} ({design.fontName}), {formatMm(width)} x {formatMm(necklaceHeightMm(design, width))} mm
                   </p>
                 )}

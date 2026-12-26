@@ -644,7 +644,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 function InfoTile({ label, value, tone }: { label: string; value: string; tone?: "red" }) {
   return (
     <div className="stat-tile">
-      <p className="text-xs font-medium uppercase tracking-wide text-stone-500">{label}</p>
+      <p className="text-[13px] font-medium text-stone-500">{label}</p>
       <p className={`mt-1 text-lg font-semibold ${tone === "red" ? "text-red-700" : "text-ink-900"}`}>{value}</p>
     </div>
   );

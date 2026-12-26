@@ -16,8 +16,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       short_name: business.name,
       start_url: "/dashboard",
       display: "standalone",
-      background_color: "#f7f5f1",
-      theme_color: "#a66316",
+      background_color: "#f7f7f8",
+      theme_color: "#080b11",
       icons: [
         ...(business.logoUrl ? [{ src: business.logoUrl, sizes: "any" }] : []),
         { src: "/icons/gemlog-192.png", sizes: "192x192", type: "image/png" },

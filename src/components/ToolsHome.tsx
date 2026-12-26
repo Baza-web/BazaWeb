@@ -47,7 +47,7 @@ export async function ToolsHome({ session }: { session: ActiveSession }) {
                 {c.figures.map(([label, value]) => (
                   <div key={label} className="flex flex-col-reverse justify-end">
                     <dt className="text-sm text-stone-600">{label}</dt>
-                    <dd className="text-xl font-semibold tabular-nums text-ink-900">{value}</dd>
+                    <dd className="text-xl font-semibold text-ink-900">{value}</dd>
                   </div>
                 ))}
               </dl>

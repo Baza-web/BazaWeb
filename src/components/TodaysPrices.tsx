@@ -50,7 +50,7 @@ export async function TodaysPrices({ session }: { session: ActiveSession }) {
             {daysOld >= OLD_AFTER_DAYS ? (
               <span className="block text-sm font-medium text-amber-800 group-open:hidden">{daysOld} days old. Check before you quote.</span>
             ) : (
-              gold && <span className="block text-sm tabular-nums text-stone-600 group-open:hidden">24K gold {inBook(gold.perGram)} a gram</span>
+              gold && <span className="block text-sm text-stone-600 group-open:hidden">24K gold {inBook(gold.perGram)} a gram</span>
             )}
           </span>
           <CaretDown size={18} aria-hidden="true" className="shrink-0 text-stone-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
@@ -68,7 +68,7 @@ export async function TodaysPrices({ session }: { session: ActiveSession }) {
         <div className="mt-4 grid gap-x-10 gap-y-6 lg:grid-cols-2">
           {shown.length > 0 && (
             <div>
-              <table className="w-full text-sm tabular-nums text-ink-900">
+              <table className="w-full text-sm text-ink-900">
                 <caption className="sr-only">Gold and silver prices in {table.book}</caption>
                 <thead>
                   <tr className="text-xs text-stone-600">
@@ -102,7 +102,7 @@ export async function TodaysPrices({ session }: { session: ActiveSession }) {
                   return (
                     <li key={c} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
                       <span>{CURRENCY_NAMES[c]}</span>
-                      <span className="flex items-baseline gap-2 tabular-nums">
+                      <span className="flex items-baseline gap-2">
                         <span className="text-xs text-stone-600">{r.source === "own" ? "your own rate" : r.change !== undefined && <RateChange value={r.change} />}</span>
                         <span className="whitespace-nowrap font-medium">
                           1 {c} = {formatRate(r.rate)} {table.book}

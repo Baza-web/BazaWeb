@@ -54,7 +54,7 @@ export function ContentIdeasPanel({ brandId, pillarCount }: { brandId: string; p
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {pillarIdeas.map((idea, i) => (
                   <div key={i} className="rounded-lg bg-stone-50 p-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-brand-700">{idea.format}</p>
+                    <p className="text-[13px] font-medium text-brand-700">{idea.format}</p>
                     <p className="mt-1 text-sm text-stone-700">{idea.idea}</p>
                   </div>
                 ))}

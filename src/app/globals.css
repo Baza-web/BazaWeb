@@ -4,7 +4,7 @@
 
 html,
 body {
-  background-color: #faf8f5;
+  background-color: #f7f7f8;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -37,7 +37,9 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-family: var(--font-display), var(--font-sans), ui-sans-serif, sans-serif;
+  font-stretch: 108%;
+  letter-spacing: -0.02em;
 }
 
 .page-title {
@@ -61,7 +63,7 @@ body {
 }
 
 .btn-primary {
-  @apply btn bg-brand-600 text-white shadow-gold hover:bg-brand-700 disabled:opacity-50 disabled:shadow-none;
+  @apply btn bg-brand-600 text-white shadow-action hover:bg-brand-700 disabled:opacity-50 disabled:shadow-none;
 }
 
 .btn-secondary {
@@ -143,7 +145,7 @@ body {
 }
 
 .table-base th {
-  @apply border-b border-stone-200 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-stone-500;
+  @apply border-b border-stone-200 px-3 py-2.5 text-[13px] font-medium text-stone-500;
 }
 
 .table-base td {
@@ -174,15 +176,20 @@ body {
   overflow-wrap: anywhere;
 }
 
-.stat-tile::before {
-  content: "";
-  @apply absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-400 via-brand-600 to-brand-400;
+/* The one "hero" stat of a page: the dark stage of the public pages, with light
+   falling in from the side its stone lies on. */
+.stat-tile-highlight {
+  @apply card relative isolate overflow-hidden border-transparent text-white;
+  background: radial-gradient(70% 150% at 88% 50%, #2450d8a6, transparent 74%), #080b11;
 }
 
-/* The one "hero" stat per dashboard — solid brand fill instead of the gold
-   top-bar treatment, so it doesn't compete with it for the same accent. */
-.stat-tile-highlight {
-  @apply card relative overflow-hidden border-transparent bg-gradient-to-br from-brand-600 to-brand-800 text-white shadow-gold;
+/* What a customer is handed (an invoice, a receipt) keeps the faces it always had. */
+.customer-paper {
+  font-family: var(--font-paper), ui-sans-serif, sans-serif;
+}
+.customer-paper :is(.page-title, .section-title) {
+  font-family: var(--font-paper-display), ui-serif, Georgia, serif;
+  font-stretch: normal;
 }
 
 @media print {

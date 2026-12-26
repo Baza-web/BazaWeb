@@ -255,7 +255,7 @@ export function NecklaceList({
                 <li key={row.id} id={`necklace-${row.id}`} aria-label={`${i + 1}. ${row.name}`} className="grid scroll-mt-20 target:bg-brand-50 gap-3 p-3 lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,13rem)] lg:items-start">
                   <div className="space-y-2">
                     <p className="flex items-baseline gap-2">
-                      <span className="text-sm tabular-nums text-stone-600">{i + 1}.</span>
+                      <span className="text-sm text-stone-600">{i + 1}.</span>
                       <span className="min-w-0 break-words text-base font-semibold text-ink-900">{row.name}</span>
                     </p>
                     <div className="flex gap-2">
@@ -345,7 +345,7 @@ export function NecklaceList({
                       )}
                     </div>
                     {design && width && (
-                      <p className="text-sm tabular-nums text-stone-600">{formatMm(width)} x {formatMm(necklaceHeightMm(design, width))} mm</p>
+                      <p className="text-sm text-stone-600">{formatMm(width)} x {formatMm(necklaceHeightMm(design, width))} mm</p>
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-ink-900">

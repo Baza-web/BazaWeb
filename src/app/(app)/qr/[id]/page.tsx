@@ -86,15 +86,15 @@ export default async function QRCodeDetailPage({ params }: { params: Promise<{ i
 
       <div className="grid grid-cols-3 gap-4 print:hidden">
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Total scans</p>
+          <p className="text-[13px] font-medium text-stone-500">Total scans</p>
           <p className="mt-1 text-xl font-semibold text-ink-900">{qr._count.scans}</p>
         </div>
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Last 7 days</p>
+          <p className="text-[13px] font-medium text-stone-500">Last 7 days</p>
           <p className="mt-1 text-xl font-semibold text-ink-900">{scansLast7Days}</p>
         </div>
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Created</p>
+          <p className="text-[13px] font-medium text-stone-500">Created</p>
           <p className="mt-1 text-sm font-semibold text-ink-900">{formatDateTime(qr.createdAt)}</p>
         </div>
       </div>

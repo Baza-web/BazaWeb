@@ -55,19 +55,19 @@ export async function ItemPricing({
         {costPerCt !== null && (
           <div>
             <dt className="text-xs text-stone-500">Cost per carat</dt>
-            <dd className="font-medium tabular-nums">{formatMoney(costPerCt, session.currency)}</dd>
+            <dd className="font-medium">{formatMoney(costPerCt, session.currency)}</dd>
           </div>
         )}
         {sellPerCt !== null && (
           <div>
             <dt className="text-xs text-stone-500">Selling price per carat</dt>
-            <dd className="font-medium tabular-nums">{formatMoney(sellPerCt, asking.currency)}</dd>
+            <dd className="font-medium">{formatMoney(sellPerCt, asking.currency)}</dd>
           </div>
         )}
         {margin !== null && (
           <div>
             <dt className="text-xs text-stone-500">Margin</dt>
-            <dd className={`flex items-center gap-1 font-medium tabular-nums ${margin < 0 ? "text-red-700" : ""}`}>
+            <dd className={`flex items-center gap-1 font-medium ${margin < 0 ? "text-red-700" : ""}`}>
               {margin < 0 ? <TrendDown size={16} weight="bold" aria-hidden="true" /> : <TrendUp size={16} weight="bold" aria-hidden="true" />}
               {margin}%
             </dd>

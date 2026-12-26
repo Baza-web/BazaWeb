@@ -65,7 +65,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           {agreed && o.payInfo && !o.paidAt && (
             <div className="mt-4 border-t border-paper-line pt-3">
               <h3 className="font-bold">How to pay {orderShopName(o)}</h3>
-              <p className="mt-1 whitespace-pre-line tabular-nums leading-relaxed [overflow-wrap:anywhere]">{o.payInfo}</p>
+              <p className="mt-1 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{o.payInfo}</p>
               <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">You pay the shop itself; GemLog Marketplace can&apos;t get the money back for you. If you don&apos;t know this shop, ask for the lab report or a video first, and choose a way to pay that protects buyers.</p>
             </div>
           )}
@@ -95,11 +95,11 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           </span>
           <div className="min-w-0">
             <p className="text-lg font-bold leading-tight [overflow-wrap:anywhere]">{o.itemName}</p>
-            <p className="tabular-nums text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {o.itemSku}</p>
+            <p className="text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {o.itemSku}</p>
             <p className="text-[15px] [overflow-wrap:anywhere]">Sold by {orderShopName(o)}</p>
           </div>
         </section>
-        <dl className="mt-4 border-t border-paper-ink tabular-nums">
+        <dl className="mt-4 border-t border-paper-ink">
           {o.askingPrice !== null && o.askingPrice !== o.amount && <Line label="Shop's price" value={formatMoney(o.askingPrice, currency)} />}
           <Line label={o.status === "ASKED" && o.isOffer ? "Your offer" : "Price"} value={formatMoney(o.amount, currency)} />
           <Line label="Delivery" value={known ? formatMoney(o.deliveryCost!, currency) : "The shop tells you"} />

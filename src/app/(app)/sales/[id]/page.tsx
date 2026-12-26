@@ -89,7 +89,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
         </div>
       )}
 
-      <div className="card">
+      <div className="card customer-paper">
         <div className="mb-6 flex items-start justify-between">
           <div>
             <h1 className="page-title">{sale.branch.name}</h1>

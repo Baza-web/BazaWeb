@@ -197,7 +197,7 @@ async function Steps({ offering }: { offering: boolean }) {
   ];
   return steps.map((text, i) => (
     <li key={text} className="flex gap-3 py-1.5">
-      <span className="tabular-nums font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>
+      <span className="font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>
       {text}
     </li>
   ));

@@ -30,7 +30,7 @@ const Card = ({ id, title, children }: { id: string; title: string; children: Re
 const Row = ({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) => (
   <div className="flex flex-wrap justify-between gap-x-4 border-t border-stone-100 py-2">
     <dt className="text-stone-600">{label}</dt>
-    <dd className={`ml-auto text-right tabular-nums ${strong ? "font-semibold text-ink-900" : ""}`}>{value}</dd>
+    <dd className={`ml-auto text-right ${strong ? "font-semibold text-ink-900" : ""}`}>{value}</dd>
   </div>
 );
 
@@ -183,7 +183,7 @@ export default async function MarketplaceMoneyPage() {
               <li key={o.id} className="space-y-3 py-4 text-sm">
                 <div className="flex flex-wrap justify-between gap-x-4">
                   <p className="font-medium text-ink-900 [overflow-wrap:anywhere]">{o.business.name}, order {o.number}</p>
-                  <p className="ml-auto font-semibold tabular-nums text-ink-900">{share(o)}</p>
+                  <p className="ml-auto font-semibold text-ink-900">{share(o)}</p>
                 </div>
                 <p className="text-stone-700 [overflow-wrap:anywhere]">Asked on {formatDate(o.bankAskedAt!)} to pay {o.bankAskedTo}. Reference {payReference(o)}.</p>
                 <PaidForm o={o} submit="It has left my account" how={`Bank transfer ${payReference(o)}`} />
@@ -209,7 +209,7 @@ export default async function MarketplaceMoneyPage() {
                 <li key={o.id} className="py-3 text-sm">
                   <div className="flex flex-wrap justify-between gap-x-4">
                     <p className="font-medium text-ink-900 [overflow-wrap:anywhere]">{o.business.name}, order {o.number}</p>
-                    <p className="ml-auto tabular-nums">{share(o)}</p>
+                    <p className="ml-auto">{share(o)}</p>
                   </div>
                   <p className="text-stone-600">{from ? `${o.receivedAt ? "It has arrived." : "It is on its way."} ${o.plan.trusted ? "" : "New shop, or one with an open complaint. "}Pay from ${formatDate(from)}${o.plan.trusted || o.receivedAt ? "" : ", or sooner once the buyer says that it has arrived"}.` : "The shop hasn't sent the piece yet."}</p>
                 </li>
@@ -343,7 +343,7 @@ function Pay({ o, c }: { o: Order; c: MarketCheckout | null }) {
     <li className="space-y-3 py-4 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h3 className="font-medium text-ink-900 [overflow-wrap:anywhere]">{o.business.name}, order {o.number}</h3>
-        <p className="ml-auto text-lg font-semibold tabular-nums text-ink-900">{share(o)}</p>
+        <p className="ml-auto text-lg font-semibold text-ink-900">{share(o)}</p>
       </div>
       <p className="text-stone-700 [overflow-wrap:anywhere]">
         {o.itemName}. Sent on {formatDate(o.sentAt!)}{o.sentHow ? ` (${o.sentHow})` : ""}. {o.receivedAt ? `The buyer says it arrived on ${formatDate(o.receivedAt)}.` : "The buyer hasn't said that it arrived: look the parcel up first."}

@@ -64,7 +64,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
       </div>
 
       <div className="min-w-0">
-        <p className="tabular-nums text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {item.sku}</p>
+        <p className="text-[15px] text-paper-muted [overflow-wrap:anywhere]">No. {item.sku}</p>
         <h1 className={`mt-1 font-gem  [overflow-wrap:anywhere] ${item.name.length > 34 ? "text-[1.6rem] leading-[1.1] sm:text-3xl" : "text-[2.1rem] leading-[1.06] sm:text-5xl"}`}>{item.name}</h1>
         <div className="mt-4 font-gem text-3xl leading-tight">{item.price ? <PublicPrice price={item.price} viewer={viewer} from={startsAt(item.choices)} /> : PRICE_ON_REQUEST}</div>
         <p className="mt-1 text-[15px]">

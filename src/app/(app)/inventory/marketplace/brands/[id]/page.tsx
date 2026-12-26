@@ -92,7 +92,7 @@ export default async function BrandShopPage({ params, searchParams }: { params: 
             {[["For sale", shop.forSale], ["In stock, not shown", shop.hidden], ["Orders waiting", shop.waiting]].map(([label, n]) => (
               <div key={label} className="card flex flex-col-reverse justify-end !px-2 !py-4">
                 <dt className="text-sm text-stone-600">{label}</dt>
-                <dd className="text-3xl font-semibold tabular-nums text-ink-900">{n}</dd>
+                <dd className="text-3xl font-semibold text-ink-900">{n}</dd>
               </div>
             ))}
           </dl>

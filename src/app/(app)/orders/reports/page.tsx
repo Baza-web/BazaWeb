@@ -123,27 +123,27 @@ export default async function OrderReportsPage({
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">On-Time Completion</p>
+          <p className="text-[13px] font-medium text-stone-500">On-Time Completion</p>
           <p className="mt-1 text-xl font-semibold text-ink-900">{onTimeRate}%</p>
         </div>
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Avg. Completion Time</p>
+          <p className="text-[13px] font-medium text-stone-500">Avg. Completion Time</p>
           <p className="mt-1 text-xl font-semibold text-ink-900">{avgCompletionDays}{completionSamples > 0 ? "d" : ""}</p>
         </div>
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Overdue</p>
+          <p className="text-[13px] font-medium text-stone-500">Overdue</p>
           <p className="mt-1 text-xl font-semibold text-red-700">{overdueCount}</p>
         </div>
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Delayed</p>
+          <p className="text-[13px] font-medium text-stone-500">Delayed</p>
           <p className="mt-1 text-xl font-semibold text-red-700">{delayedCount}</p>
         </div>
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Awaiting Approval</p>
+          <p className="text-[13px] font-medium text-stone-500">Awaiting Approval</p>
           <p className="mt-1 text-xl font-semibold text-blue-700">{awaitingApprovalCount}</p>
         </div>
         <div className="stat-tile">
-          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Total Orders</p>
+          <p className="text-[13px] font-medium text-stone-500">Total Orders</p>
           <p className="mt-1 text-xl font-semibold text-ink-900">{orders.length}</p>
         </div>
       </div>

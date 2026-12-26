@@ -42,8 +42,8 @@ export function GeofenceMap({
           center,
           radius: radiusM ?? 150,
           map,
-          strokeColor: "#c9801f",
-          fillColor: "#c9801f",
+          strokeColor: "#2450d8",
+          fillColor: "#2450d8",
           fillOpacity: 0.12,
         });
         markerRef.current = marker;

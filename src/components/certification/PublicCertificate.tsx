@@ -25,7 +25,7 @@ export function PublicCertificateList({ certificates }: { certificates: PublicCe
           </p>
           <p className="mt-1 text-[15px] text-paper-muted">
             {certificate.typeLabel} · Certificate{" "}
-            <span className="tabular-nums font-medium [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
+            <span className="font-medium [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
           </p>
           <a
             href={certificate.verificationUrl}
@@ -61,7 +61,7 @@ export function PublicCertificateLine({ certificate }: { certificate: PublicCert
         rel="noopener noreferrer"
         className="inline-flex min-h-[44px] flex-wrap items-center gap-x-1 font-medium text-paper-blue underline underline-offset-2 hover:no-underline"
       >
-        Verify <span className="tabular-nums [overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
+        Verify <span className="[overflow-wrap:anywhere]">{certificate.certificateNumber}</span>
         <ArrowSquareOut size={12} aria-hidden="true" />
         <span className="sr-only"> with the lab (opens in a new tab)</span>
       </a>

@@ -269,7 +269,7 @@ export default async function LabTripsPage({
                         <>
                           <td className="whitespace-nowrap">{t.returnedAt ? formatDate(t.returnedAt) : "—"}</td>
                           <td>{t.certificateNumber ?? <span className="text-stone-500">Not recorded</span>}</td>
-                          {showCost && <td className="whitespace-nowrap text-right tabular-nums">{t.fee === null ? <span className="text-stone-500">Not entered</span> : formatMoney(t.fee, session.currency)}</td>}
+                          {showCost && <td className="whitespace-nowrap text-right">{t.fee === null ? <span className="text-stone-500">Not entered</span> : formatMoney(t.fee, session.currency)}</td>}
                         </>
                       )}
                       {tab === "cancelled" && <td className="whitespace-nowrap">{t.cancelledAt ? formatDate(t.cancelledAt) : "—"}</td>}

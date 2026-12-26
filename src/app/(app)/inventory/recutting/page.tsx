@@ -298,7 +298,7 @@ export default async function RecuttingPage({
                       <td>{j.cutter.name}</td>
                       <td className="whitespace-nowrap">
                         {formatDate(j.sentAt)}
-                        <span className="block text-xs tabular-nums text-stone-500">{formatCarats(j.weightSent)}</span>
+                        <span className="block text-xs text-stone-500">{formatCarats(j.weightSent)}</span>
                       </td>
                       {tab === "out" && (
                         <td>
@@ -315,9 +315,9 @@ export default async function RecuttingPage({
                         <>
                           <td className="whitespace-nowrap">
                             {j.receivedAt ? formatDate(j.receivedAt) : "—"}
-                            <span className="block text-xs tabular-nums text-stone-500">{j.weightReceived !== null ? formatCarats(j.weightReceived) : ""}</span>
+                            <span className="block text-xs text-stone-500">{j.weightReceived !== null ? formatCarats(j.weightReceived) : ""}</span>
                           </td>
-                          <td className="whitespace-nowrap tabular-nums">
+                          <td className="whitespace-nowrap">
                             {lostText(j.weightLost)}
                             {j.weightLost !== null && j.weightLost > 0 && j.weightSent > 0 && (
                               <span className="block text-xs text-stone-500">{Math.round((j.weightLost / j.weightSent) * 1000) / 10}%</span>
@@ -325,7 +325,7 @@ export default async function RecuttingPage({
                           </td>
                           {showCost && (
                             <td className="text-right">
-                              {j.fee !== null && j.fee > 0 && <span className="block whitespace-nowrap tabular-nums">{formatMoney(j.fee, session.currency)}</span>}
+                              {j.fee !== null && j.fee > 0 && <span className="block whitespace-nowrap">{formatMoney(j.fee, session.currency)}</span>}
                               <FeeStateBadge fee={j.fee} paid={j.feePaid} />
                             </td>
                           )}

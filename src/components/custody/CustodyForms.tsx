@@ -281,11 +281,11 @@ export function ReceiveFromCutterForm({
           {outcome && (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:col-span-2">
               <dt className="text-stone-500">Cost now</dt>
-              <dd className="text-right tabular-nums">{formatMoney(costBefore, currency)}</dd>
+              <dd className="text-right">{formatMoney(costBefore, currency)}</dd>
               <dt className="text-stone-500">Cost after fee</dt>
-              <dd className="text-right font-medium tabular-nums text-ink-900">{formatMoney(outcome.costAfter, currency)}</dd>
+              <dd className="text-right font-medium text-ink-900">{formatMoney(outcome.costAfter, currency)}</dd>
               <dt className="text-stone-500">Cost per carat</dt>
-              <dd className="text-right tabular-nums">
+              <dd className="text-right">
                 {outcome.costPerCaratBefore !== null ? formatMoney(outcome.costPerCaratBefore, currency) : "—"} →{" "}
                 <span className="font-medium text-ink-900">{outcome.costPerCaratAfter !== null ? formatMoney(outcome.costPerCaratAfter, currency) : "—"}</span>
               </dd>

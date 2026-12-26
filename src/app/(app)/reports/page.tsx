@@ -149,21 +149,21 @@ export default async function ReportsPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Revenue (range)</p>
+            <p className="text-[13px] font-medium text-stone-500">Revenue (range)</p>
             <ChartPieSlice size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-ink-900">{formatMoney(totalRevenue, session.currency)}</p>
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Gross profit</p>
+            <p className="text-[13px] font-medium text-stone-500">Gross profit</p>
             <Percent size={18} className="text-green-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-green-700">{formatMoney(totalProfit, session.currency)}</p>
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Margin</p>
+            <p className="text-[13px] font-medium text-stone-500">Margin</p>
             <Percent size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-ink-900">{margin.toFixed(1)}%</p>
@@ -173,7 +173,7 @@ export default async function ReportsPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Owed to suppliers</p>
+            <p className="text-[13px] font-medium text-stone-500">Owed to suppliers</p>
             <Truck size={18} className="text-red-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-red-700">{formatMoney(totalPODues, session.currency)}</p>
@@ -183,7 +183,7 @@ export default async function ReportsPage({
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Owed by customers</p>
+            <p className="text-[13px] font-medium text-stone-500">Owed by customers</p>
             <Wallet size={18} className="text-amber-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-amber-700">{formatMoney(totalSaleDues, session.currency)}</p>

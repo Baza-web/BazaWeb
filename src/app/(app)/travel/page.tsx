@@ -74,28 +74,28 @@ export default async function TravelDashboardPage() {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Active tours</p>
+            <p className="text-[13px] font-medium text-stone-500">Active tours</p>
             <MapTrifold size={18} className="text-brand-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-ink-900">{totalTours}</p>
         </div>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Drafts</p>
+            <p className="text-[13px] font-medium text-stone-500">Drafts</p>
             <Clock size={18} className="text-stone-400" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-ink-900">{drafts}</p>
         </div>
         <Link href="/travel/tours?status=PENDING_APPROVAL" className="stat-tile transition-shadow hover:shadow-card-hover">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Pending approval</p>
+            <p className="text-[13px] font-medium text-stone-500">Pending approval</p>
             <Clock size={18} className="text-amber-500" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-amber-700">{pendingApproval}</p>
         </Link>
         <div className="stat-tile">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Approved+</p>
+            <p className="text-[13px] font-medium text-stone-500">Approved+</p>
             <CheckCircle size={18} className="text-green-600" aria-hidden="true" />
           </div>
           <p className="mt-1 text-xl sm:text-2xl font-semibold text-green-700">{approved}</p>

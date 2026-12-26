@@ -7,7 +7,7 @@ import { SidebarNav } from "./SidebarNav";
 import { ClockButton } from "./ClockButton";
 import { LogoutButton } from "./LogoutButton";
 import { BusinessSwitcher } from "./BusinessSwitcher";
-import { List, X, ChatCircle, Bell, CaretLeft, CaretRight, Lifebuoy } from "./icons";
+import { ArrowSquareOut, List, X, ChatCircle, Bell, CaretLeft, CaretRight, Lifebuoy } from "./icons";
 import { initials } from "@/lib/utils";
 import { GemflowMark } from "./GemflowLogo";
 
@@ -33,6 +33,7 @@ export function AppShell({
   showPushNudge,
   waitingShop = false,
   notice = null,
+  marketHref = null,
   children,
 }: {
   nav: NavItem[];
@@ -56,6 +57,8 @@ export function AppShell({
   waitingShop?: boolean;
   /** One line above every page, for example how long the free days last. */
   notice?: React.ReactNode;
+  /** The public marketplace, when the menu has no link of its own to it. */
+  marketHref?: string | null;
   children: React.ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -145,6 +148,21 @@ export function AppShell({
           updateNavOrderAction={updateNavOrderAction}
           onNavigate={() => setMenuOpen(false)}
         />
+        {marketHref && (
+          <a
+            href={marketHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMenuOpen(false)}
+            className="group mx-3 mt-3 flex min-h-[60px] shrink-0 items-center gap-3 rounded-xl bg-white/[0.07] px-3 text-sm font-medium text-white transition-colors hover:bg-white/[0.13]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/market/gem/sapphire-s.webp" alt="" width={36} height={36} className="h-9 w-9 shrink-0 transition-transform duration-300 group-hover:rotate-12 motion-reduce:transition-none" />
+            <span className="min-w-0 flex-1 leading-tight">Go to the marketplace</span>
+            <ArrowSquareOut size={16} className="shrink-0 text-ink-300" aria-hidden="true" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        )}
       </aside>
 
       <div className="min-w-0 flex-1">

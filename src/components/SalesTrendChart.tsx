@@ -29,35 +29,35 @@ export function SalesTrendChart({ data, height = 220 }: { data: Point[]; height?
       <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <defs>
           <linearGradient id="salesTrendFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#c9801f" stopOpacity={0.18} />
-            <stop offset="100%" stopColor="#c9801f" stopOpacity={0} />
+            <stop offset="0%" stopColor="#2450d8" stopOpacity={0.18} />
+            <stop offset="100%" stopColor="#2450d8" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid vertical={false} stroke="#e7e5e4" />
+        <CartesianGrid vertical={false} stroke="#e1e1e4" />
         <XAxis
           dataKey="date"
           tickFormatter={(d) => formatDate(d).replace(/, \d{4}$/, "")}
-          tick={{ fill: "#a8a29e", fontSize: 11 }}
-          axisLine={{ stroke: "#d6d3d1" }}
+          tick={{ fill: "#76767e", fontSize: 11 }}
+          axisLine={{ stroke: "#c8c8cd" }}
           tickLine={false}
           interval={Math.ceil(data.length / 6)}
         />
         <YAxis
           tickFormatter={(v) => formatCompact(v)}
-          tick={{ fill: "#a8a29e", fontSize: 11 }}
+          tick={{ fill: "#76767e", fontSize: 11 }}
           axisLine={false}
           tickLine={false}
           width={44}
         />
-        <Tooltip cursor={{ stroke: "#d6d3d1", strokeWidth: 1 }} content={<ChartTooltip />} />
+        <Tooltip cursor={{ stroke: "#c8c8cd", strokeWidth: 1 }} content={<ChartTooltip />} />
         <Area
           type="monotone"
           dataKey="total"
-          stroke="#c9801f"
+          stroke="#2450d8"
           strokeWidth={2}
           fill="url(#salesTrendFill)"
           dot={false}
-          activeDot={{ r: 4, fill: "#c9801f", stroke: "#fff", strokeWidth: 2 }}
+          activeDot={{ r: 4, fill: "#2450d8", stroke: "#fff", strokeWidth: 2 }}
         />
       </AreaChart>
     </ResponsiveContainer>

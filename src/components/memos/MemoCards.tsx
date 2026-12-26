@@ -166,7 +166,7 @@ export function MemoHistory({
                     ).map(([label, value]) => (
                       <div key={label}>
                         <dt>{label}</dt>
-                        <dd className="text-sm font-medium tabular-nums text-ink-900">{value}</dd>
+                        <dd className="text-sm font-medium text-ink-900">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -201,7 +201,7 @@ export function MemoHistory({
                       <td className="tabular-nums">{item.returnedQuantity}</td>
                       <td className="tabular-nums">{item.soldQuantity}</td>
                       <td className="tabular-nums">{memoOutstanding(item)}</td>
-                      <td className="whitespace-nowrap tabular-nums"><Money amount={item.valueEach} /></td>
+                      <td className="whitespace-nowrap"><Money amount={item.valueEach} /></td>
                     </tr>
                   ))}
                 </tbody>

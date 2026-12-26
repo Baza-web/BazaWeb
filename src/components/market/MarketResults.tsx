@@ -35,7 +35,7 @@ export async function MarketResults({
     <section aria-label={title}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <Heading className={`${HEADING} [overflow-wrap:anywhere]`}>{title}</Heading>
-        <p className="tabular-nums text-[15px] text-paper-muted">{found.length === 1 ? "1 piece" : `${found.length.toLocaleString("en-US")} pieces`}</p>
+        <p className="text-[15px] text-paper-muted">{found.length === 1 ? "1 piece" : `${found.length.toLocaleString("en-US")} pieces`}</p>
       </div>
       <div className="mb-6 mt-4 flex flex-wrap items-start justify-between gap-3">
         <MarketFilters base={base} query={query} currency={viewer.currency} />
