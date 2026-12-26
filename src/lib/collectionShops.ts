@@ -77,7 +77,7 @@ export const OWN_SHOP = "own";
 
 const JEWELLERY = /\b(jewell?(e?ry)?|rings?|necklaces?|earrings?|bracelets?|bangles?|pendants?|chains?|anklets?|charms?|cufflinks?)\b/i;
 const STONES = /\b(gem(stone)?s?|stones?|sapphires?|padparadscha|rub(y|ies)|spinels?|alexandrites?|chrysoberyls?|emeralds?|garnets?|topaz|tourmalines?|zircons?|moonstones?|aquamarines?|amethysts?|semi ?precious)\b/i;
-const PERSONAL = /\b(personali[sz]ed|names?|initials?|engraved|fingerprints?|photos?|birthstones?|lockets?)\b/i;
+const PERSONAL = /\b(personali[sz]ed|names?|initials?|engraved|fingerprints?|photos?|lockets?)\b/i;
 /**
  * What the owner said each brand is for (25 Dec 2026): loose gems in Gem
  * Boutique, made-for-you pieces in Silver Boutique, ready-made ones in the

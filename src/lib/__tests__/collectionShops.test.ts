@@ -45,9 +45,9 @@ test("each collection goes to the brand it is for, the rest to the main shop", (
   const to = (title: string, handle = "x") => brandFor(c(title, handle), brands);
   for (const t of ["Gemstones", "Ruby", "Blue Sapphire", "Alexandrite & Chrysoberyl", "Semi-Precious", "Fancy Sapphires"]) assert.equal(to(t), "g", t);
   assert.equal(to("Rare Collection", "rare-gemstone-collection"), "g");
-  for (const t of ["Personalised Jewellery", "Name Necklaces", "Initial Jewellery", "Engraved Necklaces", "Birthstone Necklaces", "Fingerprint Necklaces", "Locket Necklaces"]) assert.equal(to(t), "s", t);
+  for (const t of ["Personalised Jewellery", "Name Necklaces", "Initial Jewellery", "Engraved Necklaces", "Fingerprint Necklaces", "Locket Necklaces"]) assert.equal(to(t), "s", t);
   for (const t of ["Maison D'or Rings", "Maison D’Or Jewelry Stones"]) assert.equal(to(t), "m", t);
-  for (const t of ["Rings", "Necklaces", "Bracelets For Him", "Sapphire Rings", "Charm Jewellery", "Kids"]) assert.equal(to(t), MAIN_SHOP, t);
+  for (const t of ["Rings", "Necklaces", "Bracelets For Him", "Sapphire Rings", "Charm Jewellery", "Kids", "Birthstone Necklaces"]) assert.equal(to(t), MAIN_SHOP, t);
   // Silver Boutique makes pieces to order; the big collection of ready-made silver isn't that, whatever its address says.
   assert.equal(to("Sterling Silver", "silver-boutique-collection"), MAIN_SHOP);
   assert.equal(brandFor(c("Ruby", "ruby"), []), MAIN_SHOP);
