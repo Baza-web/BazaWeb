@@ -4,7 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { BRAND_FACE, SHOWN_BRAND, inShop, outsideShop, shopFace, type ShopFace, type ShopKey } from "./brandShops";
-import { houseShop } from "./houseShops";
+import { houseShop, isHouse } from "./houseShops";
+import { finishesOf, type Finish } from "./plating";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
 import { publicReportsForItems } from "./stoneReports";
 import type { OutsideReport } from "./stoneReportRules";
@@ -306,6 +307,8 @@ export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DE
   price: Price | null;
   /** What a buyer picks from, for example the metal. Empty for most pieces. */
   choices: Choice[];
+  /** When the choices are plain silver and its plated colours: which each one is, in the same order. */
+  finishes: Finish[] | null;
   /** What it is priced in, also when the price itself is on request. */
   currency: CurrencyCode;
   /** The shop has the page where orders are answered (src/lib/marketOrders.ts). */
@@ -333,6 +336,7 @@ export async function publicItem(which: { id: string } | { businessId: string; s
     shop,
     price,
     choices: choicesOf({ choiceNames, choicePrices }, price),
+    finishes: isHouse(item.businessId) ? finishesOf(choiceNames, item.metalType) : null,
     currency: asked.currency,
     takesOrders: canOpen(item.business.tools, "/market-orders"),
     personal: houseShop(item.businessId, shop.name)?.personal === true,

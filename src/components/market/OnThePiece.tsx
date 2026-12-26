@@ -4,27 +4,42 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type AnchorHTMLAttributes, type ReactNode } from "react";
 import type { Lettering } from "@/lib/lettering";
 import { LONGEST_LETTERING, letteringWords } from "@/lib/nameNecklace";
-import { DesignTile, SilverShine } from "./DesignTile";
+import { FINISHES, type Finish } from "@/lib/plating";
+import { DesignTile } from "./DesignTile";
 import { drawLettering } from "./letteringAction";
 import { FIELD, SECONDARY } from "./look";
+import { MetalShine, Swatches } from "./Swatches";
 
-type Wish = { text: string; design: number | null };
-const Wished = createContext<{ wish: Wish; setWish: (wish: Wish) => void } | null>(null);
+/** One of the choices of a silver piece: its name in the shop, what it looks like, and its price where they differ. */
+export type PlatedChoice = { value: string; finish: Finish; note?: string };
+type Wish = { text: string; design: number | null; plated: PlatedChoice | null };
+const Wished = createContext<{ wish: Wish; add: (part: Partial<Wish>) => void } | null>(null);
 
-/** Around a piece that is made with the buyer's own name, so that its buttons take the name along. */
-export function LetteringScope({ children }: { children: ReactNode }) {
-  const [wish, setWish] = useState<Wish>({ text: "", design: null });
-  return <Wished.Provider value={{ wish, setWish }}>{children}</Wished.Provider>;
+/** Around the boxes and buttons of a piece, so that the buttons take along what was chosen, and the letters show in its colour. */
+export function WishScope({ plated = null, children }: { plated?: PlatedChoice | null; children: ReactNode }) {
+  const [wish, setWish] = useState<Wish>({ text: "", design: null, plated });
+  return <Wished.Provider value={{ wish, add: (part) => setWish((was) => ({ ...was, ...part })) }}>{children}</Wished.Provider>;
 }
 
-/** A link to the order page, or to WhatsApp, with what was typed. The same as any other link where nothing is typed. */
-export function LetteringLink({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+/** Plain silver or plated. In the order form it is the choice that is ordered. */
+export function Plating({ choices }: { choices: PlatedChoice[] }) {
+  const scope = useContext(Wished);
+  return <Swatches name="choice" options={choices} chosen={scope?.wish.plated?.value ?? ""} onChoose={(value) => scope?.add({ plated: choices.find((c) => c.value === value) ?? null })} />;
+}
+
+/** A link to the order page, or to WhatsApp, with what was chosen. The same as any other link where nothing is. */
+export function WishLink({ href, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
   const wish = useContext(Wished)?.wish;
   const text = wish?.text.trim();
   let to = href;
-  if (wish && text) {
-    if (href.startsWith("https://wa.me/")) to = href + encodeURIComponent(` On it: ${letteringWords(text, wish.design)}.`);
-    else to = `${href}${href.includes("?") ? "&" : "?"}${new URLSearchParams({ lettering: text, ...(wish.design ? { design: String(wish.design) } : {}) })}`;
+  if (wish && (text || wish.plated)) {
+    if (href.startsWith("https://wa.me/")) {
+      if (wish.plated && wish.plated.finish !== "SILVER") to += encodeURIComponent(` In ${FINISHES[wish.plated.finish].words}.`);
+      if (text) to += encodeURIComponent(` On it: ${letteringWords(text, wish.design)}.`);
+    } else {
+      const along = new URLSearchParams({ ...(wish.plated ? { choice: wish.plated.value } : {}), ...(text ? { lettering: text } : {}), ...(text && wish.design ? { design: String(wish.design) } : {}) });
+      to += `${href.includes("?") ? "&" : "?"}${along}`;
+    }
   }
   return href.startsWith("/") ? <Link href={to} prefetch={false} {...rest} /> : <a href={to} {...rest} />;
 }
@@ -52,11 +67,11 @@ export function OnThePiece({ initial, chosen }: { initial?: Lettering; chosen?: 
 
   function type(text: string) {
     setTyped(text);
-    scope?.setWish({ text, design: null });
+    scope?.add({ text, design: null });
   }
   function choose(next: number) {
     setNumber(next);
-    scope?.setWish({ text: drawn.text, design: next });
+    scope?.add({ text: drawn.text, design: next });
   }
   function show() {
     if (!typed.trim() || drawing) return;
@@ -66,7 +81,7 @@ export function OnThePiece({ initial, chosen }: { initial?: Lettering; chosen?: 
       setTyped(made.text);
       const first = made.designs.find((d) => d.number === number) ?? made.designs[0];
       if (first) setNumber(first.number);
-      scope?.setWish({ text: made.text, design: first?.number ?? null });
+      scope?.add({ text: made.text, design: first?.number ?? null });
     });
   }
 
@@ -97,7 +112,7 @@ export function OnThePiece({ initial, chosen }: { initial?: Lettering; chosen?: 
       {design && (
         <div className={old || drawing ? "opacity-40" : undefined}>
           <svg viewBox={`-20 -20 ${design.width + 40} ${design.height + 40}`} role="img" aria-label={`${drawn.text} in design ${design.number}`} className="mx-auto mt-4 h-20 w-full">
-            <SilverShine id="lettering-silver" />
+            <MetalShine id="lettering-silver" finish={scope?.wish.plated?.finish ?? "SILVER"} />
             <path d={design.path} fill="url(#lettering-silver)" fillRule="evenodd" />
           </svg>
           <fieldset className="mt-3 min-w-0">

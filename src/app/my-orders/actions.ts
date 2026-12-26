@@ -18,6 +18,7 @@ import { afterCancel, payPageFor, reportWrong } from "@/lib/marketCheckout";
 import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
 import { saveReview } from "@/lib/marketTrust";
 import { REVIEW_LENGTH } from "@/lib/marketTrustRules";
+import { FINISHES } from "@/lib/plating";
 import { shopPromise } from "@/lib/shopPolicies";
 import { assertStrongOwnerPassword } from "@/lib/provisioning";
 import { stillInShopify } from "@/lib/shopifyShelf";
@@ -52,7 +53,8 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
   // The metal or size is part of what is ordered: its name and its price go into the order.
   const choice = found.choices.find((c) => c.name === formData.get("choice"));
   if (found.choices.length > 0 && !choice) return { error: "Choose which one you would like.", field: "choice" };
-  const item = choice ? { ...found, name: `${found.name}, ${choice.name}`, price: choice.price } : found;
+  const finish = choice && found.finishes?.[found.choices.indexOf(choice)];
+  const item = choice ? { ...found, name: `${found.name}, ${finish ? FINISHES[finish].words : choice.name}`, price: choice.price } : found;
 
   let offer: number | null = null;
   if (asOffer) {

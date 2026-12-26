@@ -14,7 +14,8 @@ import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
-import { LetteringLink, LetteringScope, OnThePiece } from "./OnThePiece";
+import { OnThePiece, Plating, WishLink, WishScope } from "./OnThePiece";
+import { platedChoices } from "./platedChoices";
 import { LawFirst, ShopWords } from "./Policies";
 import { SaveButton } from "./SaveButton";
 import { ShopLogo } from "./ShopLogo";
@@ -40,6 +41,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
   const orders = ordering && item.takesOrders;
   const paying = orders ? await payingAt(shop) : { ours: false, ways: shop.payWays };
   const throughUs = paying.ours;
+  const plated = platedChoices(item);
   const loose = item.category === "LOOSE_STONE";
   const stated = gemDetailRows(item);
   const rows: { label: string; value: string | number | null; look?: boolean }[] = [
@@ -84,7 +86,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
           </p>
         )}
 
-        {item.choices.length > 0 && (
+        {item.choices.length > 0 && !plated && (
           <div className="mt-3">
             <p className="text-[15px] font-bold">Choose from</p>
             <ul className="mt-1 border-b border-paper-line text-[15px]">
@@ -98,27 +100,28 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
             {orders && <p className="mt-2 text-[15px] text-paper-muted">You pick one when you order.</p>}
           </div>
         )}
-        <LetteringScope>
+        <WishScope plated={plated?.[0]}>
         <div className="mt-3 space-y-3">
+          {plated && <Plating choices={plated} />}
           {item.personal && <OnThePiece />}
           {orders && (
             <>
-              {item.price && <LetteringLink href={`/buy/${item.id}`} className={`${PRIMARY} w-full`}>Buy it</LetteringLink>}
-              <LetteringLink href={`/buy/${item.id}?offer=1`} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</LetteringLink>
+              {item.price && <WishLink href={`/buy/${item.id}`} className={`${PRIMARY} w-full`}>Buy it</WishLink>}
+              <WishLink href={`/buy/${item.id}?offer=1`} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</WishLink>
               <p className="text-[15px] leading-relaxed text-paper-muted">You pay nothing now. The shop answers first.</p>
             </>
           )}
           {whatsappLink ? (
-            <LetteringLink href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
+            <WishLink href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
               <WhatsappLogo size={20} aria-hidden="true" />
               Message the seller on WhatsApp
-            </LetteringLink>
+            </WishLink>
           ) : (
             <p className="rounded-2xl bg-paper-pale px-4 py-3 text-[15px]">This shop hasn&apos;t added a contact number yet.</p>
           )}
           {saved !== undefined && <SaveButton itemId={item.id} name={item.name} initial={saved} wide />}
         </div>
-        </LetteringScope>
+        </WishScope>
 
         <PublicCertificateList certificates={item.certificates} />
         <OutsideReportList reports={item.reports} />

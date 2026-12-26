@@ -1,20 +1,5 @@
 import type { DrawnDesign } from "@/lib/nameNecklace";
 
-/** The shine of silver, for a drawing filled with `url(#id)`. */
-export function SilverShine({ id }: { id: string }) {
-  return (
-    <defs>
-      <linearGradient id={id} x1="0" y1="0" x2="0.25" y2="1">
-        <stop offset="0" stopColor="#ffffff" />
-        <stop offset=".34" stopColor="#c3ccd8" />
-        <stop offset=".5" stopColor="#7f8a99" />
-        <stop offset=".62" stopColor="#f4f7fb" />
-        <stop offset="1" stopColor="#97a2b1" />
-      </linearGradient>
-    </defs>
-  );
-}
-
 /** One of the numbered designs to choose. `className` gives its size. */
 export function DesignTile({ design, name, checked, onChoose, disabled, className }: { design: DrawnDesign; name: string; checked: boolean; onChoose: () => void; disabled?: boolean; className: string }) {
   return (

@@ -548,6 +548,14 @@ the WhatsApp message. The shop sees it drawn on the order page, with a link to
 the same name and design in Name Necklace fonts. It shows the style of the
 letters, not the finished piece: whether a name fits is for the shop to say.
 
+**Plain silver or plated** (`src/lib/plating.ts`). The jewellery is 925 silver,
+and Shopify calls its options Silver, Yellow Gold, Rose Gold and Rhodium. Buyers
+see four swatches under the price: plain silver, or plated in yellow gold, rose
+gold or white rhodium, and the letters change colour with them. The order says
+"sterling silver, rose gold plated", never just "gold". The options, prices and
+stock stay those of Shopify. Only for the business `default-business`, and only
+where the options are exactly these colours; other shops keep their plain list.
+
 **Stock of pieces that come in several metals.** Shopify's public pages give no
 numbers, only which metals can be bought. A piece brought in from Shopify
 therefore counts as one of each metal, and is filled up again on the next check
