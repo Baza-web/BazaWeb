@@ -29,6 +29,21 @@ hidden is the notice about turning on notifications.
 On the phone the sales list has to be pushed sideways, so its picture shows one sale instead.
 The QR codes in these pictures lead to a test address that doesn't exist outside.
 
+### One stone through the system (new inside look, 26 December 2026)
+
+The front page follows one made-up stone, LG148, a blue sapphire. It was walked through the real
+system on its own calendar, and each picture was taken at its own moment. Lotus Gems, Example
+Cutting, Example Gem Lab, Example Buyer, every price and the number SAMPLE-0148 are made up.
+The photo of the stone is computer-made.
+
+| Computer, 1600 x 1000 | Phone, 780 x 1600 | Alt text |
+| --- | --- | --- |
+| `cutter-computer.webp` | `cutter-phone.webp` | Recutting: the sapphire went out at 3.41 ct and came back at 3.12 ct, with the cutter's fee. |
+| `lab-computer.webp` | `lab-phone.webp` | Lab trips: three stones at the lab, since when, and the day each is expected back. |
+| `label-computer.webp` | `label-phone.webp` | Print labels: the sapphire's label with its QR code, name, weight and number. |
+
+Still to come: `added-*` and `sold-*`, when their pages are changed.
+
 ## Five more stones (`stones/`)
 
 With the seven in `public/market/gem` there is one stone for each of the twelve hues in
