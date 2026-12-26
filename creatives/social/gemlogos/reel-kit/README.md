@@ -10,7 +10,7 @@ How the January 2027 reels and posts were made. The finished files are in the ow
 
 Rules: 8 to 20 seconds, silent. "Sample" and "Computer-made picture" on every frame that shows one,
 below the top 250 px. A button being pressed stays above the bottom 400 px. "Free to join" is right;
-"free forever" and "no commission" are not. The 7-day trial asks for a card, so never write "no card" next to it.
+"free forever" and "no commission" are not. Say only "Try it free for 7 days": if a card is asked for depends on the payment set-up, so do not mention a card there.
 
 Also here: `three-doors.html`, `for-gem-labs.html`, `post-which-door.html`, and `what-is-gemlogos.html`, the 53 second film
 (1920 x 1080: `VW=1920 VH=1080 node shoot.js what-is-gemlogos.html film out.mp4`). `pack.html` with `pack.js` makes the
