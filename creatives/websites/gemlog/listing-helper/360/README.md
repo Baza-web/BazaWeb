@@ -11,19 +11,36 @@ screens. The stone, its details and the "phone video" are computer-made, for tes
 
 The seller films the stone once on a turning plate, about 10 seconds, all the way round. Then:
 
-1. `1-cut-out.py` takes 60 pictures and cuts the stone out with ISNet (`isnet-general-use.onnx`, 170 MB).
-2. `2-check-and-repair.py` compares each cut-out with its neighbours and cuts the odd ones again from closer.
-3. `3-make-views.py` holds the stone steady, puts it on the background and writes the 60 pictures, the
-   square video and the tall reel.
+1. `spin360.py video folder [pictures] [threads]` finds the stone, cuts it out of 45 pictures with ISNet
+   (`isnet-general-use.onnx`, 170 MB, next to where you run it), compares each outline with its neighbours, cuts
+   odd ones again, and writes `report.json` with `call_it`: "360 view", "Turning view" or "Video only".
+2. `shape.py` holds the rules: closing the holes, the full-turn check, the odd pictures.
+3. `views.py folder` puts the pictures on a background with the stone's own shadow. It leaves the stone where it
+   stands when the camera was steady.
 
-Measured here on 3 processor threads, no graphics card: 1.5 s a picture, so 90 s for step 1, 35 s for step 2, 16 s
-for step 3; about 2 GB of memory. The 60 pictures are 720 KB together. The stone's average colour before
-and after differs by at most 0.3 of 255.
+### Tested on real stones, 26 December 2026
 
-Without step 2, 5 of the 60 pictures were visibly wrong (paper taken with the stone). It noticed 14
-uncertain ones and repaired all of them. Do not leave it out.
+Three turntable videos of the owner's (10 s, 1080 x 1080, white ground), one yellow-green and see-through, one
+pale blue, one dark teal. All three: called "360 view", every outline clean on white and on night blue, largest colour
+difference 0.62 of 255, 300 to 415 KB for 45 pictures of 640 px. The same videos cut to half and to 60% were
+refused as full turns. A handheld phone video of a stone in a box was called "Video only", which is right.
 
-These are test scripts, not product code: fixed file names, one video, no limits on size or time.
+Time: 2.6 s a picture on one processor thread, about 2.5 minutes a stone, in the background; about 2.5 GB of memory. So
+run one at a time, in a queue.
+
+What the real stones taught, and the first scripts got wrong:
+
+- Paper seen through a pale stone was cut out as a hole. On white nobody notices, on a dark ground it is ugly. A loose cut
+  stone has no dents in its outline, so the outline is now drawn tight. Hearts and other shapes with a dent only get
+  their holes closed.
+- A stone seen from the side is half as wide, so a fixed size is no test. Each picture is compared with its neighbours.
+- The drawn shadow is gone: the real one is kept.
+
+The three stones are not in this folder: this repository can be read by anyone, and nobody has checked yet that
+they are still for sale. The owner has them on a private page. `sample/` still shows the drawn stone.
+The viewer loads faster with 9 pictures in one tall file (5 files a stone) than with 45 files.
+
+These are test scripts, not product code: one video, no limits on size, length or time.
 
 ## What must stay true
 
@@ -37,5 +54,6 @@ These are test scripts, not product code: fixed file names, one video, no limits
 
 ## Not tested yet
 
-Real phone videos. Above all: pale and colourless stones, stones held in tweezers, rings, blur, a lamp
-that flickers. Also check the licence of the model file for commercial use before it goes live.
+Handheld phone videos of a full turn, colourless stones on white, stones held in tweezers, rings and other jewellery,
+hearts, blur, a lamp that flickers, a video with more than one turn. Also check the licence of the model file for
+commercial use before it goes live.
