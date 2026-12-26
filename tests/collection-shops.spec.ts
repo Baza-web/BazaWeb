@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { DENIED_TEXT } from "./support/accounts";
 import { callAction, recordServerActions } from "./support/gemlab";
+import { storefrontApi } from "./support/shopify";
 import { throwaway } from "./support/throwaway";
 
 /**
@@ -16,7 +17,9 @@ const { makeBusiness, signIn, removeAll, shot } = throwaway("coll", prisma);
 const PAGE = "/inventory/marketplace/collections";
 
 let tag = "";
-let busy = "";
+/** A collection the store refuses, and how. */
+let refused = { handle: "", status: 429 };
+let noList = false;
 const piece = (id: number, title: string, tags: string[] = []) => ({ id, title, handle: `p-${id}`, body_html: "<p>Made by hand.</p>", product_type: "", tags: [...tags, tag], created_at: "2025-12-01T00:00:00Z", images: [], variants: [{ id: 9000 + id, title: "Default Title", sku: `COLL-${id}`, price: "10000.00", available: true }] });
 const collections = () => ({
   "coll-ruby": { title: "Coll Ruby", products: [piece(1, "Ruby 1.10ct")] },
@@ -27,17 +30,13 @@ const collections = () => ({
   "coll-spices-tea": { title: "Spices & Tea", products: [piece(3, "Ceylon Black Tea Pekoe", ["ceylon tea"])] },
 });
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url!, "http://store");
   const send = (body: unknown, status = 200) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   const all = collections();
-  if (url.pathname === "/cart.js") return send({ currency: "LKR" });
-  if (url.pathname === "/collections.json") return send({ collections: Object.entries(all).map(([handle, c]) => ({ handle, title: c.title, products_count: c.products.length })) });
-  const [, handle, products] = url.pathname.match(/^\/collections\/([a-z-]+?)(\/products)?\.json$/) ?? [];
-  const found = handle && all[handle as keyof typeof all];
-  if (!found) return send({}, 404);
-  if (handle === busy) return send({}, 500);
-  return send(products ? { products: url.searchParams.get("page") === "1" ? found.products : [] } : { collection: { title: found.title } });
+  if (url.pathname === "/collections.json") return noList ? send({}, 429) : send({ collections: Object.entries(all).map(([handle, c]) => ({ handle, title: c.title, products_count: c.products.length })) });
+  if (await storefrontApi(req, res, { currency: "LKR", collection: (h) => all[h as keyof typeof all], product: () => undefined, refuse: (h) => (h === refused.handle ? refused.status : 0), all: Object.entries(all).map(([handle, c]) => ({ handle, title: c.title })) })) return;
+  send({}, 404);
 });
 
 let mine: Awaited<ReturnType<typeof makeBusiness>>;
@@ -102,7 +101,9 @@ test("a store that isn't theirs can't be used", async ({ browser }) => {
   const real = tag;
   tag = "somebody-else";
   const page = await signIn(browser, "mine");
+  noList = true; // the page with the names is refused as well: they come another way
   await page.goto(`${PAGE}?store=www.coll-example.com`);
+  noList = false;
   await page.getByRole("button", { name: "Tick none" }).click();
   await page.getByRole("checkbox", { name: /Coll Ruby/ }).check();
   await page.getByRole("button", { name: "Bring in 1 collection" }).click();
@@ -113,7 +114,7 @@ test("a store that isn't theirs can't be used", async ({ browser }) => {
 });
 
 test("one press: a shop for each, the small ones first, no tea", async ({ browser }) => {
-  busy = "coll-gems";
+  refused = { handle: "coll-gems", status: 500 };
   const page = await signIn(browser, "mine");
   await page.goto(PAGE);
   await page.getByLabel("Address of your Shopify shop").fill("www.coll-example.com");
@@ -133,8 +134,14 @@ test("one press: a shop for each, the small ones first, no tea", async ({ browse
   expect(await shops()).toEqual([["Coll Ruby", true, ["COLL-1"]], ["Coll Silver Boutique", true, ["COLL-4", "COLL-5"]]]);
 
   // The one that failed is tried again, on its own.
-  busy = "";
+  // "Busy" isn't a failure: the page waits as long as Shopify asks and goes on by itself.
+  refused.status = 429;
+  await page.clock.install();
   await page.getByRole("button", { name: "Go on with 1" }).click();
+  await expect(page.getByText(/Shopify asks us to wait a minute/)).toBeVisible();
+  await shot(page, "collections-waiting", 390, 844);
+  refused.handle = "";
+  await page.clock.runFor(70_000);
   await expect(page.getByText(/^1 piece now in Coll/)).toHaveCount(2);
   await shot(page, "collections-done", 390, 844);
   expect(await shops()).toEqual([["Coll Gemstones", true, ["COLL-2"]], ["Coll Ruby", true, ["COLL-1"]], ["Coll Silver Boutique", true, ["COLL-4", "COLL-5"]]]);

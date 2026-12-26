@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isShopFile, squareAround, videoOf } from "../shopVideo";
+import { isShopFile, squareAround, videoOf, type WithVideo } from "../shopVideo";
 
 const cdn = "https://cdn.shopify.com/videos/c/vp/a/a";
-const source = (name: string, width: number, height: number, mime_type = "video/mp4") => ({ url: `${cdn}.${name}`, mime_type, width, height });
+const source = (name: string, width: number, height: number, mimeType = "video/mp4") => ({ url: `${cdn}.${name}`, mimeType, width, height });
+const product = (...nodes: WithVideo["media"]["nodes"]) => ({ media: { nodes } });
 
 test("the smallest video that is wide enough, never the streaming list", () => {
   const sources = [source("480.mp4", 310, 480), source("1080.mp4", 698, 1080), source("720.mp4", 464, 720), source("m3u8", 698, 1080, "application/x-mpegURL")];
-  assert.equal(videoOf({ media: [{ media_type: "image" }, { media_type: "video", sources }] }, "shop.com"), `${cdn}.1080.mp4`);
-  assert.equal(videoOf({ media: [{ media_type: "video", sources: sources.slice(0, 1) }] }, "shop.com"), `${cdn}.480.mp4`);
+  assert.equal(videoOf(product({}, { sources }), "shop.com"), `${cdn}.1080.mp4`);
+  assert.equal(videoOf(product({ sources: sources.slice(0, 1) }), "shop.com"), `${cdn}.480.mp4`);
 });
 
 test("no video, or one from somewhere else, is none", () => {
-  for (const product of [null, {}, { media: "x" }, { media: [null, { media_type: "video" }, { media_type: "external_video", sources: [source("a.mp4", 700, 700)] }] }]) assert.equal(videoOf(product, "shop.com"), null);
-  assert.equal(videoOf({ media: [{ media_type: "video", sources: [{ url: "https://10.0.0.1/a.mp4", mime_type: "video/mp4", width: 700, height: 700 }] }] }, "shop.com"), null);
+  for (const none of [null, product(), product({}, { sources: [] })]) assert.equal(videoOf(none, "shop.com"), null);
+  assert.equal(videoOf(product({ sources: [{ url: "https://10.0.0.1/a.mp4", mimeType: "video/mp4", width: 700, height: 700 }] }), "shop.com"), null);
 });
 
 test("files only from Shopify or the shop's own file folder", () => {

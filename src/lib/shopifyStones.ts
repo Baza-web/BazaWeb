@@ -147,6 +147,35 @@ const TEXT_LENGTH = 2000;
 const FOOD_TAG = /^(((ceylon|black|green|white|herbal|organic|loose ?leaf|looseleaf|premium) )*tea|((natural|sri lankan|ceylon) )?spices|ceylon herbs)$/i;
 const isFood = (title: string, type: string, tags: unknown) => /\b(ceylon|black|green|white|herbal) tea\b/i.test(title) || isFoodName(type) || (Array.isArray(tags) && tags.some((t) => typeof t === "string" && FOOD_TAG.test(t.trim())));
 
+/** A product as the Storefront API gives it (src/lib/shopifyShelf.ts). */
+export type StoreProduct = {
+  id: string;
+  handle: string;
+  title: string;
+  descriptionHtml: string;
+  productType: string;
+  createdAt: string;
+  tags: string[];
+  images: { nodes: { url: string }[] };
+  variants: { nodes: { id: string; title: string; sku: string | null; availableForSale: boolean; price: { amount: string; currencyCode: string } }[] };
+};
+
+/** "gid://shopify/Product/123" is number 123. */
+export const idIn = (gid: string) => gid.slice(gid.lastIndexOf("/") + 1);
+
+/** The same product in the words of the store's own list and of its exports, which readProduct reads. */
+export const rawProduct = (p: StoreProduct) => ({
+  id: idIn(p.id),
+  handle: p.handle,
+  title: p.title,
+  body_html: p.descriptionHtml,
+  product_type: p.productType,
+  created_at: p.createdAt,
+  tags: p.tags,
+  images: p.images.nodes.map((i) => ({ src: i.url })),
+  variants: p.variants.nodes.map((v) => ({ id: idIn(v.id), title: v.title, sku: v.sku, price: v.price.amount, available: v.availableForSale })),
+});
+
 /** One product of the store's public list: an item for each thing in it that is sold separately. Empty when it isn't a product, or isn't a gem or jewellery. */
 export function readProduct(raw: unknown): ShopifyPiece[] {
   const p = (raw ?? {}) as RawProduct;

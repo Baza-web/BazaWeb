@@ -20,8 +20,10 @@ export type Row = {
   shop: string | null;
 };
 
-const BUSY_WAIT = 20_000;
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Shopify asks for a minute. A little more, and a few times before we give up. */
+const BUSY_WAIT = 65;
+const BUSY_TRIES = 5;
+const isBusy = (said: Opened) => said.state === "problem" && /busy|could not be reached/.test(said.text);
 
 /** Tick, choose the shops, press once, and watch them come in one after the other. What is done stays done if the page is closed. */
 export function CollectionList({ store, rows, brands, mainShop, branches, branchId }: { store: string; rows: Row[]; brands: { id: string; name: string }[]; mainShop: string; branches: { id: string; name: string }[]; branchId: string }) {
@@ -33,6 +35,7 @@ export function CollectionList({ store, rows, brands, mainShop, branches, branch
   const goes = (r: Row) => chosen[r.handle] ?? (way === "brand" ? r.byBrand : r.byCollection);
   const [done, setDone] = useState<Record<string, Opened>>({});
   const [now, setNow] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const stop = useRef(false);
 
   useEffect(() => {
@@ -55,6 +58,13 @@ export function CollectionList({ store, rows, brands, mainShop, branches, branch
     }
   };
 
+  /** In steps of a second, so that "Stop" works while we wait. */
+  async function waitForShopify() {
+    setWaiting(true);
+    for (let s = 0; s < BUSY_WAIT && !stop.current; s++) await new Promise((r) => setTimeout(r, 1000));
+    setWaiting(false);
+  }
+
   async function start() {
     stop.current = false;
     // A piece is in the shop that gets it first, so the order matters.
@@ -63,11 +73,12 @@ export function CollectionList({ store, rows, brands, mainShop, branches, branch
       if (stop.current) break;
       setNow(r.handle);
       let result = await ask(r);
-      if (result.state === "problem" && /busy|could not be reached/.test(result.text)) {
-        await pause(BUSY_WAIT);
-        result = await ask(r);
+      for (let i = 0; i < BUSY_TRIES && isBusy(result) && !stop.current; i++) {
+        await waitForShopify();
+        if (!stop.current) result = await ask(r);
       }
       setDone((d) => ({ ...d, [r.handle]: result }));
+      if (isBusy(result)) break; // the others would hear the same
     }
     setNow(null);
     await allOpened();
@@ -100,7 +111,9 @@ export function CollectionList({ store, rows, brands, mainShop, branches, branch
           </fieldset>
         )}
         <p role="status" className="text-sm leading-relaxed text-stone-700">
-          {now
+          {waiting
+            ? "Shopify asks us to wait a minute. We go on by ourselves. Keep this page open."
+            : now
             ? `Bringing in “${rows.find((r) => r.handle === now)?.title}”. ${opened} ${opened === 1 ? "collection is" : "collections are"} in, ${todo.length} to go. Keep this page open.`
             : opened > 0 || wrong > 0
               ? `${opened} ${opened === 1 ? "collection is" : "collections are"} in your shops.${wrong > 0 ? ` ${wrong} didn't work: see below, and press the button again.` : ""}`
@@ -156,7 +169,7 @@ export function CollectionList({ store, rows, brands, mainShop, branches, branch
                     </span>
                     <span className={`block leading-relaxed ${said?.state === "open" || r.shop ? "text-green-800" : said?.state === "problem" ? "text-red-700" : "text-stone-600"}`}>
                       {now === r.handle
-                        ? "Bringing it in…"
+                        ? waiting ? "Waiting for Shopify…" : "Bringing it in…"
                         : said?.state === "open"
                           ? `${said.pieces} ${said.pieces === 1 ? "piece" : "pieces"} now in ${said.name}`
                           : said

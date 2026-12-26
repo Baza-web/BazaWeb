@@ -1,8 +1,8 @@
 import "server-only";
 import { unscopedDb } from "./db";
-import { readStore, standIn } from "./shopifyShelf";
+import { askStore, standIn } from "./shopifyShelf";
 import { photoAt } from "./shopifyStones";
-import { videoOf, isShopFile } from "./shopVideo";
+import { VIDEO, isShopFile, videoOf, type WithVideo } from "./shopVideo";
 
 const LARGEST = 80 * 1024 * 1024;
 
@@ -18,7 +18,7 @@ export async function shopMedia(businessId: string, itemId: string, what: "video
   if (!stone?.item) return null;
   const { store } = stone.shelf;
   const photos = stone.item.images.filter((src) => src !== stone.item!.ownCover);
-  const address = what === "video" ? videoOf(await readStore(store, `/products/${encodeURIComponent(stone.handle)}.js`), store) : photos[what] ? photoAt(photos[what], 2000) : null;
+  const address = what === "video" ? videoOf((await askStore<{ product: WithVideo | null }>(store, VIDEO, { handle: stone.handle })).product, store) : photos[what] ? photoAt(photos[what], 2000) : null;
   if (!address || !isShopFile(address, store)) return null;
 
   const from = new URL(address);

@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { DENIED_TEXT } from "./support/accounts";
 import { callAction, recordServerActions, testDb } from "./support/gemlab";
+import { storefrontApi } from "./support/shopify";
 import { throwaway } from "./support/throwaway";
 
 /**
@@ -25,18 +26,15 @@ const CDN = "https://cdn.shopify.com";
 /** 1 and 2 have a video, 3 has none, 4 is a ring in another shop. */
 const NAMES = ["", "Blue Sapphire 2.10ct", "Pink Sapphire 1.40ct", "Spinel 1.01ct", "Halo Ring"];
 const photo = (n: number, k = 1) => `${CDN}/s/files/${n}-${k}.jpg`;
-const row = (n: number) => ({ id: n, title: NAMES[n], handle: `r-${n}`, body_html: "<p>Lovely.</p>", product_type: n === 4 ? "Rings" : "", tags: [], created_at: "2025-12-01T00:00:00Z", images: [{ src: photo(n) }, { src: photo(n, 2) }], variants: [{ id: 9000 + n, title: "Default Title", sku: `READY-${n}`, price: `${9 - n}00.00`, available: true }] });
+const row = (n: number) => ({ id: n, title: NAMES[n], handle: `r-${n}`, body_html: "<p>Lovely.</p>", product_type: n === 4 ? "Rings" : "", tags: [], created_at: "2025-12-01T00:00:00Z", images: [{ src: photo(n) }, { src: photo(n, 2) }], variants: [{ id: 9000 + n, title: "Default Title", sku: `READY-${n}`, price: `${9 - n}00.00`, available: true }], ...(n < 3 && { video: [{ url: `${CDN}/videos/${n}.m3u8`, mimeType: "application/x-mpegURL", width: 700, height: 1080 }, { url: `${CDN}/videos/${n}.webm`, mimeType: "video/mp4", width: 700, height: 1080 }] }) });
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url!, "http://store");
   asked.push(url.pathname);
   const send = (body: unknown, status = 200) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   const file = (name: string, type: string) => res.writeHead(200, { "content-type": type }).end(fs.readFileSync(path.join(dir, name)));
-  if (url.pathname === "/cart.js") return send({ currency: "USD" });
-  const c = url.pathname.match(/^\/collections\/(gems|rings)(\/products)?\.json$/);
-  if (c) return send(c[2] ? { products: url.searchParams.get("page") !== "1" ? [] : c[1] === "gems" ? [row(1), row(2), row(3)] : [row(4)] } : { collection: { title: c[1] } });
-  const p = url.pathname.match(/^\/products\/r-(\d)\.js$/);
-  if (p) return send({ media: [{ media_type: "image" }, ...(Number(p[1]) < 3 ? [{ media_type: "video", sources: [{ url: `${CDN}/videos/${p[1]}.m3u8`, mime_type: "application/x-mpegURL", width: 700, height: 1080 }, { url: `${CDN}/videos/${p[1]}.webm`, mime_type: "video/mp4", width: 700, height: 1080 }] }] : [])], variants: [{ id: 9000 + Number(p[1]), available: true }] });
+  const all = [row(1), row(2), row(3), row(4)];
+  if (await storefrontApi(req, res, { currency: "USD", collection: (h) => (h === "gems" ? { title: h, products: all.slice(0, 3) } : h === "rings" ? { title: h, products: all.slice(3) } : undefined), product: (h) => all.find((p) => p.handle === h) })) return;
   const img = url.pathname.match(/^\/s\/files\/(\d)-\d\.jpg$/);
   if (img) return img[1] === "3" ? send("<html>", 200) : file(`${img[1] === "4" ? 1 : img[1]}.jpg`, "image/jpeg");
   const v = url.pathname.match(/^\/videos\/(\d)\.webm$/);

@@ -2,6 +2,7 @@ import http from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { DENIED_TEXT } from "./support/accounts";
+import { storefrontApi } from "./support/shopify";
 import { throwaway } from "./support/throwaway";
 
 /**
@@ -27,25 +28,19 @@ const find = (id: number) => shop.stones.find((s) => s.id === id)!;
 
 const rawStone = (s: Stone) => ({ id: s.id, title: s.name, handle: `stone-${s.id}`, body_html: s.body, product_type: "", tags: s.tags, created_at: "2025-12-01T00:00:00Z", images: [], variants: [{ id: 9000 + s.id, title: "Default Title", sku: `SHELF-${s.id}`, price: s.price, available: s.available }] });
 
-const server = http.createServer((req, res) => {
+const COLLECTIONS: Record<string, () => { title: string; products: ReturnType<typeof rawStone>[] }> = {
+  gems: () => ({ title: "Gemstones", products: shop.stones.map(rawStone) }),
+  rings: () => ({ title: "Rings", products: [ring(), rawStone(find(1))] }),
+};
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url!, "http://store");
   const send = (body: unknown, status = 200) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   if (shop.closed) return res.writeHead(302, { location: "/password" }).end();
   if (shop.down) return send({}, 503);
-  if (url.pathname === "/cart.js") return send({ currency: shop.currency });
   if (url.pathname === "/collections.json") return send({ collections: [{ handle: "rings", title: "Rings" }, { handle: "gems", title: "Gemstones" }] });
-  if (url.pathname === "/collections/gems.json") return send({ collection: { title: "Gemstones" } });
-  if (url.pathname === "/collections/gems/products.json") {
-    const page = Number(url.searchParams.get("page"));
-    const raw = rawStone;
-    return send({ products: page === 1 ? shop.stones.map(raw) : [] });
-  }
-  if (url.pathname === "/collections/rings.json") return send({ collection: { title: "Rings" } });
-  if (url.pathname === "/collections/rings/products.json") return send({ products: url.searchParams.get("page") === "1" ? [ring(), rawStone(find(1))] : [] });
-  if (url.pathname === "/products/shelf-ring.js") return send({ variants: metals() });
-  const one = url.pathname.match(/^\/products\/stone-(\d+)\.js$/);
-  const s = one && shop.stones.find((x) => x.id === Number(one[1]));
-  return s ? send({ variants: [{ id: 9000 + s.id, available: s.available }] }) : send({}, 404);
+  const all = () => [...shop.stones.map(rawStone), ring()];
+  if (await storefrontApi(req, res, { currency: shop.currency, perPage: 4, collection: (h) => COLLECTIONS[h]?.(), product: (h) => all().find((p) => p.handle === h) })) return;
+  send({}, 404);
 });
 
 let mine: Awaited<ReturnType<typeof makeBusiness>>;

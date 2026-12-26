@@ -16,16 +16,16 @@ export function isShopFile(address: string, store: string): boolean {
   }
 }
 
-/** The address of the product's first video, from /products/<handle>.js. Null when it has none. */
-export function videoOf(product: unknown, store: string): string | null {
-  const media = (product as { media?: unknown } | null)?.media;
-  for (const m of Array.isArray(media) ? media : []) {
-    const { media_type, sources } = (m ?? {}) as { media_type?: unknown; sources?: unknown };
-    if (media_type !== "video" || !Array.isArray(sources)) continue;
-    const good = (sources as { url?: unknown; mime_type?: unknown; width?: unknown; height?: unknown }[])
-      .filter((s) => typeof s?.url === "string" && s.mime_type === "video/mp4")
-      .map((s) => ({ url: (s.url as string).replace(/^\/\//, "https://"), side: Math.min(Number(s.width) || 0, Number(s.height) || 0) }))
-      .filter((s) => isShopFile(s.url, store))
+/** What to ask the store's Storefront API. Only a video has sources. */
+export const VIDEO = "query ($handle: String!) { product(handle: $handle) { media(first: 20) { nodes { ... on Video { sources { url mimeType width height } } } } } }";
+export type WithVideo = { media: { nodes: { sources?: { url: string; mimeType: string; width: number; height: number }[] }[] } };
+
+/** The address of the product's first video. Null when it has none. */
+export function videoOf(product: WithVideo | null, store: string): string | null {
+  for (const { sources = [] } of product?.media.nodes ?? []) {
+    const good = sources
+      .filter((s) => s.mimeType === "video/mp4" && isShopFile(s.url, store))
+      .map((s) => ({ url: s.url, side: Math.min(s.width, s.height) }))
       .sort((a, b) => a.side - b.side);
     const best = good.find((s) => s.side >= WIDE_ENOUGH) ?? good.at(-1);
     if (best) return best.url;

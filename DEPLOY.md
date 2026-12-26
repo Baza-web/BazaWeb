@@ -2847,7 +2847,7 @@ Nothing to configure and no key. Migration `20270105090000_shopify_shelf` runs b
 opens **Inventory → Marketplace → Bring in a collection from Shopify**, types the shop's address, chooses the collection,
 looks at what comes in and presses the button. **Settings → Public storefront** must be on for buyers to see the pieces.
 
-- **How it stays up to date:** the running app reads the shop's public pages every 10 minutes (`src/lib/timers.ts`), so
+- **How it stays up to date:** the running app reads the shop through Shopify's Storefront API, which needs no key, every 10 minutes (`src/lib/timers.ts`), so
   no cron job is needed. "Check now" on the page does it at once. The server must be able to reach the shop's address
   over HTTPS. By hand: `curl "https://operation.baza-boutique.com/api/cron/shopify-shelf?token=$CRON_TOKEN"`.
 - **Shopify leads** for the name, photos, description, price and "still for sale". Cost, notes, certificate and place are
