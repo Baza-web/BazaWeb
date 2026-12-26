@@ -1,7 +1,8 @@
+import { redirect } from "next/navigation";
 import { CurrencySelect } from "@/components/CurrencySelect";
 import { suggestedCurrency } from "@/lib/viewerCurrency";
 import { signup } from "./actions";
-import { PLAN_DETAILS, TRIAL_DAYS, isPaidPlan, type PaidPlan } from "@/lib/stripe";
+import { PLAN_DETAILS, TRIAL_DAYS, isPaidPlan, stripeConfigured, type PaidPlan } from "@/lib/stripe";
 import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
 
 export const metadata = { title: "Sign up to GemLog OS" };
@@ -11,6 +12,8 @@ export default async function SignupPage({
 }: {
   searchParams: Promise<{ plan?: string; error?: string; canceled?: string }>;
 }) {
+  // Without Stripe this form ends nowhere; the plans page then shows the way in through a free shop.
+  if (!stripeConfigured()) redirect("/pricing");
   const { plan: planParam, error, canceled } = await searchParams;
   const plan: PaidPlan = isPaidPlan(planParam ?? "") ? (planParam as PaidPlan) : "STARTER";
   const details = PLAN_DETAILS[plan];

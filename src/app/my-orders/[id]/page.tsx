@@ -5,6 +5,7 @@ import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { WhatsappLogo } from "@/components/icons";
 import { MarketShell } from "@/components/market/MarketShell";
+import { LawFirst, ShopWords } from "@/components/market/Policies";
 import { OrderNotes } from "@/components/market/OrderNotes";
 import { ReturnPromise, Stars } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
@@ -136,6 +137,14 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
           {until && <p className="mb-2 font-bold">You can ask until {formatDate(until)}. Write to the shop below.</p>}
           <ReturnPromise rules={o} muted="text-paper-muted" />
         </section>
+        {(o.deliveryPolicy || o.shopTerms) && (
+          <details className="mt-4 border-t border-paper-line">
+            <summary className="min-h-[48px] cursor-pointer py-3 font-bold">What the shop said about sending and its terms</summary>
+            {o.deliveryPolicy && <ShopWords>{o.deliveryPolicy}</ShopWords>}
+            {o.shopTerms && <div className="mt-4"><ShopWords>{o.shopTerms}</ShopWords></div>}
+            <LawFirst />
+          </details>
+        )}
 
         {mayReview(o) && (
           <section id="review" aria-labelledby="review-title" className="mt-8 scroll-mt-4 rounded-2xl border border-paper-line p-5">

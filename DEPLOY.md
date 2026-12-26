@@ -388,7 +388,7 @@ redeploy. Its pages exist on that address only (404 on every other), or on `MARK
 
 | Page | What a buyer sees |
 | --- | --- |
-| `/` | search sentence, newest pieces, colour chart, kinds of piece, shops; `?q=`, `category=`, `colour=blue-deep`, `weight=2-3`, `untreated=1`, `certified=1`, `min=`, `max=`, `sort=` filter it, `all=1` lists everything |
+| `/` | search on top, stones people have for sale, newest stones, shops, jewellery, colour chart; `?q=`, `category=`, `colour=blue-deep`, `weight=2-3`, `untreated=1`, `certified=1`, `min=`, `max=`, `sort=` filter it, `all=1` lists everything |
 | `/listing/<id>` | one piece: photos, price, details, certificate, WhatsApp button |
 | `/shops/<slug>` | one shop and its pieces |
 | `/favourites` | what the buyer kept aside, in a cookie on their device |
@@ -471,6 +471,32 @@ can have an address each: `GEMFLOW_HOME_HOST=gemlog.baza-boutique.com` and
 `MARKET_HOST=mpgem.baza-boutique.com`. While `MARKET_HOST` is blank, the first
 one is both, as before.
 
+What is where, once both are set (`src/lib/addresses.ts` holds the lists):
+
+| Address | Who | What |
+| --- | --- | --- |
+| Marketplace | anyone | stones, jewellery and shops for sale, search, ordering. No explaining and no prices of the system |
+| Marketplace, "Sign in" | "I'm buying" | orders (`/my-orders`) |
+| Marketplace, "Sign in" | "I'm selling" | the seller's pages in the marketplace's look: pieces, orders, brand shops, Shopify, news |
+| GemLog OS | anyone | what the system does, how the marketplace works, plans |
+| GemLog OS, `/login` | everybody: three doors | a business and its staff sign in to the whole system here. The stock is the same one: a piece marked Public there is on the marketplace |
+
+GemLog OS's `/login` is the front door for all three: **Marketplace** (goes to
+the marketplace's sign-in, buying or selling), **Trader and business** (signs in
+right there) and **Gem lab** (goes to `GEMLAB_STAFF_APP_URL` + `/login`; while
+that is blank it says "Opening soon" and leads to the help page). Only the door
+is shared: the labs' system keeps its own accounts. Staff who sign in at the
+ERP's own address or at a business's address don't see the doors.
+
+`/pricing` and `/signup` at GemLog OS depend on `STRIPE_SECRET_KEY`. Set: free
+days with a card, as before. Blank: nobody is asked for a card; both lead to
+the free shop, and a plan is ordered from Settings and paid as you agree.
+
+A page of the system asked for at the marketplace's address is opened at GemLog
+OS. A person signs in at each address separately, with the same email and
+password. A new page of the system must be put in one of the lists in
+`src/lib/addresses.ts`; a unit test says so when it is forgotten.
+
 1. DNS: an A record for the new address to the server's IP.
 2. The normal update (no new migration for the address; the brand shops use
    `20270108090000_brand_shops`, applied by the update).
@@ -537,6 +563,14 @@ setting. Everything you decide is in **SaaS Business > Shops**
 - **Sending a piece back**: each shop sets it at the bottom of **Marketplace
   orders**. Until then buyers read that the shop hasn't said. An order keeps the
   promise it was made with.
+- **The shop's policies**: also at the bottom of **Marketplace orders** (Owner
+  and Admin), linked from My shop. The shop ticks how buyers can pay it (bank
+  transfer, card, Koko, PayPal, Wise, cash) and writes how it sends and its own
+  terms and conditions. Buyers read them on the shop's page, on every piece and
+  before they order; an order keeps the words it was made with. Plain text
+  only, up to 2,000 characters each. Under them always stands that they can't
+  take away a right the law gives. A business with several brand shops has one
+  set for all. Migration `20270110090000_shop_policies`, applied by the update.
 - **Reviews**: one per order, after the piece has arrived, or 21 days after the
   shop had the money or sent it, or when the shop took the money and then
   cancelled. Buyers see stars, words, country and the piece, never the name or
@@ -2093,6 +2127,9 @@ Then, in **SaaS Business → Marketplace money** (platform owner only):
    for GemLog OS, and the card part. Each order keeps the percentages the shop
    read when it said yes; later changes don't touch it. The owner's own shop
    (the first business) pays nothing.
+   **Ways to pay** on the same page holds only words: what buyers read once the
+   checkout is on (tick what Shopify → Settings → Payments really offers), and
+   what a shop reads when it orders a GemLog OS plan. It switches nothing on.
 2. **Connect your Shopify store**: in Shopify's Dev Dashboard, with the account
    that owns the store, make an app with the scopes `write_draft_orders` and
    `read_orders` and access to customer data for orders, release it, install it
@@ -2546,6 +2583,10 @@ hour per visitor, 8 answers by the assistant per question, 200 a day in total.
 
 To try it without a key: `node scripts/fake-ai.mjs`, and start the app with
 `ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`.
+
+## Short invoice numbers
+
+New invoices are numbered INV-0001, INV-0002 and so on, separately for each business. Nothing to switch on: the normal update sets each business's counter from the invoices it already has. With 219 invoices, the next one is INV-0220. Old invoices keep the number they were printed with. A deleted or cancelled invoice's number is not used again, and a sale that couldn't be saved uses none. The counter is `Business.lastInvoiceNumber`.
 
 ## Limitations to know about (v1)
 

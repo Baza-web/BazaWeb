@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check } from "@phosphor-icons/react/dist/ssr";
-import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
+import { planPayWords } from "@/lib/marketCheckout";
+import { PLAN_DETAILS, TRIAL_DAYS, stripeConfigured } from "@/lib/stripe";
 import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
 import { PRIMARY, SECONDARY } from "@/components/market/look";
 import type { Plan } from "@prisma/client";
@@ -26,12 +27,17 @@ const SUPPORT_LABEL: Record<Plan, string> = {
 
 const ORDER: Plan[] = ["STARTER", "BASIC", "PRO"];
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  // Without Stripe nobody can start with a card: the way in is the free shop, and a plan is ordered from there.
+  const card = stripeConfigured();
+  const howToPay = card ? null : await planPayWords();
   return (
     <PublicFrame stone="padparadscha">
       <GemBand stone="padparadscha" title="Plans for every boutique">
         <p className={BAND_TEXT}>
-          Free for {TRIAL_DAYS} days on any plan, card required. After that your plan&apos;s price starts by itself. Cancel before the trial ends and you won&apos;t be charged.
+          {card
+            ? `Free for ${TRIAL_DAYS} days on any plan, card required. After that your plan's price starts by itself. Cancel before the trial ends and you won't be charged.`
+            : `Start with a free shop, no card needed. Once we have approved it you can try ${PLAN_DETAILS.STARTER.label} or ${PLAN_DETAILS.BASIC.label} for ${TRIAL_DAYS} days, also without a card. Then order the plan you like, and we write to you about paying.${howToPay ? ` ${howToPay}` : ""}`}
         </p>
       </GemBand>
 
@@ -51,7 +57,7 @@ export default function PricingPage() {
                 <h2 className="font-gem text-3xl leading-tight">{details.label}</h2>
                 <p className="mt-4 text-2xl font-semibold">
                   {details.priceLabel}
-                  <span className="text-[15px] font-normal"> after trial</span>
+                  {card && <span className="text-[15px] font-normal"> after trial</span>}
                 </p>
                 <ul className="mb-7 mt-6 flex-1 text-[16px] leading-snug">
                   {lines.map((line) => (
@@ -61,8 +67,8 @@ export default function PricingPage() {
                     </li>
                   ))}
                 </ul>
-                <Link href={`/signup?plan=${plan}`} className={`${chosen ? PRIMARY : SECONDARY} min-h-[52px] w-full text-base`}>
-                  Start {TRIAL_DAYS}-day free trial
+                <Link href={card ? `/signup?plan=${plan}` : "/open-shop"} className={`${chosen ? PRIMARY : SECONDARY} min-h-[52px] w-full text-base`}>
+                  {card ? `Start ${TRIAL_DAYS}-day free trial` : "Start with a free shop"}
                 </Link>
               </div>
             );

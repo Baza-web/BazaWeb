@@ -4,12 +4,16 @@ import { login } from "./actions";
 import { googleSignInConfigured } from "@/lib/google-auth";
 import { db } from "@/lib/db";
 import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
+import { SignInAs } from "@/components/market/SignInAs";
+import { SignInDoors } from "@/components/market/SignInDoors";
+import { TITLE } from "@/components/market/look";
+import { isGemLogOsHost, isMarketplaceHost } from "@/lib/storefront";
 
 /** A shop's own address says whose sign-in it is; everywhere else it is the platform's. */
 export async function generateMetadata() {
   const slug = (await headers()).get("x-tenant-slug");
   const business = slug ? await db.business.findUnique({ where: { slug }, select: { name: true } }) : null;
-  return { title: `Sign in to ${business?.name ?? "GemLog OS"}` };
+  return { title: `Sign in to ${business?.name ?? ((await isMarketplaceHost()) ? "your shop" : "GemLog OS")}` };
 }
 
 export default async function LoginPage({
@@ -30,12 +34,27 @@ export default async function LoginPage({
     ? await db.business.findUnique({ where: { slug: tenantSlug }, select: { name: true, slug: true, logoUrl: true } })
     : null;
 
+  const [market, os] = await Promise.all([isMarketplaceHost(), isGemLogOsHost()]);
   return (
-    <PublicFrame stone="sapphire" signingIn business={tenantBusiness}>
-      <GemBand stone="sapphire" title={tenantBusiness ? `Signing in to ${tenantBusiness.name}` : "Sign in to your business"}>
-        {!tenantBusiness && <p className={BAND_TEXT}>For traders, shops and their staff.</p>}
+    <PublicFrame stone="sapphire" business={tenantBusiness}>
+      {market ? (
+        <div className="mx-auto max-w-md px-4 pt-8 sm:px-6 lg:pt-12">
+          <h1 className={`${TITLE} mb-6`}>Sign in</h1>
+          <SignInAs as="SELLER" />
+          <p className="mt-6 text-[17px] leading-relaxed text-paper-muted">Look after your shop, your pieces and your orders. With GemLog OS it is the same account and the same stock.</p>
+        </div>
+      ) : (
+      <GemBand stone="sapphire" title={tenantBusiness ? `Signing in to ${tenantBusiness.name}` : os ? "Sign in to GemLog OS" : "Sign in to your business"}>
+        {!tenantBusiness && <p className={BAND_TEXT}>{os ? "One place for the marketplace, for traders and for gem labs. Choose yours." : "For traders, shops and their staff."}</p>}
       </GemBand>
-      <div className="mx-auto w-full max-w-xl px-4 pt-8 sm:px-6">
+      )}
+      {os && (
+        <div className="mx-auto max-w-4xl px-4 pt-8 sm:px-6">
+          <SignInDoors />
+          <h2 className="mt-9 text-center font-gem text-2xl">Trader and business sign-in</h2>
+        </div>
+      )}
+      <div className={`mx-auto w-full px-4 sm:px-6 ${market ? "max-w-md pt-6" : os ? "max-w-xl pt-5" : "max-w-xl pt-8"}`}>
         <div className="card public-form space-y-4">
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
@@ -79,7 +98,7 @@ export default async function LoginPage({
               <label className="label" htmlFor="email">
                 Email
               </label>
-              <input className="input" id="email" name="email" type="email" autoComplete="username" required autoFocus />
+              <input className="input" id="email" name="email" type="email" autoComplete="username" required autoFocus={!os} />
             </div>
             <div>
               <label className="label" htmlFor="password">
@@ -93,7 +112,7 @@ export default async function LoginPage({
           </form>
         </div>
         <p className="mt-5 text-center text-[15px] text-paper-muted">
-          Ask your branch manager or admin if you don&apos;t have an account yet.
+          {market ? <>No shop yet? <Link href="/open-shop" className="inline-flex min-h-[44px] items-center font-semibold text-paper-ink underline underline-offset-4 hover:no-underline">Open one, free</Link></> : <>Work for a business that uses it? Its owner or manager makes your account.{os && <><br />New here? <Link href="/pricing" className="inline-flex min-h-[44px] items-center font-semibold text-paper-ink underline underline-offset-4 hover:no-underline">See the plans</Link></>}</>}
         </p>
         <p className="mt-1 text-center text-sm">
           <Link href="/help?product=gemlog-os" className="inline-flex min-h-[44px] items-center text-[15px] font-medium underline underline-offset-4 hover:no-underline">

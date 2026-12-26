@@ -1,5 +1,4 @@
 import "server-only";
-import crypto from "node:crypto";
 import type { PaymentMethod } from "@prisma/client";
 import type { TxClient } from "./db";
 import type { SessionPayload } from "./auth";
@@ -77,11 +76,6 @@ export async function syncMemoStatus(tx: TxClient, memoId: string) {
   return status;
 }
 
-function invoiceNumber() {
-  const random = crypto.randomBytes(4).toString("hex").toUpperCase();
-  return `INV-${Date.now().toString(36).toUpperCase()}-${random}`;
-}
-
 export type MemoSoldLine = { memoItemId: string; inventoryItemId: string; quantity: number; priceEach: number };
 
 /**
@@ -98,8 +92,9 @@ export async function recordMemoSale(
   lines: MemoSoldLine[],
   payment: { amountPaid: number; method: PaymentMethod },
   businessId: string,
+  invoiceNumber: string | null,
 ) {
-  if (lines.length === 0) return null;
+  if (lines.length === 0 || !invoiceNumber) return null;
 
   const items = await tx.inventoryItem.findMany({
     where: { id: { in: lines.map((l) => l.inventoryItemId) } },
@@ -123,7 +118,7 @@ export async function recordMemoSale(
 
   const sale = await tx.sale.create({
     data: {
-      invoiceNumber: invoiceNumber(),
+      invoiceNumber,
       customerId: memo.customerId,
       branchId: memo.branchId,
       staffId: session.staffId,

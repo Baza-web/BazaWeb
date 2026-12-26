@@ -5,7 +5,7 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { db, unscopedDb } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
-import { marketUrl } from "@/lib/externalApp";
+import { gemLogUrl, marketUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
 import { saasSystems, type SystemLink } from "@/lib/saasSystems";
 import { withSimpleMenu } from "@/lib/simpleMenu";
@@ -19,7 +19,10 @@ import { accountsToCheck } from "@/lib/marketBank";
 import { unsettledMoney } from "@/lib/marketCheckout";
 import { shopOrdersWaiting } from "@/lib/marketOrders";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
+import { isMarketApart, marketplaceCategories } from "@/lib/storefront";
 import { AppShell } from "@/components/AppShell";
+import { MarketShell } from "@/components/market/MarketShell";
+import { SellerBar } from "@/components/market/SellerBar";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
 import { logout, updateNavOrder } from "./actions";
 
@@ -241,6 +244,46 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     !singleTools && business?.simpleMenu && canPublishItems(session.roles)
       ? insertAfter(navWithTrade, "/inventory", { href: "/inventory/marketplace", label: "Marketplace", iconKey: "marketplace" })
       : navWithTrade;
+  const notice =
+    trying && business?.trialEndsAt && session.roles.includes("OWNER") ? (
+      <>
+        Your free days of the full system last until {formatDateTime(business.trialEndsAt)}.{" "}
+        <Link href="/settings/plan" className="font-medium underline">
+          {business.askedPlan ? "See your order" : "Keep it"}
+        </Link>
+      </>
+    ) : null;
+
+  // On the marketplace's own address a seller stays in the marketplace: its frame and look, with only
+  // what belongs to selling there. The whole system is at GemLog OS (src/lib/addresses.ts).
+  if (await isMarketApart()) {
+    const shop = session.tools.includes("shop");
+    const sells = canPublishItems(session.roles) && canManageInventory(session.roles);
+    const has = (href: string) => roleFilteredNav.find((item) => item.href === href);
+    const tabs = !sells
+      ? []
+      : [
+          ...(shop ? [{ href: "/my-shop", label: "My pieces" }, { href: "/my-shop/new", label: "Add a piece" }] : singleTools ? [] : [{ href: "/inventory/marketplace", label: "My pieces" }]),
+          ...[has("/market-orders"), has("/inventory/marketplace/brands")].flatMap((item) => (item ? [{ href: item.href, label: item.href === "/market-orders" ? item.label.replace("Marketplace orders", "Orders") : item.label }] : [])),
+          ...(shop ? [] : singleTools ? [] : [{ href: "/inventory/marketplace/shopify", label: "Shopify" }]),
+          { href: "/notifications", label: unreadNotifications > 0 ? `News (${unreadNotifications})` : "News" },
+          ...(shop && has("/settings") ? [{ href: "/settings", label: "Settings" }] : []),
+        ];
+    const os = gemLogUrl();
+    return (
+      <CurrencyProvider currency={session.currency}>
+        <MarketShell stocked={await marketplaceCategories()}>
+          <SellerBar name={session.businessName} tabs={tabs} osHref={os && !onlyFreeShop(session.tools) ? new URL("/dashboard", os).toString() : null} accounts={session.linkedAccounts} businessId={session.businessId} logoutAction={logout} />
+          <div className="public-page seller-page mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+            {business?.practiceFilledAt && <p className="mb-5 text-[15px] font-semibold">Practice account. The people, sales and amounts here are made up.</p>}
+            {notice && <p className="mb-5 text-[15px]">{notice}</p>}
+            {children}
+          </div>
+        </MarketShell>
+      </CurrencyProvider>
+    );
+  }
+
   // A free shop has one job, so its menu has only that: the pages it could open
   // but has no use for yet (staff, branches, messages) come with the next tool.
   const freeShop = onlyFreeShop(session.tools) && canPublishItems(session.roles);
@@ -273,16 +316,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       businessLogoUrl={business?.logoUrl ?? null}
       practice={Boolean(business?.practiceFilledAt)}
       waitingShop={freeShop}
-      notice={
-        trying && business?.trialEndsAt && session.roles.includes("OWNER") ? (
-          <>
-            Your free days of the full system last until {formatDateTime(business.trialEndsAt)}.{" "}
-            <Link href="/settings/plan" className="font-medium underline">
-              {business.askedPlan ? "See your order" : "Keep it"}
-            </Link>
-          </>
-        ) : null
-      }
+      notice={notice}
       showPushNudge={(!freeShop || business?.marketStatus === "WAITING") && !business?.practiceFilledAt && pushSubscriptionCount === 0 && session.roles.some((r) => r === "OWNER" || r === "ADMIN")}
     >
       <CurrencyProvider currency={session.currency}>{children}</CurrencyProvider>

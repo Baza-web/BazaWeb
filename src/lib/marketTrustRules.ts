@@ -34,9 +34,6 @@ export function returnWords({ returnDays, returnShopPays }: Omit<ReturnRules, "r
   return `You can send it back within ${returnDays} days of getting it, and the shop returns the price. ${returnShopPays ? "The shop pays" : "You pay"} for the parcel back.`;
 }
 
-/** The promise as one word to send along with an order, to notice that it changed while the buyer was reading. */
-export const returnPromise = ({ returnDays, returnShopPays, returnNote }: ReturnRules) => JSON.stringify([returnDays, returnShopPays, returnNote]);
-
 /** The last day to ask, once the piece has arrived. Null when there is none, or it is over. */
 export function returnUntil(o: { returnDays: number | null; receivedAt: Date | null }, now = new Date()): Date | null {
   if (!o.returnDays || !o.receivedAt) return null;

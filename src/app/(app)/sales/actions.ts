@@ -1,9 +1,9 @@
 "use server";
 
-import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { redirect } from "next/navigation";
+import { nextInvoiceNumber } from "@/lib/invoiceNumbers";
 import { db, type TxClient } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { asCurrency, CURRENCY_CODES, formatRate, isUsableRate, type CurrencyCode } from "@/lib/currency";
@@ -246,11 +246,6 @@ async function checkedRate(session: ActiveSession, currency: CurrencyCode, typed
   return typed;
 }
 
-function invoiceNumber() {
-  const random = crypto.randomBytes(4).toString("hex").toUpperCase();
-  return `INV-${Date.now().toString(36).toUpperCase()}-${random}`;
-}
-
 /**
  * Records one sale. `boothId` = sold at that show booth: the stones must be at
  * the booth (AT_BOOTH) instead of in the shop, and the branch is the booth's.
@@ -380,10 +375,11 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
 
   const saleBusinessId = await requireCurrentBusinessId();
   const sale = await db.$transaction(async (tx) => {
+    const invoiceNumber = await nextInvoiceNumber(tx, saleBusinessId);
     const customerId = newBuyer ? await saveBuyer(tx, newBuyer, parsed.branchId, saleBusinessId) : parsed.customerId || null;
     const created = await tx.sale.create({
       data: {
-        invoiceNumber: invoiceNumber(),
+        invoiceNumber,
         customerId,
         boothId: booth?.id ?? null,
         branchId: parsed.branchId,

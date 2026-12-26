@@ -18,11 +18,11 @@ export type StoneKey = (typeof SHOWPIECES)[number]["key"];
  *
  * `public-page` (globals.css) gives the ERP's shared form pieces the same look.
  */
-export async function PublicFrame({ stone, business = null, signingIn = false, children }: { stone: StoneKey; signingIn?: boolean; /** On a business's own address: whose page it is. */ business?: { name: string; logoUrl: string | null } | null; children: React.ReactNode }) {
+export async function PublicFrame({ stone, business = null, children }: { stone: StoneKey; /** On a business's own address: whose page it is. */ business?: { name: string; logoUrl: string | null } | null; children: React.ReactNode }) {
   const gem = GEM_FIELDS[SHOWPIECES.find((s) => s.key === stone)!.hue];
   if (await isMarketplaceHost()) {
     return (
-      <MarketShell stocked={await marketplaceCategories()} gem={gem} signingIn={signingIn}>
+      <MarketShell stocked={await marketplaceCategories()} gem={gem}>
         <div className="public-page">{children}</div>
       </MarketShell>
     );

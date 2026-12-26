@@ -91,7 +91,7 @@ export async function fillPractice(businessId: string) {
     await tx.budget.createMany({ data: d.budgets });
     await tx.salesTarget.createMany({ data: d.targets });
     await tx.cashDrawerSession.createMany({ data: d.drawers });
-    await tx.business.update({ where: { id: businessId }, data: { practiceFilledAt: now, labelTemplatesSeeded: false, accountingLockedThrough: null, accountingLockedByEmail: null, accountingLockedAt: null } });
+    await tx.business.update({ where: { id: businessId }, data: { practiceFilledAt: now, lastInvoiceNumber: d.sales.length, labelTemplatesSeeded: false, accountingLockedThrough: null, accountingLockedByEmail: null, accountingLockedAt: null } });
   }, ROOM);
 }
 

@@ -5,10 +5,7 @@ import { GemflowLanding } from "@/components/GemflowLanding";
 import { getSession } from "@/lib/auth";
 import { MarketHome } from "@/components/market/MarketHome";
 import { parseMarketQuery } from "@/lib/marketSearch";
-import { isMarketplaceHost } from "@/lib/storefront";
-
-/** GemLog OS's own address, once the marketplace has a different one (src/middleware.ts). */
-const isGemLogOsHost = async () => (await headers()).get("x-gemflow-os") === "1";
+import { isGemLogOsHost, isMarketplaceHost } from "@/lib/storefront";
 
 export async function generateMetadata(): Promise<Metadata> {
   if (await isGemLogOsHost()) return { title: "GemLog OS", description: "The system for gem traders and jewellers: stock, sales, accounts and staff in one place." };

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { clearSessionCookie, createSessionCookie, requireSessionOrRedirect } from "@/lib/auth";
+import { clearSessionCookie, createSessionCookie, homePath, requireSessionOrRedirect } from "@/lib/auth";
 import { canEditNavOrder } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
@@ -28,7 +28,7 @@ export async function switchBusiness(targetStaffId: string) {
   if (!target) throw new Error("That business isn't one you're currently signed into.");
 
   await createSessionCookie({ ...target, linkedAccounts: session.linkedAccounts, phoneCode: session.phoneCode });
-  redirect("/dashboard");
+  redirect(await homePath(target.businessId));
 }
 
 /**

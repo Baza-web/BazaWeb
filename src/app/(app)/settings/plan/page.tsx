@@ -4,9 +4,11 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 import { SupportForm } from "@/components/support/SupportForm";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { planPayWords } from "@/lib/marketCheckout";
 import { PAID_PLANS, PLAN_DETAILS, TRIAL_DAYS, type PaidPlan } from "@/lib/stripe";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { ACCESS, PLAN_GIVES, isTryPlan, mayTry, mayUpgrade, onTrial } from "@/lib/upgradeRules";
+import { isMarketApart } from "@/lib/storefront";
 import { formatDateTime } from "@/lib/utils";
 import { orderPlan, startFreeDays, takeOrderBack } from "./actions";
 
@@ -23,8 +25,9 @@ const FIRST_STEPS = [
 export default async function PlanPage({ searchParams }: { searchParams: Promise<{ started?: string }> }) {
   const session = await requireSessionOrRedirect();
   if (!session.roles.includes("OWNER")) return <p className="text-sm text-stone-600">You don&apos;t have access to this page.</p>;
-  const [{ started }, business] = await Promise.all([
+  const [{ started }, howToPay, business] = await Promise.all([
     searchParams,
+    planPayWords(),
     db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { ...ACCESS, marketStatus: true, practiceFilledAt: true, askedPlan: true, askedPlanAt: true, whatsappContactNumber: true } }),
   ]);
   if (!onlyFreeShop(business.tools)) redirect("/settings");
@@ -57,6 +60,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       {started && trying && (
         <section aria-labelledby="first" className="card max-w-2xl">
           <h2 id="first" className="section-title">It is on. Start here</h2>
+          {(await isMarketApart()) && <p className="mt-1 text-sm text-stone-600">These pages are at GemLog OS. Sign in there with the same email and password.</p>}
           <ul className="mt-2 divide-y divide-stone-100">
             {FIRST_STEPS.map((s) => (
               <li key={s.href} className="py-3">
@@ -75,7 +79,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <h2 id="order" className="section-title">You ordered {PLAN_DETAILS[asked].label}</h2>
           <p className="text-sm text-stone-700">
             {PLAN_DETAILS[asked].priceLabel}, ordered {formatDateTime(business.askedPlanAt!)}. We write to you
-            {business.whatsappContactNumber ? ` on WhatsApp, +${business.whatsappContactNumber},` : " by email"} about how to pay, and switch it on when the money has arrived.
+            {business.whatsappContactNumber ? ` on WhatsApp, +${business.whatsappContactNumber},` : " by email"} about how to pay, and switch it on when the money has arrived.{howToPay && ` ${howToPay}`}
           </p>
           <SupportForm action={takeOrderBack} submit="Take the order back" pending="Saving…" secondary>
             {null}
@@ -100,7 +104,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </ul>
 
       <p className="max-w-2xl text-sm text-stone-600">
-        Ordering doesn&apos;t take any money by itself. Your free shop stays free for as long as you like, with up to {FREE_SHOP_PIECES} pieces. Questions?{" "}
+        Ordering doesn&apos;t take any money by itself. {howToPay && `${howToPay} `}Your free shop stays free for as long as you like, with up to {FREE_SHOP_PIECES} pieces. Questions?{" "}
         <Link href="/help?product=gemlog-os" className="font-medium text-brand-700 underline">
           Write to us
         </Link>

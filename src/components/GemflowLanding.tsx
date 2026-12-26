@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { MarketExplained } from "@/components/market/MarketExplained";
 import { PublicFrame } from "@/components/market/PublicFrame";
-import { SHOWPIECES } from "@/components/market/showpieces";
 import { TurningGem } from "@/components/market/TurningGem";
 import { StoneLog } from "@/components/StoneLog";
 import { marketUrl } from "@/lib/externalApp";
+import { publicTerms } from "@/lib/marketCheckout";
 import { DAYLIGHT, HEADING, ON_GEM, ON_GEM_QUIET, SECONDARY, TITLE } from "@/components/market/look";
-import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
+import { PLAN_DETAILS, TRIAL_DAYS, stripeConfigured } from "@/lib/stripe";
 
 const FEATURES: { title: string; blurb: string }[] = [
   { title: "Sales & till", blurb: "Scan, sell, invoice, in the shop or on the go." },
@@ -18,7 +19,8 @@ const FEATURES: { title: string; blurb: string }[] = [
   { title: "Branches & brands", blurb: "Run every location and every brand from one account." },
 ];
 
-export function GemflowLanding() {
+export async function GemflowLanding() {
+  const terms = await publicTerms();
   const market = marketUrl();
   return (
     <PublicFrame stone="sapphire">
@@ -30,10 +32,10 @@ export function GemflowLanding() {
               Bought, cut, tested, labelled, sold and paid. GemLog OS keeps the record, and shows who has the stone now.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/pricing" className={ON_GEM}>Start {TRIAL_DAYS}-day free trial</Link>
+              <Link href="/pricing" className={ON_GEM}>Try it free for {TRIAL_DAYS} days</Link>
               <Link href="/login" className={ON_GEM_QUIET}>Sign in to your business</Link>
             </div>
-            <p className="mt-4 text-[15px] leading-relaxed text-paper-muted">Every plan starts with {TRIAL_DAYS} days free. Cancel anytime.</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-paper-muted">{stripeConfigured() ? `Every plan starts with ${TRIAL_DAYS} days free. Cancel anytime.` : "No card needed. You start with a free shop."}</p>
           </div>
           <div className="order-first mx-auto w-[min(66vw,300px)] lg:order-none lg:w-full lg:max-w-[500px]">
             <TurningGem still="/market/gem/sapphire.webp" small="/market/gem/sapphire-s.webp" turning="/market/gem/sapphire-turn.webp" alt="A cut blue sapphire" first className="aspect-square w-full" />
@@ -60,25 +62,7 @@ export function GemflowLanding() {
         </ul>
       </section>
 
-      {market && (
-        <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
-          <div className="gem-glow rounded-3xl border border-paper-line px-5 py-10 sm:px-12 lg:py-16">
-            <h2 className={TITLE}>And buyers can find it</h2>
-            <p className="mt-4 max-w-[54ch] text-lg leading-relaxed text-paper-muted">
-              Mark a stone as public and it is also on GemLog Marketplace, where anyone can search without an account. You choose which ones. The rest of your stock stays private.
-            </p>
-            <ul aria-hidden="true" className="mt-8 grid grid-cols-6 gap-3 sm:gap-5 lg:grid-cols-12">
-              {SHOWPIECES.map((s) => (
-                <li key={s.key}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/market/gem/${s.key}-s.webp`} alt="" width={88} height={88} loading="lazy" className="h-auto w-full" />
-                </li>
-              ))}
-            </ul>
-            <a href={market} className={`${ON_GEM} mt-9`}>Go to GemLog Marketplace</a>
-          </div>
-        </section>
-      )}
+      {market && <MarketExplained terms={terms} market={market} />}
 
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
         <h2 className={HEADING}>What it costs</h2>

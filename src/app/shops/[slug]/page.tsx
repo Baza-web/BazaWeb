@@ -5,6 +5,7 @@ import { cache } from "react";
 import { MadeForYou } from "@/components/market/MadeForYou";
 import { MarketResults } from "@/components/market/MarketResults";
 import { MarketShell } from "@/components/market/MarketShell";
+import { PolicySection } from "@/components/market/Policies";
 import { ShopLogo } from "@/components/market/ShopLogo";
 import { CheckedSeller, RatingLine, ReviewList } from "@/components/market/Trust";
 import { HEADING, ON_GEM, SECONDARY, TITLE } from "@/components/market/look";
@@ -56,7 +57,7 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
             {house?.line && <p className="mt-2 text-xl font-medium text-gem sm:text-2xl">{house.line}</p>}
             <p className="mt-1 text-[17px]">{shop.by && <>A {shop.by} brand. </>}{shop.pieces === 1 ? "1 piece" : `${shop.pieces} pieces`} on GemLog Marketplace</p>
             {shop.about && <p className="mt-3 max-w-2xl whitespace-pre-line text-[17px] leading-relaxed [overflow-wrap:anywhere]">{shop.about}</p>}
-            <p className="mt-1 text-[15px]">{shop.rating ? <a href="#reviews" className="inline-flex min-h-[44px] items-center underline underline-offset-4 hover:no-underline"><RatingLine rating={shop.rating} /></a> : "No reviews yet"}</p>
+            <p className="mt-1 text-[15px]">{shop.rating ? <a href="#reviews" className="inline-flex min-h-[44px] items-center underline underline-offset-4 hover:no-underline"><RatingLine rating={shop.rating} /></a> : "No reviews yet"}<a href="#policies" className="ml-5 inline-flex min-h-[44px] items-center underline underline-offset-4 hover:no-underline">Shop policies</a></p>
             <CheckedSeller checks={shop.marketChecks} />
           </div>
           {whatsappLink && (
@@ -85,6 +86,7 @@ export default async function MarketShopPage({ params, searchParams }: Props) {
             {shop.rating && shop.rating.count > reviews.length && <p className="text-[15px] text-paper-muted">The newest {reviews.length} of {shop.rating.count}.</p>}
           </section>
         )}
+        <PolicySection policies={shop.policies} />
       </div>
     </MarketShell>
   );

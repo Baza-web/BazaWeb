@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { colourDistance, colourLabel, colourParam, gemColour, parseColour } from "../gemColour";
-import { GEM_DETAIL_FIELDS, stonePaperRows } from "../gemDetails";
+import { GEM_DETAIL_FIELDS, stoneFacts, stonePaperRows } from "../gemDetails";
 
 const square = (color: string | null, gemstoneType: string | null = null, name: string | null = null) => {
   const c = gemColour({ color, gemstoneType, name });
@@ -54,7 +54,9 @@ test("a loose stone's label says what the seller left out", () => {
   const label = (piece: object) => Object.fromEntries(stonePaperRows({ ...blank, ...piece }).map((r) => [r.label, r.value + (r.look ? " !" : "")]));
   assert.deepEqual(label({}), { Weight: "Not stated", Treatment: "Not stated !", Origin: "Not stated", Report: "None shown" });
   assert.deepEqual(label({ caratWeight: 2, color: "Royal blue", treatment: "Unheated", origin: "Sri Lanka", certificates: [{}] }), { Weight: "2 ct", Colour: "Royal blue", Treatment: "Unheated", Origin: "Sri Lanka", Report: "Yes" });
-  assert.equal(label({ treatment: "Heated" }).Treatment, "Heated !");
+  assert.equal(label({ treatment: "Heated" }).Treatment, "Heated");
+  assert.equal(stoneFacts({ ...blank, treatment: "None (natural)" })[1].text, "No treatment");
+  assert.equal(stoneFacts({ ...blank, treatment: "None, glass filled" })[1].text, "None, glass filled");
   assert.equal(label({ certification: "GIA" }).Report, "Stated by seller");
   assert.deepEqual(label({ category: "RING", gemstoneType: null, metal: "Gold 18K" }), { Metal: "Gold 18K" });
 });

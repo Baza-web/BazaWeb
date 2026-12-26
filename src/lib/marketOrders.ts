@@ -150,6 +150,8 @@ export async function placeOrder(item: PublicItem, offer: number | null, deliver
           returnDays: item.business.returnDays,
           returnShopPays: item.business.returnShopPays,
           returnNote: item.business.returnNote,
+          deliveryPolicy: item.business.deliveryPolicy,
+          shopTerms: item.business.shopTerms,
           buyerName: delivery.name,
           buyerPhone: delivery.phone,
           buyerCountry: delivery.country,

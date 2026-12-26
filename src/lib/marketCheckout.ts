@@ -10,6 +10,7 @@ import { tellBuyer, tellShop } from "./marketOrders";
 import { payStage, shares, type PayPlan, type PayTerms, type PublicTerms } from "./marketPayRules";
 import { isCheckedSeller } from "./marketTrustRules";
 import { firstBusinessId } from "./platformAdmin";
+import { payWayNames } from "./shopPolicies";
 import { tellPlatformOwner } from "./tellOwner";
 import { decryptToken, encryptToken } from "./tokenCrypto";
 
@@ -54,6 +55,18 @@ function keyOf(c: MarketCheckout | null): StoreKey | null {
 export async function publicTerms(): Promise<PublicTerms | null> {
   const c = await checkout();
   return c?.on && isConnected(c) ? { commission: c.commission, cardRate: c.cardRate, payDays: c.payDays, newShopSales: c.newShopSales } : null;
+}
+
+/** How a buyer pays this shop: at our checkout, the same way for every shop, or as the shop says itself. */
+export async function payingAt(shop: { payWays: string[] }) {
+  const c = await checkout();
+  return c?.on && isConnected(c) ? { ours: true, ways: c.payWays } : { ours: false, ways: shop.payWays };
+}
+
+/** How a shop can pay for a GemLog OS plan, in words. Null until the owner has said. */
+export async function planPayWords(): Promise<string | null> {
+  const names = payWayNames((await checkout())?.planPayWays ?? []);
+  return names.length > 0 ? `You can pay by: ${names.join("; ")}.` : null;
 }
 
 /** The terms for this shop's next sale. Null = the buyer pays the shop itself. The owner's own shop pays nothing to itself. */

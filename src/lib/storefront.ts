@@ -11,6 +11,7 @@ import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
 import { canOpen } from "./tools";
 import { shopRatings } from "./marketTrust";
 import { isCheckedSeller, type Rating } from "./marketTrustRules";
+import { SHOP_POLICIES, policiesOf, type ShopPolicies } from "./shopPolicies";
 import { SAVED_COOKIE, categoriesForWord, parseSaved, searchWords, type MarketCategory } from "./marketSearch";
 
 export type StorefrontBusiness = {
@@ -73,6 +74,16 @@ export const PUBLIC_ITEM = {
 /** The marketplace's own address only (see src/middleware.ts): its pages show every shop, so they don't exist on one shop's address. */
 export async function isMarketplaceHost(): Promise<boolean> {
   return (await headers()).get("x-gemflow-home") === "1";
+}
+
+/** GemLog OS's own address, once the marketplace has another one. Not the owner's ERP address, nor a business's own. */
+export async function isGemLogOsHost(): Promise<boolean> {
+  return (await headers()).get("x-gemflow-os") === "1";
+}
+
+/** The marketplace's address, while GemLog OS has another one: a seller's pages wear the marketplace's look here (src/app/(app)/layout.tsx). */
+export async function isMarketApart(): Promise<boolean> {
+  return (await headers()).get("x-gemflow-apart") === "1";
 }
 
 export async function savedItemIds(): Promise<string[]> {
@@ -226,6 +237,7 @@ export type MarketplaceShop = {
   about: string | null;
   whatsappContactNumber: string | null;
   marketChecks: string[];
+  policies: ShopPolicies;
   rating: Rating | null;
   pieces: number;
   /** Photo of its newest piece. */
@@ -243,7 +255,7 @@ const brandLogo = (businessId: string, face: ShopFace) => (face.by ? (houseShop(
  */
 export async function marketplaceShops({ slug, businessId }: { slug?: string; businessId?: string } = {}): Promise<MarketplaceShop[]> {
   const { business, ...item } = PUBLIC_ITEM;
-  const seller = { id: true, name: true, slug: true, logoUrl: true, whatsappContactNumber: true, marketChecks: true } as const;
+  const seller = { id: true, name: true, slug: true, logoUrl: true, whatsappContactNumber: true, marketChecks: true, ...SHOP_POLICIES } as const;
   const [owners, brands] = await Promise.all([
     unscopedDb.business.findMany({ where: { ...business, slug, id: businessId, inventoryItems: { some: item } }, select: seller, orderBy: { name: "asc" }, take: MOST_SHOPS }),
     unscopedDb.brand.findMany({
@@ -263,7 +275,7 @@ export async function marketplaceShops({ slug, businessId }: { slug?: string; bu
     }),
   ]);
   return found
-    .map(({ business: b, face, about }, i) => ({ id: b.id, ...face, logoUrl: face.logoUrl ?? brandLogo(b.id, face), about, whatsappContactNumber: b.whatsappContactNumber, marketChecks: b.marketChecks, rating: ratings.get(b.id) ?? null, pieces: pieces[i].count, photo: pieces[i].photo }))
+    .map(({ business: b, face, about }, i) => ({ id: b.id, ...face, logoUrl: face.logoUrl ?? brandLogo(b.id, face), about, whatsappContactNumber: b.whatsappContactNumber, marketChecks: b.marketChecks, policies: policiesOf(b), rating: ratings.get(b.id) ?? null, pieces: pieces[i].count, photo: pieces[i].photo }))
     .filter((shop) => shop.pieces > 0 || slug)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -275,7 +287,7 @@ const DETAIL_SELECT = {
   clarity: true,
   cut: true,
   onlineDescription: true,
-  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true, tools: true, marketChecks: true, returnDays: true, returnShopPays: true, returnNote: true } },
+  business: { select: { id: true, name: true, slug: true, currency: true, logoUrl: true, whatsappContactNumber: true, tools: true, marketChecks: true, ...SHOP_POLICIES } },
 } as const satisfies Prisma.InventoryItemSelect;
 
 export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DETAIL_SELECT }>, "sellingPrice" | "sellingPriceCurrency" | "priceCurrency" | "choiceNames" | "choicePrices" | "brand"> & {
