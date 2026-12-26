@@ -46,7 +46,7 @@ export default async function PackingListPage({ params, searchParams }: { params
         <p className="text-sm text-stone-600">
           {formatDate(new Date())} · {items.length} stock numbers, {pieces} {pieces === 1 ? "piece" : "pieces"}, {carats} ct
         </p>
-        <div className="mt-3 overflow-x-auto print:overflow-visible">
+        <div className="phone-rows mt-3 overflow-x-auto max-sm:!mx-0 max-sm:!px-0 print:overflow-visible">
           <table className="table-base text-sm [&_td]:!px-2 [&_th]:!px-2 print:text-xs">
             <thead>
               <tr>
@@ -63,17 +63,18 @@ export default async function PackingListPage({ params, searchParams }: { params
               {items.map((i) => {
                 const price = askingPrice(i, session.currency);
                 return (
-                  <tr key={i.id}>
-                    <td className="whitespace-nowrap font-medium">{i.sku}</td>
-                    <td>
-                      {i.name}
+                  <tr key={i.id} data-print-row>
+                    <td className="p-hide whitespace-nowrap font-medium">{i.sku}</td>
+                    <td className="p-main">
+                      <span className="max-sm:font-medium">{i.name}</span>
+                      <span className="mt-0.5 block text-[13px] text-stone-600 [overflow-wrap:anywhere] sm:hidden print:hidden">{[i.sku, i.quantity === 1 ? "1 piece" : `${i.quantity} pieces`, i.dimensionsMm && `${i.dimensionsMm} mm`].filter(Boolean).join(" · ")}</span>
                       <span className="block text-xs text-stone-600">{[i.gemstoneType, i.cut, i.color, i.origin, i.treatment, i.metalType].filter(Boolean).join(", ")}</span>
                     </td>
-                    <td className="tabular-nums">{i.caratWeight ?? "—"}</td>
-                    <td className="tabular-nums">{i.dimensionsMm ?? "—"}</td>
-                    <td className="tabular-nums">{i.quantity}</td>
-                    <td>{(certificates.get(i.id) ?? []).map((c) => `${c.laboratoryName} ${c.certificateNumber}`).join(", ") || i.certification || "—"}</td>
-                    {prices && <td className="whitespace-nowrap">{formatMoney(price.amount, price.currency)}</td>}
+                    <td className={i.caratWeight ? "p-end max-sm:font-semibold" : "p-hide"}>{i.caratWeight ?? "—"}<span className="sm:hidden print:hidden"> ct</span></td>
+                    <td className="p-hide">{i.dimensionsMm ?? "—"}</td>
+                    <td className="p-hide">{i.quantity}</td>
+                    <td className="p-hide">{(certificates.get(i.id) ?? []).map((c) => `${c.laboratoryName} ${c.certificateNumber}`).join(", ") || i.certification || "—"}</td>
+                    {prices && <td className="p-end whitespace-nowrap">{formatMoney(price.amount, price.currency)}</td>}
                   </tr>
                 );
               })}

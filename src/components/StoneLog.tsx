@@ -34,7 +34,7 @@ const STEPS: Step[] = [
   {
     key: "lab",
     title: "The lab has it for eight days",
-    text: "You can see which lab, since when, and what is late. When the stone comes back, its certificate number stays on its page.",
+    text: "You can see which lab, since when, and what is late. When the stone comes back, its certificate number stays on its page, with a photo or PDF of the certificate.",
     lines: [
       { date: "12 Nov", what: "Sent to lab", where: "Example Gem Lab" },
       { date: "20 Nov", what: "Back from lab", where: "Colombo branch" },
