@@ -65,6 +65,21 @@ test("the system's pages asked for at the marketplace are opened at GemLog OS", 
   expect(page.url(), "the system asks who it is").toBe(at("gemlog", baseURL, "/login"));
 });
 
+test("GemLog OS's sign-in has three doors, and a business's own address has none", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(at("gemlog", baseURL, "/login"), { waitUntil: "networkidle" });
+  const doors = page.getByRole("navigation", { name: "Where do you want to sign in?" });
+  await expect(doors.getByRole("link")).toHaveCount(3);
+  await expect(doors.getByRole("link", { name: /^Marketplace/ })).toHaveAttribute("href", "https://mpgem.localhost/my-orders/sign-in");
+  await expect(doors.getByRole("link", { name: /^Trader and business/ })).toHaveAttribute("aria-current", "page");
+  // The labs' system has no address here: the door says so instead of leading nowhere.
+  await expect(doors.getByRole("link", { name: /^Gem lab/ })).toHaveAttribute("href", "/help?product=gemlab-os");
+  await expect(page.getByRole("main").getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/doors-phone.png`, fullPage: true });
+  await page.goto(at("nowhere", baseURL, "/login"));
+  await expect(page.getByRole("navigation", { name: "Where do you want to sign in?" })).toHaveCount(0);
+});
+
 test("one sign-in page, for buying or for selling", async ({ page, baseURL }) => {
   await page.goto(at("mpgem", baseURL, "/"), { waitUntil: "networkidle" });
   await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();

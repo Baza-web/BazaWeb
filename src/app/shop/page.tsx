@@ -40,7 +40,7 @@ export default async function StorefrontPage() {
               <p className="text-paper-muted">Browse our collection</p>
             </div>
           </header>
-          <ViewerCurrencySwitch current={viewer.currency} />
+          {viewer.rates && <ViewerCurrencySwitch current={viewer.currency} />}
         </div>
         {listings.length === 0 ? (
           <p className="rounded-2xl border border-paper-line px-4 py-12 text-center text-paper-muted">Nothing here right now. Please check back soon.</p>

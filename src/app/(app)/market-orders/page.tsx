@@ -9,13 +9,14 @@ import { RETURN_DAYS, RETURN_NOTE_LENGTH, STAR_WORDS, ratingWords, returnWords, 
 import { payPlans, termsFor, type ShopPlan } from "@/lib/marketCheckout";
 import { readAccount } from "@/lib/marketBank";
 import { paidWhen, type PayAccount } from "@/lib/marketPayRules";
-import { brandShopName } from "@/lib/brandShops";
+import { SHOWN_BRAND, brandShopName } from "@/lib/brandShops";
 import { shopOrders } from "@/lib/marketOrders";
 import { ordersSession } from "@/lib/myShop";
 import { canManageIntegrations } from "@/lib/rbac";
+import { LAW_FIRST, PAY_WAYS, POLICY_LENGTH, SHOP_POLICIES, type ShopPolicies } from "@/lib/shopPolicies";
 import { formatDate, formatMoney } from "@/lib/utils";
 
-import { saveBankAccount, saveReturnRules } from "./actions";
+import { saveBankAccount, savePolicies, saveReturnRules } from "./actions";
 
 export const metadata = { title: "Marketplace orders" };
 
@@ -30,11 +31,12 @@ export default async function MarketOrdersPage({ searchParams }: { searchParams:
   // Only one of the business's shops: a brand's, or its own.
   const one = asked && asked !== "none" ? await db.brand.findFirst({ where: { id: asked }, select: { id: true, name: true, marketName: true } }) : null;
   const only = asked === "none" ? null : one?.id;
-  const [orders, reviews, ratings, rules] = await Promise.all([
+  const [orders, reviews, ratings, rules, brandShops] = await Promise.all([
     shopOrders(session.businessId, SHOWN, only),
     ownReviews(session.businessId),
     shopRatings([session.businessId]),
-    db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, plan: true, returnDays: true, returnShopPays: true, returnNote: true, marketPayoutEnc: true, marketPayoutOkAt: true } }),
+    db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, plan: true, ...SHOP_POLICIES, marketPayoutEnc: true, marketPayoutOkAt: true } }),
+    db.brand.count({ where: SHOWN_BRAND }),
   ]);
   const terms = await termsFor(rules);
   const showAccount = terms ? !terms.own : !!rules.marketPayoutEnc;
@@ -107,6 +109,7 @@ export default async function MarketOrdersPage({ searchParams }: { searchParams:
       {plan && <Account account={readAccount(rules.marketPayoutEnc)} checked={!!rules.marketPayoutOkAt} plan={plan} returnDays={rules.returnDays} mayChange={canManageIntegrations(session.roles)} />}
 
       <Returns rules={{ returnDays: rules.returnDays, returnShopPays: rules.returnShopPays, returnNote: rules.returnNote }} />
+      <Policies own={rules} asksWays={!terms} brandShops={brandShops > 0} />
     </div>
   );
 }
@@ -216,6 +219,55 @@ function Returns({ rules }: { rules: ReturnRules }) {
           <textarea id="returnNote" name="returnNote" rows={2} maxLength={RETURN_NOTE_LENGTH} defaultValue={rules.returnNote ?? ""} className="input" placeholder="For example: with the lab report, and not set into jewellery." />
         </div>
         <p className="text-sm text-stone-600">Orders you have already keep the rules they were made with. In some countries, for example in the EU and the UK, the law gives online buyers a right to send things back, whatever you write here.</p>
+      </FieldForm>
+    </section>
+  );
+}
+
+/** Everything else a shop tells buyers before they order, in its own words. */
+function Policies({ own, asksWays, brandShops }: { own: ShopPolicies; /** Not while buyers pay at the marketplace's checkout, which is the same for every shop. */ asksWays: boolean; brandShops: boolean }) {
+  const written = { payWays: own.payWays, deliveryPolicy: own.deliveryPolicy, shopTerms: own.shopTerms };
+  const text = (name: "deliveryPolicy" | "shopTerms", label: string, help: string, example: string) => (
+    <div>
+      <label className="label" htmlFor={name}>
+        {label}
+      </label>
+      <textarea id={name} name={name} rows={5} maxLength={POLICY_LENGTH} defaultValue={own[name] ?? ""} className="input" placeholder={example} aria-describedby={`${name}-help`} />
+      <p id={`${name}-help`} className="mt-1 text-sm text-stone-600">
+        {help}
+      </p>
+    </div>
+  );
+  return (
+    <section id="policies" className="card scroll-mt-4" aria-labelledby="policies-title">
+      <h2 id="policies-title" className="section-title">
+        Your shop&apos;s policies
+      </h2>
+      <p className="mb-4 mt-2 text-sm leading-relaxed text-stone-700">Buyers read this on your shop&apos;s page, on every piece and before they order.{brandShops && " It counts for all your shops."}</p>
+      <FieldForm key={JSON.stringify(written)} action={savePolicies} submit="Save" pending="Saving…" className="public-form space-y-5" buttonClassName="btn-primary min-h-[44px]" errorClassName="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        {asksWays ? (
+          <fieldset aria-describedby="payWay-help payWay-problem">
+            <legend className="label">How buyers can pay you</legend>
+            <input type="hidden" name="asksWays" value="1" />
+            <div className="grid gap-x-6 sm:grid-cols-2">
+              {PAY_WAYS.map((w) => (
+                <label key={w.key} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-ink-900">
+                  <input type="checkbox" name="payWay" value={w.key} defaultChecked={own.payWays.includes(w.key)} className="h-5 w-5 shrink-0 rounded border-stone-300" />
+                  {w.label}
+                </label>
+              ))}
+            </div>
+            <p id="payWay-help" className="mt-1 text-sm text-stone-600">
+              Never write an account number on this page. You give it to one buyer at a time, when you say yes to the order.
+            </p>
+            <FieldError name="payWay" />
+          </fieldset>
+        ) : (
+          <p className="text-sm leading-relaxed text-stone-700">Buyers pay on GemLog Marketplace, so you don&apos;t have to say how.</p>
+        )}
+        {text("deliveryPolicy", "How you send", "How long it takes, who carries it, whether it is insured, and who pays customs.", "For example: sent within 3 working days by insured courier. Sri Lanka 2 to 4 days, other countries 5 to 10. Customs duty is paid by the buyer.")}
+        {text("shopTerms", "Your own terms and conditions", "Leave it empty if you have none. Sending a piece back has its own answers, just above.", "For example: pieces made to order take 2 weeks and need half of the price first.")}
+        <p className="text-sm leading-relaxed text-stone-600">Orders you have already keep the words they were made with. Buyers also read this: “{LAW_FIRST}”</p>
       </FieldForm>
     </section>
   );

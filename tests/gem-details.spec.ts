@@ -78,7 +78,8 @@ test("buyers read them on the shop, the sticker page, the marketplace and the tr
   const line = "Cornflower blue · Sri Lanka · Unheated";
   const buyer = await (await browser.newContext({ deviceScaleFactor: scale })).newPage();
   await buyer.goto(publicUrl(baseURL, trader.slug, "/shop"));
-  const label = async () => { for (const text of ["2.1 ct", "Cornflower blue", "8.1×6.5×4.2 mm", "Unheated", "Sri Lanka"]) await expect(buyer.locator("article", { hasText: NAME }).getByText(text, { exact: true })).toBeVisible(); };
+  // A card holds the four facts a buyer compares; colour and size are on the piece's own page.
+  const label = async () => { for (const text of ["2.1 ct", "Unheated", "Sri Lanka", "No report shown"]) await expect(buyer.locator("article", { hasText: NAME }).getByText(text, { exact: true })).toBeVisible(); };
   await label();
   await expect(buyer.getByText(`Plain stone ${run}`)).toHaveCount(0);
   await buyer.goto(publicUrl(baseURL, trader.slug, `/shop/GDT-${run}-1`));

@@ -53,7 +53,7 @@ export async function MarketShell({
             <GemlogLogo size={38} market />
           </Link>
           <form action="/" role="search" className="order-last flex w-full lg:order-none lg:min-w-0 lg:flex-1">
-            <input key={q} type="search" name="q" defaultValue={q} maxLength={80} aria-label="Search gems and jewellery" placeholder="Search a stone, colour, origin or shop" className="h-12 min-w-0 flex-1 rounded-l-lg border border-r-0 border-[#7e8da1] bg-paper-field px-4 text-base text-paper-ink placeholder:text-paper-muted focus:border-paper-blue focus:outline-none focus:ring-2 focus:ring-inset focus:ring-paper-blue" />
+            <input key={q} type="search" name="q" defaultValue={q} maxLength={80} aria-label="Search gems and jewellery" placeholder="Stone, colour or shop" className="h-12 min-w-0 flex-1 rounded-l-lg border border-r-0 border-[#7e8da1] bg-paper-field px-4 text-base text-paper-ink placeholder:text-paper-muted focus:border-paper-blue focus:outline-none focus:ring-2 focus:ring-inset focus:ring-paper-blue" />
             <button type="submit" aria-label="Search" className="grid h-12 w-14 shrink-0 place-items-center rounded-r-lg bg-paper-ink text-paper-page hover:bg-gem hover:text-gem-ink">
               <MagnifyingGlass size={22} weight="bold" aria-hidden="true" />
             </button>

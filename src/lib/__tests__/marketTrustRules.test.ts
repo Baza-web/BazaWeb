@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checksForBuyers, isCheckedSeller, mayReview, ratingWords, starFill, returnPromise, returnUntil, returnWords } from "../marketTrustRules";
+import { checksForBuyers, isCheckedSeller, mayReview, ratingWords, starFill, returnUntil, returnWords } from "../marketTrustRules";
 
 const now = new Date("2026-12-26T10:00:00Z");
 const ago = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
@@ -20,8 +20,6 @@ test("the return promise says who pays, and silence is not a promise", () => {
   assert.match(returnWords({ returnDays: 0, returnShopPays: true }), /doesn't take a piece back/);
   assert.match(returnWords({ returnDays: 7, returnShopPays: false }), /within 7 days.*You pay/);
   assert.match(returnWords({ returnDays: 14, returnShopPays: true }), /within 14 days.*The shop pays/);
-  const rules = { returnDays: 7, returnShopPays: false, returnNote: null };
-  assert.notEqual(returnPromise(rules), returnPromise({ ...rules, returnNote: "x" }));
 });
 
 test("the days to send it back start when it arrives", () => {

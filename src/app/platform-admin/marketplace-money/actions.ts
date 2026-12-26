@@ -9,6 +9,7 @@ import { accountIsRight, askBank, askForDue, bankDidNot, mailTrouble } from "@/l
 import { typedMoney } from "@/lib/marketOrderRules";
 import { tellShop } from "@/lib/marketOrders";
 import { typedPercent } from "@/lib/marketPayRules";
+import { CHECKOUT_WAYS, typedPayWays } from "@/lib/shopPolicies";
 import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
 
 type Result = { error?: string };
@@ -23,6 +24,16 @@ export async function saveRates(data: FormData): Promise<Result> {
   if (commission === null || commissionPaying === null || cardRate === null) return { error: "Write each one as a percentage up to 30, for example 3 or 5.5." };
   const rates = { commission, commissionPaying, cardRate };
   await db.marketCheckout.upsert({ where: { id: "main" }, create: { id: "main", ...rates }, update: rates });
+  refresh();
+  return {};
+}
+
+/** Only words: what buyers and shops read. It switches nothing on in Shopify or at a bank. */
+export async function saveWays(data: FormData): Promise<Result> {
+  await requirePlatformSuperadmin();
+  const offered: string[] = CHECKOUT_WAYS.map((w) => w.key);
+  const ways = { payWays: typedPayWays(data.getAll("payWay")).filter((k) => offered.includes(k)), planPayWays: typedPayWays(data.getAll("planPayWay")) };
+  await db.marketCheckout.upsert({ where: { id: "main" }, create: { id: "main", ...ways }, update: ways });
   refresh();
   return {};
 }

@@ -39,7 +39,7 @@ export async function MarketResults({
       </div>
       <div className="mb-6 mt-4 flex flex-wrap items-start justify-between gap-3">
         <MarketFilters base={base} query={query} currency={viewer.currency} />
-        <ViewerCurrencySwitch current={viewer.currency} />
+        {viewer.rates && <ViewerCurrencySwitch current={viewer.currency} />}
       </div>
       {found.length === 0 ? (
         <div className="rounded-2xl border border-paper-line px-6 py-12">
