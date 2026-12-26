@@ -32,3 +32,11 @@ For https://youtube.baza-boutique.com/login, and anywhere else the Content Engin
 - The YouTube, Instagram, Facebook and TikTok marks appear only as the platform itself shows them. Do not lift them out or suggest a partnership.
 
 **How the designed pictures were made:** a 3D scene built for this page in the platform's own colours, with the screens above placed on the phones. No stock pictures and no paid tools.
+
+## `art/`: four posts, clean, without the app around them
+
+One per brand, each as a card (1080 x 1350) and a story (1080 x 1920): `ceylon-gem` "Two colours, one stone",
+`baza` "Blue, with good company", `maison-dor` "Close to the heart", `silver` "Pink is always a good idea". No season and
+no date, so they stay usable all year. The words are part of the picture: repeat them in the alt text.
+
+The Ceylon stone and the Silver ring come from small photos. Show those two at about 540 px wide or less.
