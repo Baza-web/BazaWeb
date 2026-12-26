@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -20,6 +19,7 @@ import { buildQRSymbol, qrScanUrl } from "@/lib/qr";
 import { QrCode } from "@/components/icons";
 import { ItemVisibilityFields } from "@/components/ItemVisibilityFields";
 import { canOpen } from "@/lib/tools";
+import { ItemPhotos } from "@/components/ItemPhotos";
 import { ItemCustodyPanel } from "@/components/custody/ItemCustodyPanel";
 import { askingPrice, dealerPrice } from "@/lib/currency";
 import { itemPriceRates } from "@/lib/itemPriceForm";
@@ -122,8 +122,8 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
   ].filter((d) => d.value);
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div className="flex items-start justify-between print:hidden">
+    <div className="max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
         <div>
           <p className="text-sm text-stone-500">{item.sku}</p>
           <h1 className="page-title">{item.name}</h1>
@@ -174,48 +174,43 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
           ; a change made here is replaced within minutes. Cost, notes and everything else are yours.
         </p>
       )}
-      {item.images.length > 0 && (
-        <div className="flex gap-3 overflow-x-auto">
-          {item.images.map((src) => (
-            <div key={src} className="relative h-32 w-32 shrink-0 overflow-hidden rounded-lg border border-stone-200">
-              <Image src={photoAt(src, 400)} alt={item.name} fill className="object-cover" unoptimized />
+      {/* On a phone: photo, where it is, its movements, then the details. Wider: photo beside where it is, details beside movements. */}
+      <div className="grid items-start gap-6 md:grid-cols-2 [&>*:only-child]:md:col-span-2">
+        {item.images.length > 0 && <ItemPhotos name={item.name} photos={item.images.map((src) => ({ large: photoAt(src, 1000), small: photoAt(src, 200) }))} />}
+        {canOpen(session.tools, "/inventory/where") && <ItemCustodyPanel item={item} session={session} wide={item.images.length === 0} />}
+        <div className="card grid min-w-0 grid-cols-2 gap-4 md:order-3">
+          {detail.map((d) => (
+            <div key={d.label}>
+              <p className="text-xs text-stone-500">{d.label}</p>
+              <p className="font-medium">{d.value}</p>
             </div>
           ))}
-        </div>
-      )}
-
-      <div className="card grid grid-cols-2 gap-4">
-        {detail.map((d) => (
-          <div key={d.label}>
-            <p className="text-xs text-stone-500">{d.label}</p>
-            <p className="font-medium">{d.value}</p>
-          </div>
-        ))}
-        {canViewCost(session.roles) && (
+          {canViewCost(session.roles) && (
+            <div>
+              <p className="text-xs text-stone-500">Cost price</p>
+              <p className="font-medium">{formatMoney(item.costPrice, session.currency)}</p>
+            </div>
+          )}
+          {canViewSellingPrice(session.roles) && (
+            <div>
+              <p className="text-xs text-stone-500">Selling price</p>
+              <p className="font-medium">{formatMoney(asking.amount, asking.currency)}</p>
+              {asking.currency !== session.currency && (
+                <p className="text-xs text-stone-500">{formatMoney(item.sellingPrice, session.currency)} in your books</p>
+              )}
+            </div>
+          )}
           <div>
-            <p className="text-xs text-stone-500">Cost price</p>
-            <p className="font-medium">{formatMoney(item.costPrice, session.currency)}</p>
+            <p className="text-xs text-stone-500">Quantity</p>
+            <p className="flex items-center gap-2 font-medium">
+              {item.quantity}
+              {item.status === "IN_STOCK" && item.quantity <= item.lowStockAt && (
+                <span className="badge bg-amber-100 text-amber-700">
+                  {item.quantity === 1 ? "Last piece" : "Low stock"}
+                </span>
+              )}
+            </p>
           </div>
-        )}
-        {canViewSellingPrice(session.roles) && (
-          <div>
-            <p className="text-xs text-stone-500">Selling price</p>
-            <p className="font-medium">{formatMoney(asking.amount, asking.currency)}</p>
-            {asking.currency !== session.currency && (
-              <p className="text-xs text-stone-500">{formatMoney(item.sellingPrice, session.currency)} in your books</p>
-            )}
-          </div>
-        )}
-        <div>
-          <p className="text-xs text-stone-500">Quantity</p>
-          <p className="flex items-center gap-2 font-medium">
-            {item.quantity}
-            {item.status === "IN_STOCK" && item.quantity <= item.lowStockAt && (
-              <span className="badge bg-amber-100 text-amber-700">
-                {item.quantity === 1 ? "Last piece" : "Low stock"}
-              </span>
-            )}
-          </p>
         </div>
       </div>
 
@@ -256,8 +251,6 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
       )}
 
       <ItemPricing item={item} session={session} />
-
-      {canOpen(session.tools, "/inventory/where") && <ItemCustodyPanel item={item} session={session} />}
 
       {item.notes && (
         <div className="card">

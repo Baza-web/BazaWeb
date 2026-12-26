@@ -80,7 +80,8 @@ async function saveRate(page: Page, currency: string, rate: string) {
   await page.goto("/settings");
   await page.getByLabel(`Your own rate: 1 ${currency} in`, { exact: false }).fill(rate);
   await page.getByRole("button", { name: `Save your own ${currency} rate` }).click();
-  await expect(page.getByText(`1 ${currency} = ${rate} `, { exact: false }).first()).toBeVisible();
+  // The message, not just the number: the published rate can be the same number.
+  await expect(page.getByText(new RegExp(`^1 ${currency} = ${rate} [A-Z]{3} is now used everywhere\\.$`))).toBeVisible();
 }
 
 /** Pictures for a person to look at, only when CURRENCY_SHOTS_DIR is set. */

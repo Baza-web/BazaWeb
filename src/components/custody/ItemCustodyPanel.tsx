@@ -21,7 +21,10 @@ import { ItemConsignmentIn } from "./ItemConsignmentIn";
 export async function ItemCustodyPanel({
   item,
   session,
+  wide,
 }: {
+  /** No photo beside it: takes both columns of the item's page. */
+  wide: boolean;
   item: {
     id: string;
     sku: string;
@@ -48,7 +51,7 @@ export async function ItemCustodyPanel({
 
   return (
     <>
-      <section className="card" aria-labelledby="custody-now">
+      <section className={`card min-w-0 md:order-2 ${wide ? "md:col-span-2" : ""}`} aria-labelledby="custody-now">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="custody-now" className="flex items-center gap-2 text-xs font-medium text-stone-500">
@@ -92,7 +95,7 @@ export async function ItemCustodyPanel({
         </p>
       </section>
 
-      <section className="card" aria-labelledby="custody-movements">
+      <section className="card min-w-0 md:order-4" aria-labelledby="custody-movements">
         <h2 id="custody-movements" className="mb-3 flex items-center gap-2 text-sm font-medium">
           <ClockCounterClockwise size={16} aria-hidden="true" />
           Movements
