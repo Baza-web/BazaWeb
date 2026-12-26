@@ -2569,6 +2569,11 @@ docker compose exec db psql -U baza -d baza -c "DELETE FROM \"StaffPhoneCode\" W
 ```
 
   The password alone works again; set the code up anew straight away.
+- **The platform owner forgot their password**: on the server,
+  `cd ~/bazaweb && bash scripts/new-owner-password.sh`. It asks for a new one
+  twice, without showing it, and ends the 15-minute lock. Only the account in
+  `PLATFORM_SUPERADMIN_EMAILS` is changed; a phone code stays on. Everybody
+  else's is set by an Owner or Admin on their page under Staff.
 
 **One login**: the platform owner opens Content Engine and Ceylon Tea from the SaaS
 Business menu without their passwords (`docs/one-login.md`). In this order:
