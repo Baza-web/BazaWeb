@@ -248,6 +248,10 @@ model Business {
   // CURRENCY_CODES in src/lib/currency.ts.
   currency String @default("LKR")
 
+  // The last invoice number given out, 220 = INV-0220. Only
+  // src/lib/invoiceNumbers.ts counts it up; a number is never used again.
+  lastInvoiceNumber Int @default(0)
+
   // Public storefront (Phase 1 — read-only catalog, no checkout; see
   // src/app/shop/). Owner-gated the same as the rest of /settings.
   // whatsappContactNumber is E.164-ish digits only (e.g. "94771234567"), used

@@ -17,6 +17,7 @@ import { requireCurrentBusinessId } from "@/lib/tenantContext";
 import { recordMovement } from "@/lib/stockMovements";
 import { logActivity } from "@/lib/activityLog";
 import { checkMemoSettle, memoOutstanding, type MemoSettleLine } from "@/lib/memoMath";
+import { nextInvoiceNumber } from "@/lib/invoiceNumbers";
 import { memoHolder, memoPartyName, recordMemoSale, syncItemStatusAfterMemo, syncMemoStatus, type MemoSoldLine } from "@/lib/memoSales";
 import { CustodyError, toActionError, type ActionResult } from "@/lib/custodyJobs";
 
@@ -331,6 +332,7 @@ async function applyMemoEditChanges(
 ) {
   const businessId = await requireCurrentBusinessId();
   const sale = await db.$transaction(async (tx) => {
+    const invoiceNumber = changes.some((c) => (c.soldQuantity ?? 0) > 0) ? await nextInvoiceNumber(tx, businessId) : null;
     const sold: MemoSoldLine[] = [];
     for (const change of changes) {
       const returnQuantity = change.returnQuantity ?? 0;
@@ -371,7 +373,7 @@ async function applyMemoEditChanges(
       }
     }
 
-    const created = await recordMemoSale(tx, session, memo, sold, { amountPaid: payment.amountPaid, method: payment.method }, businessId);
+    const created = await recordMemoSale(tx, session, memo, sold, { amountPaid: payment.amountPaid, method: payment.method }, businessId, invoiceNumber);
 
     const touched = new Set(changes.map((c) => memo.items.find((i) => i.id === c.memoItemId)?.inventoryItemId).filter(Boolean) as string[]);
     await syncMemoStatus(tx, memo.id);

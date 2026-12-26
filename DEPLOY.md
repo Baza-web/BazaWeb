@@ -2562,6 +2562,10 @@ hour per visitor, 8 answers by the assistant per question, 200 a day in total.
 To try it without a key: `node scripts/fake-ai.mjs`, and start the app with
 `ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`.
 
+## Short invoice numbers
+
+New invoices are numbered INV-0001, INV-0002 and so on, separately for each business. Nothing to switch on: the normal update sets each business's counter from the invoices it already has. With 219 invoices, the next one is INV-0220. Old invoices keep the number they were printed with. A deleted or cancelled invoice's number is not used again, and a sale that couldn't be saved uses none. The counter is `Business.lastInvoiceNumber`.
+
 ## Limitations to know about (v1)
 
 - No self-service "forgot password" — an Owner/Admin resets a teammate by
