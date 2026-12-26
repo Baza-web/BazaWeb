@@ -144,7 +144,7 @@ test("the camera reads one label after another into the sale", async ({ browser,
     const page = await (await withCamera.newContext({ storageState: session, baseURL, viewport: { width: 390, height: 844 }, deviceScaleFactor: scale })).newPage();
     await sellPage(page);
     await page.getByRole("button", { name: "Scan a label" }).click();
-    const dialog = page.getByRole("dialog", { name: "Scan labels with the camera" });
+    const dialog = page.getByRole("dialog", { name: "Scan a label" });
     await expect(dialog.getByRole("status")).toContainText(`${sku(1)} Royal blue sapphire`, { timeout: 15_000 });
     if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/4-camera.png` });
     await expect(dialog.getByRole("status")).toContainText(`${sku(2)} Padparadscha sapphire`, { timeout: 15_000 });

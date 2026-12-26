@@ -3,12 +3,13 @@ import type { ItemVisibility } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canRunShop } from "@/lib/myShop";
-import { canPublishItems } from "@/lib/rbac";
+import { canManageIntegrations, canPublishItems } from "@/lib/rbac";
 import { askingPrice, dealerPrice, type Price } from "@/lib/currency";
 import { formatMoney } from "@/lib/utils";
 import { ITEM_VISIBILITIES, PRICE_ON_REQUEST, itemVisibility } from "@/lib/itemVisibility";
 import { photoAt } from "@/lib/shopifyStones";
 import { isMarketApart } from "@/lib/storefront";
+import { SELLER_ROW, SellerDetailsForm } from "@/components/market/SellerDetailsForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft } from "@/components/icons";
 import { setItemsBrand, setItemsVisibility } from "./actions";
@@ -64,7 +65,7 @@ export default async function MarketplacePage({
       take: LIMIT,
     }),
     db.inventoryItem.groupBy({ by: ["visibility"], where: mine, _count: { _all: true } }),
-    db.business.findUnique({ where: { id: session.businessId }, select: { storefrontEnabled: true, tradeApprovedAt: true, practiceFilledAt: true } }),
+    db.business.findUnique({ where: { id: session.businessId }, select: { storefrontEnabled: true, tradeApprovedAt: true, practiceFilledAt: true, marketNote: true, ...SELLER_ROW } }),
     db.shopifyShelf.findMany({ orderBy: { createdAt: "asc" }, select: { collectionTitle: true, active: true, problem: true, heldCount: true } }),
   ]);
 
@@ -99,6 +100,16 @@ export default async function MarketplacePage({
       {business?.practiceFilledAt && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">This is a practice account: you can try the buttons, but its pieces are never shown to the public or to dealers.</p>
       )}
+      {business && !business.practiceFilledAt && business.marketStatus !== "APPROVED" && (
+        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 [overflow-wrap:anywhere]">
+          {business.marketStatus === "HIDDEN"
+            ? `The public can't see your stones at the moment. ${business.marketNote ?? "Please write to us on the Help page."}`
+            : business.sellerDetailsAt
+              ? "We are looking at your business details. The public can see your stones after we say yes; you'll get a notice."
+              : `Before the public can see your stones, we need to know your business. ${canManageIntegrations(session.roles) ? "Send your details below." : "The Owner can send the details on this page."}`}
+        </p>
+      )}
+      {business && !business.practiceFilledAt && canManageIntegrations(session.roles) && (business.marketStatus !== "APPROVED" || business.storefrontEnabled) && <SellerDetailsForm seller={business} />}
       {countOf("PUBLIC") > 0 && !business?.practiceFilledAt && !business?.storefrontEnabled && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Your public shop page is switched off, so nobody outside can see your public stones yet. An Owner can turn it on in Settings.

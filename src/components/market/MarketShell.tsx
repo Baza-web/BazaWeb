@@ -5,7 +5,7 @@ import { MagnifyingGlass } from "@/components/icons";
 import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { gemLogUrl } from "@/lib/externalApp";
-import { gemLabPublicUrl } from "@/lib/gemlab";
+import { gemLabApiConfigured } from "@/lib/gemlabApi";
 import { gemStyle, type GemField } from "@/lib/gemField";
 import { MARKET_CATEGORIES, type MarketCategory } from "@/lib/marketSearch";
 import { savedItemIds } from "@/lib/storefront";
@@ -35,7 +35,6 @@ export async function MarketShell({
 }) {
   const [session, buyer, saved] = await Promise.all([getSession(), getBuyer(), savedItemIds()]);
   after(() => endTrials());
-  const checkUrl = gemLabPublicUrl();
   const kinds = MARKET_CATEGORIES.filter((c) => stocked.has(c.category));
   const accounts = [...(buyer ? [{ href: "/my-orders", label: "My orders" }] : []), ...(session ? [{ href: "/my-shop", label: "My shop" }] : [])];
   const link = "inline-flex min-h-[44px] items-center whitespace-nowrap text-[15px] font-medium underline-offset-4 hover:underline";
@@ -84,7 +83,7 @@ export async function MarketShell({
 
       <footer className="mt-20 border-t border-paper-line print:hidden">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-8 px-4 pb-6 pt-10 sm:px-6 md:grid-cols-3">
-          <FooterLinks title="Buying" links={[{ href: "/?all=1", label: "Everything for sale" }, { href: "/my-orders", label: "My orders" }, { href: "/favourites", label: "Kept aside" }, ...(checkUrl ? [{ href: checkUrl, label: "Check a lab report" }] : [])]} />
+          <FooterLinks title="Buying" links={[{ href: "/?all=1", label: "Everything for sale" }, { href: "/my-orders", label: "My orders" }, { href: "/favourites", label: "Kept aside" }, ...(gemLabApiConfigured() ? [{ href: "/verify", label: "Verify a certificate" }] : [])]} />
           <FooterLinks title="Selling" links={[{ href: "/open-shop", label: "Open a free shop" }, { href: "/login", label: "Sign in to my shop" }]} />
           <FooterLinks title="Help" links={[{ href: "/help", label: "Ask us a question" }, { href: `${gemLogUrl()?.replace(/\/$/, "") ?? ""}/about#marketplace`, label: "How the marketplace works" }]} />
         </div>

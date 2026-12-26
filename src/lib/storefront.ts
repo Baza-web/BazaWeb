@@ -6,6 +6,8 @@ import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./curren
 import { BRAND_FACE, SHOWN_BRAND, inShop, outsideShop, shopFace, type ShopFace, type ShopKey } from "./brandShops";
 import { houseShop } from "./houseShops";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
+import { publicReportsForItems } from "./stoneReports";
+import type { OutsideReport } from "./stoneReportRules";
 import { choicesOf, startsAt, type Choice } from "./choices";
 import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
 import { canOpen } from "./tools";
@@ -138,13 +140,15 @@ export type MarketplaceListing = {
   createdAt: Date;
   /** The shop it is in: the business's own, or its brand's (src/lib/brandShops.ts). */
   business: { name: string; slug: string; checked: boolean };
-  /** Valid, recently confirmed lab certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
+  /** Valid, recently confirmed certificates of labs on GemLab OS — number, lab, type and verify link only (see gemlabPublic.ts). */
   certificates: PublicCertificate[];
+  /** Reports of other labs (src/lib/stoneReports.ts). */
+  reports: OutsideReport[];
 };
 
 /** From the ERP's stored copy of certificates only — a public page view never calls the lab. */
 async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
-  const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId })));
+  const [certificates, reports] = await Promise.all([publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId }))), publicReportsForItems(items)]);
   return items.map((item) => ({ item, face: shopFace(item.business, item.brand), price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null })).map(({ item, price, face }) => ({
     itemId: item.id,
     sku: item.sku,
@@ -164,6 +168,7 @@ async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
     createdAt: item.createdAt,
     business: { name: face.name, slug: face.slug, checked: isCheckedSeller(item.business.marketChecks) },
     certificates: certificates.get(item.id) ?? [],
+    reports: reports.get(item.id) ?? [],
   }));
 }
 
@@ -302,6 +307,7 @@ export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DE
   takesOrders: boolean;
   rating: Rating | null;
   certificates: PublicCertificate[];
+  reports: OutsideReport[];
 };
 
 /** One public piece, by its id or by a shop and its SKU. Null when it isn't public (any more): the page answers "not found". */
@@ -311,7 +317,7 @@ export async function publicItem(which: { id: string } | { businessId: string; s
   const { sellingPrice, sellingPriceCurrency, priceCurrency, choiceNames, choicePrices, brand, ...item } = row;
   const face = shopFace(item.business, brand);
   const shop = { ...face, logoUrl: face.logoUrl ?? brandLogo(item.businessId, face) };
-  const [certificates, ratings] = await Promise.all([publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]), shopRatings([item.businessId])]);
+  const [certificates, reports, ratings] = await Promise.all([publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]), publicReportsForItems([item]), shopRatings([item.businessId])]);
   const asked = askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency));
   const price = item.publicShowPrice ? asked : null;
   return {
@@ -324,5 +330,6 @@ export async function publicItem(which: { id: string } | { businessId: string; s
     takesOrders: canOpen(item.business.tools, "/market-orders"),
     rating: ratings.get(item.businessId) ?? null,
     certificates: certificates.get(item.id) ?? [],
+    reports: reports.get(item.id) ?? [],
   };
 }

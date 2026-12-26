@@ -11,13 +11,13 @@ const LONGEST_SIDE = 1600;
  * place it was taken, which phones write inside the file. Someone who keeps
  * gems at home must not give that away with a photo.
  */
-async function ready(file: File): Promise<File> {
+export async function ready(file: File, longestSide = LONGEST_SIDE): Promise<File> {
   const src = URL.createObjectURL(file);
   try {
     const picture = new Image();
     picture.src = src;
     await picture.decode();
-    const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.naturalWidth, picture.naturalHeight));
+    const scale = Math.min(1, longestSide / Math.max(picture.naturalWidth, picture.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale));

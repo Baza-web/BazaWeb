@@ -114,6 +114,9 @@ export function SidebarNav({
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
           {more.length > 0 ? (
             main.map(link)
+          ) : items.length <= 6 ? (
+            // A free shop or a single tool: nothing to fold away.
+            items.map(link)
           ) : (
             <>
               {top.map(link)}

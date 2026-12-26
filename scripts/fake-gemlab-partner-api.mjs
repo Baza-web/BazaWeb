@@ -30,6 +30,7 @@
  *
  *   POST /__control/reset
  *   GET  /__control/state
+ *   GET  /__control/qr/{number}                       → { url }: what the QR printed on that certificate opens
  *   POST /__control/submissions/{id}/receive          → RECEIVED, sample number assigned
  *   POST /__control/submissions/{id}/certify          → CERTIFIED, a certificate is issued  (body: { type?, subject? })
  *   POST /__control/submissions/{id}/reject           → REJECTED   (body: { reason })
@@ -396,7 +397,37 @@ async function handlePartner(req, res, url) {
 
 /* ------------------------------ control ------------------------------ */
 
+/* ------------------------- the lab's open check ------------------------- */
+
+/** What the QR on the paper leads to, no key asked. A made-up code per certificate, the same on every start. */
+const qrToken = (number) => `Fake${number.replace(/[^A-Za-z0-9]/g, "")}${"x".repeat(18)}`.slice(0, 22).replace(/[0OIl]/g, "z");
+
+/** GET /api/v1/public/verify/{number} and /verify/qr/{token}, as GEM LABS answers them (public-verify.service.ts). */
+function handlePublic(req, res, url) {
+  if (state.failure.mode !== "none") return fail(res, 503, "Service temporarily unavailable");
+  const match = /^\/api\/v1\/public\/verify\/(qr\/)?([^/]+)$/.exec(url.pathname);
+  if (req.method !== "GET" || !match) return fail(res, 404, "Not found");
+  const asked = decodeURIComponent(match[2]);
+  const c = state.certificates.find((one) => !one.withdrawn && (match[1] ? qrToken(one.certificateNumber) : one.certificateNumber) === asked);
+  if (!c) return send(res, 200, { status: "NOT_FOUND" });
+  const laboratory = { name: c.laboratoryName, logoUrl: null, primaryColor: null, country: "LK" };
+  if (c.status === "REVOKED") return send(res, 200, { status: "REVOKED", certificateNumber: c.certificateNumber, laboratory, revokedAt: c.statusChangedAt });
+  const s = c.subject;
+  return send(res, 200, {
+    status: c.status === "ISSUED" ? "VALID" : c.status,
+    certificateNumber: c.certificateNumber,
+    type: c.type,
+    issuedAt: c.issuedAt,
+    laboratory,
+    subject: { kind: "gemstone", species: s.species, variety: s.variety, color: s.color, shape: s.shape, weightCarats: Number(s.weightCarats), quantity: 1, isMatchedSet: false },
+    data: { originOpinion: s.origin, treatmentDisclosure: s.treatment },
+    photos: [],
+  });
+}
+
 async function handleControl(req, res, url) {
+  const printed = /^\/__control\/qr\/([^/]+)$/.exec(url.pathname);
+  if (printed) return send(res, 200, { url: `${VERIFY_BASE}/qr/${qrToken(decodeURIComponent(printed[1]))}` });
   const path = url.pathname.replace(/^\/__control/, "");
   let match;
 
@@ -515,6 +546,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   try {
     if (url.pathname.startsWith("/__control/")) return await handleControl(req, res, url);
+    if (url.pathname.startsWith("/api/v1/public/verify/")) return handlePublic(req, res, url);
     if (url.pathname.startsWith("/api/v1/partner")) return await handlePartner(req, res, url);
     return fail(res, 404, "Not found");
   } catch (err) {

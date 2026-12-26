@@ -9,9 +9,11 @@ import { NoAccess, PlatformFrame } from "../PlatformFrame";
 import { SELLER_CHECKS, STAR_WORDS, isCheckedSeller, reportReason } from "@/lib/marketTrustRules";
 import { marketUrl } from "@/lib/externalApp";
 import { PLAN_DETAILS } from "@/lib/stripe";
+import { SELLER_KINDS, WAITING_SHOPS, type SellerKind } from "@/lib/sellerDetails";
+import { REPORTS_TO_LOOK_UP } from "@/lib/labReportQueue";
 import { endTrials } from "@/lib/upgrade";
 import { onTrial } from "@/lib/upgradeRules";
-import { closeOrder, closeReport, decideShop, hideReview, putBack, saveSellerChecks, switchPlanOn, takeOff } from "./actions";
+import { closeOrder, closeReport, decideLabReport, decideShop, hideReview, putBack, saveSellerChecks, switchPlanOn, takeOff } from "./actions";
 
 export const metadata = { title: "Shops" };
 
@@ -33,6 +35,12 @@ const SHOP = {
   trialEndsAt: true,
   marketChecks: true,
   marketCheckedAt: true,
+  sellerKind: true,
+  sellerLegalName: true,
+  sellerRegNumber: true,
+  sellerAddress: true,
+  sellerCountry: true,
+  sellerDetailsAt: true,
   marketReviews: { orderBy: { createdAt: "desc" }, take: 20, select: { id: true, stars: true, body: true, answer: true, hiddenAt: true, createdAt: true, order: { select: { number: true } } } },
   staffs: { where: { role: "OWNER" }, orderBy: { createdAt: "asc" }, take: 1, select: { name: true, email: true } },
   inventoryItems: {
@@ -46,6 +54,16 @@ type Shop = Prisma.BusinessGetPayload<{ select: typeof SHOP }>;
 
 const ORDER = { id: true, name: true, askedPlan: true, askedPlanAt: true, tools: true, trialPlan: true, trialEndsAt: true, whatsappContactNumber: true, staffs: SHOP.staffs } as const satisfies Prisma.BusinessSelect;
 
+const LAB_REPORT = {
+  id: true,
+  labName: true,
+  reportNumber: true,
+  createdAt: true,
+  copy: { select: { id: true } },
+  business: { select: { name: true } },
+  inventoryItem: { select: { id: true, name: true, caratWeight: true, gemstoneType: true, color: true, origin: true, treatment: true, dimensionsMm: true, images: true } },
+} as const satisfies Prisma.StoneReportSelect;
+
 const MOST = 100;
 
 /** Every shop buyers can see, will see, or may not see, with the ones waiting for a yes first. */
@@ -53,12 +71,13 @@ export default async function ShopsPage() {
   if (!(await isPlatformSuperadmin(await requireSessionOrRedirect()))) return <NoAccess />;
   await endTrials();
   const find = (where: Prisma.BusinessWhereInput, orderBy: Prisma.BusinessOrderByWithRelationInput) => unscopedDb.business.findMany({ where: { practiceFilledAt: null, ...where }, select: SHOP, orderBy, take: MOST });
-  const [waiting, hidden, open, reports, orders] = await Promise.all([
-    find({ marketStatus: "WAITING" }, { createdAt: "asc" }),
+  const [waiting, hidden, open, reports, orders, labReports] = await Promise.all([
+    find(WAITING_SHOPS, { createdAt: "asc" }),
     find({ marketStatus: "HIDDEN" }, { marketDecidedAt: "desc" }),
     find({ marketStatus: "APPROVED", storefrontEnabled: true }, { createdAt: "desc" }),
     unscopedDb.marketReport.findMany({ where: { closedAt: null }, include: { business: { select: { name: true, whatsappContactNumber: true } }, item: { select: { id: true, images: true, marketBlockedNote: true } } }, orderBy: { createdAt: "asc" }, take: MOST }),
     unscopedDb.business.findMany({ where: { askedPlan: { not: null } }, select: ORDER, orderBy: { askedPlanAt: "asc" }, take: MOST }),
+    unscopedDb.stoneReport.findMany({ where: REPORTS_TO_LOOK_UP, select: LAB_REPORT, orderBy: { createdAt: "asc" }, take: MOST }),
   ]);
   return (
     <PlatformFrame title="Platform Admin: shops on the marketplace">
@@ -68,6 +87,7 @@ export default async function ShopsPage() {
       </div>
       {reports.length > 0 && <Reports reports={reports} />}
       {orders.length > 0 && <Orders orders={orders} />}
+      {labReports.length > 0 && <LabReports reports={labReports} />}
       <List title="Waiting for you" shops={waiting} empty="No shop is waiting." open />
       <List title="Buyers can see these" shops={open} empty="No shop is open yet." />
       <List title="Held back" shops={hidden} empty="None." />
@@ -112,6 +132,62 @@ function Orders({ orders }: { orders: Prisma.BusinessGetPayload<{ select: typeof
                     Or say why not. The shop will read this.
                   </label>
                   <textarea id={`close-${o.id}`} name="note" className="input" rows={2} maxLength={500} />
+                </div>
+              </SupportForm>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
+/** Reports of GRS, GIA and others on pieces buyers can see, to look up on the lab's own website. */
+function LabReports({ reports }: { reports: Prisma.StoneReportGetPayload<{ select: typeof LAB_REPORT }>[] }) {
+  return (
+    <section className="space-y-3">
+      <h2 className="section-title">Lab reports to look up ({reports.length === MOST ? `${MOST} or more` : reports.length})</h2>
+      <p className="text-sm text-stone-600">Buyers read “says the seller” until you decide. Look the number up on the lab&apos;s own website, and compare the weight and the stone.</p>
+      {reports.map((r) => {
+        const item = r.inventoryItem;
+        const seen = { labName: r.labName, reportNumber: r.reportNumber, caratWeight: item.caratWeight };
+        return (
+          <article key={r.id} className="card space-y-3">
+            <div className="flex gap-4">
+              <span className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-stone-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {item.images[0] && <img src={item.images[0]} alt="" loading="lazy" className="h-full w-full object-cover" />}
+              </span>
+              <div className="min-w-0 text-sm">
+                <h3 className="font-semibold text-ink-900 [overflow-wrap:anywhere]">
+                  {r.labName}, No. {r.reportNumber}
+                </h3>
+                <p className="text-stone-600 [overflow-wrap:anywhere]">
+                  {item.name}, {r.business.name}
+                </p>
+                <p className="mt-1 text-ink-900 [overflow-wrap:anywhere]">{[item.caratWeight ? `${item.caratWeight} ct` : "No weight written", item.gemstoneType, item.color, item.dimensionsMm && `${item.dimensionsMm} mm`, item.treatment, item.origin].filter(Boolean).join(", ")}</p>
+                {r.copy ? (
+                  <a href={`/api/stone-report/${r.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center font-medium text-brand-700 underline">
+                    Open the soft copy
+                  </a>
+                ) : (
+                  <p className="text-stone-600">The shop put no soft copy in.</p>
+                )}
+              </div>
+            </div>
+            <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+              <SupportForm action={decideLabReport.bind(null, r.id, seen, "FOUND")} submit={`Found it: “Verified by ${r.labName}”`} pending="Saving…">
+                <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-ink-900">
+                  <input type="checkbox" name="looked" className="h-5 w-5 shrink-0 rounded border-stone-300" />
+                  I looked it up on the lab&apos;s own website, and the weight and the stone agree.
+                </label>
+              </SupportForm>
+              <SupportForm action={decideLabReport.bind(null, r.id, seen, "NOT_FOUND")} submit="Don't show it" pending="Saving…" secondary>
+                <div>
+                  <label className="label" htmlFor={`lab-${r.id}`}>
+                    What is wrong? The shop will read this.
+                  </label>
+                  <textarea id={`lab-${r.id}`} name="note" className="input" rows={2} maxLength={300} />
                 </div>
               </SupportForm>
             </div>
@@ -217,6 +293,11 @@ function Details({ shop }: { shop: Shop }) {
         </a>
       ),
     ],
+    ["Business details", shop.sellerDetailsAt ? `Sent on ${formatDateTime(shop.sellerDetailsAt)}` : "Not sent yet"],
+    ["Who sells", shop.sellerKind && SELLER_KINDS[shop.sellerKind as SellerKind]],
+    ["Registered or full name", shop.sellerLegalName],
+    ["Registration number", shop.sellerRegNumber],
+    ["Address", [shop.sellerAddress, shop.sellerCountry].filter(Boolean).join(", ")],
     ["Gem dealer's licence", shop.gemLicence ?? "Not asked"],
     ["Opened", formatDateTime(shop.createdAt)],
     ["Your last decision", shop.marketDecidedAt && formatDateTime(shop.marketDecidedAt)],

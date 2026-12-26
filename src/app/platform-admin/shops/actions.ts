@@ -5,6 +5,7 @@ import { unscopedDb } from "@/lib/db";
 import { SELLER_CHECKS, isCheckedSeller } from "@/lib/marketTrustRules";
 import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
 import { PLAN_DETAILS, isPaidPlan } from "@/lib/stripe";
+import { canOpen } from "@/lib/tools";
 import { addToClients, tellOwners } from "@/lib/upgrade";
 
 const PAGE = "/platform-admin/shops";
@@ -18,6 +19,12 @@ export async function decideShop(businessId: string, decision: "APPROVED" | "HID
   const note = String(formData.get("note") ?? "").trim().slice(0, 500);
   if (decision === "HIDDEN" && note.length < 5) return { error: "Write what is missing or wrong, so the shop can put it right." };
 
+  if (decision === "APPROVED") {
+    const shop = await unscopedDb.business.findUnique({ where: { id: businessId, practiceFilledAt: null }, select: { marketStatus: true, sellerDetailsAt: true } });
+    // Shops approved before we asked for these details keep their place, also after they were held back.
+    if (shop?.marketStatus === "WAITING" && !shop.sellerDetailsAt) return { error: "This shop hasn't sent its business details yet. Write to them, and ask them to send the details on their My shop page." };
+  }
+
   const { count } = await unscopedDb.business.updateMany({
     where: { id: businessId, practiceFilledAt: null },
     data: { marketStatus: decision, marketNote: decision === "HIDDEN" ? note : null, marketDecidedAt: new Date(), marketDecidedByEmail: session.email },
@@ -25,7 +32,8 @@ export async function decideShop(businessId: string, decision: "APPROVED" | "HID
   if (count === 0) return { error: "That shop is no longer here." };
 
   const [title, body] = decision === "APPROVED" ? ["Your shop is approved", "Buyers can see it on the marketplace now."] : ["Buyers can't see your shop at the moment", note];
-  await tellShopOwners(businessId, title, body);
+  const { tools } = await unscopedDb.business.findUniqueOrThrow({ where: { id: businessId }, select: { tools: true } });
+  await tellShopOwners(businessId, title, body, canOpen(tools, "/inventory/marketplace") ? "/inventory/marketplace" : "/my-shop");
   revalidatePath(PAGE);
   return {};
 }
@@ -114,6 +122,30 @@ export async function closeOrder(businessId: string, formData: FormData): Promis
   const { count } = await unscopedDb.business.updateMany({ where: { id: businessId, askedPlan: { not: null } }, data: { askedPlan: null, askedPlanAt: null } });
   if (count === 0) return { error: "That order is closed already." };
   await tellShopOwners(businessId, "We closed your order for the full system", note, "/settings/plan");
+  revalidatePath(PAGE);
+  return {};
+}
+
+/**
+ * A report from a lab outside GemLab OS. "Found" is only for a number that was
+ * really looked up on that lab's own website, for a stone of this weight:
+ * buyers read "Verified by" with the lab's name. `seen` is what was on the page.
+ */
+export async function decideLabReport(reportId: string, seen: { labName: string; reportNumber: string; caratWeight: number | null }, decision: "FOUND" | "NOT_FOUND", formData: FormData): Promise<{ error?: string }> {
+  const session = await requirePlatformSuperadmin();
+  const note = String(formData.get("note") ?? "").trim().slice(0, 300);
+  if (decision !== "FOUND" && note.length < 5) return { error: "Write what is wrong, so the shop can put it right." };
+  if (decision === "FOUND" && formData.get("looked") !== "on") return { error: "Tick that you have looked it up on the lab's own website." };
+  const report = await unscopedDb.stoneReport.findUnique({ where: { id: String(reportId) }, select: { businessId: true, labName: true, reportNumber: true, inventoryItem: { select: { id: true, name: true, caratWeight: true } }, business: { select: { tools: true } } } });
+  const same = report && report.labName === seen.labName && report.reportNumber === seen.reportNumber && report.inventoryItem.caratWeight === seen.caratWeight;
+  if (!same) return { error: "The shop has just changed this report. Load the page again." };
+  if (decision === "FOUND" && report.inventoryItem.caratWeight === null) return { error: "The piece has no weight, so nobody can say that the report is about it. Tell the shop to write it." };
+  await unscopedDb.stoneReport.updateMany({
+    where: { id: String(reportId), labName: seen.labName, reportNumber: seen.reportNumber },
+    data: decision === "FOUND" ? { checkedAt: new Date(), checkedByEmail: session.email, checkedCarats: report.inventoryItem.caratWeight, refusedNote: null } : { checkedAt: null, checkedByEmail: session.email, checkedCarats: null, refusedNote: note },
+  });
+  const page = canOpen(report.business.tools, "/inventory") ? `/inventory/${report.inventoryItem.id}` : `/my-shop/${report.inventoryItem.id}`;
+  await tellShopOwners(report.businessId, decision === "FOUND" ? `Verified by ${report.labName}` : `Your ${report.labName} report isn't shown`, decision === "FOUND" ? `We found report ${report.reportNumber} at the lab. Buyers see it on ${report.inventoryItem.name}.` : `${report.inventoryItem.name}: ${note}`, page);
   revalidatePath(PAGE);
   return {};
 }

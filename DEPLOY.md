@@ -418,7 +418,14 @@ the Free plan, and signs its owner in. No card, no commission.
   Business > Shops** (`/platform-admin/shops`, only for
   `PLATFORM_SUPERADMIN_EMAILS`). You get a notice for each one. *Not yet* or
   *Hold it back* asks for a reason, which the shop reads. Businesses that were
-  here before the migration, and those you or Stripe make, count as approved.
+  here before the migration, and those you make yourself, count as approved.
+- **Business details first.** *Yes* is refused until the shop's owner has sent
+  who is behind it: a registered business or one person, the name, the
+  registration number, the address and the country (the box on My shop; for the
+  full system under Stock > Marketplace). You read them on the shop's card,
+  buyers never do. A business that signs up by itself and pays (Stripe) waits in
+  the same way, from the moment it switches its public shop on. Migration
+  `20270111090000_certificates_and_seller_details`, applied by the update.
 - Check before you say yes: message the WhatsApp number (neither it nor the
   email is verified by the system), the photos, the treatment, the licence
   answer. The answer is the seller's own statement.
@@ -584,9 +591,36 @@ setting. Everything you decide is in **SaaS Business > Shops**
   room, and the shop reads your reason; only you can put it back. For a shop
   that keeps doing it, use *Hold it back*. Limits per server process: 6 reports
   an hour from one address, 120 in all.
-- **Lab reports**: a certificate from a connected lab shows "Certified by" with
-  a Verify link. A report the seller only typed in shows "Lab report, says the
-  seller" and that we haven't confirmed it.
+- **Lab reports**: see "Certificates and lab reports" below.
+
+### Certificates and lab reports
+
+Migration `20270111090000_certificates_and_seller_details`, applied by the
+update. The part for outside labs works at once. The part for partner labs
+works as soon as `GEMLAB_API_BASE_URL` is set (section "GemLab certification");
+until then the pages say "Opening soon" and the marketplace has no link to them.
+
+- **A lab on GemLab OS** is a partner lab. The seller opens the piece, taps
+  *Scan the QR on the certificate*, and buyers read "Certified by a GemLog
+  partner lab" with the lab's name. The number alone is not enough: anybody can
+  read it off a photo. The certificate must be valid, say the same weight
+  (within 0.02 ct) and the same stone, and stand in one shop only.
+- **Any other lab** (GRS, GIA...): the seller writes the lab and the number and
+  can add a photo or PDF, up to 3 MB. Buyers read "GRS report, says the seller".
+  Look the number up on that lab's own website, then press *Found it* on **SaaS
+  Business > Shops**: buyers then read "Verified by GRS". Never press it without
+  having looked. When the seller changes the report or the weight, it goes back
+  to the seller's word by itself.
+- **Soft copies** are private to the business unless it ticks "Buyers may open
+  the soft copy". They are kept in the database, so the nightly backup has them.
+  Room: 100 MB for a free shop, 2 GB for the others. **Certificates** in the
+  menu lists all papers of the business.
+- **Verify a certificate** (`/verify`, marketplace address only, linked at the
+  foot of every page): anybody scans or types a certificate and reads what the
+  lab says about it now. Limit per server process: 40 an hour from one address.
+- Certificates put on by their QR are asked about again once a day by the same
+  15-minute timer as the others (`/api/cron/gemlab-refresh`). One the lab
+  withdraws leaves the listing.
 
 ### The trade room (approved gem dealers only)
 
@@ -813,6 +847,11 @@ tracked by git, so a plain `git pull` never updates it on its own.
 
 Migrations run automatically on container start, so this is safe to do
 without extra steps. Nginx and the database are untouched.
+
+Before anybody is given an update: `sh scripts/check-build-without-settings.sh`
+on a developer's machine. The image is built without a database, and a page that
+needs one while building stops the update ("Export encountered an error on
+..."). The version that is running keeps running then.
 
 ## Backups
 

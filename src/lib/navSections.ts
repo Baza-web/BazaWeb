@@ -34,7 +34,7 @@ export const NAV_SECTIONS = [
     id: "certificates",
     label: "Certificates & labs",
     iconKey: "sectionCertificates",
-    items: ["/certification", "external:gemlog-os", "external:gem-research-lab"],
+    items: ["/certification", "/certificates", "external:gemlog-os", "external:gem-research-lab"],
   },
   {
     id: "sales",

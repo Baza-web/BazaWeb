@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Papers } from "@/components/certification/Papers";
 import { SubmitButton } from "@/components/SubmitButton";
 import { askingPrice } from "@/lib/currency";
 import { itemPriceRates } from "@/lib/itemPriceForm";
@@ -28,6 +29,7 @@ export default async function EditPiecePage({ params }: { params: Promise<{ id: 
         rates={rates}
         piece={{ id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm, sold: item.status === "SOLD", price: askingPrice(item, session.currency) }}
       />
+      <Papers session={session} item={item} />
       <details className="card">
         <summary className="min-h-[44px] cursor-pointer py-2.5 text-sm font-medium text-red-700">Delete this piece</summary>
         <form action={deletePiece.bind(null, id)} className="space-y-3 pt-2">

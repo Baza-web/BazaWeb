@@ -141,6 +141,9 @@ export default async function CertificationPage({
           {severalLabs && <p className="mt-1 text-xs text-stone-500">Connected: {labs.map((lab) => lab.name).join(", ")}</p>}
         </div>
         <div className="flex flex-wrap items-start gap-2">
+          <Link href="/certificates" className="btn-secondary min-h-[44px] print:hidden">
+            All papers and soft copies
+          </Link>
           {labSystemUrl && (
             <a href={labSystemUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-[44px] print:hidden">
               <Flask size={16} aria-hidden="true" />

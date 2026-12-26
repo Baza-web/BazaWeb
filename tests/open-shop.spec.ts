@@ -106,7 +106,7 @@ test("it opens at once, signed in, with a menu of its own, and nobody else can s
 
   await seller.getByRole("button", { name: "Open menu" }).click();
   const menu = seller.locator("aside nav").first();
-  await expect(menu.getByRole("link")).toHaveText(["My shop", /Marketplace/, "Settings"]);
+  await expect(menu.getByRole("link")).toHaveText(["My shop", "Certificates", "Settings", /^Marketplace/]);
   await seller.keyboard.press("Escape");
   // Everything else stays shut, whatever address is typed.
   for (const p of ["/inventory", "/sales", "/customers", "/accounting", "/reports"]) {
@@ -154,7 +154,7 @@ test("the first piece: photos first, and a stone's treatment must be said", asyn
   await save.click();
   await seller.waitForURL("**/my-shop?done=added");
   await expect(seller.getByText("Added to your shop.")).toBeVisible();
-  await expect(seller.getByText("We are looking at your shop")).toBeVisible();
+  await expect(seller.getByText("One thing is missing: your business details")).toBeVisible();
   await picture(seller, "my-shop-waiting-phone");
 
   const item = await piece();
@@ -193,15 +193,52 @@ async function whatBuyersSee(browser: Browser, baseURL: string | undefined) {
 }
 const NOWHERE = { found: 0, listing: 404, shop: 404, own: 0 };
 
+test("no yes before the business details are sent, and only the owner sends them", async ({ browser }) => {
+  await loginAs(platform, "OWNER");
+  await platform.goto("/platform-admin/shops", { waitUntil: "networkidle" });
+  const card = platform.locator("details").filter({ hasText: NAME });
+  await card.getByRole("button", { name: "Yes, let buyers see it" }).click();
+  await expect(card.getByText("hasn't sent its business details yet")).toBeVisible();
+  expect((await shopRow()).marketStatus).toBe("WAITING");
+
+  const calls = recordServerActions(seller);
+  await seller.goto(new URL("/my-shop", seller.url()).href, { waitUntil: "networkidle" });
+  await expect(seller.getByText("One thing is missing: your business details")).toBeVisible();
+  const form = seller.locator("#business-details");
+  await form.getByLabel("A registered business").check();
+  await form.getByLabel("Registered name, or your full name").fill(`${NAME} (Pvt) Ltd`);
+  await form.getByLabel("Address").fill("1 Test Road, Colombo 3");
+  await form.getByLabel("Country").fill("Sri Lanka");
+  await form.getByRole("button", { name: "Send" }).click();
+  await expect(seller.locator("#sellerRegNumber-problem")).toContainText("registration");
+  await picture(seller, "business-details-phone");
+  await form.getByLabel("Business registration number").fill("PV 00000");
+  await form.getByRole("button", { name: "Send" }).click();
+  await expect(form.getByText(/^Sent on /)).toBeVisible();
+  await expect(seller.getByText("We are looking at your shop")).toBeVisible();
+  const sent = await shopRow();
+  expect(sent).toMatchObject({ sellerKind: "COMPANY", sellerRegNumber: "PV 00000", sellerCountry: "Sri Lanka", marketStatus: "WAITING" });
+  expect(sent.sellerDetailsAt).not.toBeNull();
+
+  // The same call by somebody who works there, and isn't the owner.
+  await t.makeBusiness("staff", ["OWNER", "SALES"], { name: `Staff ${t.run}` });
+  const sales = await t.signIn(browser, "staff", "SALES");
+  await sales.goto("/inventory");
+  const send = calls.at(-1)!;
+  await callAction(sales, { ...send, url: new URL("/my-shop", sales.url()).href }, send.body);
+  expect((await db.business.findFirstOrThrow({ where: { name: `Staff ${t.run}` } })).sellerDetailsAt).toBeNull();
+  await sales.context().close();
+});
+
 test("buyers see it nowhere until the platform owner says yes", async ({ browser, baseURL }) => {
   expect(await whatBuyersSee(browser, baseURL)).toEqual(NOWHERE);
   await photosFor(platform);
-  await loginAs(platform, "OWNER");
   await platform.goto("/platform-admin/shops", { waitUntil: "networkidle" });
   const card = platform.locator("details").filter({ hasText: NAME });
   await expect(card.getByRole("link", { name: "+94771234567" })).toHaveAttribute("href", "https://wa.me/94771234567");
   await expect(card.getByText(EMAIL)).toBeVisible();
   await expect(card.getByText(PIECE)).toBeVisible();
+  await expect(card.getByText("PV 00000")).toBeVisible();
   await picture(platform, "shops-to-approve");
   const calls = recordServerActions(platform);
 

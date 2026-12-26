@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { DriveBackupNotice } from "@/components/DriveBackupNotice";
+import { ThreeParts } from "@/components/ThreeParts";
 import { ToolsHome } from "@/components/ToolsHome";
 import { TodaysPrices } from "@/components/TodaysPrices";
 import { onlyFreeShop } from "@/lib/tools";
@@ -627,6 +628,7 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <h1 className="page-title">Dashboard</h1>
       <DriveBackupNotice session={session} />
+      <ThreeParts session={session} here="business" />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile-highlight col-span-2">

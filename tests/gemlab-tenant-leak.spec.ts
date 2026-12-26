@@ -278,8 +278,12 @@ test("public pages show each shop its own certificates only", async ({ browser }
   await visitor.goto(shopUrl(fx.businessA.slug, fx.items.leak.sku), { waitUntil: "networkidle" });
   await expect(visitor.getByText(CERTS.sapphire)).toBeVisible();
 
-  // Business B's storefront: its own item with the same certificate number…
+  // Business B's storefront: its own item with the same certificate number. One certificate is about one
+  // stone, so buyers see it in the shop that had it first, and in the other once the first has sold the stone.
   await visitor.goto(shopUrl(fx.businessB.slug, fx.items.other.sku), { waitUntil: "networkidle" });
+  await expect(visitor.getByText(CERTS.sapphire)).toHaveCount(0);
+  await testDb().inventoryItem.update({ where: { id: fx.items.leak.id }, data: { visibility: "SHOP" } });
+  await visitor.reload({ waitUntil: "networkidle" });
   await expect(visitor.getByText(CERTS.sapphire)).toBeVisible();
   // …and business A's items simply don't exist there, even by exact address.
   for (const sku of [fx.items.leak.sku, fx.items.authz.sku]) {

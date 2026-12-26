@@ -90,8 +90,8 @@ test("one sign-in page, for buying or for selling", async ({ page, baseURL }) =>
 });
 
 for (const [who, home, tabs, os] of [
-  ["free", "/my-shop", ["My pieces", "Add a piece", "Orders", "News", "Settings"], 0],
-  ["whole", "/inventory/marketplace", ["My pieces", "Orders", "Shopify", "News"], 1],
+  ["free", "/my-shop", ["My pieces", "Add a piece", "Orders", "Certificates", "News", "Settings"], 0],
+  ["whole", "/inventory/marketplace", ["My pieces", "Orders", "Certificates", "Shopify", "News"], 1],
 ] as const) {
   test(`a seller stays in the marketplace after signing in (${who} shop)`, async ({ page, baseURL }) => {
     await page.goto(at("mpgem", baseURL, "/login"), { waitUntil: "networkidle" });

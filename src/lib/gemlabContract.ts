@@ -461,6 +461,13 @@ function overlaps(a: Set<string>, b: Set<string>): boolean {
   return false;
 }
 
+/** A ruby and a sapphire are both corundum, and still not the same stone: where both sides use a trade name, those have to agree. */
+function anotherTradeName(a: Set<string>, b: Set<string>): boolean {
+  const names = (set: Set<string>) => new Set(GEM_FAMILIES.flatMap(([, ...trade]) => trade.filter((t) => set.has(t))).map((t) => (t === "padparadscha" ? "sapphire" : t)));
+  const [x, y] = [names(a), names(b)];
+  return x.size > 0 && y.size > 0 && !overlaps(x, y);
+}
+
 function parseCarats(value: string | null): number | null {
   if (!value) return null;
   const match = value.replace(",", ".").match(/\d+(\.\d+)?/);
@@ -531,4 +538,143 @@ export function compareItemToCertificate(item: ItemFacts, subject: CertificateSu
   }
 
   return rows;
+}
+
+/* ------------------------------------------------------------------ */
+/* The public check: what anybody can ask about a printed certificate  */
+/* ------------------------------------------------------------------ */
+
+/** What a printed certificate leads to: the secret-looking code in its QR, or only its number. */
+export type PrintedCode = { qr: string } | { number: string };
+
+/** The code in the QR (GemLab: 128 random bits in base58 and a check letter). Never has a hyphen, which every number has. */
+const QR_TOKEN = /^[1-9A-HJ-NP-Za-km-z]{16,40}$/;
+
+/**
+ * Reads what was scanned, pasted or typed. Only the code or the number is
+ * taken out of a link, never its address: the question always goes to the
+ * GemLab OS this server is set up for, whatever site a QR points to.
+ */
+export function readPrintedCode(input: string): PrintedCode | null {
+  const typed = input.trim().slice(0, 500);
+  const inLink = /^https?:\/\/[^/\s]+\/(?:[^?#\s]*\/)?verify\/(qr\/)?([^/?#\s]+)\/?(?:[?#]\S*)?$/i.exec(typed);
+  if (inLink) {
+    let part: string;
+    try {
+      part = decodeURIComponent(inLink[2]);
+    } catch {
+      return null;
+    }
+    if (inLink[1]) return QR_TOKEN.test(part) ? { qr: part } : null;
+    const number = normalizeCertificateNumberInput(part);
+    return number ? { number } : null;
+  }
+  if (QR_TOKEN.test(typed)) return { qr: typed };
+  const number = normalizeCertificateNumberInput(typed);
+  return number ? { number } : null;
+}
+
+/** A word or a number the answer may also leave out. */
+const loose = (max: number) =>
+  z.preprocess(
+    (v) => (v === null || v === undefined ? null : String(v)),
+    z.string().max(max).nullable().transform((v) => v?.trim() || null),
+  ).optional().transform((v) => v ?? null);
+
+const publicCheckSchema = z.object({
+  status: z.enum(["VALID", "AMENDED", "SUPERSEDED", "REVOKED", "CANCELLED", "NOT_FOUND"]),
+  certificateNumber: certificateNumberSchema.nullish(),
+  type: loose(60),
+  issuedAt: z.preprocess((v) => v ?? null, optionalDate),
+  laboratory: z.object({ name: text(200) }).nullish(),
+  subject: z
+    .object({ kind: z.string().max(40).nullish(), species: loose(200), variety: loose(200), color: loose(200), shape: loose(200), weightCarats: loose(40), itemType: loose(200), metalType: loose(200), grossWeightGrams: loose(40) })
+    .nullish(),
+  data: z.object({ originOpinion: loose(200), treatmentDisclosure: loose(300) }).nullish().catch(null),
+});
+
+export type PublicCheck = {
+  certificateNumber: string;
+  laboratoryName: string;
+  status: CertificateStatus;
+  /** Null when the lab withdrew it: then nothing else is said about it. */
+  certificate: GemLabCertificate | null;
+  /** A piece of jewellery's weight, which the lab's partner answer doesn't carry. */
+  grossWeightG: number | null;
+};
+
+/** `undefined` = not an answer we understand; `null` = no lab on GemLab OS has issued it. */
+export function parsePublicCheck(payload: unknown): PublicCheck | null | undefined {
+  const result = publicCheckSchema.safeParse(payload);
+  if (!result.success) return undefined;
+  const { status, certificateNumber, type, issuedAt, laboratory, subject, data } = result.data;
+  if (status === "NOT_FOUND") return null;
+  if (!certificateNumber || !laboratory) return undefined;
+  const gone = status === "REVOKED" || status === "CANCELLED";
+  const kind = subject?.kind?.toUpperCase();
+  if (!gone && (!type || (kind !== "GEMSTONE" && kind !== "JEWELLERY"))) return undefined;
+  const mapped: CertificateStatus = gone ? "REVOKED" : status === "VALID" ? "ISSUED" : status;
+  return {
+    certificateNumber,
+    laboratoryName: laboratory.name,
+    status: mapped,
+    grossWeightG: parseCarats(subject?.grossWeightGrams ?? null),
+    certificate: gone
+      ? null
+      : {
+          certificateNumber,
+          type: type!,
+          status: mapped,
+          issuedAt,
+          statusChangedAt: null,
+          supersededByCertificateNumber: null,
+          verificationUrlRaw: null,
+          laboratoryName: laboratory.name,
+          submissionId: null,
+          subject: {
+            kind: kind as ItemKind,
+            species: subject!.species,
+            variety: subject!.variety,
+            color: subject!.color,
+            shape: subject!.shape,
+            cut: null,
+            weightCarats: subject!.weightCarats,
+            dimensionsMm: null,
+            transparency: null,
+            origin: data?.originOpinion ?? null,
+            treatment: data?.treatmentDisclosure ?? null,
+            description: [subject!.itemType, subject!.metalType].filter(Boolean).join(", ") || null,
+          },
+        },
+  };
+}
+
+type FittingPiece = { category: string; gemstoneType: string | null; caratWeight: number | null; grossWeightG?: number | null };
+
+/**
+ * Can this certificate be about this piece? Null when nothing speaks against
+ * it, otherwise what does. `proven`: the business got the certificate from its
+ * own lab, so a weight nobody wrote down is not held against it.
+ */
+export function whyNotThisPiece(piece: FittingPiece, subject: CertificateSubject, { proven, grossWeightG = null }: { proven: boolean; grossWeightG?: number | null }): string | null {
+  const isStone = piece.category === "LOOSE_STONE";
+  if (subject.kind === "JEWELLERY") {
+    if (isStone) return "The certificate is for a piece of jewellery, and this is a loose stone.";
+    if (grossWeightG && piece.grossWeightG && Math.abs(grossWeightG - piece.grossWeightG) > 0.1 + 1e-9) return `The certificate says ${grossWeightG} g, and this piece says ${piece.grossWeightG} g.`;
+    return null;
+  }
+  const lab = parseCarats(subject.weightCarats);
+  if (piece.caratWeight === null) {
+    if (!proven) return `Write the stone's weight on the piece first. The certificate says ${subject.weightCarats ?? "no weight"}${subject.weightCarats ? " ct" : ""}.`;
+  } else if (lab === null) {
+    if (!proven) return "The certificate says no weight, so we can't see that it is this stone.";
+  } else if (Math.abs(lab - piece.caratWeight) > WEIGHT_TOLERANCE_CT + 1e-9) {
+    // A ring's own certified stone is one of several on the piece: the lab's word is only checked against a loose one.
+    if (isStone || !proven) return `The certificate says ${subject.weightCarats} ct, and this piece says ${piece.caratWeight} ct.`;
+  }
+  const ours = tokens(piece.gemstoneType);
+  const theirs = tokens([subject.variety, subject.species].filter(Boolean).join(" "));
+  const another = ours.size > 0 && theirs.size > 0 && (!overlaps(withFamilies(ours), withFamilies(theirs)) || anotherTradeName(ours, theirs));
+  if (!proven && another) return `The certificate says ${subject.variety ?? subject.species}, and this piece says ${piece.gemstoneType}.`;
+  return null;
 }

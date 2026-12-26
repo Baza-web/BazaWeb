@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
+import { SELLER_ROW, SellerDetailsForm } from "@/components/market/SellerDetailsForm";
+import { ThreeParts } from "@/components/ThreeParts";
 import { SubmitButton } from "@/components/SubmitButton";
 import { askingPrice, type Price } from "@/lib/currency";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
@@ -47,7 +49,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
   const [business, items, count, kept] = await Promise.all([
     db.business.findUniqueOrThrow({
       where: { id: session.businessId },
-      select: { name: true, slug: true, logoUrl: true, marketStatus: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true, returnDays: true, trialEndsAt: true, askedPlan: true },
+      select: { name: true, slug: true, logoUrl: true, marketNote: true, storefrontEnabled: true, whatsappContactNumber: true, practiceFilledAt: true, returnDays: true, trialEndsAt: true, askedPlan: true, ...SELLER_ROW },
     }),
     db.inventoryItem.findMany({
       where: { ...branchScope(session), status: { in: ["IN_STOCK", "SOLD"] }, saleItems: { none: {} } },
@@ -98,6 +100,7 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
       )}
 
       <ShopState business={business} pieces={count} shown={shown} link={live && shown > 0 && market ? `${market.replace(/\/$/, "")}/shops/${business.slug}` : null} />
+      {owner && !business.practiceFilledAt && <SellerDetailsForm seller={business} />}
 
       {full && (
         <p className="card text-sm text-stone-700">
@@ -239,6 +242,8 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
+      <ThreeParts session={session} here="marketplace" />
+
       {limit !== null && (
         <section className="card" aria-labelledby="more-than-a-shop">
           <h2 id="more-than-a-shop" className="section-title">
@@ -263,7 +268,7 @@ function ShopState({
   shown,
   link,
 }: {
-  business: { name: string; marketStatus: string; marketNote: string | null; storefrontEnabled: boolean; practiceFilledAt: Date | null };
+  business: { name: string; marketStatus: string; marketNote: string | null; storefrontEnabled: boolean; practiceFilledAt: Date | null; sellerDetailsAt: Date | null };
   pieces: number;
   shown: number;
   link: string | null;
@@ -274,8 +279,10 @@ function ShopState({
       ? ["Buyers can't see your shop at the moment", business.marketNote || "Please write to us on the Help page, and we'll tell you what is missing.", "border-red-200 bg-red-50"]
       : business.marketStatus === "WAITING"
         ? pieces === 0
-          ? [`Welcome, ${business.name}`, "Add your first piece now. A person from our team looks at every new shop, and it is easier to say yes when there is something in it. After that, buyers can see it.", "border-amber-200 bg-amber-50"]
-          : ["We are looking at your shop", "Buyers can see it after we say yes. You'll get a notice here. You can keep adding pieces.", "border-amber-200 bg-amber-50"]
+          ? [`Welcome, ${business.name}`, "Send your business details below and add your first piece. A person from our team looks at both. After our yes, buyers can see your shop.", "border-amber-200 bg-amber-50"]
+          : business.sellerDetailsAt === null
+            ? ["One thing is missing: your business details", "Send them below. We need them before buyers can see your shop.", "border-amber-200 bg-amber-50"]
+            : ["We are looking at your shop", "Buyers can see it after we say yes. You'll get a notice here. You can keep adding pieces.", "border-amber-200 bg-amber-50"]
         : !business.storefrontEnabled
           ? ["Your shop is closed", "Buyers can't see it. Open it again under Shop details.", "border-stone-200 bg-stone-50"]
           : shown === 0

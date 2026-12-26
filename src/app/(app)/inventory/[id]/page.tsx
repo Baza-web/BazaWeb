@@ -12,6 +12,7 @@ import { CancelRequestButton } from "@/components/CancelRequestButton";
 import { withdrawEditRequest } from "../../edit-requests/actions";
 import { PrintButton } from "@/components/PrintButton";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
+import { Papers } from "@/components/certification/Papers";
 import { GrlCertificateCard } from "@/components/certification/GrlCertificateCard";
 import { getItemCertificationView } from "@/lib/gemlabViews";
 import { ensureItemLabelCodes, hasItemLabelFeature } from "@/lib/itemQr";
@@ -260,6 +261,8 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
       )}
 
       {canOpen(session.tools, "/certification") && <GrlCertificateCard view={certification} />}
+
+      <Papers session={session} item={item} />
 
       {canEditThisItem && !FLOW_MANAGED_STATUSES.includes(item.status) && (
         <div className="card">

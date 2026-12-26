@@ -298,6 +298,15 @@ model Business {
   payWays              String[]     @default([])
   deliveryPolicy       String?
   shopTerms            String?
+  // Who is behind the shop (src/lib/sellerDetails.ts), asked before a new shop
+  // is approved. Only the platform owner reads it, never a buyer. No copies of
+  // ID papers are kept: the owner looks at those outside the system.
+  sellerKind           String? // COMPANY or PERSON
+  sellerLegalName      String?
+  sellerRegNumber      String?
+  sellerAddress        String?
+  sellerCountry        String?
+  sellerDetailsAt      DateTime?
 
   // Approved gem dealer: may open the trade room and see other approved
   // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
@@ -527,6 +536,8 @@ model Business {
   staffActivityLogs      StaffActivityLog[]
   gemLabIntegrations     GemLabIntegration[]
   gemLabCertificateLinks GemLabCertificateLink[]
+  stoneReports           StoneReport[]
+  stoneReportCopies      StoneReportCopy[]
   gemLabSubmissions      GemLabSubmission[]
   exchangeRates          BusinessExchangeRate[]
 
@@ -844,6 +855,7 @@ model Staff {
   activityLogs                StaffActivityLog[]
   gemLabIntegrationsConnected GemLabIntegration[]
   gemLabCertificatesLinked    GemLabCertificateLink[]
+  stoneReports                StoneReport[]
   gemLabSubmissionsRequested  GemLabSubmission[]
   business                    Business                @relation(fields: [businessId], references: [id])
 
@@ -1000,6 +1012,7 @@ model InventoryItem {
   // the item (onDelete: Cascade); a request is never cascaded — see
   // performInventoryDeletion in src/lib/deletion.ts for the rule.
   gemLabCertificateLinks GemLabCertificateLink[]
+  stoneReports           StoneReport[]
   gemLabSubmissions      GemLabSubmission[]
   marketOrders           MarketOrder[]
   marketReports          MarketReport[]
@@ -2395,6 +2408,10 @@ model GemLabCertificateLink {
   // Treated like a revocation everywhere it matters: hidden from public
   // pages, flagged on the item.
   missingAtLabSince             DateTime?
+  // Linked by scanning the QR printed on the certificate (src/lib/gemlabCheck.ts),
+  // by a business without a key of that lab. Refreshed from GemLab OS's public
+  // check instead of the lab's Partner API.
+  publicCheck                   Boolean                 @default(false)
   updatedAt                     DateTime                @updatedAt
 
   inventoryItem InventoryItem     @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
@@ -2405,7 +2422,57 @@ model GemLabCertificateLink {
   @@unique([businessId, certificateNumber])
   @@index([inventoryItemId])
   @@index([businessId, status])
+  // Whose piece shows a certificate when two businesses linked the same one.
+  @@index([certificateNumber])
+  @@index([publicCheck, lastSyncedAt])
   @@index([businessId, lastSyncedAt])
+}
+
+/// A report from a lab outside GemLab OS (GRS, GIA…), as the seller states it,
+/// with its soft copy (src/lib/stoneReports.ts).
+model StoneReport {
+  id               String    @id @default(cuid())
+  businessId       String
+  inventoryItemId  String
+  labName          String
+  reportNumber     String
+  /// Buyers may open the soft copy.
+  showCopy         Boolean   @default(false)
+  /// The platform owner found it on the lab's own website. Empty again whenever the report, or the stone's weight or kind, changes.
+  checkedAt        DateTime?
+  checkedByEmail   String?
+  /// The weight that was looked up: another weight on the piece and the check no longer counts.
+  checkedCarats    Float?
+  /// Why the platform owner didn't accept it: buyers don't see it until the shop changes it.
+  refusedNote      String?
+  createdByStaffId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  inventoryItem InventoryItem    @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  business      Business         @relation(fields: [businessId], references: [id])
+  createdBy     Staff?           @relation(fields: [createdByStaffId], references: [id], onDelete: SetNull)
+  copy          StoneReportCopy?
+
+  @@unique([inventoryItemId, reportNumber])
+  @@index([businessId])
+  @@index([checkedAt])
+}
+
+/// The soft copy itself. In the database, not among the uploads: those are
+/// served to anybody who has the address, and this only through
+/// src/app/api/stone-report/[id]/route.ts. Its own table so no list ever loads it.
+model StoneReportCopy {
+  id         String   @id @default(cuid())
+  reportId   String   @unique
+  businessId String
+  mime       String
+  size       Int
+  bytes      Bytes
+  createdAt  DateTime @default(now())
+
+  report   StoneReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  business Business    @relation(fields: [businessId], references: [id])
 }
 
 enum GemLabSubmissionStatus {

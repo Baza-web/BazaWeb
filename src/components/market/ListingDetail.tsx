@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GemlogMarkPlain } from "@/components/GemlogSign";
 import { PublicPrice } from "@/components/PublicPrice";
-import { PublicCertificateList } from "@/components/certification/PublicCertificate";
+import { OutsideReportList, PublicCertificateList } from "@/components/certification/PublicCertificate";
 import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
 import { startsAt } from "@/lib/choices";
 import { NOT_STATED, SELLER_STATED, gemDetailRows, needsTreatment } from "@/lib/gemDetails";
@@ -51,7 +51,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
     // Silence is not "untreated": a loose stone with nothing stated says so.
     ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (needsTreatment(item) ? NOT_STATED : null), look: !item.treatment } : r)),
     // The seller's own word, until a lab we are connected to confirms it above.
-    { label: item.certificates.length > 0 ? "Certification" : "Lab report, says the seller", value: item.certification },
+    { label: "Lab report, says the seller", value: item.reports.length > 0 ? null : item.certification },
   ].filter((r) => r.value);
 
   return (
@@ -117,6 +117,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
         </div>
 
         <PublicCertificateList certificates={item.certificates} />
+        <OutsideReportList reports={item.reports} />
 
         <div className="mt-6 border-b border-paper-ink">
           {rows.length > 0 && (
@@ -130,7 +131,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
                 ))}
               </dl>
               {(loose || stated.some((r) => r.value)) && <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">{SELLER_STATED}</p>}
-              {item.certification && item.certificates.length === 0 && (
+              {item.certification && item.certificates.length + item.reports.length === 0 && (
                 <p className="mt-2 text-[15px] leading-relaxed text-paper-muted">We haven&apos;t confirmed this report. Ask the seller for its number, and look it up on the lab&apos;s own website before you pay.</p>
               )}
             </Section>

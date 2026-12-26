@@ -27,6 +27,13 @@ const mona = localFont({
 const paperTitle = localFont({ src: "./fonts/cormorant-garamond-variable.woff2", weight: "500 700", variable: "--font-paper-display", display: "swap", preload: false });
 const paper = localFont({ src: "./fonts/montserrat-variable.woff2", weight: "400 700", variable: "--font-paper", display: "swap", preload: false });
 
+/**
+ * No page is made while the app is being built: the server builds it without a
+ * database or settings (Dockerfile), and a page that asks for either would stop
+ * the whole update. scripts/check-build-without-settings.sh builds the same way.
+ */
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   // Signed-in pages carry the business's own name and icon: src/app/(app)/layout.tsx.
   title: "GemLog OS",
