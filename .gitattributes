@@ -1,0 +1,3 @@
+*.onnx binary
+*.wasm binary
+public/cutout/** -diff linguist-vendored

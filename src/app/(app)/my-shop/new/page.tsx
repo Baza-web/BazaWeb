@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { itemPriceRates } from "@/lib/itemPriceForm";
+import { helpFor } from "@/lib/listingHelp";
 import { countPieces, pieceLimit, shopSession } from "@/lib/myShop";
 import { PieceForm } from "../PieceForm";
 import { NotForYou } from "../NotForYou";
@@ -10,7 +12,7 @@ export default async function NewPiecePage() {
   const session = await shopSession();
   if (!session) return <NotForYou />;
   const limit = pieceLimit(session);
-  const [rates, count] = await Promise.all([itemPriceRates(session), countPieces()]);
+  const [rates, count, help] = await Promise.all([itemPriceRates(session), countPieces(), helpFor(session, { key: `new:${randomUUID()}` })]);
   return (
     <div className="max-w-2xl space-y-5">
       <div>
@@ -28,7 +30,7 @@ export default async function NewPiecePage() {
           to have more.
         </p>
       ) : (
-        <PieceForm rates={rates} />
+        <PieceForm rates={rates} help={help} />
       )}
     </div>
   );

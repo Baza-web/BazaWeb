@@ -45,6 +45,13 @@ function ensureGemini() {
  * if neither is configured, or if the call itself fails.
  */
 async function runPrompt(prompt: string, image?: { buffer: Buffer; mediaType: string }): Promise<string | null> {
+  return (await runCounted(prompt, image))?.text ?? null;
+}
+
+export type CountedAnswer = { text: string; tokensIn: number; tokensOut: number };
+
+/** The same, with how much of the AI it used. Throws when the call itself fails. */
+async function runCounted(prompt: string, image?: { buffer: Buffer; mediaType: string }, maxTokens = 600): Promise<CountedAnswer | null> {
   const provider = activeProvider();
 
   if (provider === "anthropic") {
@@ -58,10 +65,10 @@ async function runPrompt(prompt: string, image?: { buffer: Buffer; mediaType: st
       : prompt;
     const response = await anthropic.messages.create({
       model: "claude-sonnet-5-5",
-      max_tokens: 600,
+      max_tokens: maxTokens,
       messages: [{ role: "user", content }],
     });
-    return response.content.find((b) => b.type === "text")?.text ?? "";
+    return { text: response.content.find((b) => b.type === "text")?.text ?? "", tokensIn: response.usage?.input_tokens ?? 0, tokensOut: response.usage?.output_tokens ?? 0 };
   }
 
   if (provider === "gemini") {
@@ -71,7 +78,7 @@ async function runPrompt(prompt: string, image?: { buffer: Buffer; mediaType: st
       ? [{ inlineData: { data: image.buffer.toString("base64"), mimeType: image.mediaType } }, { text: prompt }]
       : prompt;
     const response = await gemini.models.generateContent({ model: "gemini-3.8-flash", contents });
-    return response.text ?? "";
+    return { text: response.text ?? "", tokensIn: response.usageMetadata?.promptTokenCount ?? 0, tokensOut: response.usageMetadata?.candidatesTokenCount ?? 0 };
   }
 
   return null;
@@ -486,4 +493,14 @@ Include one object for every pillar x format combination (${params.pillars.lengt
  */
 export function supportAnswer(prompt: string): Promise<string | null> {
   return runPrompt(prompt);
+}
+
+/** The listing helper's words (src/lib/listingWords.ts checks them). Null when there is no provider or it failed. */
+export async function listingAnswer(prompt: string, photo: { buffer: Buffer; mediaType: string } | null): Promise<CountedAnswer | null> {
+  try {
+    return await runCounted(prompt, photo ?? undefined, 1200);
+  } catch (err) {
+    console.error("AI listing words failed:", err);
+    return null;
+  }
 }

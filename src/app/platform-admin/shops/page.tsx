@@ -9,11 +9,12 @@ import { NoAccess, PlatformFrame } from "../PlatformFrame";
 import { SELLER_CHECKS, STAR_WORDS, isCheckedSeller, reportReason } from "@/lib/marketTrustRules";
 import { marketUrl } from "@/lib/externalApp";
 import { PLAN_DETAILS } from "@/lib/stripe";
+import { EXTRA_STONES, monthOf } from "@/lib/listingHelpRules";
 import { SELLER_KINDS, WAITING_SHOPS, type SellerKind } from "@/lib/sellerDetails";
 import { REPORTS_TO_LOOK_UP } from "@/lib/labReportQueue";
 import { endTrials } from "@/lib/upgrade";
 import { onTrial } from "@/lib/upgradeRules";
-import { closeOrder, closeReport, decideLabReport, decideShop, hideReview, putBack, saveSellerChecks, switchPlanOn, takeOff } from "./actions";
+import { addStones, closeOrder, closeReport, closeStoneOrder, decideLabReport, decideShop, hideReview, putBack, saveSellerChecks, switchPlanOn, takeOff } from "./actions";
 
 export const metadata = { title: "Shops" };
 
@@ -54,6 +55,8 @@ type Shop = Prisma.BusinessGetPayload<{ select: typeof SHOP }>;
 
 const ORDER = { id: true, name: true, askedPlan: true, askedPlanAt: true, tools: true, trialPlan: true, trialEndsAt: true, whatsappContactNumber: true, staffs: SHOP.staffs } as const satisfies Prisma.BusinessSelect;
 
+const STONE_ORDER = { id: true, name: true, helpAskedAt: true, helpExtra: true, whatsappContactNumber: true, staffs: SHOP.staffs } as const satisfies Prisma.BusinessSelect;
+
 const LAB_REPORT = {
   id: true,
   labName: true,
@@ -71,13 +74,15 @@ export default async function ShopsPage() {
   if (!(await isPlatformSuperadmin(await requireSessionOrRedirect()))) return <NoAccess />;
   await endTrials();
   const find = (where: Prisma.BusinessWhereInput, orderBy: Prisma.BusinessOrderByWithRelationInput) => unscopedDb.business.findMany({ where: { practiceFilledAt: null, ...where }, select: SHOP, orderBy, take: MOST });
-  const [waiting, hidden, open, reports, orders, labReports] = await Promise.all([
+  const [waiting, hidden, open, reports, orders, labReports, stoneOrders, helped] = await Promise.all([
     find(WAITING_SHOPS, { createdAt: "asc" }),
     find({ marketStatus: "HIDDEN" }, { marketDecidedAt: "desc" }),
     find({ marketStatus: "APPROVED", storefrontEnabled: true }, { createdAt: "desc" }),
     unscopedDb.marketReport.findMany({ where: { closedAt: null }, include: { business: { select: { name: true, whatsappContactNumber: true } }, item: { select: { id: true, images: true, marketBlockedNote: true } } }, orderBy: { createdAt: "asc" }, take: MOST }),
     unscopedDb.business.findMany({ where: { askedPlan: { not: null } }, select: ORDER, orderBy: { askedPlanAt: "asc" }, take: MOST }),
     unscopedDb.stoneReport.findMany({ where: REPORTS_TO_LOOK_UP, select: LAB_REPORT, orderBy: { createdAt: "asc" }, take: MOST }),
+    unscopedDb.business.findMany({ where: { helpAskedAt: { not: null } }, select: STONE_ORDER, orderBy: { helpAskedAt: "asc" }, take: MOST }),
+    unscopedDb.listingHelp.aggregate({ where: { month: monthOf(new Date()) }, _count: { _all: true }, _sum: { tries: true, tokensIn: true, tokensOut: true } }),
   ]);
   return (
     <PlatformFrame title="Platform Admin: shops on the marketplace">
@@ -87,10 +92,16 @@ export default async function ShopsPage() {
       </div>
       {reports.length > 0 && <Reports reports={reports} />}
       {orders.length > 0 && <Orders orders={orders} />}
+      {stoneOrders.length > 0 && <StoneOrders orders={stoneOrders} />}
       {labReports.length > 0 && <LabReports reports={labReports} />}
       <List title="Waiting for you" shops={waiting} empty="No shop is waiting." open />
       <List title="Buyers can see these" shops={open} empty="No shop is open yet." />
       <List title="Held back" shops={hidden} empty="None." />
+      {helped._count._all > 0 && (
+        <p className="text-sm text-stone-600">
+          Listing helper this month, all shops: {helped._count._all} {helped._count._all === 1 ? "stone" : "stones"}, words written {helped._sum.tries ?? 0} times. The AI read {(helped._sum.tokensIn ?? 0).toLocaleString("en")} tokens and wrote {(helped._sum.tokensOut ?? 0).toLocaleString("en")}; its price list says what that costs.
+        </p>
+      )}
     </PlatformFrame>
   );
 }
@@ -138,6 +149,49 @@ function Orders({ orders }: { orders: Prisma.BusinessGetPayload<{ select: typeof
           </article>
         );
       })}
+    </section>
+  );
+}
+
+/** Shops that ordered more stones for the listing helper. Paid outside the system too. */
+function StoneOrders({ orders }: { orders: Prisma.BusinessGetPayload<{ select: typeof STONE_ORDER }>[] }) {
+  return (
+    <section id="more-stones" className="space-y-3">
+      <h2 className="section-title">Want more listing help ({orders.length === MOST ? `${MOST} or more` : orders.length})</h2>
+      {orders.map((o) => (
+        <article key={o.id} className="card space-y-3">
+          <div className="text-sm">
+            <h3 className="text-base font-semibold text-ink-900 [overflow-wrap:anywhere]">{o.name}</h3>
+            <p className="font-medium text-ink-900">
+              {EXTRA_STONES.stones} stones, {EXTRA_STONES.price}
+            </p>
+            <p className="text-stone-600">
+              Ordered {formatDateTime(o.helpAskedAt!)}. {o.helpExtra > 0 && `${o.helpExtra} from before are left.`}
+            </p>
+            <p className="text-stone-600 [overflow-wrap:anywhere]">
+              {o.staffs[0]?.name}, {o.staffs[0]?.email}
+              {o.whatsappContactNumber && (
+                <a href={`https://wa.me/${o.whatsappContactNumber}`} target="_blank" rel="noreferrer" className="ml-3 font-medium text-brand-700 underline">
+                  Write about paying
+                </a>
+              )}
+            </p>
+          </div>
+          <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-2">
+            <SupportForm action={addStones.bind(null, o.id, o.helpAskedAt!.toISOString())} submit={`Paid, add ${EXTRA_STONES.stones} stones`} pending="Adding…">
+              <p className="text-sm text-stone-600">Press this when the money has arrived.</p>
+            </SupportForm>
+            <SupportForm action={closeStoneOrder.bind(null, o.id)} submit="Close the order" pending="Saving…" secondary>
+              <div>
+                <label className="label" htmlFor={`stones-${o.id}`}>
+                  Or say why not. The shop will read this.
+                </label>
+                <textarea id={`stones-${o.id}`} name="note" className="input" rows={2} maxLength={500} />
+              </div>
+            </SupportForm>
+          </div>
+        </article>
+      ))}
     </section>
   );
 }

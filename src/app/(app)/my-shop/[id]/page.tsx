@@ -4,6 +4,7 @@ import { Papers } from "@/components/certification/Papers";
 import { SubmitButton } from "@/components/SubmitButton";
 import { askingPrice } from "@/lib/currency";
 import { itemPriceRates } from "@/lib/itemPriceForm";
+import { helpFor } from "@/lib/listingHelp";
 import { findPiece, shopSession } from "@/lib/myShop";
 import { deletePiece } from "../actions";
 import { NotForYou } from "../NotForYou";
@@ -16,6 +17,7 @@ export default async function EditPiecePage({ params }: { params: Promise<{ id: 
   if (!session) return <NotForYou />;
   const [item, rates] = await Promise.all([findPiece(session, (await params).id), itemPriceRates(session)]);
   if (!item) notFound();
+  const help = await helpFor(session, { itemId: item.id });
   const { id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm } = item;
   return (
     <div className="max-w-2xl space-y-5">
@@ -24,9 +26,13 @@ export default async function EditPiecePage({ params }: { params: Promise<{ id: 
           Back to my shop
         </Link>
         <h1 className="page-title [overflow-wrap:anywhere]">{name}</h1>
+        <Link href={`/listing-help/${id}`} className="inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 hover:underline">
+          Posts for Instagram and WhatsApp
+        </Link>
       </div>
       <PieceForm
         rates={rates}
+        help={help}
         piece={{ id, category, name, gemstoneType, caratWeight, cut, clarity, certification, metalType, metalPurity, grossWeightG, quantity, images, publicShowPrice, onlineDescription, color, origin, treatment, dimensionsMm, sold: item.status === "SOLD", price: askingPrice(item, session.currency) }}
       />
       <Papers session={session} item={item} />

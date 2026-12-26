@@ -350,6 +350,11 @@ model Business {
   askedPlan     Plan?
   askedPlanAt   DateTime?
 
+  // The listing helper (src/lib/listingHelp.ts): stones it bought on top of its
+  // plan and hasn't used, and since when it waits for more to be switched on.
+  helpExtra   Int       @default(0)
+  helpAskedAt DateTime?
+
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
   // Business phone number — NOT the human-readable number above, and not
@@ -435,6 +440,7 @@ model Business {
   performanceReviews        PerformanceReview[]
   disciplinaryRecords       DisciplinaryRecord[]
   inventoryItems            InventoryItem[]
+  listingHelps              ListingHelp[]
   shopifyShelves            ShopifyShelf[]
   shopifyStones             ShopifyStone[]
   inventoryAttributeOptions InventoryAttributeOption[]
@@ -1014,6 +1020,7 @@ model InventoryItem {
   gemLabCertificateLinks GemLabCertificateLink[]
   stoneReports           StoneReport[]
   gemLabSubmissions      GemLabSubmission[]
+  listingHelps           ListingHelp[]
   marketOrders           MarketOrder[]
   marketReports          MarketReport[]
   shopifyStone           ShopifyStone?
@@ -4220,6 +4227,43 @@ model StaffPhoneCode {
   createdAt       DateTime  @default(now())
 
   staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+}
+
+// Where a stone of the listing helper was counted: the plan's own for that
+// month, the ones given once to a free shop, or bought on top.
+enum HelpSource {
+  PLAN
+  GIFT
+  EXTRA
+}
+
+/// One stone the listing helper worked on, counted once however often it is
+/// tried again (src/lib/listingHelp.ts). It stays when the piece is deleted.
+model ListingHelp {
+  id         String     @id @default(cuid())
+  businessId String
+  /// Made by the form, before the piece itself exists.
+  key        String
+  itemId     String?
+  /// "2026-12", in UTC.
+  month      String
+  source     HelpSource
+  /// How often words were written for it.
+  tries      Int        @default(0)
+  /// The last words, as ListingWords (src/lib/listingWords.ts).
+  words      Json?
+  /// What the AI counted, to know what a stone costs us.
+  tokensIn   Int        @default(0)
+  tokensOut  Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, key])
+  @@index([businessId, month, source])
+  @@index([itemId])
 }
 
 // --- Buying on the marketplace (src/lib/marketOrders.ts) -------------------

@@ -173,8 +173,8 @@ export default async function MarketplacePage({
               const current = itemVisibility(item.visibility);
               const hiddenNow = item.visibility !== "SHOP" && (item.status !== "IN_STOCK" || item.quantity < 1);
               return (
-                <li key={item.id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-stone-50 has-[:checked]:bg-brand-50">
+                <li key={item.id} className="flex items-center has-[:checked]:bg-brand-50">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 hover:bg-stone-50">
                     <input type="checkbox" name="itemId" value={item.id} className="h-5 w-5 shrink-0 rounded border-stone-300" />
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-stone-100 text-stone-400">
                       {item.images[0] ? (
@@ -206,6 +206,11 @@ export default async function MarketplacePage({
                     </span>
                     <span className="hidden shrink-0 sm:block"><span className={`badge ${current.badge}`}>{current.label}</span></span>
                   </label>
+                  {canRunShop(session) && (
+                    <Link href={`/listing-help/${item.id}`} className="mr-3 inline-flex min-h-[44px] max-w-[4.5rem] shrink-0 items-center text-sm font-medium text-brand-700 underline sm:mr-4 sm:max-w-none">
+                      Photos and words<span className="sr-only"> of {item.name}</span>
+                    </Link>
+                  )}
                 </li>
               );
             })}

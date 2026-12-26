@@ -2623,6 +2623,50 @@ hour per visitor, 8 answers by the assistant per question, 200 a day in total.
 To try it without a key: `node scripts/fake-ai.mjs`, and start the app with
 `ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`.
 
+## The listing helper (photo backgrounds, titles and captions)
+
+Sellers press **New background** under a photo, and the piece is cut out and put on
+white, grey, black, cream, velvet, blush or marble. **Write it for me** writes the
+name, the text for buyers, and posts for Instagram and WhatsApp. Free shops find both
+under *My shop → Add a piece*; a business with the whole system under *Photos and
+words* on a stock item. Owners and Admins only. Nothing is posted or put on sale by
+itself, and the seller's own photo always stays in the listing.
+
+**How it is counted.** One stone is counted once, when the first result is there; ten
+tries at the words and any number of backgrounds for it are included. A failure
+counts nothing. The numbers are in `src/lib/listingHelpRules.ts`: Starter 100 a month,
+Growth 500, Pro 1,400, ten while trying the system out, and $9 for 100 more, which
+don't run out at the end of the month.
+
+**When somebody orders 100 more.** Nothing is charged by itself. You get a notice, and
+the order stands on *SaaS Business → Shops* (`/platform-admin/shops`, "Want more
+listing help"). Collect the $9 your usual way, then press **Paid, add 100 stones**.
+
+To turn it on:
+
+1. **Database**: migration `20270112090000_listing_helper`. The app applies it when it
+   starts.
+2. **Photo backgrounds** need nothing. The cutting happens on the seller's own phone or
+   computer with files from `public/cutout` (about 60 MB, loaded once and kept), so it
+   costs you nothing and no photo goes to another company. To replace those files,
+   put the new ones in `public/cutout/2` and change the folder in
+   `src/components/photo-editor/cutter.ts`: browsers keep the old ones for a year.
+3. **The words** need `ANTHROPIC_API_KEY` or `GOOGLE_AI_API_KEY` in `.env` ("AI
+   scanning" above says where to get one), then `docker compose up -d app`. Without a
+   key the button isn't shown and sellers write by hand. The details of the piece and
+   its first photo, made small, are sent to that AI company. What the month used is on
+   the same Shops page; check it against your bill before changing the prices.
+4. **A few stones free, once** (optional): `LISTING_HELPER_GIFT=3` in `.env` gives each
+   free shop three to try. Blank means none.
+
+What the AI writes is checked before the seller sees it (`src/lib/listingWords.ts`): a
+sentence that names an origin, a treatment, a lab or a weight the seller didn't give,
+or that promises value or rarity, is taken out.
+
+To try it without a key: `PORT=4640 node scripts/fake-ai.mjs`, and start the app with
+`ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`. The test is
+`tests/listing-help.spec.ts`.
+
 ## Short invoice numbers
 
 New invoices are numbered INV-0001, INV-0002 and so on, separately for each business. Nothing to switch on: the normal update sets each business's counter from the invoices it already has. With 219 invoices, the next one is INV-0220. Old invoices keep the number they were printed with. A deleted or cancelled invoice's number is not used again, and a sale that couldn't be saved uses none. The counter is `Business.lastInvoiceNumber`.

@@ -12,13 +12,13 @@ import { initiateDeletion } from "@/lib/deletion";
 import { ratesForBusiness } from "@/lib/exchangeRates";
 import { gemDetailsFromForm } from "@/lib/gemDetails";
 import { ensureItemLabelCodes } from "@/lib/itemQr";
+import { joinPiece } from "@/lib/listingHelp";
 import { findPiece, pieceLimit, requireShopSession } from "@/lib/myShop";
 import { newContactNumber } from "@/lib/marketTrust";
-import { MAX_PHOTOS } from "@/lib/pieceForm";
+import { photosFrom } from "@/lib/piecePhotos";
 import { pricedIn } from "@/lib/rateMath";
 import { canManageIntegrations } from "@/lib/rbac";
 import { recordMovement } from "@/lib/stockMovements";
-import { saveUploadedFile } from "@/lib/uploads";
 import { tooMany } from "@/lib/visitorLimit";
 import { WHATSAPP_HELP, whatsAppDigits } from "@/lib/whatsappNumber";
 
@@ -61,27 +61,6 @@ async function takeAPlace(tx: Prisma.TransactionClient, businessId: string, limi
   if ((await tx.inventoryItem.count({ where: { businessId, status: { not: "SOLD" } } })) >= limit) throw new Full();
 }
 const fullMessage = (limit: number | null) => `Your free shop is full: ${limit} pieces. Mark one as sold or delete one, or write to us to have more.`;
-
-/** The photos in the order they were put: `keep:<address>` for one the piece has already, `new:<n>` for the n-th file sent. */
-async function photosFrom(formData: FormData, had: string[]): Promise<string[] | { error: string }> {
-  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
-  const order = formData.getAll("photo").map(String).slice(0, MAX_PHOTOS);
-  const photos: string[] = [];
-  for (const entry of order) {
-    const [kind, ...rest] = entry.split(":");
-    const value = rest.join(":");
-    if (kind === "keep") {
-      if (had.includes(value)) photos.push(value);
-      continue;
-    }
-    const file = files[Number(value)];
-    if (!file) continue;
-    const saved = file.type.startsWith("image/") ? await saveUploadedFile(file, "inventory") : null;
-    if (!saved) return { error: "One of the photos couldn't be used. Take it out and try another." };
-    photos.push(saved);
-  }
-  return photos;
-}
 
 /** Adds a piece (`itemId` null) or changes one. */
 export async function savePiece(itemId: string | null, formData: FormData): Promise<FieldFormResult> {
@@ -143,6 +122,11 @@ export async function savePiece(itemId: string | null, formData: FormData): Prom
     // Every item gets its own QR label code (src/lib/itemQr.ts), ready for when the shop takes the stock part.
     await ensureItemLabelCodes([created.id], session.staffId);
     await logActivity(session, { action: "SHOP_PIECE_ADDED", entityType: "INVENTORY", entityId: created.id, entityLabel: created.sku, summary: `Added ${created.name} to the shop` });
+    // The helper wrote about it: its posts are on their own page.
+    if (await joinPiece(session.businessId, String(formData.get("helpKey") ?? ""), created.id)) {
+      revalidatePath("/my-shop", "layout");
+      redirect(`/listing-help/${created.id}?done=added`);
+    }
   }
   revalidatePath("/my-shop", "layout");
   redirect(`/my-shop?done=${item ? "changed" : "added"}`);

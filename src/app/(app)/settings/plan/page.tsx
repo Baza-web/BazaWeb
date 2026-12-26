@@ -4,6 +4,8 @@ import { Check } from "@phosphor-icons/react/dist/ssr";
 import { SupportForm } from "@/components/support/SupportForm";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { wordsReady } from "@/lib/listingHelp";
+import { PLAN_STONES } from "@/lib/listingHelpRules";
 import { planPayWords } from "@/lib/marketCheckout";
 import { PAID_PLANS, PLAN_DETAILS, TRIAL_DAYS, type PaidPlan } from "@/lib/stripe";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
@@ -117,6 +119,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 function PlanCard({ plan, current, children }: { plan: PaidPlan; current: boolean; children: React.ReactNode }) {
   const { label, priceLabel, maxBranches, maxStaff } = PLAN_DETAILS[plan];
   const people = maxStaff === null ? "As many people and branches as you like" : `${maxStaff} people, ${maxBranches} ${maxBranches === 1 ? "branch" : "branches"}`;
+  const helper = `Listing helper for ${PLAN_STONES[plan].toLocaleString("en")} stones a month: ${wordsReady() ? "clean backgrounds, names, texts and posts" : "clean backgrounds for your photos"}`;
   return (
     <li className={`card flex flex-col ${current ? "ring-2 ring-brand-500" : ""}`}>
       <h2 className="section-title">{label}</h2>
@@ -126,7 +129,7 @@ function PlanCard({ plan, current, children }: { plan: PaidPlan; current: boolea
       </p>
       {current && <p className="mt-1 text-sm font-medium text-brand-700">You are trying this one</p>}
       <ul className="mb-5 mt-4 flex-1 space-y-2 text-sm text-stone-700">
-        {[...PLAN_GIVES[plan], people].map((line) => (
+        {[...PLAN_GIVES[plan], helper, people].map((line) => (
           <li key={line} className="flex gap-2">
             <Check size={16} weight="bold" className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
             {line}

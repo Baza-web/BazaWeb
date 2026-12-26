@@ -74,7 +74,7 @@ export const TOOLS = [
     key: "shop",
     name: "Marketplace Shop",
     about: "The free shop on the marketplace: up to 20 pieces, each with photos, price and stone details, and buyers' orders and offers",
-    paths: ["/my-shop", "/market-orders"],
+    paths: ["/my-shop", "/market-orders", "/listing-help"],
   },
 ] as const;
 

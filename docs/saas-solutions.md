@@ -82,6 +82,11 @@ The list is full at sixteen. From here a new tool replaces a weaker one.
 Works, but not listed because SLAPS already offers it on the same page: yearly
 member fees.
 
+Works, and offered inside GemLog OS and the marketplace, not on its own: the listing
+helper (new photo backgrounds, titles and captions for a gem shop, 26 December 2026).
+On this page Photo Desk covers the photos. Never say that it checks a stone: it only
+writes what the seller typed.
+
 Looked at and not ready: machine and vehicle care (Ceylon Tea; no list of what is
 due, no reminders), tours (GemLog OS; no bookings), the parts of
 DineFlow (still being built), and buying requests and orders (Ceylon Tea; still to be

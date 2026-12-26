@@ -8,7 +8,7 @@
 export const MARKET_PAGES = /^\/(listing|shops|favourites|buy|my-orders|open-shop|verify)(\/|$)/;
 
 /** What a seller does on the marketplace itself. At GemLog OS these pages exist too: one account, one stock. */
-export const SELLER_PAGES = /^\/(my-shop|market-orders|certificates|inventory\/marketplace|settings|account|notifications|not-included)(\/|$)/;
+export const SELLER_PAGES = /^\/(my-shop|market-orders|certificates|listing-help|inventory\/marketplace|settings|account|notifications|not-included)(\/|$)/;
 
 /** The traders' system, and the pages that explain and sell it. Only at GemLog OS. A new page of the system goes here (src/lib/__tests__/addresses.test.ts checks it). */
 const OS_PAGES =

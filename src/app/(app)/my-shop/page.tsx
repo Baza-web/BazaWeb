@@ -151,6 +151,9 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
                   <Link href={`/my-shop/${item.id}`} className="btn-secondary min-h-[44px]">
                     Change
                   </Link>
+                  <Link href={`/listing-help/${item.id}`} className="btn-secondary min-h-[44px]">
+                    Share<span className="sr-only">: {item.name}</span>
+                  </Link>
                   <Move id={item.id} what="sold" label={item.quantity > 1 ? "Sold one" : "Sold"} name={item.name} />
                   <Move id={item.id} what={item.visibility === "PUBLIC" ? "hide" : "show"} label={item.visibility === "PUBLIC" ? "Hide" : "Show"} name={item.name} />
                 </div>

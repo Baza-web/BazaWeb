@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { unscopedDb } from "@/lib/db";
+import { EXTRA_STONES } from "@/lib/listingHelpRules";
 import { SELLER_CHECKS, isCheckedSeller } from "@/lib/marketTrustRules";
 import { requirePlatformSuperadmin } from "@/lib/platformAdmin";
 import { PLAN_DETAILS, isPaidPlan } from "@/lib/stripe";
@@ -124,6 +125,35 @@ export async function closeOrder(businessId: string, formData: FormData): Promis
   await tellShopOwners(businessId, "We closed your order for the full system", note, "/settings/plan");
   revalidatePath(PAGE);
   return {};
+}
+
+/** The $9 have arrived: the stones are added. `askedAt` is the order that was on the page, so two taps add them once. */
+export async function addStones(businessId: string, askedAt: string): Promise<{ error?: string }> {
+  await requirePlatformSuperadmin();
+  const { count } = await unscopedDb.business.updateMany({
+    where: { id: businessId, helpAskedAt: new Date(askedAt), practiceFilledAt: null },
+    data: { helpExtra: { increment: EXTRA_STONES.stones }, helpAskedAt: null },
+  });
+  if (count === 0) return { error: "That order is closed already. Load this page again." };
+  await tellHelpOwners(businessId, `${EXTRA_STONES.stones} stones are added`, "The listing helper is ready: photos, names, texts and posts.");
+  revalidatePath(PAGE);
+  return {};
+}
+
+export async function closeStoneOrder(businessId: string, formData: FormData): Promise<{ error?: string }> {
+  await requirePlatformSuperadmin();
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500);
+  if (note.length < 5) return { error: "Write why, so the shop understands." };
+  const { count } = await unscopedDb.business.updateMany({ where: { id: businessId, helpAskedAt: { not: null } }, data: { helpAskedAt: null } });
+  if (count === 0) return { error: "That order is closed already." };
+  await tellHelpOwners(businessId, "We closed your order for the listing helper", note);
+  revalidatePath(PAGE);
+  return {};
+}
+
+async function tellHelpOwners(businessId: string, title: string, body: string) {
+  const { tools } = await unscopedDb.business.findUniqueOrThrow({ where: { id: businessId }, select: { tools: true } });
+  await tellShopOwners(businessId, title, body, canOpen(tools, "/inventory/marketplace") ? "/inventory/marketplace" : "/my-shop");
 }
 
 /**

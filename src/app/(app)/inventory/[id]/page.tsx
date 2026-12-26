@@ -1,3 +1,4 @@
+import { canRunShop } from "@/lib/myShop";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -145,6 +146,9 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
               <QrCode size={16} aria-hidden="true" />
               Print label
             </Link>
+          )}
+          {canRunShop(session) && session.tools.length === 0 && item.status !== "SOLD" && (
+            <Link href={`/listing-help/${item.id}`} className="btn-secondary max-sm:min-h-[44px]">Photos and words</Link>
           )}
           <PrintButton label="Print" />
         </div>
