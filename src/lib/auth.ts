@@ -244,12 +244,19 @@ export async function continueSignIn(accounts: LinkedAccount[]): Promise<string>
   return letIn(accounts);
 }
 
+/** Where someone starts once they are in. On the marketplace's own address (src/middleware.ts) that is their shop there; the whole system is at GemLog OS. */
+export async function homePath(businessId: string): Promise<string> {
+  if ((await headers()).get("x-gemflow-apart") !== "1") return "/dashboard";
+  const business = await unscopedDb.business.findUnique({ where: { id: businessId }, select: { tools: true } });
+  return business?.tools.includes("shop") ? "/my-shop" : "/inventory/marketplace";
+}
+
 /** Straight in with one account; with more, they choose the business first. */
 export async function letIn(accounts: LinkedAccount[], phoneCode: PhoneCodeProof = {}): Promise<string> {
   await clearPendingLoginCookie();
   if (accounts.length === 1) {
     await createSessionCookie({ ...accounts[0], phoneCode });
-    return "/dashboard";
+    return homePath(accounts[0].businessId);
   }
   await createPendingLoginCookie(accounts, phoneCode);
   return "/login/choose-business";

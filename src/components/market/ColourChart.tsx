@@ -8,7 +8,7 @@ import { ScrollToCurrent } from "./ScrollToCurrent";
  * Tap a colour, see the stones of that colour and its neighbours. The stones in
  * the picture are drawings; a hue nobody has a stone of today is pale and can't be tapped.
  */
-export function ColourChart({ listings, query, chosen = null, preview = false }: { listings: MarketplaceListing[]; query?: MarketQuery; chosen?: GemColour | null; preview?: boolean }) {
+export function ColourChart({ listings, query, chosen = null }: { listings: MarketplaceListing[]; query?: MarketQuery; chosen?: GemColour | null }) {
   const pieces = new Map<string, number>();
   for (const l of listings) {
     const hue = gemColour(l)?.hue;
@@ -45,7 +45,7 @@ export function ColourChart({ listings, query, chosen = null, preview = false }:
                           className={`block h-full w-full outline-offset-[-4px] ${here ? "ring-4 ring-inset ring-paper-ink" : "hover:ring-4 hover:ring-inset hover:ring-paper-blue"}`}
                         />
                       ) : (
-                        !preview && <span className="block h-full w-full bg-[#ffffffbf]" />
+                        <span className="block h-full w-full bg-[#ffffffbf]" />
                       )}
                     </li>
                   );
@@ -56,7 +56,7 @@ export function ColourChart({ listings, query, chosen = null, preview = false }:
         </div>
       </ScrollToCurrent>
       <p className="mt-3 text-[15px] text-paper-muted">
-        {preview ? "When the first stones arrive, you can tap a colour here." : "Light at the top, deep at the bottom. By the colour the seller wrote, so a way to look around, not a colour grade."}
+        Light at the top, deep at the bottom. By the colour the seller wrote, so a way to look around, not a colour grade.
       </p>
     </>
   );

@@ -39,8 +39,8 @@ export default async function ListingPage({ params }: Props) {
     marketplaceCategories(),
     viewerMoney(),
     savedItemIds(),
-    listMarketplaceListings({ shop, notId: item.id, take: 3 }),
-    listMarketplaceListings({ category, notShop: shop, take: 3 }),
+    listMarketplaceListings({ shop, notId: item.id, take: 4 }),
+    listMarketplaceListings({ category, notShop: shop, take: 4 }),
   ]);
   const row = (title: string, listings: MarketplaceListing[], showShop: boolean) =>
     listings.length > 0 && (

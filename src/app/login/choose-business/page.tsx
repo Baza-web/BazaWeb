@@ -11,7 +11,7 @@ export default async function ChooseBusinessPage() {
   }
 
   return (
-    <PublicFrame stone="sapphire" signingIn>
+    <PublicFrame stone="sapphire">
       <GemBand stone="sapphire" title="Which business do you want to open?">
         <p className={BAND_TEXT}>You can switch between them anytime from the menu once you&apos;re signed in.</p>
       </GemBand>

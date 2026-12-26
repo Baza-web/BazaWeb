@@ -75,6 +75,11 @@ export async function isMarketplaceHost(): Promise<boolean> {
   return (await headers()).get("x-gemflow-home") === "1";
 }
 
+/** The marketplace's address, while GemLog OS has another one: a seller's pages wear the marketplace's look here (src/app/(app)/layout.tsx). */
+export async function isMarketApart(): Promise<boolean> {
+  return (await headers()).get("x-gemflow-apart") === "1";
+}
+
 export async function savedItemIds(): Promise<string[]> {
   return parseSaved((await cookies()).get(SAVED_COOKIE)?.value);
 }

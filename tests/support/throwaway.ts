@@ -10,7 +10,7 @@ export function throwaway(prefix: string, prisma: PrismaClient) {
   const signedIn: Record<string, Awaited<ReturnType<BrowserContext["storageState"]>>> = {};
   const email = (key: string, role: string) => `${role}.${key}.${run}@example.com`.toLowerCase();
 
-  async function makeBusiness(key: string, roles: Role[], data: { name: string; currency?: string; tradeApprovedAt?: Date }) {
+  async function makeBusiness(key: string, roles: Role[], data: { name: string; currency?: string; tradeApprovedAt?: Date; tools?: string[] }) {
     const business = await prisma.business.create({
       data: { slug: `${prefix}-${key}-${run}`, plan: "PRO", grantedFree: true, subdomainEnabled: true, storefrontEnabled: true, whatsappContactNumber: "66800000000", ...data },
     });
@@ -65,5 +65,5 @@ export function throwaway(prefix: string, prisma: PrismaClient) {
     await page.setViewportSize({ width: 1280, height: 720 });
   }
 
-  return { run, makeBusiness, signIn, removeAll, shot };
+  return { run, password, email, makeBusiness, signIn, removeAll, shot };
 }

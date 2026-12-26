@@ -40,7 +40,7 @@ export default async function OpenShopPage() {
   if (mine && onlyFreeShop(mine.tools)) redirect("/my-shop");
 
   return (
-    <MarketShell stocked={stocked} gem={GEM_FIELDS.green} askSellers={false}>
+    <MarketShell stocked={stocked} gem={GEM_FIELDS.green}>
       <div className="mx-auto grid max-w-7xl gap-x-14 gap-y-10 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:pt-12">
         <div className="min-w-0">
           <h1 className={TITLE}>Open your shop, free</h1>

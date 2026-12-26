@@ -93,6 +93,19 @@ export function stonePaperRows(
   return rows.filter((r): r is { label: string; value: string; look?: boolean } => Boolean(r.value));
 }
 
+/**
+ * The same facts in a few words, for a card among many. A loose stone always
+ * says its weight, treatment, origin and report; a gap is written, never left out.
+ */
+export function stoneFacts(piece: Parameters<typeof stonePaperRows>[0]): { text: string; look?: boolean }[] {
+  const gap: Record<string, string> = { Weight: "Weight not stated", Treatment: "Treatment not stated", Origin: "Origin not stated" };
+  const report: Record<string, string> = { Yes: "Lab report", "Stated by seller": "Report stated by seller", "None shown": "No report shown" };
+  const wanted = piece.category === "LOOSE_STONE" ? ["Weight", "Treatment", "Origin", "Report"] : ["Metal", "Stone", "Treatment", "Report"];
+  return stonePaperRows(piece)
+    .filter((r) => wanted.includes(r.label))
+    .map((r) => ({ text: r.label === "Report" ? report[r.value] : r.value === NOT_STATED ? gap[r.label] : r.value, look: r.look }));
+}
+
 /** Man-made or imitation stones. Asking whether they were heated makes no sense. */
 const IMITATION = /cubic zirconia|\bcz\b|crystal|imitation|simulant|synthetic|glass|resin|enamel|-tone\b/i;
 /** Must a buyer be told when the seller says nothing about treatment? */

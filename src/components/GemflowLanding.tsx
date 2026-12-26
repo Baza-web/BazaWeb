@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { MarketExplained } from "@/components/market/MarketExplained";
 import { PublicFrame } from "@/components/market/PublicFrame";
-import { SHOWPIECES } from "@/components/market/showpieces";
 import { TurningGem } from "@/components/market/TurningGem";
 import { StoneLog } from "@/components/StoneLog";
 import { marketUrl } from "@/lib/externalApp";
+import { publicTerms } from "@/lib/marketCheckout";
 import { DAYLIGHT, HEADING, ON_GEM, ON_GEM_QUIET, SECONDARY, TITLE } from "@/components/market/look";
 import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
 
@@ -18,7 +19,8 @@ const FEATURES: { title: string; blurb: string }[] = [
   { title: "Branches & brands", blurb: "Run every location and every brand from one account." },
 ];
 
-export function GemflowLanding() {
+export async function GemflowLanding() {
+  const terms = await publicTerms();
   const market = marketUrl();
   return (
     <PublicFrame stone="sapphire">
@@ -60,25 +62,7 @@ export function GemflowLanding() {
         </ul>
       </section>
 
-      {market && (
-        <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
-          <div className="gem-glow rounded-3xl border border-paper-line px-5 py-10 sm:px-12 lg:py-16">
-            <h2 className={TITLE}>And buyers can find it</h2>
-            <p className="mt-4 max-w-[54ch] text-lg leading-relaxed text-paper-muted">
-              Mark a stone as public and it is also on GemLog Marketplace, where anyone can search without an account. You choose which ones. The rest of your stock stays private.
-            </p>
-            <ul aria-hidden="true" className="mt-8 grid grid-cols-6 gap-3 sm:gap-5 lg:grid-cols-12">
-              {SHOWPIECES.map((s) => (
-                <li key={s.key}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/market/gem/${s.key}-s.webp`} alt="" width={88} height={88} loading="lazy" className="h-auto w-full" />
-                </li>
-              ))}
-            </ul>
-            <a href={market} className={`${ON_GEM} mt-9`}>Go to GemLog Marketplace</a>
-          </div>
-        </section>
-      )}
+      {market && <MarketExplained terms={terms} market={market} />}
 
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
         <h2 className={HEADING}>What it costs</h2>
