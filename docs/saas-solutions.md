@@ -79,6 +79,13 @@ the file or the printed sheet is kept with it.
 
 The list is full at sixteen. From here a new tool replaces a weaker one.
 
+Next in line, seen on 26 December 2026: **Payment Reminders** (RealtyOS,
+Collections). It shows who is late or due this week and begins the message; a person
+sends it, and the day the customer promised is remembered. Read in the code with its
+tests, not run. It only knows property instalments, so it can't be offered alone
+until it works for any customer. A place for it: Repeat Orders needs an online shop
+anyway, so it could become part of Online Shop. The owner decides.
+
 Works, but not listed because SLAPS already offers it on the same page: yearly
 member fees.
 
@@ -102,7 +109,7 @@ tax department's system. Not built yet.
 
 Real screens with made-up names and figures are in `creatives/solutions/screens`.
 Finished pictures come from AGENT EDITOR, in `creatives/websites/solutions` on
-that chat's own branch.
+that chat's own branch. The newest style is in the `dark` folder there.
 
 ## How it moves
 
