@@ -38,11 +38,12 @@ The photo of the stone is computer-made.
 
 | Computer, 1600 x 1000 | Phone, 780 x 1600 | Alt text |
 | --- | --- | --- |
+| `added-computer.webp` | `added-phone.webp` | The stone's own page: its photo, where it is now, its details and the first line of its record. |
 | `cutter-computer.webp` | `cutter-phone.webp` | Recutting: the sapphire went out at 3.41 ct and came back at 3.12 ct, with the cutter's fee. |
 | `lab-computer.webp` | `lab-phone.webp` | Lab trips: three stones at the lab, since when, and the day each is expected back. |
 | `label-computer.webp` | `label-phone.webp` | Print labels: the sapphire's label with its QR code, name, weight and number. |
 
-Still to come: `added-*` and `sold-*`, when their pages are changed.
+Still to come: `sold-*`, when the sales pages are changed.
 
 ## Five more stones (`stones/`)
 
