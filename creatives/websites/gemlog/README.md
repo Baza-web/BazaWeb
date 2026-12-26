@@ -42,8 +42,9 @@ The photo of the stone is computer-made.
 | `cutter-computer.webp` | `cutter-phone.webp` | Recutting: the sapphire went out at 3.41 ct and came back at 3.12 ct, with the cutter's fee. |
 | `lab-computer.webp` | `lab-phone.webp` | Lab trips: three stones at the lab, since when, and the day each is expected back. |
 | `label-computer.webp` | `label-phone.webp` | Print labels: the sapphire's label with its QR code, name, weight and number. |
+| `sold-computer.webp` | `sold-phone.webp` | Computer: the list of sales, each marked paid, partly paid or unpaid. Phone: the invoice for LG148, half paid, with the balance. |
 
-Still to come: `sold-*`, when the sales pages are changed.
+All ten are in. Their invoice number, INV0219, is the short kind the owner chose on 26 December.
 
 ## Five more stones (`stones/`)
 
