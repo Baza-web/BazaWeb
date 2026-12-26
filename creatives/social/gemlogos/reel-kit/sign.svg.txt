@@ -1,0 +1,13 @@
+<svg width="100%" height="100%" viewBox="0 0 48 48" aria-hidden="true" >
+      <path d="M5 15L14.5 5L16 15Z" fill="#7aa1f5" stroke="#7aa1f5" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M14.5 5L24 5L16 15Z" fill="#aac3f9" stroke="#aac3f9" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M24 5L16 15L32 15Z" fill="#d0defb" stroke="#d0defb" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M24 5L33.5 5L32 15Z" fill="#4b80f1" stroke="#4b80f1" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M33.5 5L43 15L32 15Z" fill="#274fa5" stroke="#274fa5" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M5 15L16 15L24 33Z" fill="#4b80f1" stroke="#4b80f1" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M16 15L24 15L24 33Z" fill="#aac3f9" stroke="#aac3f9" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M24 15L32 15L24 33Z" fill="#3566d0" stroke="#3566d0" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M32 15L43 15L24 33Z" fill="#1c3978" stroke="#1c3978" stroke-width=".35" stroke-linejoin="round"/>
+      <path d="M3 37.5h42" stroke="#7aa1f5" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M15 42.5h18" stroke="#274fa5" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>

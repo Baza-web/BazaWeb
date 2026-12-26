@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1350px;overflow:hidden;position:relative;background:#050a1c;color:#fff;font-family:Mona}
+.b{position:absolute;top:0;height:1350px;width:360px}.b img{position:absolute;left:50%;top:790px;width:346px;transform:translate(-50%,-50%);filter:drop-shadow(0 40px 34px rgb(0 0 0/.5))}.b p{position:absolute;left:0;right:0;top:1050px;text-align:center;font:650 38px/1.15 Mona}
+#a{left:0;background:radial-gradient(130% 42% at 50% 59%,#f59a2a,#a94a05 62%,#6e2c02)}#b{left:360px;background:radial-gradient(130% 42% at 50% 59%,#e2508f,#8c1648 62%,#560a2a)}#c{left:720px;background:radial-gradient(130% 42% at 50% 59%,#3fb765,#0c6431 62%,#053a1b)}#b img{top:760px}
+h1{position:absolute;left:66px;right:40px;top:80px;font:740 136px/.98 Hubot,Mona;font-stretch:104%;letter-spacing:-.04em}
+#l{position:absolute;left:70px;top:384px;width:940px;font:600 42px/1.28 Mona}
+#f{position:absolute;left:70px;right:70px;bottom:62px;display:flex;justify-content:space-between;align-items:center;font:600 25px Mona}#f svg{height:38px;display:block}
+</style><div class=b id=a><img src=c/p-mandarin.png><p>Mandarin garnet</p></div><div class=b id=b><img src=c/p-rhodolite.png><p>Rhodolite</p></div><div class=b id=c><img src=c/p-tsavorite.png><p>Tsavorite</p></div>
+<h1>All three are garnets.</h1><div id=l>Garnet is a family of minerals. January’s birthstone is not only red.</div><div id=f><span id=nm></span><span>Computer-made pictures, not stones for sale.</span></div>
+<script>fetch('name.svg.txt').then(r=>r.text()).then(a=>{nm.innerHTML=a.replace('#a9c4ff','#fff');Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode())]).then(()=>window.ready=1)});window.draw=()=>{}</script>

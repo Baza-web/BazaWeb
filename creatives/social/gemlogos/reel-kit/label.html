@@ -1,0 +1,43 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}
+@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;font-family:Hubot,Mona,sans-serif;position:relative}
+.h{position:absolute;left:76px;right:110px;top:250px;font-size:108px;line-height:1.02;font-weight:720;font-stretch:108%;letter-spacing:-.035em}
+.h b{display:inline-block;overflow:hidden;padding:0 .04em .14em 0;margin-bottom:-.14em;vertical-align:top;font-weight:inherit}.h i{display:inline-block;font-style:normal}
+#smp{position:absolute;left:76px;top:196px;font:600 30px Mona}
+.ph{position:absolute;left:90px;width:900px;height:1700px;border-radius:92px;background:#04060c;box-shadow:0 0 0 3px #8fa3cf,0 60px 120px rgb(3 10 34/.45);overflow:hidden}
+.sc{position:absolute;left:21px;top:21px;width:858px;height:1660px;border-radius:72px;overflow:hidden;background:#fff}.sc img{position:absolute;left:0;top:0;width:858px}
+#tap{position:absolute;left:0;top:0;width:130px;height:130px;margin:-65px;border-radius:50%;background:rgb(47 107 230/.55);border:7px solid #fff;box-shadow:0 6px 30px rgb(0 0 0/.6)}
+#end{position:absolute;inset:0;text-align:center;color:#fff}#sg{position:absolute;left:50%;top:470px;width:300px;height:300px;margin-left:-150px}#nm{position:absolute;left:50%;top:800px;width:640px;margin-left:-320px}
+#e1{left:60px;right:60px;top:1000px;font-size:108px}#e2{position:absolute;left:0;right:0;font:600 54px/1.45 Mona}
+body{background:#efe9dc;color:#1a1f33}#bg{position:absolute;inset:0;background:radial-gradient(90% 60% at 50% 45%,#fffdf7,#efe8d8 55%,#d9cdb4)}#night{position:absolute;inset:0;background:radial-gradient(90% 55% at 50% 40%,#1c4fa3,#0a1c49 60%,#060d22)}
+#smp{color:#5a4f38}.pp{position:absolute;left:190px;width:700px;height:330px;border-radius:8px;background:linear-gradient(#fff,#f4f2ec 60%,#e9e6dc);box-shadow:0 34px 50px rgb(70 52 18/.28),0 2px 0 #fff inset}
+.pp::before{content:"";position:absolute;inset:0;border-radius:8px;background:linear-gradient(178deg,#fff 0 34%,#ece8dc 36%);clip-path:polygon(0 0,100% 0,90% 40%,10% 40%)}.pp::after{content:"";position:absolute;left:0;right:0;top:0;height:46%;background:linear-gradient(#4f86ee,#2c62cf);clip-path:polygon(0 0,2% 0,11.4% 87%,88.6% 87%,98% 0,100% 0,89.4% 92%,10.6% 92%)}
+#lb{position:absolute;left:0;top:0;width:900px;margin:-229px 0 0 -450px;border-radius:12px;overflow:hidden;box-shadow:0 22px 44px rgb(60 44 14/.3)}#lb img{display:block;width:100%}#beam{position:absolute;left:-2%;width:104%;height:10px;background:#e5322d;box-shadow:0 0 34px 10px rgb(229 50 45/.6)}
+#pv{position:absolute;left:90px;top:560px;width:900px;border-radius:40px;overflow:hidden;box-shadow:0 0 0 2px #dcd3bd,0 40px 80px rgb(70 52 18/.25);height:972px}#pv img{width:900px;display:block;position:absolute;top:-250px}
+#e1{left:20px;right:20px;font-size:98px}#e2{top:1150px}</style><body><div id=bg></div>
+<div class=pp id=p0 style="top:640px"></div><div class=pp id=p1 style="top:1010px"></div><div class=pp id=p2 style="top:1380px"></div>
+<div class=ph id=f1><div class=sc style="background:#f6f6f6"><img src=d/itemtop.png></div></div><div id=pv><img src=d/prev.png></div>
+<div id=lb><img src=d/label.png><div id=beam></div></div><div class=ph id=f2><div class=sc style="background:#f6f6f6"><img src=d/q.png></div></div><div id=tap></div><div id=night></div>
+<div id=smp>Sample stone and business. Computer-made picture.</div>
+<div class=h id=h0>Which stone is in this paper?</div><div class=h id=h1>Open the stone. Print its label.</div><div class=h id=h2>Name, weight, number, QR.</div><div class=h id=h3>Printed in your sticker’s size.</div><div class=h id=h4>Stick it on.</div><div class=h id=h5>Scan it. Its page opens.</div>
+<div id=end><div id=sg></div><div id=nm></div><div class=h id=e1>No more guessing.</div><div id=e2>Try it free for 7 days.<br><span style="color:#c9dbff">gemlog.baza-boutique.com</span></div></div>
+<script src=kit.js></script><script>document.querySelectorAll('.h').forEach(split);
+function tap(t,a,x,y){const q=P(t,a-.35,a+.2);if(q<=0||q>=1)return 0;const d=P(t,a-.35,a-.05),u=P(t,a-.05,a+.2),T=$('tap');T.style.transform=`translate(${x}px,${y}px) scale(${mix(1.7,.8,out(d))+u*.9})`;T.style.opacity=Math.min(1,d*2)*(1-u);return 1}
+function draw(t){const K=2.2;
+ const go=io(P(t,2.05,2.7)),bk=io(P(t,9.15,9.75)),nt=io(P(t,16,16.6));
+ [0,1,2].forEach(i=>{const e=$('p'+i);let x=(1-out(P(t,-.5+i*.0,.4)))*0, y=0,s=1;const wob=Math.sin(Math.max(0,t-.9-i*.14)*9)*Math.exp(-Math.max(0,t-.9-i*.14)*4)*(t>.9+i*.14?16:0);
+  if(t<5){x=wob-go*(1200+i*100)}else{x=(1-bk)*(i%2?-1200:1200);if(i!==1){y=(i?1:-1)*io(P(t,10.9,11.5))*0;}} const lf=io(P(t,11.9,12.5));e.style.transform=`translate(${x}px,${y+lf*(i==0?-0:0)}px)`;e.style.opacity=t>11.9?mix(1,i==1?1:.0,lf):1});
+ const a=out(P(t,2.3,3)),b=io(P(t,4.75,5.2));$('f1').style.top='600px';$('f1').style.transform=`translate(${-b*1150}px,${(1-a)*1400}px)`;$('f1').style.visibility=t>2.3&&t<5.3?'visible':'hidden';
+ // the label: out of the printer, large, then small on the paper
+ const l=out(P(t,5,5.7)),m=io(P(t,7.1,7.6)),n=io(P(t,9.6,10.4)),z=io(P(t,11.7,12.3)),up=io(P(t,13,13.5));
+ let y=mix(2300,1000,l),s=1,o=1;if(t>7.1&&t<9.15){o=1-m}if(t>=9.15){o=P(t,9.55,9.7);y=mix(mix(700,1213,n),900,z);s=mix(mix(1.15,.44,n),1,z);y=mix(y,790,up);s=mix(s,.72,up)}
+ $('lb').style.transform=`translate(540px,${y}px) scale(${s}) rotate(${mix(t>=9.15?-6:0,0,n)}deg)`;$('lb').style.opacity=o;$('lb').style.visibility=t>5?'visible':'hidden';
+ const bm=P(t,12.35,13.05);$('beam').style.top=mix(0,100,io(bm<.5?bm*2:2-bm*2))+'%';$('beam').style.opacity=bm>0&&bm<1?1:0;
+ const pv=io(P(t,7.15,7.75)),px=io(P(t,9.1,9.6));$('pv').style.transform=`translate(${-px*1150}px,${(1-pv)*1500}px)`;$('pv').style.visibility=t>7.15&&t<9.7?'visible':'hidden';
+ const f=out(P(t,13.05,13.75));$('f2').style.top='1030px';$('f2').style.transform=`translateY(${(1-f)*950}px)`;$('f2').style.visibility=t>13.05&&t<16.7?'visible':'hidden';$('f2').firstChild.firstChild.style.top=key(t,[[13.05,-150],[13.8,-150],[14.5,-620]])+'px';
+ $('tap').style.visibility=(tap(t,4.45,111+77*K,621+(289-179)*K)||tap(t,8.85,540,560+ (730-272)*2.515-250))?'visible':'hidden';
+ $('night').style.opacity=nt;$('smp').style.opacity=1-P(t,15.8,16);
+ [[0,0,2.05],[1,2.3,4.8],[2,5,7.05],[3,7.2,9.05],[4,9.4,11.65],[5,11.8,15.9]].forEach(([i,a,b])=>words($('h'+i),t,a-(i?0:.6),b));
+ $('end').style.visibility=t>16.4?'visible':'hidden';const k=out(P(t,16.5,17.1));$('sg').style.transform=`scale(${mix(.55,1,k)})`;$('sg').style.opacity=k;$('nm').style.opacity=out(P(t,16.7,17.2));words($('e1'),t,16.85,99);$('e2').style.opacity=out(P(t,17.3,17.8));}
+window.D=19.6;</script><script src=go.js></script>

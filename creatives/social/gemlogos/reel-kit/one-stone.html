@@ -1,0 +1,39 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}
+@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;background:#dfe7f7;color:#0a1531;font-family:Hubot,Mona,sans-serif;position:relative}
+#bg{position:absolute;inset:0;background:radial-gradient(75% 45% at 50% 40%,#fff,#eef3fc 45%,#cfdbf3)}#night{position:absolute;inset:0;background:radial-gradient(90% 55% at 50% 40%,#1c4fa3,#0a1c49 60%,#060d22)}
+.h{position:absolute;left:76px;right:120px;top:250px;font-size:112px;line-height:1.02;font-weight:720;font-stretch:108%;letter-spacing:-.035em}
+.h b{display:inline-block;overflow:hidden;padding:0 .04em .14em 0;margin-bottom:-.14em;vertical-align:top;font-weight:inherit}.h i{display:inline-block;font-style:normal}
+#st{position:absolute;left:0;top:0;width:640px;height:640px;margin:-320px;filter:drop-shadow(0 46px 34px rgb(12 34 92/.38))}#st canvas{width:640px;height:640px;display:block}
+#wt{position:absolute;left:0;right:0;text-align:center;font:650 62px Mona;font-variant-numeric:tabular-nums;color:#0a1531}
+.c{position:absolute;left:90px;top:1130px;width:900px;border-radius:40px;overflow:hidden;box-shadow:0 0 0 2px #cdd8ee,0 50px 90px rgb(20 44 110/.26);background:#fff}.c img{display:block;width:100%}
+#c4{border-radius:14px}#c5{padding-top:26px}
+#smp{position:absolute;left:76px;top:196px;font:600 30px Mona;color:#3b4a73}
+#ring{position:absolute;width:500px;height:500px;margin:-250px;border-radius:50%;border:9px solid #1c4fa3;background:radial-gradient(circle,rgb(255 255 255/0) 55%,rgb(120 170 255/.28))}
+#end{position:absolute;inset:0;text-align:center;color:#fff}#sg{position:absolute;left:50%;top:470px;width:300px;height:300px;margin-left:-150px}#nm{position:absolute;left:50%;top:800px;width:640px;margin-left:-320px}
+#e1{left:70px;right:70px;top:1000px;font-size:108px}#e2{position:absolute;left:0;right:0;top:1270px;font:600 54px/1.45 Mona}
+</style><body><div id=bg></div><div id=night></div>
+<div id=ring></div><div id=st><canvas id=cv width=640 height=640></canvas></div><div id=wt></div>
+<div class=c id=c1><img src=b/1.png></div><div class=c id=c2><img src=b/2.png></div><div class=c id=c3><img src=b/3.png></div><div class=c id=c4><img src=b/4.png></div><div class=c id=c5><img src=b/5.png></div>
+<div id=smp>Sample business. Computer-made picture.</div>
+<div class=h id=h0 style="color:#fff">Where is this stone today?</div><div class=h id=h1>In your shop.</div><div class=h id=h2>Back from the cutter, lighter.</div><div class=h id=h3>At the lab. Back on the 20th.</div><div class=h id=h4>Labelled, ready to sell.</div><div class=h id=h5>Sold. Half paid so far.</div>
+<div id=end><div id=sg></div><div id=nm></div><div class=h id=e1>Every stone. Always known.</div><div id=e2>Try it free for 7 days.<br><span style="color:#c9dbff">gemlog.baza-boutique.com</span></div></div>
+<script src=kit.js></script><script>
+document.querySelectorAll('.h').forEach(split);const F=[];for(let i=0;i<21;i++){const m=new Image;m.src=`b/tr-${String(i).padStart(2,'0')}.png`;F.push(m)}const g=$('cv').getContext('2d');
+function stone(p){const a=Math.floor(p),k=p-a,b=Math.min(20,a+1);g.globalCompositeOperation='source-over';g.clearRect(0,0,640,640);g.globalAlpha=1;g.drawImage(F[a],0,0);if(k>.01){g.globalAlpha=k;g.drawImage(F[b],0,0)}g.globalAlpha=1}
+const T=[[1,2.5,5],[2,5,8.1],[3,8.1,10.8],[4,10.8,13],[5,13,15.7]];
+function draw(t){
+ const n=io(P(t,2,2.7)),e=io(P(t,15.5,16.2));$('night').style.opacity=Math.max(1-n,e);
+ stone(10+10*Math.sin(t*1.75+(t>5.3?key(t,[[5.3,0],[6.5,6.283]]):0)));
+ const cut=io(P(t,5.6,6.5));let s=mix(1.42,.86,n)*mix(1,.9,cut),y=mix(1090,768,n);
+ s=mix(s,.3,e);y=mix(y,600,e);const x=540;$('st').style.transform=`translate(${x}px,${y+Math.sin(t*1.75)*8}px) scale(${s})`;$('st').style.opacity=1-P(t,15.95,16.25);
+ const r=out(P(t,8.3,8.9))*(1-P(t,10.6,10.9));$('ring').style.transform=`translate(${x}px,${y+4}px) scale(${mix(1.6,1,out(P(t,8.3,8.9)))})`;$('ring').style.opacity=r;
+ const w=$('wt');w.textContent=mix(3.41,3.12,cut).toFixed(2)+' ct';w.style.top='1034px';w.style.opacity=P(t,2.7,3.1)*(1-P(t,15.3,15.6));w.style.color=cut>0&&cut<1?'#1c4fa3':'#0a1531';
+ for(const [i,a,b] of T){const p=out(P(t,a+.1,a+.75)),q=io(P(t,b-.12,b+.38)),el=$('c'+i);el.style.visibility=t>a&&t<b+.4?'visible':'hidden';el.style.transform=`translate(${-q*1150}px,${(1-p)*900}px) rotate(${(1-p)*4-q*5}deg)`}
+ [[0,.0,2.15],[1,2.6,4.95],[2,5.1,8.05],[3,8.2,10.75],[4,10.9,12.95],[5,13.1,15.5]].forEach(([i,a,b])=>words($('h'+i),t,a-(i?0:.6),b));
+ $('smp').style.opacity=1-P(t,15.2,15.5);$('smp').style.color=t<2.35?'#c9d8ff':'#3b4a73';
+ $('end').style.visibility=t>15.8?'visible':'hidden';const k=out(P(t,15.95,16.6));$('sg').style.transform=`scale(${mix(.55,1,k)})`;$('sg').style.opacity=k;const f=out(P(t,16.15,16.7));$('nm').style.opacity=f;$('nm').style.transform=`translateY(${(1-f)*30}px)`;words($('e1'),t,16.3,99);$('e2').style.opacity=out(P(t,16.95,17.5));
+}
+window.D=19;Promise.all([fetch('sign.svg.txt').then(r=>r.text()),fetch('name.svg.txt').then(r=>r.text())]).then(([a,b])=>{$('sg').innerHTML=a;$('nm').innerHTML=b;Promise.all([document.fonts.ready,document.fonts.load('700 50px Hubot'),document.fonts.load('600 50px Mona'),...F.map(i=>i.decode()),...[...document.images].map(i=>i.decode())]).then(()=>{window.ready=1;draw(0)})});
+</script>

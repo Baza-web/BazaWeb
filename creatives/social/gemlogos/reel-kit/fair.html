@@ -1,0 +1,54 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}
+@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;background:#060d22;color:#fff;font-family:Hubot,Mona,sans-serif;position:relative}
+#bg{position:absolute;inset:0;background:radial-gradient(90% 55% at 50% 38%,#1c4fa3,#0a1c49 60%,#060d22)}
+.h{position:absolute;left:76px;right:110px;top:250px;font-size:104px;line-height:1.02;font-weight:720;font-stretch:108%;letter-spacing:-.035em}
+.h b{display:inline-block;overflow:hidden;padding:0 .04em .14em 0;margin-bottom:-.14em;vertical-align:top;font-weight:inherit}.h i{display:inline-block;font-style:normal}
+#tray{position:absolute;left:70px;top:535px;width:940px;height:500px;border-radius:30px;background:linear-gradient(#2a1c12,#170e08);box-shadow:0 40px 90px rgb(0 0 0/.55),inset 0 2px 0 #7b5a3a;padding:20px}
+.w{position:absolute;width:213px;height:220px;border-radius:18px;background:radial-gradient(circle at 50% 40%,#f7f1e4,#e2d7c1);box-shadow:inset 0 12px 22px rgb(60 38 14/.45),0 1px 0 #7b5a3a}
+.g{position:absolute;left:0;top:0;width:180px;height:180px;margin:-90px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 12px 10px rgb(20 12 4/.45))}.g img{max-width:100%;max-height:100%}
+.k{position:absolute;width:56px;height:56px;margin:-28px;border-radius:50%;background:#12805c;border:5px solid #fff}.k svg{display:block;width:100%}
+#gap{position:absolute;border:8px solid #ffb020;border-radius:20px}
+.c{position:absolute;left:90px;top:1085px;width:900px;border-radius:40px;overflow:hidden;background:#fff;box-shadow:0 50px 90px rgb(2 8 30/.5)}.c img{position:absolute;left:0;top:0;width:900px;display:block}
+#smp{position:absolute;left:76px;top:196px;font:600 30px Mona;color:#c9d8ff}
+#end{position:absolute;inset:0;text-align:center}#sg{position:absolute;left:50%;top:470px;width:300px;height:300px;margin-left:-150px}#nm{position:absolute;left:50%;top:800px;width:640px;margin-left:-320px}
+#e1{left:70px;right:70px;top:1000px;font-size:108px}#e2{position:absolute;left:0;right:0;top:1160px;font:600 54px/1.45 Mona}
+</style><body><div id=bg></div><div id=tray></div><div id=stage></div>
+<div class=c id=ct style="height:588px"></div><div class=c id=cl style="height:700px"><img src=c/plist.png></div><div class=c id=cs style="height:566px"><img id=s0 src=c/s0.png><img id=s1 src=c/s1.png style="top:-372px"></div><div class=c id=cd style="height:196px"><img src=c/soldcard.png></div><div class=c id=cb style="height:588px"></div><div class=c id=cn style="height:154px"></div>
+<div id=smp>Sample business. Computer-made pictures.</div>
+<div class=h id=h0>Taking stones to a fair?</div><div class=h id=h1>Pack them. Scan each label.</div><div class=h id=h2>Your packing list writes itself.</div><div class=h id=h3>Scan the label. Sell it there.</div><div class=h id=h4>Count every stone back in.</div><div class=h id=h5>One still out? You see it.</div>
+<div id=end><div id=sg></div><div id=nm></div><div class=h id=e1>It keeps the list.</div><div id=e2>Try it free for 7 days.<br><span style="color:#c9dbff">gemlog.baza-boutique.com</span></div></div>
+<script src=kit.js></script><script>
+document.querySelectorAll('.h').forEach(split);
+const N=['aquamarine','spinel','emerald','alexandrite','tsavorite','ruby','yellow','padparadscha'],RUBY=5,LAST=7,st=$('stage');
+const slot=i=>[70+20+(i%4)*229+106,535+20+Math.floor(i/4)*240+110];
+const loose=[[210,680],[540,640],[850,720],[300,960],[690,980],[190,1290],[560,1330],[880,1240]];
+const G=[],K=[];N.forEach((n,i)=>{const [x,y]=slot(i);$('tray').insertAdjacentHTML('beforeend',`<div class=w style="left:${x-106-70}px;top:${y-110-535}px"></div>`)});
+st.insertAdjacentHTML('beforeend','<div id=gap></div>');N.forEach((n,i)=>{const d=document.createElement('div');d.className='g';d.innerHTML=`<img src=c/g-${n}.png>`;st.append(d);G.push(d)});
+N.forEach((n,i)=>{const d=document.createElement('div');d.className='k';d.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';st.append(d);K.push(d)});
+const fill=(id,p,a,b)=>{for(let i=a;i<=b;i++)$(id).insertAdjacentHTML('beforeend',`<img src=c/${p}${i}.png>`)};fill('ct','t',0,8);fill('cb','b',0,7);fill('cn','n',1,7);
+const packT=i=>2.75+i*.36, order=[0,1,2,3,4,6,7], backT=j=>j<6?11.9+j*.34:15.0;
+const card=(id,t,a,b,top=1085)=>{const el=$(id),p=out(P(t,a,a+.55)),q=io(P(t,b-.25,b+.1));el.style.visibility=t>a&&t<b+.1?'visible':'hidden';el.style.top=top+'px';el.style.transform=`translate(${-q*1100}px,${(1-p)*860}px)`};
+const pick=(id,k)=>[...$(id).children].forEach((c,i)=>c.style.visibility=i==k?'inherit':'hidden');
+function draw(t){
+ const tr=out(P(t,1.9,2.6))*(1-io(P(t,16.3,16.8)));$('tray').style.transform=`translateY(${(1-tr)*(t<5?1500:-1200)}px)`;$('tray').style.visibility=tr>.001?'visible':'hidden';
+ const lift=io(P(t,8.05,8.7)),gone=io(P(t,10.35,10.9)),off=io(P(t,16.3,16.8));let n=0,m=0;
+ N.forEach((nm,i)=>{const e=io(P(t,packT(i)-.28,packT(i)+.12)),[sx,sy]=slot(i),[lx,ly]=loose[i];const drift=Math.sin(t*1.5+i*1.7)*14*(1-e);let x=mix(lx,sx,e),y=mix(ly+drift,sy,e)-Math.sin(e*Math.PI)*60*(e<1?1:0),s=mix(1.55,1,e),r=Math.sin(t*1.1+i)*7*(1-e);
+  let o=1;const enter=1;if(e>0&&t<5.9&&t>=packT(i))n=i+1;
+  if(i===RUBY){x=mix(x,540,lift);y=mix(y,770,lift);s=mix(s,2.5,lift);x=mix(x,1400,gone);G[i].style.zIndex=lift>0?5:0;o=gone<1?1:0}
+  else if(t>8)o=mix(1,.28,lift)*1+(P(t,10.9,11.4))*.72;
+  if(i===LAST&&t>11.4){const w=io(P(t,11.4,11.7)),bk=out(P(t,14.75,15.05));o=Math.min(1,1-w+bk);y=y+(1-bk)*w*-260}
+  if(i!==RUBY)y-=off*1200;else if(off)o=0;
+  // waiting stones stay under the card
+  G[i].style.transform=`translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`;G[i].style.opacity=cl(o)});
+ let done=0;K.forEach((k,i)=>{const j=order.indexOf(i);if(j<0){k.style.opacity=0;return}const p=P(t,backT(j),backT(j)+.22);if(p>0)done=Math.max(done,j+1);const [x,y]=slot(i);k.style.left=x+72+'px';k.style.top=y+76-off*1200+'px';k.style.opacity=p;k.style.transform=`scale(${mix(1.8,1,out(p))})`});
+ const [gx,gy]=slot(LAST),gp=P(t,14.0,14.2)*(1-P(t,15,15.2));Object.assign($('gap').style,{left:gx-110+'px',top:gy-114+'px',width:'221px',height:'228px',opacity:gp*(.65+.35*Math.sin(t*9))});
+ pick('ct',n);pick('cb',done);pick('cn',Math.max(0,done-1));
+ $('ct').style.height=n?'588px':'508px';$('s0').style.visibility=t<9.05?'inherit':'hidden';$('s1').style.visibility=t<9.05?'hidden':'inherit';$('cs').style.height=t<9.05?'417px':'601px';card('ct',t,2.3,5.95);card('cl',t,6,8);card('cs',t,8.35,10.3);card('cd',t,10.35,11.6);card('cb',t,11.55,14);card('cn',t,14,16.3);
+ [[0,0,2.1],[1,2.3,5.9],[2,6.05,7.95],[3,8.15,11.4],[4,11.55,13.9],[5,14,16.2]].forEach(([i,a,b])=>words($('h'+i),t,a-(i?0:.6),b));
+ $('smp').style.opacity=1-P(t,16.1,16.4);
+ $('end').style.visibility=t>16.5?'visible':'hidden';const k=out(P(t,16.65,17.3));$('sg').style.transform=`scale(${mix(.55,1,k)})`;$('sg').style.opacity=k;const f=out(P(t,16.85,17.4));$('nm').style.opacity=f;words($('e1'),t,17,99);$('e2').style.opacity=out(P(t,17.45,18));
+}
+window.D=19.8;Promise.all([fetch('sign.svg.txt').then(r=>r.text()),fetch('name.svg.txt').then(r=>r.text())]).then(([a,b])=>{$('sg').innerHTML=a;$('nm').innerHTML=b;Promise.all([document.fonts.ready,document.fonts.load('700 50px Hubot'),document.fonts.load('600 50px Mona'),...[...document.images].map(i=>i.decode())]).then(()=>{window.ready=1;draw(0)})});
+</script>

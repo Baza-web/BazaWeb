@@ -1,0 +1,1 @@
+Promise.all([fetch('sign.svg.txt').then(r=>r.text()),fetch('name.svg.txt').then(r=>r.text())]).then(([a,b])=>{$('sg').innerHTML=a;$('nm').innerHTML=b;Promise.all([document.fonts.ready,document.fonts.load('700 50px Hubot'),document.fonts.load('600 50px Mona'),...(window.X||[]).map(i=>i.decode()),...[...document.images].map(i=>i.decode())]).then(()=>{window.ready=1;draw(0)})});

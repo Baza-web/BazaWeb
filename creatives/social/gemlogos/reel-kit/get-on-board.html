@@ -1,0 +1,64 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:Hubot;src:url(h.woff2);font-weight:200 900;font-stretch:75% 125%;unicode-range:U+0-2F,U+31-10FFFF}
+@font-face{font-family:Mona;src:url(mo.woff2);font-weight:200 900}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;background:#05070f;color:#fff;font-family:Hubot,Mona,sans-serif;position:relative}
+#bg,#glow{position:absolute;inset:0}#bg{background:radial-gradient(120% 70% at 50% 30%,#2f6be6,#1c4fa3 46%,#0c2a68)}
+.h{position:absolute;left:76px;right:120px;top:250px;font-size:112px;line-height:1.02;font-weight:720;font-stretch:108%;letter-spacing:-.035em}
+.h b{display:inline-block;overflow:hidden;padding:0 .04em .14em 0;margin-bottom:-.14em;vertical-align:top;font-weight:inherit}.h i{display:inline-block;font-style:normal}
+.dr{position:absolute;left:90px;top:720px;width:900px;height:900px}
+#dark{position:absolute;inset:0;border-radius:26px}
+#ph{position:absolute;left:90px;top:640px;width:900px;height:1700px;border-radius:92px;background:#04060c;box-shadow:0 0 0 3px #6f8ed0,0 60px 120px rgb(3 10 34/.55);overflow:hidden}
+#sc{position:absolute;left:21px;top:21px;width:858px;height:1660px;border-radius:72px;overflow:hidden;background:#070a14}
+#sc img{position:absolute;left:0;top:0;width:858px;transform-origin:0 0}
+#photo{position:absolute;left:0;top:0;width:1000px;height:1000px;transform-origin:0 0;overflow:hidden;will-change:transform}#photo img{width:100%;height:100%;display:block}
+#front{position:absolute;left:40px;width:1000px;height:1500px;border-radius:14px;background:linear-gradient(#1a2440,#0f1730 30%,#0a1024);box-shadow:0 -30px 60px rgb(0 0 0/.65),inset 0 2px 0 #3a4b7d}
+#front::before{content:"";position:absolute;left:50%;top:150px;width:250px;height:96px;margin-left:-125px;border:7px solid #c79a4b;border-radius:8px;background:#f3ecdc}
+#front::after{content:"";position:absolute;left:50%;top:300px;width:92px;height:92px;margin-left:-46px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#ffe9b8,#c79a4b 45%,#6f4d17)}
+#lab{position:absolute;left:0;right:0;top:174px;text-align:center;font:600 38px Mona;color:#3a2e16;z-index:2}
+#rim{position:absolute;left:40px;top:560px;width:1000px;height:1400px;border-radius:14px;background:#080c1a;box-shadow:inset 0 40px 80px #000}
+#tap{position:absolute;width:130px;height:130px;margin:-65px;border-radius:50%;background:rgb(47 107 230/.55);border:7px solid #fff;box-shadow:0 6px 30px rgb(0 0 0/.6)}
+#smp{position:absolute;left:76px;top:196px;font:600 30px Mona;color:#dce7ff;letter-spacing:.01em}
+#end{position:absolute;inset:0;text-align:center}#sg{position:absolute;left:50%;top:470px;width:300px;height:300px;margin-left:-150px}#nm{position:absolute;left:50%;top:800px;width:640px;margin-left:-320px}
+#e1{left:70px;right:70px;top:1000px;font-size:108px}#e2{position:absolute;left:0;right:0;top:1160px;font:600 54px/1.45 Mona;color:#fff}
+</style><body><div id=bg></div>
+<div id=dr><div id=rim></div></div>
+<div id=ph><div id=sc></div></div>
+<div id=photo><img src=blue-sapphire.jpg></div>
+<div id=front><div id=lab>Sapphires</div></div>
+<div id=smp>Sample shop. Computer-made picture.</div>
+<div class=h id=h0>Your best stone is in a drawer.</div><div class=h id=h1>Take a photo.</div><div class=h id=h2>Write what you know.</div><div class=h id=h3>Set your price.</div><div class=h id=h4>It’s in your shop.</div><div class=h id=h5>Buyers anywhere can find it.</div><div class=h id=h6>They write to you on WhatsApp.</div>
+<div id=tap></div>
+<div id=end><div id=sg></div><div id=nm></div><div class=h id=e1>Get on board.</div><div id=e2>Open your shop. Free to join.<br><span style="color:#c9dbff">mpgem.baza-boutique.com</span></div></div>
+<script src=kit.js></script><script>
+document.querySelectorAll('.h').forEach(split);
+const S=['01-form','02-photo','03-name6','04-name12','05-name20','06-name25','07-stone','08-weight','09-cut','10-origin','11-treatment','12-price','13-go','s-saved','s-market','s-listing'];
+const im={};for(const s of S){const i=new Image;i.src='a/'+s+'.png';im[s]=i;$('sc').append(i)}
+// which screen when, and how far it is scrolled (page px)
+const W=[[0,'01-form'],[3.35,'02-photo'],[4.55,'03-name6'],[4.68,'04-name12'],[4.82,'05-name20'],[4.95,'06-name25'],[5.55,'07-stone'],[5.85,'08-weight'],[6.15,'09-cut'],[6.5,'10-origin'],[6.85,'11-treatment'],[8.1,'12-price'],[9.35,'s-saved'],[11.15,'s-market'],[12.9,'s-listing']];
+const Y=[[0,285],[3.7,285],[4.3,690],[5.05,690],[5.5,1190],[5.95,1190],[6.45,1650],[7.2,1650],[7.8,2230],[8.35,2230],[8.8,2480],[9.34,2480]];
+const Y2=[[9.35,250],[9.9,250],[10.5,790],[11.14,790]],Y3=[[11.15,140],[12.9,140]],Y4=[[12.9,250],[13.4,250],[14,560],[16,560]];
+const K=858/390,TAP=[[9.12,16+179,2836+26],[12.65,16+86,349+130],[14.75,195,1054]];
+function draw(t){
+ // 1 the drawer
+ const op=out(P(t,.15,1.35));$('front').style.top=mix(560,1560,op)+'px';$('front').style.transform=`translateY(${io(P(t,2.1,2.7))*700}px)`;
+ $('dr').style.opacity=1-P(t,2.2,2.6);$('bg').style.opacity=mix(.12,1,io(P(t,2.1,2.8)));
+ $('lab').style.opacity=1;
+ // 2 the photo flies into the form's photo box
+ const k=io(P(t,2.2,3.2)),L=$('photo'),py=key(t,[[2.2,2300],[3.1,640]],out);
+ const box=[90+21+37*K,640+21+(488-285)*K,97*K];const x=mix(75,box[0],k),y=mix(660,box[1],k),s=mix(930,box[2],k)/1000;
+ L.style.transform=`translate(${x}px,${y}px) scale(${s})`;L.style.borderRadius=mix(14,8*K/s,k)+'px';L.style.visibility=t<3.36?'visible':'hidden';L.style.filter=`brightness(${mix(.25,1,op)})`;
+ // 3 the phone
+ const oq=io(P(t,15.3,15.9));$('ph').style.top=mix(py,2300,oq)+'px';$('ph').style.visibility=t>2.2&&t<15.95?'visible':'hidden';
+ let c=W[0][1];for(const [a,n] of W)if(t>=a)c=n;const yy=t<9.35?key(t,Y):t<11.15?key(t,Y2):t<12.9?key(t,Y3):key(t,Y4);
+ let zoom=1;for(const n of S){im[n].style.display=n===c?'block':'none'}
+ // a fresh page slides in
+ let sx=0;for(const a of [9.35,11.15,12.9])if(t>=a&&t<a+.4)sx=(1-out(P(t,a,a+.4)))*160;
+ im[c].style.transform=`translate(${sx}px,${-yy*K}px)`;im[c].style.opacity=sx?1-sx/260:1;
+ let ta=0;for(const [a,px,pyy] of TAP){const q=P(t,a-.35,a+.2);if(q>0&&q<1){ta=1;const T=$('tap');const sy=(t<9.35?key(t,Y):t<12.9?140:key(t,Y4));T.style.left=90+21+px*K+'px';T.style.top=640+21+(pyy-sy)*K+'px';const d=P(t,a-.35,a-.05),u=P(t,a-.05,a+.2);T.style.transform=`scale(${mix(1.7,.8,out(d))+u*.9})`;T.style.opacity=Math.min(1,d*2)*(1-u)}}$('tap').style.visibility=ta?'visible':'hidden';
+ $('smp').style.opacity=1-P(t,15.2,15.5);
+ [[0,0,2.25],[1,2.75,4.2],[2,4.3,7.55],[3,7.7,9.3],[4,9.45,11.05],[5,11.2,13.3],[6,13.45,15.35]].forEach(([i,a,b])=>words($('h'+i),t,a-(i==0?.6:0),b));
+ // 4 the end
+ $('end').style.visibility=t>15.6?'visible':'hidden';const e=out(P(t,15.7,16.4));$('sg').style.transform=`translateY(${(1-e)*-260}px) scale(${mix(.7,1,e)})`;$('sg').style.opacity=e;const f=out(P(t,15.95,16.5));$('nm').style.opacity=f;$('nm').style.transform=`translateY(${(1-f)*30}px)`;words($('e1'),t,16.1,99);const g=out(P(t,16.55,17.1));$('e2').style.opacity=g;
+}
+window.D=18.6;Promise.all([fetch('sign.svg.txt').then(r=>r.text()),fetch('name.svg.txt').then(r=>r.text())]).then(([a,b])=>{$('sg').innerHTML=a;$('nm').innerHTML=b;Promise.all([document.fonts.ready,document.fonts.load('700 50px Hubot'),document.fonts.load('600 50px Mona'),...Object.values(im).map(i=>i.decode())]).then(()=>{window.ready=1;draw(0)})});
+</script>
