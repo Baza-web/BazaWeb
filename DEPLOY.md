@@ -480,7 +480,7 @@ setting. It works for every shop that is on the marketplace, free or not.
 
 GemLog OS (the traders' system) and GemLog Marketplace (where the public buys)
 can have an address each: `GEMFLOW_HOME_HOST=gemlog.baza-boutique.com` and
-`MARKET_HOST=mpgem.baza-boutique.com`. While `MARKET_HOST` is blank, the first
+`MARKET_HOST=marketplace.baza-boutique.com`. While `MARKET_HOST` is blank, the first
 one is both, as before.
 
 What is where, once both are set (`src/lib/addresses.ts` holds the lists):
@@ -512,11 +512,18 @@ password. A new page of the system must be put in one of the lists in
 1. DNS: an A record for the new address to the server's IP.
 2. The normal update (no new migration for the address; the brand shops use
    `20270108090000_brand_shops`, applied by the update).
-3. On the server: `cd ~/bazaweb && bash scripts/market-address.sh mpgem.baza-boutique.com`.
+3. On the server: `cd ~/bazaweb && bash scripts/market-address.sh marketplace.baza-boutique.com`.
    It checks the address, gets a certificate of its own (`market`), writes
    `nginx/conf.d/market.conf`, sets `MARKET_HOST` in `.env` and restarts the app.
    **You should see** `MARKETPLACE OK`. `scripts/renew-cert.sh` renews this
    certificate with the others.
+
+To change the address later: add the DNS record for the new one, then run the
+same command with it. The address before it (until 26 December 2026
+`mpgem.baza-boutique.com`) stays in `market.conf` and in the certificate, and
+sends every link on to the same page at the new one, so its DNS record must
+stay. Buyers and sellers sign in once more at the new address, and hearts saved
+on a device start empty there, because browsers keep both per address.
 
 Links to pieces and shops that were sent round with the old address are sent on
 to the new one. To undo it, delete the `MARKET_HOST` line from `.env` and run
