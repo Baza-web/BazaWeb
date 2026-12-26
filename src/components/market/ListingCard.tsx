@@ -15,7 +15,7 @@ import { SaveButton } from "./SaveButton";
 
 /**
  * A piece in a grid: photo, name, price, then what a buyer asks first.
- * "Keep aside" and the lab's verify link sit outside the card's own link: a
+ * The heart and the lab's verify link sit outside the card's own link: a
  * link inside a link can't be clicked reliably.
  */
 export function ListingCard({

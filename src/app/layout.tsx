@@ -13,6 +13,8 @@ const hubot = localFont({
   weight: "200 900",
   variable: "--font-display",
   display: "swap",
+  // Otherwise an Arial made smaller for Hubot comes before Mona, and draws the zeros on every phone and computer that has Arial.
+  adjustFontFallback: false,
   declarations: [{ prop: "font-stretch", value: "75% 125%" }, { prop: "unicode-range", value: "U+0-2F, U+31-10FFFF" }],
 });
 

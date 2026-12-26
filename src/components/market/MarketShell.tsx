@@ -83,7 +83,7 @@ export async function MarketShell({
 
       <footer className="mt-20 border-t border-paper-line print:hidden">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-8 px-4 pb-6 pt-10 sm:px-6 md:grid-cols-3">
-          <FooterLinks title="Buying" links={[{ href: "/?all=1", label: "Everything for sale" }, { href: "/my-orders", label: "My orders" }, { href: "/favourites", label: "Kept aside" }, ...(gemLabApiConfigured() ? [{ href: "/verify", label: "Verify a certificate" }] : [])]} />
+          <FooterLinks title="Buying" links={[{ href: "/?all=1", label: "Everything for sale" }, { href: "/my-orders", label: "My orders" }, { href: "/favourites", label: "Saved pieces" }, ...(gemLabApiConfigured() ? [{ href: "/verify", label: "Verify a certificate" }] : [])]} />
           <FooterLinks title="Selling" links={[{ href: "/open-shop", label: "Open a free shop" }, { href: "/login", label: "Sign in to my shop" }]} />
           <FooterLinks title="Help" links={[{ href: "/help", label: "Ask us a question" }, { href: `${gemLogUrl()?.replace(/\/$/, "") ?? ""}/about#marketplace`, label: "How the marketplace works" }]} />
         </div>
