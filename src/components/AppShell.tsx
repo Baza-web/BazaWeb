@@ -253,21 +253,21 @@ export function AppShell({
         )}
         {notice && <div className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-900 print:hidden sm:px-6">{notice}</div>}
         {showPushNudge && !nudgeDismissed && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden sm:px-6">
-            <span>
+          <div className="flex items-center justify-between gap-x-3 border-b border-amber-200 bg-amber-50 px-4 text-sm text-amber-900 print:hidden sm:px-6">
+            <span className="min-w-0 py-2">
               <Bell size={15} className="mr-1 inline" aria-hidden="true" />
               {waitingShop
                 ? "Turn on notifications on this device, and we'll tell you as soon as buyers can see your shop."
-                : "Turn on push notifications to get alerted the moment staff record a sale, expense, or other update — even when GemLog OS isn't open."}
+                : "Get a message on this device when staff record a sale or an expense."}
             </span>
-            <span className="flex items-center gap-3">
-              <Link href="/notifications" className="font-medium text-amber-900 underline hover:no-underline">
-                Enable now
+            <span className="flex shrink-0 items-center gap-1">
+              <Link href="/notifications" className="inline-flex min-h-[44px] items-center px-1 font-medium text-amber-900 underline hover:no-underline">
+                Turn on
               </Link>
               <button
                 type="button"
                 onClick={dismissNudge}
-                className="cursor-pointer text-amber-700 hover:text-amber-900"
+                className="-mr-3 flex h-11 w-11 cursor-pointer items-center justify-center text-amber-700 hover:text-amber-900"
                 aria-label="Dismiss"
               >
                 <X size={15} aria-hidden="true" />
