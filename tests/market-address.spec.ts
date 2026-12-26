@@ -14,9 +14,9 @@ test("each address has its own front page, and they lead to each other", async (
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/See the stone/);
   await expect(page).toHaveTitle("GemLog Marketplace");
   await page.goto(at("gemlog", baseURL, "/"));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Run your whole jewellery business in one place");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One stone, its whole life on one page.");
   await expect(page).toHaveTitle("GemLog OS");
-  await expect(page.getByRole("link", { name: "Marketplace", exact: true })).toHaveAttribute("href", "https://mpgem.localhost/");
+  await expect(page.getByRole("banner").getByRole("link", { name: "GemLog Marketplace" })).toHaveAttribute("href", "https://mpgem.localhost/");
 });
 
 test("old marketplace links at the GemLog OS address are sent on, with what was searched", async ({ page, baseURL }) => {

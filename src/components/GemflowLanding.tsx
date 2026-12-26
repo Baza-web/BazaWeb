@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { BAND_TEXT, GemBand, PublicFrame } from "@/components/market/PublicFrame";
+import { PublicFrame } from "@/components/market/PublicFrame";
+import { SHOWPIECES } from "@/components/market/showpieces";
+import { TurningGem } from "@/components/market/TurningGem";
+import { StoneLog } from "@/components/StoneLog";
+import { marketUrl } from "@/lib/externalApp";
 import { DAYLIGHT, HEADING, ON_GEM, ON_GEM_QUIET, SECONDARY, TITLE } from "@/components/market/look";
 import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
 
 const FEATURES: { title: string; blurb: string }[] = [
-  { title: "Inventory", blurb: "Every piece tracked, with gemstone attributes and certificates." },
   { title: "Sales & till", blurb: "Scan, sell, invoice, in the shop or on the go." },
   { title: "Customers", blurb: "See who your best customers are, reward them, and get reminders to follow up." },
   { title: "Accounting", blurb: "Your books, profit and loss, bank matching and payroll." },
@@ -15,48 +18,38 @@ const FEATURES: { title: string; blurb: string }[] = [
   { title: "Branches & brands", blurb: "Run every location and every brand from one account." },
 ];
 
-const SCREENS = [
-  { title: "Know where every stone is", text: "Each piece with its number, branch and price, and whether it is in stock, reserved or at the lab.", wide: "stock-list-computer", phone: "stock-list-phone", alt: "The stock list: each stone with its number, branch, price and where it is." },
-  { title: "See who has paid and who hasn't", text: "Every sale in one list: paid, part paid or unpaid. Open one to see what is still to come.", wide: "sales-computer", phone: "sale-invoice-phone", alt: "Sales: what was sold, the total and what is still to pay." },
-  { title: "Print a label for each stone", text: "Choose your sticker size and see it before you print. The QR code opens that stone's own page.", wide: "print-labels-computer", phone: "print-labels-phone", alt: "Labels with a QR code, ready to print at their exact size." },
-];
-
 export function GemflowLanding() {
+  const market = marketUrl();
   return (
-    <PublicFrame stone="ruby">
-      <GemBand stone="ruby" title="Run your whole jewellery business in one place" large>
-        <p className={BAND_TEXT}>
-          GemLog OS is the system behind the shop: stock, sales, accounts, staff, workshop and marketing, for one branch or many.
-        </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/pricing" className={ON_GEM}>Start {TRIAL_DAYS}-day free trial</Link>
-          <Link href="/login" className={ON_GEM_QUIET}>Sign in to your business</Link>
-        </div>
-        <p className="mt-4 text-[15px] leading-relaxed">Every plan starts with {TRIAL_DAYS} days free. Cancel anytime.</p>
-      </GemBand>
-
-      {/* Real screens of a made-up business, by AGENT EDITOR. A phone gets the phone's own screen. */}
-      <div className={`${DAYLIGHT} py-14 lg:py-24`}>
-      <div className="mx-auto max-w-7xl space-y-20 px-4 sm:px-6 lg:space-y-28">
-        {SCREENS.map(({ title, text, wide, phone, alt }, i) => (
-          <section key={title} className="grid items-center gap-x-16 gap-y-7 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:even:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div className={i % 2 ? "lg:order-last" : ""}>
-              <h2 className={HEADING}>{title}</h2>
-              <p className="mt-4 max-w-md text-lg leading-relaxed text-paper-muted">{text}</p>
+    <PublicFrame stone="sapphire">
+      <section className="gem-glow relative overflow-hidden">
+        <div className="mx-auto grid max-w-7xl items-center px-4 pb-14 pt-4 sm:px-6 lg:min-h-[min(calc(100svh-64px),760px)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-x-10 lg:pb-20">
+          <div>
+            <h1 className="font-gem text-[2.7rem] leading-[1] [text-wrap:balance] sm:text-7xl xl:text-[5.4rem]">One stone, its whole life on one page.</h1>
+            <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-paper-muted sm:text-xl">
+              Bought, cut, tested, labelled, sold and paid. GemLog OS keeps the record, and shows who has the stone now.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/pricing" className={ON_GEM}>Start {TRIAL_DAYS}-day free trial</Link>
+              <Link href="/login" className={ON_GEM_QUIET}>Sign in to your business</Link>
             </div>
-            <picture>
-              <source media="(max-width: 639px)" srcSet={`/about/${phone}.webp`} width={780} height={1600} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/about/${wide}.webp`} alt={alt} width={1600} height={1000} loading="lazy" className="mx-auto h-auto w-[72vw] rounded-2xl border border-paper-line shadow-[0_30px_60px_-30px_rgba(15,23,42,.45)] sm:w-full" />
-            </picture>
-          </section>
-        ))}
-        <p className="!mt-8 text-center text-[15px] text-paper-muted">Real screens, with made-up stock, people and prices.</p>
-      </div>
+            <p className="mt-4 text-[15px] leading-relaxed text-paper-muted">Every plan starts with {TRIAL_DAYS} days free. Cancel anytime.</p>
+          </div>
+          <div className="order-first mx-auto w-[min(66vw,300px)] lg:order-none lg:w-full lg:max-w-[500px]">
+            <TurningGem still="/market/gem/sapphire.webp" small="/market/gem/sapphire-s.webp" turning="/market/gem/sapphire-turn.webp" alt="A cut blue sapphire" first className="aspect-square w-full" />
+            <p className="hidden text-center text-[17px] text-paper-muted lg:block">
+              <span className="font-semibold text-paper-ink">LG148</span>, blue sapphire, oval, 3.12 ct
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <div className={`${DAYLIGHT} lg:pt-24`}>
+        <StoneLog />
       </div>
 
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
-        <h2 className={TITLE}>And the rest of the business</h2>
+        <h2 className={TITLE}>It runs the rest of the business too</h2>
         <ul className="mt-8 border-t-2 border-paper-ink sm:grid sm:grid-cols-2 sm:gap-x-14 lg:grid-cols-3">
           {FEATURES.map(({ title, blurb }) => (
             <li key={title} className="border-b border-paper-line py-6">
@@ -67,8 +60,28 @@ export function GemflowLanding() {
         </ul>
       </section>
 
+      {market && (
+        <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
+          <div className="gem-glow rounded-3xl border border-paper-line px-5 py-10 sm:px-12 lg:py-16">
+            <h2 className={TITLE}>And buyers can find it</h2>
+            <p className="mt-4 max-w-[54ch] text-lg leading-relaxed text-paper-muted">
+              Mark a stone as public and it is also on GemLog Marketplace, where anyone can search without an account. You choose which ones. The rest of your stock stays private.
+            </p>
+            <ul aria-hidden="true" className="mt-8 grid grid-cols-6 gap-3 sm:gap-5 lg:grid-cols-12">
+              {SHOWPIECES.map((s) => (
+                <li key={s.key}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/market/gem/${s.key}-s.webp`} alt="" width={88} height={88} loading="lazy" className="h-auto w-full" />
+                </li>
+              ))}
+            </ul>
+            <a href={market} className={`${ON_GEM} mt-9`}>Go to GemLog Marketplace</a>
+          </div>
+        </section>
+      )}
+
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
-        <h2 className={HEADING}>Plans that scale with you</h2>
+        <h2 className={HEADING}>What it costs</h2>
         <dl className="mt-8 border-t-2 border-paper-ink">
           {(["STARTER", "BASIC", "PRO"] as const).map((plan) => (
             <div key={plan} className="flex items-baseline justify-between gap-6 border-b border-paper-line py-4">

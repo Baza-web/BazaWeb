@@ -79,3 +79,26 @@ test("shown to the roles that can see Certification, and never to a business tha
   await expect(link(other)).toHaveCount(0);
   await other.context().close();
 });
+
+test("the marketplace button under the menu is for a business that sells there, and never a second link", async ({ browser }) => {
+  const { storefrontEnabled } = await testDb().business.findUniqueOrThrow({ where: { id: fx.businessA.id } });
+  const sells = (on: boolean) => testDb().business.update({ where: { id: fx.businessA.id }, data: { storefrontEnabled: on } });
+  const button = (page: Page) => page.locator("aside").getByRole("link", { name: "Go to the marketplace (opens in a new tab)" });
+  try {
+    await reset();
+    await sells(false);
+    const page = await as(browser, DEMO_ACCOUNTS.OWNER);
+    await expect(page.locator("aside nav")).toBeVisible();
+    await expect(button(page)).toHaveCount(0);
+    await sells(true);
+    await page.goto("/customers");
+    await expect(button(page)).toHaveAttribute("href", new URL(ADDRESS).toString());
+    await set(fx.businessA.id, true);
+    await page.reload();
+    await expect(link(page)).toHaveCount(1);
+    await expect(button(page)).toHaveCount(0);
+    await page.context().close();
+  } finally {
+    await sells(storefrontEnabled);
+  }
+});

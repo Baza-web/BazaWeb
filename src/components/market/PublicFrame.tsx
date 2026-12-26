@@ -5,7 +5,7 @@ import { marketUrl } from "@/lib/externalApp";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { MarketShell } from "./MarketShell";
 import { SHOWPIECES } from "./showpieces";
-import { MARKET_PAGE, TITLE } from "./look";
+import { MARKET_PAGE, SECONDARY, TITLE } from "./look";
 
 export type StoneKey = (typeof SHOWPIECES)[number]["key"];
 
@@ -43,8 +43,14 @@ export async function PublicFrame({ stone, business = null, signingIn = false, c
           </span>
         )}
         <nav className="flex items-center gap-5 sm:gap-7">
-          {!business && market && <a href={market} className={link}>Marketplace</a>}
           <Link href="/help?product=gemlog-os" className={link}>Help</Link>
+          {!business && market && (
+            <a href={market} className={`${SECONDARY} !px-3 sm:!px-5`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/market/gem/ruby-s.webp" alt="" width={24} height={24} className="hidden h-6 w-6 sm:block" />
+              <span><span className="hidden sm:inline">GemLog </span>Marketplace</span>
+            </a>
+          )}
         </nav>
       </header>
       <main className="public-page flex-1">{children}</main>
