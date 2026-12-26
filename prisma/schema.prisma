@@ -293,6 +293,11 @@ model Business {
   returnDays           Int?
   returnShopPays       Boolean      @default(false)
   returnNote           String?
+  // What else the shop tells its marketplace buyers (src/lib/shopPolicies.ts):
+  // the keys of the ways it is paid, and its own words on sending and terms.
+  payWays              String[]     @default([])
+  deliveryPolicy       String?
+  shopTerms            String?
 
   // Approved gem dealer: may open the trade room and see other approved
   // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
@@ -4213,6 +4218,9 @@ model MarketOrder {
   returnDays     Int?
   returnShopPays Boolean @default(false)
   returnNote     String?
+  // Likewise what it said about sending and its own terms.
+  deliveryPolicy String?
+  shopTerms      String?
 
   buyerName    String
   buyerPhone   String
@@ -4318,6 +4326,9 @@ model MarketCheckout {
   bankAutoUpTo     Float     @default(300000)
   turnedOnAt       DateTime?
   turnedOnByEmail  String?
+  // Ways to pay, as keys of src/lib/shopPolicies.ts: at this checkout, and for a GemLog OS plan.
+  payWays          String[]  @default([])
+  planPayWays      String[]  @default([])
   updatedAt        DateTime  @updatedAt
 }
 

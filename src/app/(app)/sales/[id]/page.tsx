@@ -220,7 +220,7 @@ export default async function SaleDetailPage({ params }: { params: Promise<{ id:
             <tbody>
               {sale.payments.map((p) => (
                 <tr key={p.id}>
-                  <td>{formatDateTime(p.paidAt)}</td>
+                  <td className="whitespace-nowrap">{formatDateTime(p.paidAt)}</td>
                   <td className="whitespace-nowrap">
                     {p.currency && p.amountInCurrency !== null ? formatMoney(p.amountInCurrency, asCurrency(p.currency)) : formatMoney(p.amount, session.currency)}
                     {p.currency && p.exchangeRate !== null && (

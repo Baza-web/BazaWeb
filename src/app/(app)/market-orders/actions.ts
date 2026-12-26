@@ -15,6 +15,7 @@ import { sellerMove, shopOrder, writeNote, type PayWay, type SellerInput } from 
 import { accountEnd, typedAccount } from "@/lib/marketPayRules";
 import { canRunShop } from "@/lib/myShop";
 import { canManageIntegrations } from "@/lib/rbac";
+import { POLICY_LENGTH, payWayNames, typedPayWays } from "@/lib/shopPolicies";
 import { tooMany } from "@/lib/visitorLimit";
 
 async function requireOrders() {
@@ -105,6 +106,25 @@ export async function saveReturnRules(formData: FormData): Promise<FieldFormResu
   const note = words(formData, "returnNote", RETURN_NOTE_LENGTH);
   await db.business.update({ where: { id: session.businessId }, data: { returnDays: days, returnShopPays: days > 0 && formData.get("returnShopPays") === "on", returnNote: note || null } });
   await logActivity(session, { action: "RETURN_RULES_CHANGED", entityType: "BUSINESS", entityId: session.businessId, entityLabel: "Return rules", summary: `Return rules for marketplace buyers: ${days === 0 ? "no returns" : `${days} days`}` });
+  revalidatePath("/market-orders", "layout");
+}
+
+/** How the shop is paid, how it sends, and its own terms. Orders that are here already keep what they were made with. */
+export async function savePolicies(formData: FormData): Promise<FieldFormResult> {
+  const session = await requireOrders();
+  // Not asked while buyers pay at the marketplace's own checkout: what was ticked before stays.
+  const payWays = formData.has("asksWays") ? typedPayWays(formData.getAll("payWay")) : undefined;
+  if (payWays?.length === 0) return { error: "Tick at least one way.", field: "payWay" };
+  const text = (name: string) => words(formData, name, POLICY_LENGTH) || null;
+  const own = { deliveryPolicy: text("deliveryPolicy"), shopTerms: text("shopTerms") };
+  await db.business.update({ where: { id: session.businessId }, data: { payWays, ...own } });
+  await logActivity(session, {
+    action: "SHOP_POLICIES_CHANGED",
+    entityType: "BUSINESS",
+    entityId: session.businessId,
+    entityLabel: "Shop policies",
+    summary: `Policies for marketplace buyers: ${[payWays && `paid by ${payWayNames(payWays).join(", ")}`, own.deliveryPolicy ? "sending written" : "nothing about sending", own.shopTerms ? "terms written" : "no terms"].filter(Boolean).join("; ")}`,
+  });
   revalidatePath("/market-orders", "layout");
 }
 

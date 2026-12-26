@@ -6,7 +6,7 @@ import { StoneLog } from "@/components/StoneLog";
 import { marketUrl } from "@/lib/externalApp";
 import { publicTerms } from "@/lib/marketCheckout";
 import { DAYLIGHT, HEADING, ON_GEM, ON_GEM_QUIET, SECONDARY, TITLE } from "@/components/market/look";
-import { PLAN_DETAILS, TRIAL_DAYS } from "@/lib/stripe";
+import { PLAN_DETAILS, TRIAL_DAYS, stripeConfigured } from "@/lib/stripe";
 
 const FEATURES: { title: string; blurb: string }[] = [
   { title: "Sales & till", blurb: "Scan, sell, invoice, in the shop or on the go." },
@@ -32,10 +32,10 @@ export async function GemflowLanding() {
               Bought, cut, tested, labelled, sold and paid. GemLog OS keeps the record, and shows who has the stone now.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/pricing" className={ON_GEM}>Start {TRIAL_DAYS}-day free trial</Link>
+              <Link href="/pricing" className={ON_GEM}>Try it free for {TRIAL_DAYS} days</Link>
               <Link href="/login" className={ON_GEM_QUIET}>Sign in to your business</Link>
             </div>
-            <p className="mt-4 text-[15px] leading-relaxed text-paper-muted">Every plan starts with {TRIAL_DAYS} days free. Cancel anytime.</p>
+            <p className="mt-4 text-[15px] leading-relaxed text-paper-muted">{stripeConfigured() ? `Every plan starts with ${TRIAL_DAYS} days free. Cancel anytime.` : "No card needed. You start with a free shop."}</p>
           </div>
           <div className="order-first mx-auto w-[min(66vw,300px)] lg:order-none lg:w-full lg:max-w-[500px]">
             <TurningGem still="/market/gem/sapphire.webp" small="/market/gem/sapphire-s.webp" turning="/market/gem/sapphire-turn.webp" alt="A cut blue sapphire" first className="aspect-square w-full" />

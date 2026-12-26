@@ -28,8 +28,10 @@ export function SaveButton({ itemId, name, initial, wide = false, refresh = fals
 
   if (!wide)
     return (
-      <button type="button" onClick={toggle} aria-pressed={saved} aria-label={`Keep aside: ${name}`} title={saved ? "Kept aside" : "Keep aside"} className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-[#080b11cc] text-white transition-colors hover:bg-black">
-        <Heart size={22} weight={saved ? "fill" : "regular"} aria-hidden="true" />
+      <button type="button" onClick={toggle} aria-pressed={saved} aria-label={`Keep aside: ${name}`} title={saved ? "Kept aside" : "Keep aside"} className="group/heart absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center rounded-full text-white">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-[#080b11cc] transition-colors group-hover/heart:bg-black">
+          <Heart size={18} weight={saved ? "fill" : "regular"} aria-hidden="true" />
+        </span>
       </button>
     );
   return (

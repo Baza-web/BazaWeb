@@ -156,7 +156,7 @@ export default async function MarketplacePage({
       {items.length === 0 ? (
         <p className="card text-sm text-stone-600">{q || show || brand ? "Nothing matches here." : "No stock yet. Add an item in Inventory first."}</p>
       ) : (
-        <form action={setItemsVisibility.bind(null, query)}>
+        <form action={setItemsVisibility.bind(null, query)} className="group/pick">
           <ul className="card divide-y divide-stone-100 !p-0">
             {items.map((item) => {
               const current = itemVisibility(item.visibility);
@@ -200,7 +200,9 @@ export default async function MarketplacePage({
             })}
           </ul>
           {items.length === LIMIT && <p className="mt-2 text-sm text-stone-600">Showing the newest {LIMIT}. Search to find older ones.</p>}
-          <div className="sticky bottom-0 mt-4 flex flex-wrap items-center gap-2 rounded-t-xl border border-stone-200 bg-white p-3 shadow-card">
+          <p className="mt-4 text-sm text-stone-600 group-has-[[name=itemId]:checked]/pick:hidden sm:hidden">Tick pieces to choose who can see them.</p>
+          {/* On a phone it covers a third of the list, so it waits for a tick. */}
+          <div className="sticky bottom-0 mt-4 hidden group-has-[[name=itemId]:checked]/pick:flex sm:flex flex-wrap items-center gap-2 rounded-t-xl border border-stone-200 bg-white p-3 shadow-card">
             <span className="w-full text-sm font-medium text-ink-900 sm:w-auto">Ticked items: who can see them?</span>
             {ITEM_VISIBILITIES.map((option) => (
               <button

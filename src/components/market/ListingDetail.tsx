@@ -4,15 +4,17 @@ import { PublicPrice } from "@/components/PublicPrice";
 import { PublicCertificateList } from "@/components/certification/PublicCertificate";
 import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
 import { startsAt } from "@/lib/choices";
-import { NOT_STATED, SELLER_STATED, gemDetailRows, needsTreatment, statedUntreated } from "@/lib/gemDetails";
+import { NOT_STATED, SELLER_STATED, gemDetailRows, needsTreatment } from "@/lib/gemDetails";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { isCheckedSeller } from "@/lib/marketTrustRules";
-import { publicTerms } from "@/lib/marketCheckout";
+import { payingAt } from "@/lib/marketCheckout";
 import { ANSWER_DAYS } from "@/lib/marketOrderRules";
+import { NO_DELIVERY_WORDS, payWords } from "@/lib/shopPolicies";
 import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
+import { LawFirst, ShopWords } from "./Policies";
 import { SaveButton } from "./SaveButton";
 import { ShopLogo } from "./ShopLogo";
 import { CheckedSeller, RatingLine, ReturnPromise } from "./Trust";
@@ -35,7 +37,8 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
   const shop = item.business;
   const whatsappLink = buildWhatsAppLink(shop.whatsappContactNumber, item.name, item.sku, seenOn);
   const orders = ordering && item.takesOrders;
-  const throughUs = orders && (await publicTerms()) !== null;
+  const paying = orders ? await payingAt(shop) : { ours: false, ways: shop.payWays };
+  const throughUs = paying.ours;
   const loose = item.category === "LOOSE_STONE";
   const stated = gemDetailRows(item);
   const rows: { label: string; value: string | number | null; look?: boolean }[] = [
@@ -46,7 +49,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
     { label: "Clarity", value: item.clarity },
     { label: "Shape / cut", value: item.cut },
     // Silence is not "untreated": a loose stone with nothing stated says so.
-    ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (needsTreatment(item) ? NOT_STATED : null), look: !statedUntreated(item.treatment) } : r)),
+    ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (needsTreatment(item) ? NOT_STATED : null), look: !item.treatment } : r)),
     // The seller's own word, until a lab we are connected to confirms it above.
     { label: item.certificates.length > 0 ? "Certification" : "Lab report, says the seller", value: item.certification },
   ].filter((r) => r.value);
@@ -140,6 +143,18 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
           <Section title="Sending it back">
             <ReturnPromise rules={shop} muted="text-paper-muted" />
           </Section>
+          <Section title="Paying and sending">
+            <div className="space-y-3">
+              <ShopWords>{payWords(paying)}</ShopWords>
+              <ShopWords>{shop.deliveryPolicy ?? NO_DELIVERY_WORDS}</ShopWords>
+            </div>
+          </Section>
+          {shop.shopTerms && (
+            <Section title="The shop's terms">
+              <ShopWords>{shop.shopTerms}</ShopWords>
+              <LawFirst />
+            </Section>
+          )}
           <Section title="How buying works">
             {orders && (
               <p className="mb-3 leading-relaxed">

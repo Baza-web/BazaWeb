@@ -289,11 +289,17 @@ export default async function MarketOrderPage({ params }: { params: Promise<{ id
 
       <section className="card" aria-labelledby="promise">
         <h2 id="promise" className="section-title">
-          What the buyer was told about sending it back
+          What the buyer was told
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-stone-700">“{returnWords(o)}”</p>
         {o.returnNote && <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-stone-700 [overflow-wrap:anywhere]">{o.returnNote}</p>}
         {until && <p className="mt-1 text-sm font-medium text-ink-900">They can ask until {formatDate(until)}.</p>}
+        {([["How you send", o.deliveryPolicy], ["Your terms", o.shopTerms]] as const).map(([title, text]) => text && (
+          <div key={title} className="mt-4 text-sm leading-relaxed">
+            <h3 className="font-medium text-ink-900">{title}</h3>
+            <p className="whitespace-pre-line text-stone-700 [overflow-wrap:anywhere]">{text}</p>
+          </div>
+        ))}
       </section>
 
       {o.review && (

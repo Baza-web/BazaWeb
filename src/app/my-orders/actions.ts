@@ -16,7 +16,8 @@ import { NOTE_LENGTH, typedMoney, type BuyerMove } from "@/lib/marketOrderRules"
 import { afterCancel, payPageFor, reportWrong } from "@/lib/marketCheckout";
 import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
 import { saveReview } from "@/lib/marketTrust";
-import { REVIEW_LENGTH, returnPromise } from "@/lib/marketTrustRules";
+import { REVIEW_LENGTH } from "@/lib/marketTrustRules";
+import { shopPromise } from "@/lib/shopPolicies";
 import { assertStrongOwnerPassword } from "@/lib/provisioning";
 import { stillInShopify } from "@/lib/shopifyShelf";
 import { isMarketplaceHost, publicItem } from "@/lib/storefront";
@@ -64,7 +65,7 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
     return { error: `The shop has just changed the price to ${formatMoney(item.price.amount, item.price.currency)}. Load this page again to order at the new price.` };
   }
 
-  if (formData.get("promise") !== returnPromise(item.business)) return { error: "The shop has just changed what it says about sending a piece back. Load this page again to read it." };
+  if (formData.get("promise") !== shopPromise(item.business)) return { error: "The shop has just changed its policies. Load this page again to read them." };
 
   const delivery = deliverySchema.safeParse(typed(formData, ["name", "phone", "country", "address", "words"]));
   if (!delivery.success) return firstProblem(delivery.error);

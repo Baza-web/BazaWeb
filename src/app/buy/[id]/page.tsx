@@ -5,6 +5,7 @@ import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { PasswordBox } from "@/components/PasswordBox";
 import { MarketShell } from "@/components/market/MarketShell";
+import { LawFirst, ShopWords } from "@/components/market/Policies";
 import { ReturnPromise } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
 import { FIELD, LINER, PRIMARY, TITLE } from "@/components/market/look";
@@ -12,9 +13,9 @@ import { getSession } from "@/lib/auth";
 import { getBuyer } from "@/lib/buyer";
 import { priceSeen, startsAt } from "@/lib/choices";
 import { ANSWER_DAYS, NOTE_LENGTH } from "@/lib/marketOrderRules";
-import { publicTerms } from "@/lib/marketCheckout";
+import { payingAt } from "@/lib/marketCheckout";
 import { openOrderFor } from "@/lib/marketOrders";
-import { returnPromise } from "@/lib/marketTrustRules";
+import { NO_DELIVERY_WORDS, payWords, shopPromise } from "@/lib/shopPolicies";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { isMarketplaceHost, marketplaceCategories, publicItem } from "@/lib/storefront";
 import { photoAt } from "@/lib/shopifyStones";
@@ -33,6 +34,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   const [buyer, staff, stocked] = await Promise.all([getBuyer(), getSession(), marketplaceCategories()]);
   const open = buyer && (await openOrderFor(buyer.id, item.id));
   const from = startsAt(item.choices);
+  const paying = await payingAt(item.business);
   const price = item.price && `${from ? "from " : ""}${formatMoney(item.price.amount, item.price.currency)}`;
   const here = `/buy/${item.id}${offering && item.price ? "?offer=1" : ""}`;
   const stop = open
@@ -65,7 +67,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
               See all details again
             </Link>
             <ol className="hidden border-t border-paper-line pt-3 text-[15px] leading-relaxed lg:block">
-              <Steps offering={offering} />
+              <Steps offering={offering} throughUs={paying.ours} />
             </ol>
           </div>
         </aside>
@@ -101,7 +103,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
 
               <FieldForm key={String(offering)} action={sendOrder.bind(null, item.id, offering)} submit={offering ? "Send my offer" : from ? "Place order" : `Place order, ${price}`} pending="Sending…" className="mt-6 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
                 {item.price && <input type="hidden" name="seen" value={priceSeen(item.price, item.choices)} />}
-                <input type="hidden" name="promise" value={returnPromise(item.business)} />
+                <input type="hidden" name="promise" value={shopPromise(item.business)} />
                 {item.choices.length > 0 && (
                   <div>
                     <label className={LABEL} htmlFor="choice">Which one would you like?</label>
@@ -150,10 +152,28 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                     <FieldError name="words" className={PROBLEM} />
                   </div>
                 </fieldset>
-                <div className="rounded-2xl border border-paper-line p-5">
-                  <p className="mb-1 font-bold">Sending it back</p>
-                  <ReturnPromise rules={item.business} muted="text-paper-muted" />
-                </div>
+                <section aria-labelledby="policies" className="space-y-5 rounded-2xl border border-paper-line p-5">
+                  <h2 id="policies" className="font-gem text-2xl">Before you order</h2>
+                  <div>
+                    <h3 className="mb-1 font-bold">Paying</h3>
+                    <ShopWords>{payWords(paying)}</ShopWords>
+                  </div>
+                  <div>
+                    <h3 className="mb-1 font-bold">Sending</h3>
+                    <ShopWords>{item.business.deliveryPolicy ?? NO_DELIVERY_WORDS}</ShopWords>
+                  </div>
+                  <div>
+                    <h3 className="mb-1 font-bold">Sending it back</h3>
+                    <ReturnPromise rules={item.business} muted="text-paper-muted" />
+                  </div>
+                  {item.business.shopTerms && (
+                    <div>
+                      <h3 className="mb-1 font-bold">The shop&apos;s terms</h3>
+                      <ShopWords>{item.business.shopTerms}</ShopWords>
+                      <LawFirst />
+                    </div>
+                  )}
+                </section>
                 {!buyer && (
                   <fieldset className="space-y-5">
                     <legend className="mb-1 w-full border-b border-paper-ink pb-2 font-gem text-2xl">Your account</legend>
@@ -177,7 +197,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                 </div>
               </FieldForm>
               <ol className="mt-8 max-w-xl border-t border-paper-line pt-3 text-[15px] leading-relaxed lg:hidden">
-                <Steps offering={offering} />
+                <Steps offering={offering} throughUs={paying.ours} />
               </ol>
             </>
           )}
@@ -187,8 +207,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   );
 }
 
-async function Steps({ offering }: { offering: boolean }) {
-  const throughUs = (await publicTerms()) !== null;
+function Steps({ offering, throughUs }: { offering: boolean; throughUs: boolean }) {
   const steps = [
     offering ? "The shop says yes, names another price, or says no." : "The shop confirms your order and the delivery cost.",
     throughUs ? "The piece is kept for you, and you pay here on the marketplace." : "The piece is kept for you, and you see how to pay the shop.",

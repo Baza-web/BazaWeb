@@ -30,6 +30,7 @@ let check: RecordedAction;
 let off: RecordedAction;
 let hide: RecordedAction;
 let returns: RecordedAction;
+let policies: RecordedAction;
 
 test.describe.configure({ mode: "serial" });
 
@@ -171,7 +172,7 @@ test("the promise about sending a piece back is read before buying, and stays wi
   await expect(ann.getByText(`Unworn only ${t.run}`)).toBeVisible();
   await db.business.update({ where: { id: shop.id }, data: { returnDays: 0 } });
   await ann.getByRole("button", { name: /^Place order/ }).click();
-  await expect(ann.getByText("The shop has just changed what it says about sending a piece back.")).toBeVisible();
+  await expect(ann.getByText("The shop has just changed its policies.")).toBeVisible();
   expect(await db.marketOrder.count({ where: { itemId: id.one } })).toBe(0);
   await db.business.update({ where: { id: shop.id }, data: { returnDays: 14 } });
   await ann.goto(at(baseURL, `/buy/${id.one}`), { waitUntil: "networkidle" });
@@ -182,6 +183,69 @@ test("the promise about sending a piece back is read before buying, and stays wi
   await expect(ann.getByText("within 14 days of getting it"), "what was promised stays promised").toBeVisible();
   await expect(ann.getByText(`Unworn only ${t.run}`)).toBeVisible();
   await db.business.update({ where: { id: shop.id }, data: { returnDays: 14 } });
+});
+
+test("a shop writes its own policies, buyers read them before ordering, and an order keeps them", async ({ browser, baseURL }) => {
+  const buyer = await visitor(browser);
+  await buyer.goto(at(baseURL, `/shops/${shop.slug}`));
+  await expect(buyer.getByText("It hasn't said which ways it takes: ask before you order.")).toBeVisible();
+  await expect(buyer.getByText("This shop hasn't written how it sends.")).toBeVisible();
+
+  await owner.goto("/my-shop", { waitUntil: "networkidle" });
+  await owner.getByRole("link", { name: "your shop's policies" }).click();
+  await owner.waitForURL("**/market-orders#policies");
+  await owner.waitForLoadState("networkidle");
+  const form = owner.locator("#policies");
+  const save = form.getByRole("button", { name: "Save" });
+  await save.click();
+  await expect(form.getByText("Tick at least one way.").first()).toBeVisible();
+  await form.getByLabel("Bank transfer").check();
+  await form.getByLabel("Wise").check();
+  await form.getByLabel("How you send").fill(`Insured courier ${t.run}\nCustoms is yours.`);
+  await form.getByLabel("Your own terms and conditions").fill(`No swaps ${t.run} <a href="https://example.com">x</a>`);
+  const calls = recordServerActions(owner);
+  await save.click();
+  await expect.poll(async () => (await shopRow()).payWays).toEqual(["BANK", "WISE"]);
+  policies = calls.at(-1)!;
+  expect(await db.staffActivityLog.count({ where: { businessId: shop.id, action: "SHOP_POLICIES_CHANGED" } })).toBe(1);
+  expect(await fits(owner)).toBe(true);
+  await picture(owner, "shop-policies-form");
+
+  for (const p of [`/shops/${shop.slug}`, `/listing/${id.one}`]) {
+    await buyer.goto(at(baseURL, p), { waitUntil: "networkidle" });
+    await buyer.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    await expect(buyer.getByText("It takes: Bank transfer; Wise.")).toBeVisible();
+    await expect(buyer.getByText(`Insured courier ${t.run}`)).toBeVisible();
+    await expect(buyer.getByText(`No swaps ${t.run} <a href="https://example.com">x</a>`), "words, never a link").toBeVisible();
+    await expect(buyer.getByText("They can't take away a right the law gives you")).toBeVisible();
+    expect(await fits(buyer), p).toBe(true);
+    await picture(buyer, `policies-${p.split("/")[1]}`);
+  }
+  await buyer.context().close();
+
+  // Read, changed meanwhile, read again, ordered.
+  const again = await db.inventoryItem.create({ data: { businessId: shop.id, branchId: shop.branchId, sku: `MT-${t.run}-three`, name: `Spinel three ${t.run}`, category: "LOOSE_STONE", costPrice: 100, sellingPrice: 900, visibility: "PUBLIC" } });
+  await ann.goto(at(baseURL, `/buy/${again.id}`), { waitUntil: "networkidle" });
+  await expect(ann.getByText(`No swaps ${t.run}`)).toBeVisible();
+  await picture(ann, "policies-buy");
+  await db.business.update({ where: { id: shop.id }, data: { deliveryPolicy: `Pigeon ${t.run}` } });
+  await ann.getByRole("button", { name: /^Place order/ }).click();
+  await expect(ann.getByText("The shop has just changed its policies.")).toBeVisible();
+  expect(await db.marketOrder.count({ where: { itemId: again.id } })).toBe(0);
+  await ann.goto(at(baseURL, `/buy/${again.id}`), { waitUntil: "networkidle" });
+  await expect(ann.getByText(`Pigeon ${t.run}`)).toBeVisible();
+  await ann.getByRole("button", { name: /^Place order/ }).click();
+  await ann.waitForURL(/new=1$/);
+  await db.business.update({ where: { id: shop.id }, data: { deliveryPolicy: null, shopTerms: null } });
+  await ann.reload();
+  await ann.locator("summary", { hasText: "What the shop said about sending" }).click();
+  await expect(ann.getByText(`Pigeon ${t.run}`), "what was said stays with the order").toBeVisible();
+  await expect(ann.getByText(`No swaps ${t.run}`)).toBeVisible();
+  const made = await db.marketOrder.findFirstOrThrow({ where: { itemId: again.id } });
+  await owner.goto(`/market-orders/${made.id}`);
+  await expect(owner.getByText(`Pigeon ${t.run}`)).toBeVisible();
+  await db.marketOrder.delete({ where: { id: made.id } });
+  await db.inventoryItem.delete({ where: { id: again.id } });
 });
 
 test("only somebody who has the piece reviews it, and never their own shop", async ({ browser, baseURL }) => {
@@ -354,6 +418,10 @@ test("nobody gives themselves a badge, hides a review or takes off another shop'
   expect((await shopRow()).returnDays, "sales staff").toBe(3);
   await callAction(owner, returns, returns.body);
   expect((await shopRow()).returnDays, "the same call from the owner does work").toBe(14);
+  await callAction(sales, policies, policies.body);
+  expect((await shopRow()).deliveryPolicy, "sales staff write no policies").toBeNull();
+  await callAction(owner, policies, policies.body);
+  expect((await shopRow()).deliveryPolicy, "the owner does").toContain("Insured courier");
 
   // Reporting exists on the marketplace only.
   const page = await visitor(browser);

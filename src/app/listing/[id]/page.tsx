@@ -67,7 +67,7 @@ export default async function ListingPage({ params }: Props) {
               </>
             )}
           </nav>
-          {item.price && <ViewerCurrencySwitch current={viewer.currency} />}
+          {item.price && viewer.rates && <ViewerCurrencySwitch current={viewer.currency} />}
         </div>
         <ListingDetail item={item} viewer={viewer} shopHref={`/shops/${item.business.slug}`} saved={saved.includes(item.id)} seenOn="GemLog Marketplace" ordering />
         {row(`More from ${item.business.name}`, fromShop, false)}

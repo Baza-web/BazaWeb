@@ -8,10 +8,11 @@ import { accountsToCheck, goesByItself, mailTrouble, readAccount, whyNotBank } f
 import { CHECK_MINUTES, checkout, moneyOrders, unsettledMoney, type MoneyOrder as Order } from "@/lib/marketCheckout";
 import { DAYS_AFTER_SENDING, payReference, payoutFrom, percent, shares, type PayAccount } from "@/lib/marketPayRules";
 import { isPlatformSuperadmin } from "@/lib/platformAdmin";
+import { CHECKOUT_WAYS, PAY_WAYS } from "@/lib/shopPolicies";
 import { formatDate, formatMoney } from "@/lib/utils";
 import type { MarketCheckout } from "@prisma/client";
 import { NoAccess, PlatformFrame } from "../PlatformFrame";
-import { accountIsTheirs, askTheBank, bankDidNotPay, checkNow, savePaying, saveRates, saveStore, shopIsNotPaid, shopIsPaid, turnCheckout, wrongIsSettled } from "./actions";
+import { accountIsTheirs, askTheBank, bankDidNotPay, checkNow, savePaying, saveRates, saveStore, saveWays, shopIsNotPaid, shopIsPaid, turnCheckout, wrongIsSettled } from "./actions";
 
 export const metadata = { title: "Marketplace money" };
 
@@ -237,6 +238,16 @@ export default async function MarketplaceMoneyPage() {
         </SupportForm>
       </Card>
 
+      <Card id="ways" title="Ways to pay">
+        <p className={HELP}>What people read on the pages. It doesn&apos;t switch anything on: do that in Shopify under Settings, Payments.</p>
+        <SupportForm action={saveWays} submit="Save" pending="Saving…" done="Saved." secondary>
+          <div className="mt-3 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+            <Ways name="payWay" title="Buyers, at your Shopify checkout" ways={CHECKOUT_WAYS} chosen={c?.payWays ?? []} help={on ? "Every marketplace buyer reads it." : "Shown to buyers when the checkout is switched on. Until then each shop says itself how it is paid."} />
+            <Ways name="planPayWay" title="Shops, for a GemLog OS plan" ways={PAY_WAYS} chosen={c?.planPayWays ?? []} help="Shown where a shop orders a plan. You still write to it about paying." />
+          </div>
+        </SupportForm>
+      </Card>
+
       <Card id="store" title={connected ? `Connected to ${c?.storeName || c?.storeDomain}` : "Connect your Shopify store"}>
         {connected && <p className={HELP}>{c?.storeDomain}, prices in {c?.currency}. The secret is stored encrypted and never shown.</p>}
         <details open={!connected} className="mt-2">
@@ -380,6 +391,23 @@ function Pay({ o, c }: { o: Order; c: MarketCheckout | null }) {
 }
 
 /** When shops are paid, and the bank that is asked to do it. */
+function Ways({ name, title, ways, chosen, help }: { name: string; title: string; ways: readonly { key: string; label: string }[]; chosen: string[]; help: string }) {
+  return (
+    <fieldset aria-describedby={`${name}-help`}>
+      <legend className="label">{title}</legend>
+      {ways.map((w) => (
+        <label key={w.key} className="flex min-h-[44px] items-center gap-3 text-sm text-ink-900">
+          <input type="checkbox" name={name} value={w.key} defaultChecked={chosen.includes(w.key)} className="h-5 w-5 shrink-0" />
+          {w.label}
+        </label>
+      ))}
+      <p id={`${name}-help`} className={HELP}>
+        {help}
+      </p>
+    </fieldset>
+  );
+}
+
 function Paying({ c }: { c: MarketCheckout | null }) {
   const trouble = mailTrouble();
   const box = (name: string, label: string, value: string | number, help: string, more: { type?: string; inputMode?: "numeric" | "decimal" | "email"; narrow?: boolean; required?: boolean } = {}) => (

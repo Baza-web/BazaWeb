@@ -223,6 +223,13 @@ export default async function MyShopPage({ searchParams }: { searchParams: Promi
             .
           </p>
           <p className="mt-2 text-sm text-stone-600">
+            How buyers can pay you, how you send and your own terms:{" "}
+            <Link href="/market-orders#policies" className="font-medium text-brand-700 underline">
+              your shop&apos;s policies
+            </Link>
+            .
+          </p>
+          <p className="mt-2 text-sm text-stone-600">
             {business.logoUrl ? "To change your logo, " : "No logo yet. To add one, "}
             <Link href="/settings" className="font-medium text-brand-700 underline">
               open Settings

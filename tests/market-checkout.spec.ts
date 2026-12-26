@@ -201,6 +201,33 @@ test("a key locked with another server secret doesn't break the page: it can be 
   await owner.reload({ waitUntil: "networkidle" });
 });
 
+test("the owner says which ways to pay people read, and nobody else can", async ({ browser, baseURL }) => {
+  const card = owner.locator("#ways");
+  await expect(card.getByRole("group", { name: "Buyers, at your Shopify checkout" }).getByLabel("Cash, when you meet"), "a checkout takes no cash").toHaveCount(0);
+  await card.getByRole("group", { name: "Buyers, at your Shopify checkout" }).getByLabel("Koko, pay later").check();
+  await card.getByRole("group", { name: "Shops, for a GemLog OS plan" }).getByLabel("Bank transfer").check();
+  calls.length = 0;
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(async () => (await db.marketCheckout.findUniqueOrThrow({ where: { id: "main" } })).payWays).toEqual(["KOKO"]);
+  const saved = calls.at(-1)!;
+  await picture(owner, "money-ways");
+  await db.marketCheckout.update({ where: { id: "main" }, data: { payWays: [] } });
+  await seller.goto("/my-shop");
+  await callAction(seller, saved, saved.body);
+  expect((await db.marketCheckout.findUniqueOrThrow({ where: { id: "main" } })).payWays, "a shop's owner").toEqual([]);
+  await callAction(owner, saved, saved.body);
+  expect((await db.marketCheckout.findUniqueOrThrow({ where: { id: "main" } })).payWays).toEqual(["KOKO"]);
+
+  // Without Stripe the plans page leads into the free shop, never to a form that ends nowhere.
+  const visitor = await phone(browser);
+  await visitor.goto(at(baseURL, "/signup?plan=PRO"));
+  await expect(visitor).toHaveURL(/\/pricing$/);
+  await expect(visitor.getByText("You can pay by: Bank transfer.")).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Start with a free shop" }).first()).toHaveAttribute("href", "/open-shop");
+  expect(await visitor.content()).not.toMatch(/card required/i);
+  await visitor.context().close();
+});
+
 test("it is switched on only on purpose, and then the public pages say what selling costs", async ({ browser, baseURL }) => {
   await owner.getByLabel("Your commission, shops that pay for GemLog OS").fill("2");
   await owner.locator("#rates").getByRole("button", { name: "Save", exact: true }).click();
@@ -234,6 +261,7 @@ test("it is switched on only on purpose, and then the public pages say what sell
   await visitor.goto(at(baseURL, `/listing/${id.one}`));
   await expect(visitor.getByText("We keep the money until the piece is on its way, and longer when the shop is new.")).toBeVisible();
   expect(await visitor.content()).not.toContain("doesn't take payments");
+  await expect(visitor.getByText("You pay on GemLog Marketplace, after the shop has said yes. You can use: Koko, pay later.")).toBeVisible();
   await visitor.context().close();
 });
 

@@ -44,7 +44,7 @@ export default async function StorefrontItemPage({ params }: Props) {
             <ArrowLeft size={16} aria-hidden="true" />
             Back to {business.name}
           </Link>
-          {item.price && <ViewerCurrencySwitch current={viewer.currency} />}
+          {item.price && viewer.rates && <ViewerCurrencySwitch current={viewer.currency} />}
         </div>
         <ListingDetail item={item} viewer={viewer} shopHref="/shop" />
       </main>

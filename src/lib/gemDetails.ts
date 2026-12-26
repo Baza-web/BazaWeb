@@ -74,7 +74,7 @@ export const NOT_STATED = "Not stated";
  * The label of a stone on the marketplace. For a loose stone, weight,
  * treatment, origin and report are always there: what the seller left out says
  * so, because a buyer must not take silence for "untreated". `look` marks what
- * a buyer should notice: a treatment, or none stated.
+ * a buyer should ask about: a treatment nobody has stated.
  */
 export function stonePaperRows(
   piece: GemDetails & { category: string; gemstoneType: string | null; caratWeight: number | null; metal: string | null; certification: string | null; certificates: unknown[] },
@@ -86,7 +86,7 @@ export function stonePaperRows(
     { label: "Weight", value: piece.caratWeight ? `${piece.caratWeight} ct` : loose ? NOT_STATED : null },
     { label: "Colour", value: piece.color },
     { label: "Size", value: piece.dimensionsMm ? `${piece.dimensionsMm.replace(/ × /g, "×")}\u00a0mm` : null },
-    { label: "Treatment", value: piece.treatment ?? (needsTreatment(piece) ? NOT_STATED : null), look: !statedUntreated(piece.treatment) },
+    { label: "Treatment", value: piece.treatment ?? (needsTreatment(piece) ? NOT_STATED : null), look: !piece.treatment },
     { label: "Origin", value: piece.origin ?? (loose ? NOT_STATED : null) },
     { label: "Report", value: piece.certificates.length > 0 ? "Yes" : piece.certification ? "Stated by seller" : loose ? "None shown" : null },
   ];
@@ -103,7 +103,7 @@ export function stoneFacts(piece: Parameters<typeof stonePaperRows>[0]): { text:
   const wanted = piece.category === "LOOSE_STONE" ? ["Weight", "Treatment", "Origin", "Report"] : ["Metal", "Stone", "Treatment", "Report"];
   return stonePaperRows(piece)
     .filter((r) => wanted.includes(r.label))
-    .map((r) => ({ text: r.label === "Report" ? report[r.value] : r.value === NOT_STATED ? gap[r.label] : r.value, look: r.look }));
+    .map((r) => ({ text: r.label === "Report" ? report[r.value] : r.value === NOT_STATED ? gap[r.label] : r.label === "Treatment" && /^none/i.test(r.value) && statedUntreated(r.value) ? "No treatment" : r.value, look: r.look }));
 }
 
 /** Man-made or imitation stones. Asking whether they were heated makes no sense. */
