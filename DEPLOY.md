@@ -2834,6 +2834,13 @@ files; it only passes them on, the work is done on the computer that has the
 page open (best a laptop with Chrome, page left in front). Each photo counts as
 one stone of the listing helper; the turning views don't.
 
+**"Shopify is busy" on every collection**: the store refuses this server. See which
+page it refuses (about 20 seconds, it only reads):
+
+```
+cd ~/bazaweb && docker compose exec -T app node --input-type=module - www.example.com < scripts/shopify-check.mjs
+```
+
 ## A Shopify collection on the marketplace
 
 Nothing to configure and no key. Migration `20270105090000_shopify_shelf` runs by itself on deploy. An Owner or Admin
