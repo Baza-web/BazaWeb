@@ -72,7 +72,7 @@ test("search, category, price range and order", async ({ browser, baseURL }) => 
   // By hand, the way a buyer does it.
   await page.goto(at(baseURL, "/"), { waitUntil: "networkidle" });
   await page.getByRole("searchbox").fill(word);
-  await page.getByRole("button", { name: "Show the stones" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Results for “${word}”`);
   await page.getByText("Filter and sort").click();
   await page.getByLabel("Sort by").selectOption("price-high");
@@ -98,13 +98,12 @@ test("the colour chart, weight and treatment, and a label that says what is miss
   // A loose stone always shows the four things buyers ask; a gap is written, never left out.
   await names("");
   const label = page.locator("article", { hasText: `${word} asked` });
-  for (const text of ["Heated", "2 ct", "Not stated", "None shown"]) await expect(label.getByText(text, { exact: true })).toBeVisible();
+  for (const text of ["Heated", "2 ct", "Origin not stated", "No report shown"]) await expect(label.getByText(text, { exact: true })).toBeVisible();
 
-  // By hand: the front page's sentence, then a tap on the chart, which opens at the chosen colour.
-  await page.goto(at(baseURL, "/"), { waitUntil: "networkidle" });
-  await page.getByRole("searchbox").fill(word);
-  await page.getByLabel("Treatment", { exact: true }).selectOption({ label: "not treated" });
-  await page.getByRole("button", { name: "Show the stones" }).click();
+  // By hand: a filter, then a tap on the front page's chart, which opens at the chosen colour.
+  await page.getByText("Filter and sort").click();
+  await page.getByLabel("Only stated as not treated").check();
+  await page.getByRole("button", { name: "Show results" }).click();
   await expect(page.locator("article")).toHaveCount(1);
   await page.goto(at(baseURL, "/"), { waitUntil: "networkidle" });
   await page.getByRole("link", { name: /^Deep blue,/ }).click();
@@ -198,8 +197,8 @@ test("a signed-in trader sees the marketplace, with the way back to their own sh
   await page.context().addCookies((await signedIn.context().cookies()).map((c) => ({ ...c, domain: "gemlog.localhost" })));
   await page.goto(at(baseURL, `/?q=${word}`), { waitUntil: "networkidle" });
   await expect(page.locator("article"), "their own private stock stays out of the public view").toHaveCount(3);
-  await page.getByRole("link", { name: "My shop" }).click();
-  await page.waitForURL("**/dashboard");
+  await page.getByRole("link", { name: "My shop", exact: true }).click();
+  await page.waitForURL("**/inventory/marketplace");
   await signedIn.context().close();
   await page.context().close();
 });

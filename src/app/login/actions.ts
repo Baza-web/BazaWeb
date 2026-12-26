@@ -10,6 +10,7 @@ import {
   getPendingLogin,
   getAccountsWaitingForCode,
   clearPendingLoginCookie,
+  homePath,
   letIn,
   verifyPassword,
   switchedOffMessage,
@@ -163,5 +164,5 @@ export async function chooseBusinessAtLogin(staffId: string) {
 
   await clearPendingLoginCookie();
   await createSessionCookie({ ...chosen, linkedAccounts: accounts.length > 1 ? accounts : undefined, phoneCode });
-  redirect("/dashboard");
+  redirect(await homePath(chosen.businessId));
 }

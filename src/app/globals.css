@@ -143,6 +143,41 @@ body {
   @apply text-paper-ink;
 }
 
+/* A seller's own pages on the marketplace's address (src/app/(app)/layout.tsx): the system's pages in the marketplace's look. */
+.seller-page :is(.text-stone-700, .text-ink-950, .text-brand-500, .text-brand-600, .text-blue-800) {
+  @apply text-paper-ink;
+}
+.seller-page .text-stone-400 {
+  @apply text-paper-muted;
+}
+.seller-page :is(.text-red-800) {
+  @apply text-paper-red;
+}
+.seller-page :is(.text-amber-800, .text-amber-900, .text-amber-950) {
+  color: #ffd27a;
+}
+.seller-page :is(.text-green-700, .text-green-800) {
+  color: #7be0b4;
+}
+.seller-page :is(.bg-stone-50, .bg-stone-100, .bg-green-50, .bg-green-100, .bg-amber-100, .bg-blue-100, .bg-brand-50\/50, .hover\:bg-stone-50:hover, .hover\:bg-stone-100:hover) {
+  @apply bg-paper-pale;
+}
+.seller-page :is(.border-stone-300, .border-green-200, .border-amber-200, .border-amber-300, .border-red-200) {
+  @apply border-paper-line;
+}
+.seller-page :is(.divide-stone-100, .divide-stone-200) > :not([hidden]) ~ :not([hidden]) {
+  @apply border-paper-line;
+}
+.seller-page :is(.border-ink-950, .hover\:border-stone-400:hover) {
+  @apply border-paper-ink;
+}
+.seller-page .bg-ink-950.text-white {
+  @apply bg-paper-ink text-paper-page;
+}
+.seller-page .btn-danger {
+  @apply bg-paper-pale text-paper-red;
+}
+
 .table-base {
   @apply w-full text-left text-sm;
 }

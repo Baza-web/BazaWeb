@@ -7,8 +7,6 @@ import type { Hue } from "@/lib/gemColour";
  */
 export type Showpiece = { key: string; name: string; word?: string; hue: Hue; label: { weight: string; cut: string; treatment: string | null; origin: string | null; report: string }; fact: string };
 
-/** How many of them the front page offers at once: today's and the ones that come next. */
-export const ON_OFFER = 7;
 
 /** The front page opens on another stone each day, by the date in Colombo, so it is new to someone who comes back. */
 export function stoneOfTheDay(now: Date): number {

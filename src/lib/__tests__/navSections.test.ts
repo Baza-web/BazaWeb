@@ -7,7 +7,7 @@ const all = NAV_SECTIONS.flatMap((s) => [...s.items]) as string[];
 
 test("every page in the menu has exactly one section, and no section names a page that is gone", () => {
   assert.equal(new Set(all).size, all.length);
-  const layout = fs.readFileSync("src/app/(app)/layout.tsx", "utf8");
+  const layout = fs.readFileSync("src/app/(app)/layout.tsx", "utf8").replace(/const tabs = [\s\S]*?<SellerBar/, ""); // a seller's tabs at the marketplace are not the menu
   const pages = new Set([...layout.matchAll(/href: "(\/[^"]+)"/g)].map((m) => m[1]));
   const keys = [...layout.matchAll(/_NAV_KEY = "([^"]+)"/g)].map((m) => m[1]);
   const systems = [...fs.readFileSync("src/lib/saasSystems.ts", "utf8").matchAll(/key: "([^"]+)"/g)].map((m) => m[1]);

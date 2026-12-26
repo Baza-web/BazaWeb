@@ -226,8 +226,10 @@ test("it is switched on only on purpose, and then the public pages say what sell
   await expect(visitor.getByText("3% of the price to us, and 5.5% for the card payment").first()).toBeVisible();
   expect(await visitor.content()).not.toMatch(/no commission|pay you directly/i);
   await visitor.goto(at(baseURL, "/"));
+  expect(await visitor.content()).not.toMatch(/no commission|pays you directly|pay the shop directly/i);
+  await visitor.goto(at(baseURL, "/about"));
   await expect(visitor.getByRole("heading", { name: "Pay only when you sell" })).toBeVisible();
-  expect(await visitor.content(), "the front page says the same").not.toMatch(/no commission|pays you directly|pay the shop directly/i);
+  expect(await visitor.content(), "the page that explains it says the same").not.toMatch(/no commission|pays you directly|pay the shop directly/i);
   await picture(visitor, "open-shop-paid");
   await visitor.goto(at(baseURL, `/listing/${id.one}`));
   await expect(visitor.getByText("We keep the money until the piece is on its way, and longer when the shop is new.")).toBeVisible();

@@ -388,7 +388,7 @@ redeploy. Its pages exist on that address only (404 on every other), or on `MARK
 
 | Page | What a buyer sees |
 | --- | --- |
-| `/` | search sentence, newest pieces, colour chart, kinds of piece, shops; `?q=`, `category=`, `colour=blue-deep`, `weight=2-3`, `untreated=1`, `certified=1`, `min=`, `max=`, `sort=` filter it, `all=1` lists everything |
+| `/` | search on top, stones people have for sale, newest stones, shops, jewellery, colour chart; `?q=`, `category=`, `colour=blue-deep`, `weight=2-3`, `untreated=1`, `certified=1`, `min=`, `max=`, `sort=` filter it, `all=1` lists everything |
 | `/listing/<id>` | one piece: photos, price, details, certificate, WhatsApp button |
 | `/shops/<slug>` | one shop and its pieces |
 | `/favourites` | what the buyer kept aside, in a cookie on their device |
@@ -470,6 +470,21 @@ GemLog OS (the traders' system) and GemLog Marketplace (where the public buys)
 can have an address each: `GEMFLOW_HOME_HOST=gemlog.baza-boutique.com` and
 `MARKET_HOST=mpgem.baza-boutique.com`. While `MARKET_HOST` is blank, the first
 one is both, as before.
+
+What is where, once both are set (`src/lib/addresses.ts` holds the lists):
+
+| Address | Who | What |
+| --- | --- | --- |
+| Marketplace | anyone | stones, jewellery and shops for sale, search, ordering. No explaining and no prices of the system |
+| Marketplace, "Sign in" | "I'm buying" | orders (`/my-orders`) |
+| Marketplace, "Sign in" | "I'm selling" | the seller's pages in the marketplace's look: pieces, orders, brand shops, Shopify, news |
+| GemLog OS | anyone | what the system does, how the marketplace works, plans |
+| GemLog OS, `/login` | a business and its staff | the whole system. The stock is the same one: a piece marked Public there is on the marketplace |
+
+A page of the system asked for at the marketplace's address is opened at GemLog
+OS. A person signs in at each address separately, with the same email and
+password. A new page of the system must be put in one of the lists in
+`src/lib/addresses.ts`; a unit test says so when it is forgotten.
 
 1. DNS: an A record for the new address to the server's IP.
 2. The normal update (no new migration for the address; the brand shops use

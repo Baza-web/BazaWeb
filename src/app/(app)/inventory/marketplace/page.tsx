@@ -8,6 +8,7 @@ import { askingPrice, dealerPrice, type Price } from "@/lib/currency";
 import { formatMoney } from "@/lib/utils";
 import { ITEM_VISIBILITIES, PRICE_ON_REQUEST, itemVisibility } from "@/lib/itemVisibility";
 import { photoAt } from "@/lib/shopifyStones";
+import { isMarketApart } from "@/lib/storefront";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft } from "@/components/icons";
 import { setItemsBrand, setItemsVisibility } from "./actions";
@@ -80,10 +81,12 @@ export default async function MarketplacePage({
   return (
     <div className="max-w-4xl space-y-5">
       <div>
-        <Link href="/inventory" className="inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-          <ArrowLeft size={14} aria-hidden="true" />
-          Inventory
-        </Link>
+        {!(await isMarketApart()) && (
+          <Link href="/inventory" className="inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
+            <ArrowLeft size={14} aria-hidden="true" />
+            Inventory
+          </Link>
+        )}
         <h1 className="page-title">Marketplace</h1>
         <p className="mt-1 text-sm text-stone-600">
           Choose which stones other people can see. <strong className="font-semibold text-ink-900">{countOf("PUBLIC")} of {total}</strong> are

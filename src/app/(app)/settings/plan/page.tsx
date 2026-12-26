@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { PAID_PLANS, PLAN_DETAILS, TRIAL_DAYS, type PaidPlan } from "@/lib/stripe";
 import { FREE_SHOP_PIECES, onlyFreeShop } from "@/lib/tools";
 import { ACCESS, PLAN_GIVES, isTryPlan, mayTry, mayUpgrade, onTrial } from "@/lib/upgradeRules";
+import { isMarketApart } from "@/lib/storefront";
 import { formatDateTime } from "@/lib/utils";
 import { orderPlan, startFreeDays, takeOrderBack } from "./actions";
 
@@ -57,6 +58,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       {started && trying && (
         <section aria-labelledby="first" className="card max-w-2xl">
           <h2 id="first" className="section-title">It is on. Start here</h2>
+          {(await isMarketApart()) && <p className="mt-1 text-sm text-stone-600">These pages are at GemLog OS. Sign in there with the same email and password.</p>}
           <ul className="mt-2 divide-y divide-stone-100">
             {FIRST_STEPS.map((s) => (
               <li key={s.href} className="py-3">
