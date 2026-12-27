@@ -48,6 +48,7 @@ export default async function PlatformAdminPage({
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-8">
         <div>
           <h1 className="page-title">Platform admin</h1>
+          <Link href="/platform-admin/sell-anything-events" className="mt-3 inline-flex items-center rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100">Sell Anything event inbox →</Link>
           <p className="text-sm text-stone-500">
             Every business on this deployment, and its subscription. Not visible to, or reachable by, any
             business&apos;s own Owner account.
