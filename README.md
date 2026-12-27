@@ -45,3 +45,7 @@ Two options:
 - **[DEPLOY.md](./DEPLOY.md)** — self-hosted on your own VPS with Docker.
   More control, but you manage the server, HTTPS certificate renewal, etc.
   yourself.
+
+## Baza Group finance export
+
+The Accounting workspace can send signed, read-only finance batches to Sell Anything. Configure `BAZA_ERP_FINANCE_RECEIVER_URL` and the matching server-side `BAZA_ERP_SHARED_SECRET`; see [the finance export runbook](./docs/BAZA_ERP_FINANCE_EXPORT.md) for the payload, control totals, limits and review workflow. No journals or stock are posted by this integration.
