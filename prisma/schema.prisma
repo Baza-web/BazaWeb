@@ -232,6 +232,7 @@ model Business {
   // yet — its inbound messages are logged and dropped, never attributed to
   // some other business by default.
   whatsappPhoneNumberId String? @unique
+  sellAnythingEvents     SellAnythingEventInbox[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -2953,4 +2954,39 @@ model WhatsAppInboundOrder {
   @@index([fromPhone])
   @@index([businessId])
   @@index([targetOrderId])
+}
+
+
+enum SellAnythingEventStatus {
+  RECEIVED
+  VALIDATED
+  REJECTED
+  PROCESSED
+}
+
+model SellAnythingEventInbox {
+  id                 String                  @id @default(cuid())
+  businessId         String
+  eventId            String
+  eventType          String
+  occurredAt         DateTime
+  currency           String
+  amountMinor        Int
+  sourceReference    String
+  businessMappingKey String
+  payload            Json
+  payloadSha256      String
+  status             SellAnythingEventStatus @default(RECEIVED)
+  attemptCount       Int                     @default(0)
+  lastErrorCode      String?
+  receivedAt         DateTime                @default(now())
+  validatedAt        DateTime?
+  processedAt        DateTime?
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, eventId])
+  @@index([businessId, status, receivedAt])
+  @@index([eventType, receivedAt])
+  @@index([sourceReference])
 }
