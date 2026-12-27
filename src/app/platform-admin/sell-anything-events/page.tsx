@@ -35,7 +35,7 @@ export default async function SellAnythingEventsPage() {
   return <div className="min-h-screen bg-stone-50">
     <div className="flex items-center justify-between gap-3 bg-ink-950 px-4 py-3 text-white sm:px-8">
       <div className="flex items-center gap-2"><ShieldCheck size={20} className="text-amber-400" /><span className="text-sm font-semibold tracking-wide">Platform Admin — Sell Anything event inbox</span></div>
-      <Link href="/platform-admin" className="flex items-center gap-1.5 text-sm text-ink-300 hover:text-white"><ArrowLeft size={16}/> Platform admin</Link>
+      <div className="flex gap-3"><Link href="/platform-admin/sell-anything-mapping" className="text-sm text-ink-200 underline">Business mapping</Link><Link href="/platform-admin" className="flex items-center gap-1.5 text-sm text-ink-300 hover:text-white"><ArrowLeft size={16}/> Platform admin</Link></div>
     </div>
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-8">
       <div><h1 className="page-title">Sell Anything event inbox</h1><p className="text-sm text-stone-500">Signed marketplace events received by Baza ERP. This screen is read-only; no accounting journals are created in Phase 2M.</p></div>
