@@ -6,7 +6,7 @@ type ControlTotal = { recordType: string; businessUnit: string; currency: string
 type Result = { delivered: boolean; batchId: string; recordCount: number; controlTotals: ControlTotal[]; receiver?: { accepted?: boolean; duplicate?: boolean; acceptedCount?: number; duplicateCount?: number }; error?: string; receiverStatus?: number };
 
 const today = new Date();
-const iso = (date: Date) => date.toISOString().slice(0, 10);
+const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
 export function BazaErpFinanceExport() {
