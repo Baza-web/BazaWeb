@@ -11,6 +11,7 @@ import { setBudget, deleteBudget } from "./actions";
 import { PrintButton } from "@/components/PrintButton";
 import { ExportButton } from "@/components/ExportButton";
 import { ExpenseActions } from "@/components/ExpenseActions";
+import { BazaErpFinanceExport } from "@/components/BazaErpFinanceExport";
 
 function startOfMonth() {
   const d = new Date();
@@ -188,6 +189,7 @@ export default async function AccountingPage({
   return (
     <div className="space-y-6">
       <h1 className="page-title print:hidden">Accounting</h1>
+      <BazaErpFinanceExport />
 
       <form className="card flex flex-wrap items-end gap-3 print:hidden" action="/accounting">
         <div>
