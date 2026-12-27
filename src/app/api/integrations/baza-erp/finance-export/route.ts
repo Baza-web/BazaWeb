@@ -44,8 +44,8 @@ export async function POST(request: NextRequest) {
 
   const parsed = await request.json().catch(() => null) as { from?: unknown; to?: unknown; includeStockSnapshot?: unknown } | null;
   if (!parsed || typeof parsed.from !== "string" || typeof parsed.to !== "string") return NextResponse.json({ error: "Provide an inclusive from and to date (YYYY-MM-DD)." }, { status: 400 });
-  const from = new Date(parsed.from + "T00:00:00.000Z");
-  const to = new Date(parsed.to + "T23:59:59.999Z");
+  const from = new Date(parsed.from + "T00:00:00.000+05:30");
+  const to = new Date(parsed.to + "T23:59:59.999+05:30");
   if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from > to || to > new Date()) return NextResponse.json({ error: "Choose a valid date range ending no later than today." }, { status: 400 });
   const includeStockSnapshot = parsed.includeStockSnapshot !== false;
   const receiverUrl = process.env.BAZA_ERP_FINANCE_RECEIVER_URL || "";
