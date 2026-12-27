@@ -57,14 +57,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const [sales, payments, expenses, stock, business] = await Promise.all([
-      db.sale.findMany({ where: { createdAt: { gte: from, lte: to } }, include: { branch: true, brand: true }, orderBy: { createdAt: "asc" }, take: 10001 }),
+      db.sale.findMany({ where: { createdAt: { gte: from, lte: to } }, include: { branch: true, brand: true }, orderBy: { createdAt: "asc" }, take: 1001 }),
       db.salePayment.findMany({ where: { paidAt: { gte: from, lte: to } }, include: { sale: { include: { branch: true, brand: true } } }, orderBy: { paidAt: "asc" }, take: 10001 }),
       db.expense.findMany({ where: { date: { gte: from, lte: to } }, include: { branch: true, brand: true }, orderBy: { date: "asc" }, take: 10001 }),
       includeStockSnapshot ? db.inventoryItem.findMany({ where: { status: { not: "SOLD" } }, include: { branch: true, brand: true }, orderBy: { sku: "asc" }, take: 10001 }) : Promise.resolve([]),
       db.business.findUnique({ where: { id: session.businessId }, select: { id: true, name: true } }),
     ]);
     if (!business) return NextResponse.json({ error: "Current business could not be resolved." }, { status: 403 });
-    if ([sales.length, payments.length, expenses.length, stock.length].some(count => count > 10000)) return NextResponse.json({ error: "Export exceeds 10,000 records in a source category. Narrow the date range or export the stock snapshot separately." }, { status: 413 });
+    if ([sales.length, payments.length, expenses.length, stock.length].some(count => count > 1000) || sales.length + payments.length + expenses.length + stock.length > 1000) return NextResponse.json({ error: "Export exceeds the receiver limit of 1,000 records per batch. Narrow the date range or disable the stock snapshot." }, { status: 413 });
 
     const records: FinanceRecord[] = [];
     for (const sale of sales) records.push({ externalRecordId: "sale:" + sale.id, recordType: "SALE", businessUnit: sale.branch.name, occurredAt: sale.createdAt.toISOString(), currency: "LKR", amountMinor: toMinor(sale.total), sourceStatus: sale.paymentStatus, payload: { invoiceNumber: sale.invoiceNumber, branchId: sale.branchId, branchName: sale.branch.name, brandId: sale.brandId, brandName: sale.brand?.name ?? null, subtotalMinor: toMinor(sale.subtotal), discountMinor: toMinor(sale.discount), taxMinor: toMinor(sale.tax), amountPaidMinor: toMinor(sale.amountPaid), paymentStatus: sale.paymentStatus } });
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     const generatedAt = new Date().toISOString();
     const contentDigest = createHash("sha256").update(JSON.stringify({ businessId: business.id, from: from.toISOString(), to: to.toISOString(), records, controlTotals })).digest("hex");
     const batchId = "baza-" + createHash("sha256").update(business.id + "|" + generatedAt + "|" + contentDigest).digest("hex").slice(0, 48);
-    const body = JSON.stringify({ batchId, sourceSystem: "BAZA_ERP", generatedAt, records, controlTotals, source: { businessId: business.id, businessName: business.name, periodFrom: from.toISOString(), periodTo: to.toISOString(), stockSnapshotIncluded: includeStockSnapshot, stockSnapshotAt: includeStockSnapshot ? snapshotAt.toISOString() : null, recordLimits: 10000 } });
+    const body = JSON.stringify({ batchId, sourceSystem: "BAZA_ERP", generatedAt, records, controlTotals: controlTotals.map(row => ({ ...row, totalAmountMinor: String(row.totalAmountMinor) })), source: { businessId: business.id, businessName: business.name, periodFrom: from.toISOString(), periodTo: to.toISOString(), stockSnapshotIncluded: includeStockSnapshot, stockSnapshotAt: includeStockSnapshot ? snapshotAt.toISOString() : null, recordLimits: 10000 } });
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = "sha256=" + createHmac("sha256", secret).update(timestamp + "." + body).digest("hex");
     const response = await fetch(receiver.toString(), { method: "POST", headers: { "content-type": "application/json", "x-baza-timestamp": timestamp, "x-baza-signature": signature }, body, cache: "no-store", signal: AbortSignal.timeout(20000) });
