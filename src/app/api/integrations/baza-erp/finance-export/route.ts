@@ -78,6 +78,7 @@ export async function POST(request: NextRequest) {
     const contentDigest = createHash("sha256").update(JSON.stringify({ businessId: business.id, from: from.toISOString(), to: to.toISOString(), records, controlTotals })).digest("hex");
     const batchId = "baza-" + createHash("sha256").update(business.id + "|" + generatedAt + "|" + contentDigest).digest("hex").slice(0, 48);
     const body = JSON.stringify({ batchId, sourceSystem: "BAZA_ERP", generatedAt, records, controlTotals: controlTotals.map(row => ({ ...row, totalAmountMinor: String(row.totalAmountMinor) })), source: { businessId: business.id, businessName: business.name, periodFrom: from.toISOString(), periodTo: to.toISOString(), stockSnapshotIncluded: includeStockSnapshot, stockSnapshotAt: includeStockSnapshot ? snapshotAt.toISOString() : null, recordLimits: 10000 } });
+    if (Buffer.byteLength(body, "utf8") > 950_000) return NextResponse.json({ error: "Export payload is too large for the receiving endpoint. Narrow the date range or disable the stock snapshot." }, { status: 413 });
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = "sha256=" + createHmac("sha256", secret).update(timestamp + "." + body).digest("hex");
     const response = await fetch(receiver.toString(), { method: "POST", headers: { "content-type": "application/json", "x-baza-timestamp": timestamp, "x-baza-signature": signature }, body, cache: "no-store", signal: AbortSignal.timeout(20000) });
