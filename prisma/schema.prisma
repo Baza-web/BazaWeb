@@ -3783,6 +3783,7 @@ model CustomerCampaignRecipient {
   customer Customer @relation(fields:[customerId], references:[id])
   conversions CustomerCampaignConversion[]
   deliveries CustomerCampaignDelivery[]
+  experimentAssignments CustomerCampaignExperimentAssignment[]
   @@unique([campaignId,customerId])
   @@index([businessId,customerId,channel])
 }
