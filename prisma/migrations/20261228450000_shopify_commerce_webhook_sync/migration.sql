@@ -48,3 +48,19 @@ CREATE INDEX "ShopifyWebhookEvent_businessId_status_receivedAt_idx" ON "ShopifyW
 ALTER TABLE "ShopifyCommerceOrder" ADD CONSTRAINT "ShopifyCommerceOrder_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "ShopifyCommerceOrder" ADD CONSTRAINT "ShopifyCommerceOrder_brandId_fkey" FOREIGN KEY ("brandId") REFERENCES "Brand"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "ShopifyWebhookEvent" ADD CONSTRAINT "ShopifyWebhookEvent_businessId_fkey" FOREIGN KEY ("businessId") REFERENCES "Business"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+CREATE TABLE "ShopifyCommerceRefund" (
+ "id" TEXT NOT NULL,
+ "businessId" TEXT NOT NULL,
+ "orderId" TEXT NOT NULL,
+ "shopDomain" TEXT NOT NULL,
+ "externalRefundId" TEXT NOT NULL,
+ "amount" DOUBLE PRECISION NOT NULL DEFAULT 0,
+ "currency" TEXT NOT NULL,
+ "rawPayload" JSONB NOT NULL,
+ "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT "ShopifyCommerceRefund_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "ShopifyCommerceRefund_businessId_shopDomain_externalRefundId_key" ON "ShopifyCommerceRefund"("businessId","shopDomain","externalRefundId");
+CREATE INDEX "ShopifyCommerceRefund_businessId_orderId_idx" ON "ShopifyCommerceRefund"("businessId","orderId");
+ALTER TABLE "ShopifyCommerceRefund" ADD CONSTRAINT "ShopifyCommerceRefund_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "ShopifyCommerceOrder"("id") ON DELETE CASCADE ON UPDATE CASCADE;
