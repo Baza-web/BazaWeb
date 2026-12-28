@@ -390,6 +390,10 @@ model Business {
   jewelleryDesignBriefs       JewelleryDesignBrief[]
   whatsAppSalesConversations WhatsAppSalesConversation[]
   jewelleryWhatsAppQuotes JewelleryWhatsAppQuote[]
+  whatsappQuotesAssigned JewelleryWhatsAppQuote[] @relation("WhatsAppQuoteSalesperson")
+  salesAttributions SalesAttribution[]
+  commissionRules CommissionRule[]
+  commissionEntries CommissionEntry[]
   whatsappFollowUps WhatsAppFollowUp[]
   whatsappMessageTemplates WhatsAppMessageTemplate[]
   whatsappDeliveryLogs WhatsAppDeliveryLog[]
@@ -2411,6 +2415,7 @@ model Order {
   supportingStaff Staff[]   @relation("OrderSupportingStaff")
   manufacturingJob ManufacturingJob?
   whatsappQuote JewelleryWhatsAppQuote?
+  salesAttribution SalesAttribution?
 
   statusHistory    OrderStatusHistory[]
   deadlineHistory  OrderDeadlineChange[]
@@ -3379,6 +3384,13 @@ enum JewelleryWhatsAppQuoteStatus {
   CONVERTED
 }
 
+enum CommissionEntryStatus {
+  PENDING
+  APPROVED
+  PAID
+  VOID
+}
+
 enum WhatsAppFollowUpStatus {
   DRAFT
   APPROVED
@@ -3386,6 +3398,75 @@ enum WhatsAppFollowUpStatus {
   SENT
   FAILED
   CANCELLED
+}
+
+
+/// Explicit sales credit for a confirmed order. Independent from production's primaryStaffId.
+model SalesAttribution {
+  id String @id @default(cuid())
+  businessId String
+  orderId String @unique
+  salespersonId String
+  quoteId String? @unique
+  conversationId String?
+  source String @default("MANUAL")
+  revenueAmount Float
+  currency String
+  attributedById String
+  attributedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  order Order @relation(fields:[orderId], references:[id])
+  salesperson Staff @relation(fields:[salespersonId], references:[id])
+  quote JewelleryWhatsAppQuote? @relation(fields:[quoteId], references:[id])
+  commissionEntry CommissionEntry?
+  @@index([businessId, salespersonId, attributedAt])
+  @@index([businessId, currency, attributedAt])
+}
+
+/// Tenant commission policy. Percentage is applied to explicitly attributed order revenue.
+model CommissionRule {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  ratePercent Float
+  currency String
+  salespersonId String?
+  active Boolean @default(true)
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  salesperson Staff? @relation(fields:[salespersonId], references:[id])
+  @@index([businessId, active])
+}
+
+/// Commission amount and rate are snapshotted when attribution is created; approval and payment are separate.
+model CommissionEntry {
+  id String @id @default(cuid())
+  businessId String
+  attributionId String @unique
+  salespersonId String
+  ruleId String?
+  revenueAmount Float
+  ratePercent Float
+  commissionAmount Float
+  currency String
+  status CommissionEntryStatus @default(PENDING)
+  approvedById String?
+  approvedAt DateTime?
+  paidById String?
+  paidAt DateTime?
+  paymentReference String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  attribution SalesAttribution @relation(fields:[attributionId], references:[id])
+  salesperson Staff @relation(fields:[salespersonId], references:[id])
+  rule CommissionRule? @relation(fields:[ruleId], references:[id])
+  @@index([businessId, salespersonId, status])
+  @@index([businessId, currency, createdAt])
 }
 
 /// Tenant-scoped WhatsApp sales conversation. Message history is retained for support and sales continuity.
@@ -3519,6 +3600,8 @@ model JewelleryWhatsAppQuote {
   business Business @relation(fields:[businessId], references:[id])
   costing JewelleryCosting @relation(fields:[costingId], references:[id])
   order Order @relation(fields:[orderId], references:[id])
+  salespersonId String?
+  salesperson Staff? @relation("WhatsAppQuoteSalesperson", fields:[salespersonId], references:[id])
   @@index([businessId, status, createdAt])
   @@index([customerPhone, status])
 }
