@@ -45,8 +45,8 @@ export async function POST(req:Request){
      if(!apiKey||!from)throw new Error("Email delivery requires RESEND_API_KEY and CAMPAIGN_EMAIL_FROM.");
      const origin=process.env.NEXT_PUBLIC_APP_URL;
      if(!origin)throw new Error("NEXT_PUBLIC_APP_URL is required for unsubscribe links.");
-     const unsubscribe=`${origin.replace(/\\/$/,"")}/api/customer-campaigns/unsubscribe?token=${unsubscribeToken}`;
-     const cta=live.clickUrl?`<p><a href="${origin.replace(/\\/$/,"")}/api/customer-campaigns/click?token=${clickToken}">Learn more</a></p>`:"";
+     const unsubscribe=`${origin.replace(/\/$/,"")}/api/customer-campaigns/unsubscribe?token=${unsubscribeToken}`;
+     const cta=live.clickUrl?`<p><a href="${origin.replace(/\/$/,"")}/api/customer-campaigns/click?token=${clickToken}">Learn more</a></p>`:"";
      const html=`<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${esc(variant?.messageBody??live.messageBody)}</div>${cta}<hr/><p style="font-size:12px;color:#777">You received this marketing email because you opted in. <a href="${unsubscribe}">Unsubscribe</a></p>`;
      response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[recipient.customer.email!],subject:variant?.emailSubject??campaign.name,html,headers:{"List-Unsubscribe":`<${unsubscribe}>`,"List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
     }
