@@ -1542,3 +1542,8 @@ YouTube's public APIs do not allow Baza to control YouTube Studio's native title
 Apply migration `20261228430000_cross_platform_content_distribution`, regenerate Prisma Client and redeploy. Configure at least one supported AI provider for platform adaptations. Open **Creative → Content Distribution**, select a brand and source SocialPost, choose target platforms and generate editable adaptations. Creating a native SocialPost draft keeps `autoPublish=false`; the existing scheduling and approval workflow must be completed before supported publishing cron jobs can post it.
 
 Current existing publish cron adapters cover Instagram, Facebook, Pinterest, Telegram and Bluesky. TikTok, WhatsApp Status, Google Business and YouTube are content adaptation targets only in this phase; they do not gain a new publishing connector here. Performance snapshots are manually entered and AI recommendations are descriptive decision support, not causal revenue proof. See `docs/PHASE_3O_CROSS_PLATFORM_CONTENT_DISTRIBUTION.md`.
+
+
+## Content performance and revenue intelligence — Phase 3P
+
+Apply migration `20261228440000_content_revenue_attribution_link`, regenerate Prisma Client and redeploy. Open **Creative → Content Revenue Intelligence** to review existing platform connection metadata, import normalized content performance metrics and match attributed transactions to exact ERP Sale/Order records. Metric ingestion accepts verified normalized batches; it is not a live provider analytics sync. See `docs/PHASE_3P_CONTENT_PERFORMANCE_REVENUE_INTELLIGENCE.md` for API payloads, safeguards and limitations.
