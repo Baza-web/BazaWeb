@@ -27,7 +27,7 @@ export async function uploadYouTubePrivateDraft(params:{brandId:string;video:Buf
   const init=await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",{method:"POST",headers:{Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json; charset=UTF-8","X-Upload-Content-Type":params.mimeType||"video/mp4","X-Upload-Content-Length":String(params.video.length)},body:JSON.stringify(metadata)});
   if(!init.ok)throw new Error(`YouTube upload session failed (${init.status}).`);
   const uploadUrl=init.headers.get("location");if(!uploadUrl)throw new Error("YouTube did not return a resumable upload URL.");
-  const uploaded=await fetch(uploadUrl,{method:"PUT",headers:{"Content-Type":params.mimeType||"video/mp4","Content-Length":String(params.video.length)},body:params.video});
+  const uploaded=await fetch(uploadUrl,{method:"PUT",headers:{"Content-Type":params.mimeType||"video/mp4","Content-Length":String(params.video.length)},body:new Uint8Array(params.video)});
   const data:any=await uploaded.json().catch(()=>({}));
   if(!uploaded.ok||!data.id)throw new Error(`YouTube video upload failed (${uploaded.status}).`);
   return {videoId:data.id,privacyStatus:data.status?.privacyStatus||"private"};
@@ -36,7 +36,7 @@ export async function uploadYouTubePrivateDraft(params:{brandId:string;video:Buf
 export async function setYouTubeThumbnail(brandId:string,videoId:string,image:Buffer,mimeType:"image/jpeg"|"image/png"="image/jpeg"){
   if(image.length>2*1024*1024)throw new Error("YouTube thumbnail must be 2 MB or smaller.");
   const token=await getYouTubeAccessToken(brandId);if(!token)throw new Error("YouTube channel is not connected.");
-  const response=await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":mimeType,"Content-Length":String(image.length)},body:image});
+  const response=await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":mimeType,"Content-Length":String(image.length)},body:new Uint8Array(image)});
   if(!response.ok)throw new Error(`YouTube thumbnail upload failed (${response.status}).`);
   return true;
 }
@@ -51,7 +51,7 @@ export async function uploadYouTubeCaption(params:{brandId:string;videoId:string
     params.srt,
     Buffer.from(`\r\n--${boundary}--`),
   ]);
-  const response=await fetch("https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":`multipart/related; boundary=${boundary}`,"Content-Length":String(body.length)},body});
+  const response=await fetch("https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":`multipart/related; boundary=${boundary}`,"Content-Length":String(body.length)},body:new Uint8Array(body)});
   if(!response.ok)throw new Error(`YouTube captions upload failed (${response.status}).`);
   return true;
 }
