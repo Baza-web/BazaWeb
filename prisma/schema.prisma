@@ -1600,6 +1600,7 @@ model SocialPost {
   business   Business            @relation(fields: [businessId], references: [id])
   comments   SocialPostComment[]
   performanceSnapshots MarketingContentPerformanceSnapshot[]
+  marketingAttributionCredits MarketingAttributionCredit[]
   distributionVariant ContentDistributionVariant?
 
   @@index([groupId, scheduledAt])
@@ -4218,15 +4219,18 @@ model MarketingAttributionCredit {
   businessId String
   reconciliationId String
   campaignId String?
+  socialPostId String?
   channel String
   model String
   creditedRevenue Float
   currency String
   createdAt DateTime @default(now())
   business Business @relation(fields:[businessId],references:[id])
+  socialPost SocialPost? @relation(fields:[socialPostId],references:[id],onDelete:SetNull)
   reconciliation MarketingRevenueReconciliation @relation(fields:[reconciliationId],references:[id],onDelete:Cascade)
   @@unique([reconciliationId,campaignId,model])
   @@index([businessId,channel,createdAt])
+  @@index([businessId,socialPostId])
 }
 
 /// Descriptive forecast snapshot; not a guaranteed result or automated spend instruction.
