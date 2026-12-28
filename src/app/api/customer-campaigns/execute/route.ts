@@ -13,7 +13,9 @@ export async function POST(req:Request){
   for(const recipient of campaign.recipients){
    const live=await db.customerCampaign.findFirst({where:{id:campaign.id,businessId:campaign.businessId,status:"APPROVED"},select:{id:true,channel:true,messageBody:true,templateName:true,templateLanguage:true,clickUrl:true}});
    if(!live)break;
-   const assignment=await db.customerCampaignExperimentAssignment.findFirst({where:{recipientId:recipient.id,experiment:{campaignId:campaign.id,status:"RUNNING"}},include:{variant:true}});\n   const variant=assignment?.variant;\n   const consent=await db.customerConsentEvent.findFirst({where:{businessId:campaign.businessId,customerId:recipient.customerId,channel:campaign.channel,purpose:"MARKETING"},orderBy:[{capturedAt:"desc"},{createdAt:"desc"}]});
+   const assignment=await db.customerCampaignExperimentAssignment.findFirst({where:{recipientId:recipient.id,experiment:{campaignId:campaign.id,status:"RUNNING"}},include:{variant:true}});
+   const variant=assignment?.variant;
+   const consent=await db.customerConsentEvent.findFirst({where:{businessId:campaign.businessId,customerId:recipient.customerId,channel:campaign.channel,purpose:"MARKETING"},orderBy:[{capturedAt:"desc"},{createdAt:"desc"}]});
    if(!consent||consent.status!=="GRANTED"){
     await db.customerCampaignRecipient.updateMany({where:{id:recipient.id,businessId:campaign.businessId,status:"ELIGIBLE"},data:{status:"SUPPRESSED",suppressionReason:"CONSENT_WITHDRAWN_BEFORE_DISPATCH",consentEventId:consent?.id??null}});
     results.push({recipientId:recipient.id,status:"SUPPRESSED"});continue;
