@@ -19,7 +19,7 @@ export async function GET(request:Request){
       .setProtectedHeader({alg:"HS256"}).setIssuedAt().setExpirationTime("10m").sign(key());
     const oauth=new URL("https://accounts.google.com/o/oauth2/v2/auth");
     oauth.searchParams.set("client_id",clientId);oauth.searchParams.set("redirect_uri",redirectUri);
-    oauth.searchParams.set("response_type","code");oauth.searchParams.set("scope","https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly");
+    oauth.searchParams.set("response_type","code");oauth.searchParams.set("scope","https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.force-ssl");
     oauth.searchParams.set("access_type","offline");oauth.searchParams.set("prompt","consent");oauth.searchParams.set("include_granted_scopes","true");oauth.searchParams.set("state",state);
     return NextResponse.redirect(oauth);
   }catch{return NextResponse.json({error:"Unable to start YouTube connection."},{status:500});}
