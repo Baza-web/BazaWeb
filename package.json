@@ -37,7 +37,8 @@
     "stripe": "^23.2.0",
     "tsx": "4.23.15",
     "web-push": "3.6.7",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "lucide-react": "0.462.0"
   },
   "overrides": {
     "postcss": "8.5.32",
