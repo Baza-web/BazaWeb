@@ -408,6 +408,8 @@ model Business {
   customerCampaigns CustomerCampaign[]
   campaignRecipients CustomerCampaignRecipient[]
   campaignDeliveries CustomerCampaignDelivery[]
+  incrementalityAssignments MarketingIncrementalityAssignment[]
+  incrementalityOutcomes MarketingIncrementalityOutcome[]
   campaignConversions CustomerCampaignConversion[]
   marketingTouchpoints MarketingAttributionTouchpoint[]
   salesAttributions SalesAttribution[]
@@ -4002,6 +4004,7 @@ model MarketingIncrementalityAssignment {
   recipientId String?
   arm String
   assignedAt DateTime @default(now())
+  exposedAt DateTime?
   test MarketingIncrementalityTest @relation(fields:[testId], references:[id], onDelete:Cascade)
   customer Customer @relation(fields:[customerId], references:[id])
   outcomes MarketingIncrementalityOutcome[]
