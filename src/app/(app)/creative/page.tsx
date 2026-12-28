@@ -113,6 +113,9 @@ export default async function CreativeHubPage({
           <Link href="/creative/collection-studio" className="btn-secondary">
             Collection Studio
           </Link>
+          <Link href="/creative/visual-design" className="btn-secondary">
+            Visual AI Design
+          </Link>
           {brands.length > 0 && (
             <form action="/creative" className="flex items-end gap-2">
               <input type="hidden" name="month" value={`${year}-${pad2(month + 1)}`} />
