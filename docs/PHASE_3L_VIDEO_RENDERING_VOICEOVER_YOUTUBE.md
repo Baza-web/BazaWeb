@@ -14,7 +14,8 @@
 - Saves MP4 variants and an SRT subtitle sidecar using existing Blob/VPS storage.
 - Adds manager retry for failed render jobs.
 - Adds authenticated YouTube upload worker `/api/cron/upload-youtube-private`.
-- Uploads the landscape YouTube master with generated title, description and tags using YouTube resumable upload, always `privacyStatus=private`.
+- Uploads the landscape YouTube master and vertical Shorts export as separate private drafts with generated title, description and tags using YouTube resumable upload, always `privacyStatus=private`.
+- Attempts to set an approved 16:9 visual as the YouTube thumbnail and upload generated SRT captions for both drafts when the relevant Google API scopes and media are available.
 - Adds Channels UI YouTube OAuth card and video workspace render status, variant links, SEO metadata and YouTube Studio private-draft review link.
 - Adds deployment guide for OAuth, secrets and worker scheduling.
 
@@ -30,11 +31,12 @@ Schedule `/api/cron/render-videos?token=CRON_TOKEN` and `/api/cron/upload-youtub
 
 ## Important limitations / safeguards
 - YouTube upload is private-only. There is no automated public publishing, scheduling, or public visibility change. A human reviews and publishes through YouTube Studio.
+- Thumbnail and caption upload are best-effort; provider processing, permissions, or file-size constraints can prevent these extras without cancelling the private video draft.
 - YouTube OAuth must be configured and the Google account must have a channel. Google OAuth consent verification/test-user restrictions may apply.
 - FFmpeg makes image-led slideshow videos with a gentle editorial treatment; it does not synthesize realistic product footage or generate bespoke scene video. Human product-image accuracy review remains mandatory.
 - Voiceover requires ElevenLabs configuration and a compatible voice. Without it, videos render silently and status reports voiceover as not configured.
 - SRT is generated as a sidecar subtitle file; captions are not burned into MP4 in this phase.
-- Shorts vertical MP4 is exported for manual review/upload; automatic Shorts upload is not enabled. The YouTube upload worker uploads only the landscape master as a private draft.
+- Shorts vertical MP4 is exported and uploaded as a separate private YouTube draft. Public Shorts release remains manual.
 - Music is not automatically added. Only licensed or original audio should be used.
 - No public upload, real OAuth connection, render or YouTube upload was executed during this code build.
 
