@@ -3806,3 +3806,33 @@ model CustomerCampaignConversion {
   @@index([businessId,campaignId,attributedAt])
   @@index([businessId,customerId])
 }
+
+
+/// One durable provider-delivery record per frozen campaign recipient.
+model CustomerCampaignDelivery {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  recipientId String @unique
+  customerId String
+  channel CustomerChannel
+  status String @default("QUEUED")
+  providerMessageId String? @unique
+  clickTokenHash String? @unique
+  unsubscribeTokenHash String? @unique
+  sentAt DateTime?
+  deliveredAt DateTime?
+  readAt DateTime?
+  clickedAt DateTime?
+  failedAt DateTime?
+  errorMessage String?
+  attemptCount Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign @relation(fields:[campaignId], references:[id], onDelete:Cascade)
+  recipient CustomerCampaignRecipient @relation(fields:[recipientId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  @@index([businessId,campaignId,status])
+  @@index([businessId,providerMessageId])
+}
