@@ -42,7 +42,10 @@ export async function POST(request:Request){
    const orderId=String(payload.order_id);const order=await db.shopifyCommerceOrder.findUnique({where:{businessId_shopDomain_externalOrderId:{businessId:account.businessId,shopDomain:domain,externalOrderId:orderId}}});
    if(!order)throw new Error("Refund received before the order was synchronised. Re-sync the order before processing this refund.");
    const refundAmount=(payload.transactions||[]).filter((t:any)=>String(t.kind).toLowerCase()==="refund"&&String(t.status).toLowerCase()==="success").reduce((sum:number,t:any)=>sum+money(t.amount),0);
-   const nextRefund=Math.min(order.grossTotal,order.refundTotal+refundAmount);
+   const refundId=String(payload.id||"");if(!refundId)throw new Error("Shopify refund ID is missing.");
+   await db.shopifyCommerceRefund.createMany({data:[{businessId:account.businessId,orderId:order.id,shopDomain:domain,externalRefundId:refundId,amount:refundAmount,currency:order.currency,rawPayload:payload}],skipDuplicates:true});
+   const refundAggregate=await db.shopifyCommerceRefund.aggregate({where:{businessId:account.businessId,orderId:order.id},_sum:{amount:true}});
+   const nextRefund=Math.min(order.grossTotal,money(refundAggregate._sum.amount));
    await db.shopifyCommerceOrder.update({where:{id:order.id},data:{refundTotal:nextRefund,netTotal:Math.max(0,order.grossTotal-nextRefund),rawPayload:{...((order.rawPayload as any)||{}),latestRefund:payload},lastSyncedAt:new Date()}});
    await db.marketingRevenueReconciliation.updateMany({where:{businessId:account.businessId,source:"SHOPIFY",externalReference:domain+":"+order.externalOrderId},data:{currency:order.currency,importedAmount:Math.max(0,order.grossTotal-nextRefund),status:"NEEDS_REVIEW",decisionNote:"Shopify refund received. Reconcile the revised net order value against the ERP Sale before relying on the prior attribution."}});
 
