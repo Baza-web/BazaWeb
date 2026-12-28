@@ -381,6 +381,7 @@ model Business {
   agentRuns                 AgentRun[]
   agentReviews              AgentReview[]
   agentMemories             AgentMemory[]
+  productDrafts             ProductDraft[]
 }
 
 model Branch {
@@ -597,6 +598,7 @@ model Staff {
   createdAgentRuns            AgentRun[]                @relation("AgentRunCreator")
   reviewedAgentRuns           AgentReview[]              @relation("AgentReviewer")
   createdAgentMemories        AgentMemory[]              @relation("AgentMemoryCreator")
+  createdProductDrafts        ProductDraft[]
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
@@ -2969,9 +2971,31 @@ model AgentRun {
   version  AgentVersion    @relation(fields: [versionId], references: [id])
   createdBy Staff          @relation("AgentRunCreator", fields: [createdById], references: [id])
   reviews  AgentReview[]
+  productDraft ProductDraft?
 
   @@index([businessId, status, createdAt])
   @@index([agentId, createdAt])
+}
+
+model ProductDraft {
+  id                String   @id @default(cuid())
+  businessId        String
+  brandId           String
+  listingRunId      String   @unique
+  sourceVisualRunId String
+  shopifyProductGid String?
+  shopifyAdminUrl   String?
+  createdById       String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  brand Brand @relation(fields: [brandId], references: [id])
+  listingRun AgentRun @relation(fields: [listingRunId], references: [id], onDelete: Cascade)
+  createdBy Staff @relation(fields: [createdById], references: [id])
+
+  @@index([businessId, brandId, createdAt])
+  @@index([sourceVisualRunId])
 }
 
 /// Append-only human decision log. Revisions do not erase previous decisions.
