@@ -1547,3 +1547,10 @@ Current existing publish cron adapters cover Instagram, Facebook, Pinterest, Tel
 ## Content performance and revenue intelligence — Phase 3P
 
 Apply migration `20261228440000_content_revenue_attribution_link`, regenerate Prisma Client and redeploy. Open **Creative → Content Revenue Intelligence** to review existing platform connection metadata, import normalized content performance metrics and match attributed transactions to exact ERP Sale/Order records. Metric ingestion accepts verified normalized batches; it is not a live provider analytics sync. See `docs/PHASE_3P_CONTENT_PERFORMANCE_REVENUE_INTELLIGENCE.md` for API payloads, safeguards and limitations.
+
+
+## Marketing analytics connector sync — Phase 3Q
+
+Phase 3Q reuses existing encrypted per-brand OAuth credentials and adds Instagram, Facebook and YouTube content analytics synchronization. Confirm the Meta and Google/YouTube OAuth environment variables, `AUTH_SECRET`, `CRON_TOKEN`, required provider permissions and connected accounts are configured. Use a trusted external scheduler to call `GET /api/cron/sync-marketing-analytics` with `Authorization: Bearer <CRON_TOKEN>` (daily is a reasonable starting cadence). Managers can also use **Sync connected accounts now** from Creative → Content Revenue Intelligence.
+
+Sync attempts and errors are recorded in `MarketingPlatformSyncRun`; imported normalized metrics are deduplicated in `MarketingDataImport`. The cron endpoint does not itself configure a scheduler. Pinterest, TikTok and Google Business analytics polling and Shopify order/refund ingestion are not part of this phase. See `docs/PHASE_3Q_MARKETING_CONNECTORS_SCHEDULED_SYNC.md`.
