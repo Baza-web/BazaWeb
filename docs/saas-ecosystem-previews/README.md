@@ -7,7 +7,7 @@ This folder is the Baza ERP reference index for ecosystem products being develop
 - Project: https://github.com/Baza-web/Sell-Anything
 - Business login: Sell Anything account sign-in, with tenant-scoped business workspaces.
 - Purpose: products, services, events, bookings, jobs, business pages, creative requests and marketplace discovery.
-- Current phase: 3L — service catalogue, 3-tier packages, galleries and booking preferences.
+- Current phase: 3L — service catalogue, 3-tier packages, galleries and booking preferences.\n- Phase 2L cross-project addition: AI Jewellery Consultant at `/jewellery-consultant`, with voice-note transcription, photo-based design intake, generated concepts and private customer approval links.\n- Baza ERP integration: optional HMAC-signed consultation events into the Jewellery Design Brief queue; separate databases and deployments remain isolated.\n- Code PRs: [Sell Anything PR #4](https://github.com/Baza-web/Sell-Anything/pull/4) and [Baza ERP PR #37](https://github.com/Baza-web/BazaWeb/pull/37). Both are draft/unmerged; feature is not live.
 - Deployment status: BUILDING at last check; do not mark live until READY and smoke-tested.
 - Payments: Shopify and PayHere remain planned/off until credentials and payment flows are approved.
 
