@@ -4,7 +4,7 @@ type Visual={id:string;agentId:string;agentName:string;brandId:string;brandName:
 type Listing={id:string;listingRunId:string;brandName:string;status:string;listing:Record<string,unknown>;sourceVisualRunId:string;sourceVisualApproved:boolean;shopifyProductGid:string|null;shopifyAdminUrl:string|null;createdAt:string};
 export function JewelleryProductPipeline(){
  const [visuals,setVisuals]=useState<Visual[]>([]),[listings,setListings]=useState<Listing[]>([]),[selected,setSelected]=useState("");
- const [facts,setFacts]=useState({material:"925 sterling silver",weight:"",dimensions:"",color:"",cut:"",clarity:"",treatment:"",origin:"",finish:"",stone:"",other:""});
+ const [facts,setFacts]=useState({material:"",weight:"",dimensions:"",color:"",cut:"",clarity:"",treatment:"",origin:"",finish:"",stone:"",other:""});
  const [listing,setListing]=useState<Record<string,unknown>|null>(null),[listingRunId,setListingRunId]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  async function refresh(){const r=await fetch("/api/creative/product-pipeline");const d=await r.json();if(!r.ok)throw new Error(d.error);setVisuals(d.visuals);setListings(d.listings);}
  useEffect(()=>{refresh().catch(e=>setError(e.message));},[]);
