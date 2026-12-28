@@ -246,6 +246,7 @@ model Business {
   marketingPlatformConnections MarketingPlatformConnection[]
   shopifyCommerceOrders ShopifyCommerceOrder[]
   shopifyWebhookEvents ShopifyWebhookEvent[]
+  securityAuditEvents SecurityAuditEvent[]
   marketingSyncRuns MarketingPlatformSyncRun[]
   marketingRevenueReconciliations MarketingRevenueReconciliation[]
   marketingAttributionCredits MarketingAttributionCredit[]
@@ -683,6 +684,7 @@ model Staff {
   assignedWhatsAppConversations WhatsAppSalesConversation[] @relation("WhatsAppSalesAssignee")
   assignedWhatsAppConversationsByMe WhatsAppSalesConversation[] @relation("WhatsAppSalesAssigner")
   verifiedWhatsAppConsents WhatsAppSalesConversation[] @relation("WhatsAppConsentVerifier")
+  securityAuditEvents SecurityAuditEvent[]
   createdWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpCreator")
   approvedWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpApprover")
   brokersCreated              Broker[]
@@ -4779,4 +4781,26 @@ model ShopifyCommerceRefund {
   order ShopifyCommerceOrder @relation(fields:[orderId],references:[id],onDelete:Cascade)
   @@unique([businessId,shopDomain,externalRefundId])
   @@index([businessId,orderId])
+}
+
+
+model SecurityAuditEvent {
+  id String @id @default(cuid())
+  businessId String
+  actorStaffId String?
+  action String
+  resourceType String
+  resourceId String?
+  outcome String @default("SUCCESS")
+  reason String?
+  ipAddressHash String?
+  userAgent String?
+  metadata Json?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  actor Staff? @relation(fields:[actorStaffId],references:[id],onDelete:SetNull)
+  @@index([businessId,createdAt])
+  @@index([businessId,action,createdAt])
+  @@index([businessId,actorStaffId,createdAt])
+  @@index([businessId,resourceType,resourceId])
 }
