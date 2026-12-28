@@ -74,7 +74,7 @@ test("every API route has an explicit session/RBAC gate or documented public aut
       continue;
     }
 
-    if (!/require(?:Tenant)?Session\s*\(/.test(source)) {
+    if (!/require(?:Tenant)?Session(?:OrRedirect)?\s*\(/.test(source)) {
       failures.push(`${relative}: no recognized authenticated-session gate or public-route contract`);
       continue;
     }
