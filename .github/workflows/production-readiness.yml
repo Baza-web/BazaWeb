@@ -57,7 +57,7 @@ jobs:
         run: npx tsc --noEmit
       - name: Lint
         run: npm run lint
-      - name: RBAC, tenant isolation and zero-trust security regression tests
+      - name: Cross-tenant simulation, full API authorization inventory and security regression tests
         run: npm run test:security
       - name: Production build
         run: npm run build
