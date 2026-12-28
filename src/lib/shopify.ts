@@ -237,3 +237,47 @@ export async function fetchShopifyInventory(shopDomain: string, packedCredential
   }
   return rows;
 }
+
+
+export type ShopifyDraftProductInput = {
+  title: string; descriptionHtml: string; productType: string; vendor: string;
+  tags: string[]; seoTitle: string; seoDescription: string;
+  image?: { buffer: Buffer; filename: string; alt: string };
+};
+export type ShopifyDraftProductResult = { id: string; title: string; status: string; adminUrl: string };
+
+/** Creates a Shopify product in DRAFT status only, with optional staged image upload. */
+export async function createShopifyDraftProduct(shopDomain: string, packedCredential: string, input: ShopifyDraftProductInput): Promise<ShopifyDraftProductResult> {
+  const accessToken = await exchangeForAccessToken(shopDomain, packedCredential);
+  const domain = normalizeShopDomain(shopDomain);
+  const apiUrl = `https://${domain}/admin/api/2026-10/graphql.json`;
+  async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+    const response = await fetch(apiUrl, { method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": accessToken, Accept: "application/json" }, body: JSON.stringify({ query, variables }) });
+    const body = await response.json() as { data?: T; errors?: Array<{ message: string }> };
+    if (!response.ok || body.errors?.length || !body.data) throw new ShopifyApiError(body.errors?.map(e => e.message).join("; ") || `Shopify GraphQL request failed (${response.status}).`);
+    return body.data;
+  }
+  let media: Array<{ originalSource: string; mediaContentType: "IMAGE"; alt: string }> = [];
+  if (input.image) {
+    const staged = await graphql<{ stagedUploadsCreate: { stagedTargets: Array<{ url: string; resourceUrl: string; parameters: Array<{ name: string; value: string }> }>; userErrors: Array<{ message: string }> } }>(
+      `mutation stagedUploadsCreate($input: [StagedUploadInput!]!) { stagedUploadsCreate(input: $input) { stagedTargets { url resourceUrl parameters { name value } } userErrors { message } } }`,
+      { input: [{ filename: input.image.filename, mimeType: "image/png", httpMethod: "POST", resource: "IMAGE" }] },
+    );
+    const target = staged.stagedUploadsCreate.stagedTargets[0];
+    if (staged.stagedUploadsCreate.userErrors.length || !target) throw new ShopifyApiError(staged.stagedUploadsCreate.userErrors.map(e => e.message).join("; ") || "Shopify did not provide an image upload target.");
+    const form = new FormData();
+    for (const p of target.parameters) form.append(p.name, p.value);
+    form.append("file", new Blob([new Uint8Array(input.image.buffer)], { type: "image/png" }), input.image.filename);
+    const uploaded = await fetch(target.url, { method: "POST", body: form });
+    if (!uploaded.ok) throw new ShopifyApiError(`Shopify image upload failed (${uploaded.status}).`);
+    media = [{ originalSource: target.resourceUrl, mediaContentType: "IMAGE", alt: input.image.alt }];
+  }
+  const created = await graphql<{ productCreate: { product: { id: string; title: string; status: string } | null; userErrors: Array<{ message: string }> }>(
+    `mutation productCreate($product: ProductCreateInput!, $media: [CreateMediaInput!]) { productCreate(product: $product, media: $media) { product { id title status } userErrors { message } } }`,
+    { product: { title: input.title, descriptionHtml: input.descriptionHtml, productType: input.productType, vendor: input.vendor, tags: input.tags, status: "DRAFT", seo: { title: input.seoTitle, description: input.seoDescription } }, media },
+  );
+  const result = created.productCreate;
+  if (result.userErrors.length || !result.product) throw new ShopifyApiError(result.userErrors.map(e => e.message).join("; ") || "Shopify did not create the product.");
+  const numericId = result.product.id.split("/").pop() ?? result.product.id;
+  return { id: result.product.id, title: result.product.title, status: result.product.status, adminUrl: `https://${domain}/admin/products/${numericId}` };
+}
