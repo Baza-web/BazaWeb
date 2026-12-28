@@ -4743,6 +4743,7 @@ model ShopifyCommerceOrder {
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
   brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  refunds ShopifyCommerceRefund[]
   @@unique([businessId,shopDomain,externalOrderId])
   @@index([businessId,brandId,processedAt])
   @@index([businessId,financialStatus,fulfillmentStatus])
@@ -4762,4 +4763,20 @@ model ShopifyWebhookEvent {
   business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
   @@unique([businessId,shopDomain,webhookId])
   @@index([businessId,status,receivedAt])
+}
+
+
+model ShopifyCommerceRefund {
+  id String @id @default(cuid())
+  businessId String
+  orderId String
+  shopDomain String
+  externalRefundId String
+  amount Float @default(0)
+  currency String
+  rawPayload Json
+  createdAt DateTime @default(now())
+  order ShopifyCommerceOrder @relation(fields:[orderId],references:[id],onDelete:Cascade)
+  @@unique([businessId,shopDomain,externalRefundId])
+  @@index([businessId,orderId])
 }
