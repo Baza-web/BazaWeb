@@ -1554,3 +1554,10 @@ Apply migration `20261228440000_content_revenue_attribution_link`, regenerate Pr
 Phase 3Q reuses existing encrypted per-brand OAuth credentials and adds Instagram, Facebook and YouTube content analytics synchronization. Confirm the Meta and Google/YouTube OAuth environment variables, `AUTH_SECRET`, `CRON_TOKEN`, required provider permissions and connected accounts are configured. Use a trusted external scheduler to call `GET /api/cron/sync-marketing-analytics` with `Authorization: Bearer <CRON_TOKEN>` (daily is a reasonable starting cadence). Managers can also use **Sync connected accounts now** from Creative → Content Revenue Intelligence.
 
 Sync attempts and errors are recorded in `MarketingPlatformSyncRun`; imported normalized metrics are deduplicated in `MarketingDataImport`. The cron endpoint does not itself configure a scheduler. Pinterest, TikTok and Google Business analytics polling and Shopify order/refund ingestion are not part of this phase. See `docs/PHASE_3Q_MARKETING_CONNECTORS_SCHEDULED_SYNC.md`.
+
+
+## Shopify commerce webhooks and reconciliation — Phase 3R
+
+Apply migration `20261228450000_shopify_commerce_webhook_sync`, regenerate Prisma Client and deploy before configuring live webhooks. In the Shopify app, enable Orders read access and subscribe to `orders/create`, `orders/updated`, `orders/paid`, `orders/cancelled` and `refunds/create`. Use destination `https://<your-deployed-host>/api/webhooks/shopify`. The connected store's app client secret in Creative → Channels is used for HMAC verification. Send test deliveries first and verify idempotency and refund review behavior.
+
+Imported Shopify orders appear in Creative → Content Revenue Intelligence. A manager can match an LKR Shopify order to an ERP POS Sale and a content post only when the net Shopify order amount matches the Sale total. Webhook ingestion does not create ERP sales, inventory movements or customers automatically; no gross-profit figure is inferred. See `docs/PHASE_3R_SHOPIFY_COMMERCE_RECONCILIATION.md`.
