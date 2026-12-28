@@ -44,7 +44,7 @@ export async function POST(request:Request){
    const refundAmount=(payload.transactions||[]).filter((t:any)=>String(t.kind).toLowerCase()==="refund"&&String(t.status).toLowerCase()==="success").reduce((sum:number,t:any)=>sum+money(t.amount),0);
    const nextRefund=Math.min(order.grossTotal,order.refundTotal+refundAmount);
    await db.shopifyCommerceOrder.update({where:{id:order.id},data:{refundTotal:nextRefund,netTotal:Math.max(0,order.grossTotal-nextRefund),rawPayload:{...((order.rawPayload as any)||{}),latestRefund:payload},lastSyncedAt:new Date()}});
-   await db.marketingRevenueReconciliation.updateMany({where:{businessId:account.businessId,source:"SHOPIFY",externalReference:domain+":"+order.externalOrderId,status:"PENDING"},data:{currency:order.currency,importedAmount:Math.max(0,order.grossTotal-nextRefund)}});
+   await db.marketingRevenueReconciliation.updateMany({where:{businessId:account.businessId,source:"SHOPIFY",externalReference:domain+":"+order.externalOrderId},data:{currency:order.currency,importedAmount:Math.max(0,order.grossTotal-nextRefund),status:"NEEDS_REVIEW",decisionNote:"Shopify refund received. Reconcile the revised net order value against the ERP Sale before relying on the prior attribution."}});
 
   }else{
    await db.shopifyWebhookEvent.update({where:{businessId_shopDomain_webhookId:{businessId:account.businessId,shopDomain:domain,webhookId}},data:{status:"IGNORED",processedAt:new Date()}});
