@@ -55,7 +55,7 @@ export default function ZeroTrustCentrePage() {
         <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">BAZA GROUP · PHASE 3V</p>
         <h1 className="mt-1 text-2xl font-semibold">Autonomous Security Validation & Zero-Trust Enforcement</h1>
         <p className="mt-2 max-w-3xl text-sm text-stone-600">Validates the signed session, active staff account, tenant identity match and Owner/Admin gate. Database attack simulations and public-route audits remain separate release gates until executed in an isolated test environment.</p>
-      </header>
+      <nav className="mt-3 flex flex-wrap gap-3 text-sm"><a className="underline" href="/security/threats">Threat Detection</a><a className="underline" href="/security/audit">Security & RBAC Audit</a><a className="underline" href="/security/zero-trust">Zero-Trust Centre</a><a className="underline" href="/security/release-certification">Phase 3W Release Certification</a></nav></header>
 
       {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
