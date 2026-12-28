@@ -534,6 +534,7 @@ enum ConnectedPlatform {
   WORDPRESS
   SHOPIFY
   GOOGLE_BUSINESS
+  YOUTUBE
 }
 
 /// A brand's own connection to an external marketing platform — never
@@ -4520,6 +4521,11 @@ model VideoRenderProject {
   approvedAt DateTime?
   renderedAssetUrl String?
   renderedMimeType String?
+  renderedAt DateTime?
+  renderError String?
+  renderVariants Json?
+  youtubeVideoId String?
+  youtubePrivacyStatus String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId],references:[id])
