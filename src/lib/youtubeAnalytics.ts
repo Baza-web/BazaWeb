@@ -55,7 +55,7 @@ export async function syncYouTubeBrandAnalytics(brandId:string,businessId:string
     }
   }catch{/* Impression reports may be unavailable for a new channel or restricted date range. */}
   // Audience retention is sampled for up to ten most-viewed videos to control API quota.
-  const topVideos=[...new Set(videoRecords.sort((a:any,b:any)=>Number(b.views||0)-Number(a.views||0)).map((x:any)=>String(x.video)))].slice(0,10);
+  const topVideos: string[] = Array.from(new Set<string>(videoRecords.sort((a:any,b:any)=>Number(b.views||0)-Number(a.views||0)).map((x:any)=>String(x.video)))).slice(0,10);
   let retentionVideos=0;
   for(const videoId of topVideos){
     try{
