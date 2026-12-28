@@ -272,7 +272,7 @@ export async function createShopifyDraftProduct(shopDomain: string, packedCreden
     if (!uploaded.ok) throw new ShopifyApiError(`Shopify image upload failed (${uploaded.status}).`);
     media = [{ originalSource: target.resourceUrl, mediaContentType: "IMAGE", alt: input.image.alt }];
   }
-  const created = await graphql<{ productCreate: { product: { id: string; title: string; status: string } | null; userErrors: Array<{ message: string }> }>(
+  const created = await graphql<{ productCreate: { product: { id: string; title: string; status: string } | null; userErrors: Array<{ message: string }> } }>(
     `mutation productCreate($product: ProductCreateInput!, $media: [CreateMediaInput!]) { productCreate(product: $product, media: $media) { product { id title status } userErrors { message } } }`,
     { product: { title: input.title, descriptionHtml: input.descriptionHtml, productType: input.productType, vendor: input.vendor, tags: input.tags, status: "DRAFT", seo: { title: input.seoTitle, description: input.seoDescription } }, media },
   );
