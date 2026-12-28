@@ -2,6 +2,8 @@
 
 ## Delivered in this phase
 - Brand- and tenant-scoped experiment plans with a hypothesis, experiment type, primary metric, minimum run duration and 2–4 variants.
+- AI-generated experiment ideas grounded in recent YouTube analytics and recent test history. Ideas are saved as editable drafts; a manager must review and start them.
+- Draft variant editing for video IDs, title/treatment notes and HTTPS destination links before launch.
 - Experiment types: title, thumbnail, opening hook, format, Shorts versus long-form and CTA.
 - Variant metadata supports YouTube video IDs, treatment/title notes, thumbnail reference URLs and HTTPS destination URLs.
 - Unique, opaque redirect tracking codes for each variant. The redirect endpoint counts aggregate clicks and forwards to the configured HTTPS destination.
