@@ -1444,14 +1444,15 @@ working version. Ask for any of them whenever your team needs it.
 
 ## YouTube video production — Phase 3L
 
-The Creative Hub can render approved video projects on the self-hosted app container and upload the finished YouTube landscape master as a **private** YouTube draft. Public publishing is deliberately a manual decision in YouTube Studio.
+The Creative Hub renders approved video projects on the self-hosted app container and uploads the landscape master and vertical Shorts export as separate **private** YouTube drafts. It also attempts to set an approved 16:9 thumbnail and attach generated SRT captions. Public publishing is deliberately a manual decision in YouTube Studio.
 
 ### 1. Google Cloud / YouTube OAuth
 
 1. Use the Google Cloud project for Baza and enable **YouTube Data API v3**.
 2. Configure the OAuth consent screen and add the YouTube scopes requested by the app:
    - `https://www.googleapis.com/auth/youtube.upload`
-   - `https://www.googleapis.com/auth/youtube.readonly and `https://www.googleapis.com/auth/youtube.force-ssl` for captions and thumbnail operations`
+   - `https://www.googleapis.com/auth/youtube.readonly`
+   - `https://www.googleapis.com/auth/youtube.force-ssl` (captions and thumbnail operations)
 3. Create a Web application OAuth client. Add the exact redirect URI:
    `https://operation.baza-boutique.com/api/youtube/callback`
 4. Add these values to the server `.env`:
@@ -1487,11 +1488,11 @@ The production Docker image already installs FFmpeg. After deploying Phase 3L an
 */5 * * * * curl -fsS 'https://operation.baza-boutique.com/api/cron/upload-youtube-private?token=YOUR_CRON_TOKEN' >/dev/null
 ```
 
-Run the workers sequentially in the same five-minute slot (render first, upload second) if you use a single cron runner. For higher volume, use a queue worker and dedicated concurrency limits. Monitor FFmpeg memory/disk usage and Blob/VPS storage. A video project needs at least one approved image asset. The worker processes one project per invocation.
+The upload worker only picks up projects that have already reached `RENDERED`, so it is safe to run on the same cadence. For higher volume, use a queue worker and dedicated concurrency limits. Monitor FFmpeg memory/disk usage and Blob/VPS storage. A video project needs at least one approved image asset. The worker processes one project per invocation.
 
 ### 4. YouTube review and publication
 
-The upload worker uses the approved project's generated title, description and tags and uploads the landscape MP4 with `privacyStatus=private`. Review the draft in YouTube Studio, check the thumbnail, title, description, captions, music rights and product accuracy, then publish manually. Phase 3L does not automatically make videos public, schedule public releases, or upload Shorts; the vertical Shorts MP4 is available in the project exports for manual review/upload.
+The upload worker uses the approved project's generated title, description and tags and uploads the landscape MP4 and vertical Shorts MP4 with `privacyStatus=private`. It attempts to attach an approved 16:9 thumbnail and the generated SRT captions. Review both drafts in YouTube Studio, check title, description, thumbnail, captions, music rights and product accuracy, then publish manually. Phase 3L never makes videos public automatically.
 
 ### Operational notes
 
