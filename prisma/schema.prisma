@@ -264,6 +264,8 @@ model Business {
   marketingContentSnapshots MarketingContentPerformanceSnapshot[]
   marketingContentRecommendations MarketingContentRecommendation[]
   marketingContentBriefs MarketingContentBrief[]
+  contentDistributionPlans ContentDistributionPlan[]
+  contentDistributionVariants ContentDistributionVariant[]
   contentProductionJobs ContentProductionJob[]
   contentVisualAssets ContentVisualAsset[]
   videoRenderProjects VideoRenderProject[]
@@ -1596,6 +1598,7 @@ model SocialPost {
   business   Business            @relation(fields: [businessId], references: [id])
   comments   SocialPostComment[]
   performanceSnapshots MarketingContentPerformanceSnapshot[]
+  distributionVariant ContentDistributionVariant?
 
   @@index([groupId, scheduledAt])
   @@index([brandId])
@@ -4653,4 +4656,50 @@ model YouTubeContentExperimentAttribution {
   variant YouTubeContentExperimentVariant @relation(fields:[variantId],references:[id],onDelete:Cascade)
   @@index([businessId,brandId,attributedAt])
   @@index([experimentId,variantId])
+}
+
+
+/// One approved source creative adapted into platform-specific content packages.
+model ContentDistributionPlan {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  sourcePostId String
+  name String
+  objective String
+  status String @default("DRAFT")
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  variants ContentDistributionVariant[]
+  @@index([businessId,brandId,status,createdAt])
+  @@index([sourcePostId])
+}
+
+/// Platform-specific copy and an optional native SocialPost created for the existing approval/publishing workflow.
+model ContentDistributionVariant {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  planId String
+  platform SocialPlatform
+  title String
+  caption String
+  hashtags String[] @default([])
+  callToAction String?
+  formatNotes String?
+  status String @default("DRAFT")
+  socialPostId String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  plan ContentDistributionPlan @relation(fields:[planId],references:[id],onDelete:Cascade)
+  socialPost SocialPost? @relation(fields:[socialPostId],references:[id],onDelete:SetNull)
+  @@index([businessId,brandId,platform,status])
+  @@index([planId])
 }
