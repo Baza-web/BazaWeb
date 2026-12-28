@@ -255,6 +255,9 @@ model Business {
   marketingMonitoringIncidents MarketingMonitoringIncident[]
   marketingMonitoringRuns MarketingMonitoringRun[]
   marketingRecoveryActions MarketingRecoveryAction[]
+  marketingContentSnapshots MarketingContentPerformanceSnapshot[]
+  marketingContentRecommendations MarketingContentRecommendation[]
+  marketingContentBriefs MarketingContentBrief[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -4372,4 +4375,73 @@ model MarketingRecoveryAction {
   incident MarketingMonitoringIncident @relation(fields:[incidentId],references:[id],onDelete:Cascade)
   @@index([businessId,status,createdAt])
   @@index([incidentId])
+}
+
+
+/// Per-post, per-platform performance evidence. Values are manually entered or imported from a connected provider.
+model MarketingContentPerformanceSnapshot {
+  id String @id @default(cuid())
+  businessId String
+  postId String
+  platform SocialPlatform
+  source String @default("MANUAL")
+  observedAt DateTime
+  impressions Int @default(0)
+  reach Int @default(0)
+  engagements Int @default(0)
+  clicks Int @default(0)
+  conversions Int @default(0)
+  attributedRevenue Float @default(0)
+  grossProfit Float?
+  currency String?
+  evidenceNote String?
+  recordedById String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  post SocialPost @relation(fields:[postId],references:[id],onDelete:Cascade)
+  @@index([businessId,platform,observedAt])
+  @@index([postId,observedAt])
+}
+
+/// Explainable content strategy recommendation, not an automatic publishing instruction.
+model MarketingContentRecommendation {
+  id String @id @default(cuid())
+  businessId String
+  brandId String?
+  platform SocialPlatform?
+  title String
+  rationale String
+  evidenceJson Json
+  suggestedAction String
+  confidenceLabel String
+  status String @default("OPEN")
+  createdById String
+  decidedById String?
+  decidedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  @@index([businessId,status,createdAt])
+}
+
+/// Draft content brief created from strategy evidence. Publishing remains in existing approval workflow.
+model MarketingContentBrief {
+  id String @id @default(cuid())
+  businessId String
+  brandId String?
+  platform SocialPlatform
+  title String
+  objective String
+  audience String?
+  contentAngle String
+  callToAction String?
+  evidenceJson Json
+  status String @default("DRAFT")
+  createdById String
+  reviewedById String?
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+  @@index([businessId,status,createdAt])
 }
