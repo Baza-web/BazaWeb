@@ -390,6 +390,7 @@ model Business {
   jewelleryDesignBriefs       JewelleryDesignBrief[]
   whatsAppSalesConversations WhatsAppSalesConversation[]
   jewelleryWhatsAppQuotes JewelleryWhatsAppQuote[]
+  whatsappFollowUps WhatsAppFollowUp[]
 }
 
 model Branch {
@@ -615,6 +616,11 @@ model Staff {
   workshopActualEntries       WorkshopActualEntry[]
   jewelleryDesignBriefs       JewelleryDesignBrief[]
   salesTargets                SalesTarget[]
+  assignedWhatsAppConversations WhatsAppSalesConversation[] @relation("WhatsAppSalesAssignee")
+  assignedWhatsAppConversationsByMe WhatsAppSalesConversation[] @relation("WhatsAppSalesAssigner")
+  verifiedWhatsAppConsents WhatsAppSalesConversation[] @relation("WhatsAppConsentVerifier")
+  createdWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpCreator")
+  approvedWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpApprover")
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
   memoEditsRequested          BrokerMemoEditRequest[] @relation("MemoEditRequester")
@@ -3371,6 +3377,12 @@ enum JewelleryWhatsAppQuoteStatus {
   CONVERTED
 }
 
+enum WhatsAppFollowUpStatus {
+  DRAFT
+  APPROVED
+  CANCELLED
+}
+
 /// Tenant-scoped WhatsApp sales conversation. Message history is retained for support and sales continuity.
 model WhatsAppSalesConversation {
   id String @id @default(cuid())
@@ -3383,12 +3395,47 @@ model WhatsAppSalesConversation {
   lastInboundAt DateTime @default(now())
   lastOutboundAt DateTime?
   humanHandoffReason String?
+  assignedStaffId String?
+  assignedAt DateTime?
+  assignedById String?
+  consentVerifiedAt DateTime?
+  consentVerifiedById String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   business Business @relation(fields:[businessId], references:[id])
+  assignedStaff Staff? @relation("WhatsAppSalesAssignee", fields:[assignedStaffId], references:[id])
+  assignedBy Staff? @relation("WhatsAppSalesAssigner", fields:[assignedById], references:[id])
+  consentVerifiedBy Staff? @relation("WhatsAppConsentVerifier", fields:[consentVerifiedById], references:[id])
+  followUps WhatsAppFollowUp[]
   @@unique([businessId, phoneE164])
   @@index([businessId, status, lastInboundAt])
+  @@index([businessId, assignedStaffId, status])
+}
+
+/// Manager-approved follow-up copy. This model never sends WhatsApp messages.
+model WhatsAppFollowUp {
+  id String @id @default(cuid())
+  businessId String
+  conversationId String
+  message String
+  status WhatsAppFollowUpStatus @default(DRAFT)
+  consentVerified Boolean @default(false)
+  templateName String?
+  templateRequired Boolean @default(false)
+  scheduledAt DateTime?
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  conversation WhatsAppSalesConversation @relation(fields:[conversationId], references:[id], onDelete:Cascade)
+  createdBy Staff @relation("WhatsAppFollowUpCreator", fields:[createdById], references:[id])
+  approvedBy Staff? @relation("WhatsAppFollowUpApprover", fields:[approvedById], references:[id])
+  @@index([businessId, status, createdAt])
+  @@index([conversationId, status])
 }
 
 /// Customer-facing quote derived from an approved ERP costing. Token hashes only; acceptance is not payment confirmation.
