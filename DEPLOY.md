@@ -1577,3 +1577,10 @@ Do not treat a green CI run as production approval. Review migrations, run stagi
 Apply migration `20261228460000_security_audit_events` and regenerate Prisma Client before deploying this phase. Owner/Admin users can access `/security/audit` and `/api/security/audit`. The workspace lists staff access, the configured RBAC matrix and recorded security reviews; it intentionally omits credentials and sensitive HR/banking data.
 
 Run `npm run test:security` and the full production-readiness CI workflow. Before production, test Owner/Admin vs other roles, two-business tenant isolation, public webhook/cron tenant resolution, and audit event scoping. The current audit feed records review events, not every application action; the permission matrix is not proof that every route enforces its policy. See `docs/PHASE_3T_SECURITY_TENANT_RBAC_AUDIT.md`.
+
+
+## Phase 3U — Tenant isolation verification and threat detection
+
+Apply migration `20261228470000_tenant_security_threat_detection` and regenerate Prisma Client before deployment. Owner/Admin users can access `/security/threats` and `/api/security/threats`. The scan verifies the declared Prisma query policy and analyses recent recorded DENIED/FAILED security events. It deliberately marks real two-tenant database probing and no-session route review as requiring review; it is not a penetration test.
+
+Run `npm run test:security`, full CI, and a staging two-business cross-tenant test suite across read/write/delete, webhooks, cron and public routes. See `docs/PHASE_3U_TENANT_ISOLATION_THREAT_DETECTION.md`.
