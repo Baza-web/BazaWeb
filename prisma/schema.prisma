@@ -391,6 +391,8 @@ model Business {
   whatsAppSalesConversations WhatsAppSalesConversation[]
   jewelleryWhatsAppQuotes JewelleryWhatsAppQuote[]
   whatsappFollowUps WhatsAppFollowUp[]
+  whatsappMessageTemplates WhatsAppMessageTemplate[]
+  whatsappDeliveryLogs WhatsAppDeliveryLog[]
 }
 
 model Branch {
@@ -3380,6 +3382,9 @@ enum JewelleryWhatsAppQuoteStatus {
 enum WhatsAppFollowUpStatus {
   DRAFT
   APPROVED
+  SENDING
+  SENT
+  FAILED
   CANCELLED
 }
 
@@ -3400,6 +3405,9 @@ model WhatsAppSalesConversation {
   assignedById String?
   consentVerifiedAt DateTime?
   consentVerifiedById String?
+  consentSource String?
+  consentEvidenceRef String?
+  consentCapturedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3427,6 +3435,9 @@ model WhatsAppFollowUp {
   createdById String
   approvedById String?
   approvedAt DateTime?
+  sentAt DateTime?
+  providerMessageId String? @unique
+  lastError String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -3436,6 +3447,48 @@ model WhatsAppFollowUp {
   approvedBy Staff? @relation("WhatsAppFollowUpApprover", fields:[approvedById], references:[id])
   @@index([businessId, status, createdAt])
   @@index([conversationId, status])
+}
+
+
+/// Owner-managed snapshot of a Meta-approved WhatsApp template. Components must match the approved Meta template definition.
+model WhatsAppMessageTemplate {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  language String @default("en")
+  category String
+  components Json @default("[]")
+  metaStatus String @default("PENDING")
+  enabled Boolean @default(false)
+  verifiedAt DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  @@unique([businessId, name, language])
+  @@index([businessId, enabled, metaStatus])
+}
+
+/// Immutable attempt/receipt history for outbound WhatsApp follow-ups.
+model WhatsAppDeliveryLog {
+  id String @id @default(cuid())
+  businessId String
+  followUpId String
+  attempt Int
+  status String
+  providerMessageId String? @unique
+  errorCode String?
+  errorMessage String?
+  sentAt DateTime?
+  deliveredAt DateTime?
+  readAt DateTime?
+  failedAt DateTime?
+  rawStatus Json?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  followUp WhatsAppFollowUp @relation(fields:[followUpId], references:[id], onDelete:Cascade)
+  @@unique([followUpId, attempt])
+  @@index([businessId, status, createdAt])
 }
 
 /// Customer-facing quote derived from an approved ERP costing. Token hashes only; acceptance is not payment confirmation.
