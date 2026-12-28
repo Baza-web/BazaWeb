@@ -1513,3 +1513,16 @@ Phase 3L adds two self-hosted worker endpoints. Add these cron lines after apply
 ```
 
 The first worker renders one approved project per invocation. The second uploads one rendered YouTube project as a **private** draft. Review it in YouTube Studio and publish manually. See `docs/PHASE_3L_VIDEO_RENDERING_VOICEOVER_YOUTUBE.md` for Google Cloud, OAuth, voiceover and operational setup.
+
+
+## YouTube channel growth analytics — Phase 3M
+
+Phase 3M adds the YouTube Analytics API read-only scope `https://www.googleapis.com/auth/yt-analytics.readonly`. Enable **YouTube Analytics API** in the same Google Cloud project as YouTube Data API v3. Existing YouTube connections must reconnect from Creative → Channels to grant this additional scope; the OAuth redirect URI remains `https://operation.baza-boutique.com/api/youtube/callback`.
+
+Schedule the daily analytics sync on the self-hosted VPS after applying the Phase 3M migration and redeploying:
+
+```bash
+15 2 * * * curl -fsS 'https://operation.baza-boutique.com/api/cron/sync-youtube-analytics?token=YOUR_CRON_TOKEN' >/dev/null
+```
+
+Open Creative → YouTube Growth to view channel totals, video rankings, available impressions/CTR and sampled retention curves. Managers can generate evidence-based recommendations and approve or reject them. Approval does not automatically change YouTube metadata, thumbnails, content or publishing schedules. See `docs/PHASE_3M_YOUTUBE_GROWTH_ANALYTICS.md` for metric definitions and limitations.
