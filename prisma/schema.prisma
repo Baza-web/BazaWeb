@@ -600,7 +600,6 @@ model Staff {
   reviewedAgentRuns           AgentReview[]              @relation("AgentReviewer")
   createdAgentMemories        AgentMemory[]              @relation("AgentMemoryCreator")
   createdProductDrafts        ProductDraft[]
-  createdProductDrafts        ProductDraft[]
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
