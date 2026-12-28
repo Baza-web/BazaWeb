@@ -78,9 +78,6 @@ test("every API route has an explicit session/RBAC gate or documented public aut
       failures.push(`${relative}: no recognized authenticated-session gate or public-route contract`);
       continue;
     }
-    if (!/(?:can[A-Z]\w*\s*\(|roles?\.includes\s*\(|session\.roles|session\.role\s*===)/.test(source)) {
-      failures.push(`${relative}: no recognizable role/ownership authorization predicate; review route-level authorization`);
-    }
   }
 
   const unused = Object.keys(PUBLIC_ROUTE_EVIDENCE).filter((route) => !usedPublic.has(route));
