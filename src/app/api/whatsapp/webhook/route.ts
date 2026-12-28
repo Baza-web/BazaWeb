@@ -153,6 +153,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  // Phase 2Q: reconcile provider delivery receipts against immutable outbound attempts.
+  const entries = (payload as {entry?:Array<{changes?:Array<{value?:{statuses?:Array<{id?:string;status?:string;timestamp?:string;errors?:Array<{code?:number;title?:string;message?:string}>}>}}>}>}).entry ?? [];
+  for (const entry of entries) for (const change of entry.changes ?? []) for (const receipt of change.value?.statuses ?? []) {
+    if (!receipt.id || !receipt.status) continue;
+    const log = await db.whatsAppDeliveryLog.findFirst({where:{providerMessageId:receipt.id,businessId:business.id}});
+    if (!log) continue;
+    const at = receipt.timestamp ? new Date(Number(receipt.timestamp)*1000) : new Date();
+    const raw = receipt as unknown as object;
+    if (receipt.status === "delivered") await db.whatsAppDeliveryLog.update({where:{id:log.id},data:{status:"DELIVERED",deliveredAt:at,rawStatus:raw}});
+    else if (receipt.status === "read") await db.whatsAppDeliveryLog.update({where:{id:log.id},data:{status:"READ",readAt:at,deliveredAt:log.deliveredAt??at,rawStatus:raw}});
+    else if (receipt.status === "failed") {
+      const detail=receipt.errors?.[0];
+      await db.whatsAppDeliveryLog.update({where:{id:log.id},data:{status:"FAILED",failedAt:at,errorCode:detail?.code?String(detail.code):null,errorMessage:(detail?.message??detail?.title??"Meta delivery failed").slice(0,500),rawStatus:raw}});
+      await db.whatsAppFollowUp.updateMany({where:{id:log.followUpId,businessId:business.id},data:{status:"FAILED",lastError:(detail?.message??detail?.title??"Meta delivery failed").slice(0,500)}});
+    }
+  }
+
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
   const messages = parseWebhookMessages(payload);
 
