@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {ArrowLeft,RefreshCw,Sparkles,ShieldCheck,Film,Image as ImageIcon,Link2} from "lucide-react";
-const platforms=["INSTAGRAM","FACEBOOK","PINTEREST","TIKTOK","TELEGRAM","BLUESKY","WHATSAPP_STATUS","GOOGLE_BUSINESS","OTHER"];
+const platforms=["INSTAGRAM","FACEBOOK","PINTEREST","TIKTOK","TELEGRAM","BLUESKY","WHATSAPP_STATUS","GOOGLE_BUSINESS","YOUTUBE","OTHER"];
 const ratios=["1:1","4:5","9:16","16:9","3:4"];
 export default function VisualStudio(){const [data,setData]=useState<any>(null),[form,setForm]=useState<any>({jobId:"",platform:"INSTAGRAM",aspectRatio:"4:5",creativeDirection:"Premium editorial jewellery campaign, elegant studio lighting, refined composition."}),[story,setStory]=useState<any>({jobId:"",platform:"INSTAGRAM",creativeDirection:"Luxury jewellery short-form product film with macro details and elegant transitions."}),[postByAsset,setPostByAsset]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[referenceImage,setReferenceImage]=useState<File|null>(null);
 async function load(){try{const r=await fetch("/api/creative/visual-studio"),d=await r.json();if(!r.ok)throw Error(d.error);setData(d);if(!form.jobId&&d.jobs?.length){setForm((f:any)=>({...f,jobId:d.jobs[0].id}));setStory((f:any)=>({...f,jobId:d.jobs[0].id}));}}catch(e){setError(e instanceof Error?e.message:"Unable to load visual studio")}}useEffect(()=>{load()},[]);
