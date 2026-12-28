@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canManageQRCodes } from "@/lib/rbac";
 import { generateQRCodeSlug, targetExists } from "@/lib/qr";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
@@ -43,6 +44,7 @@ async function parseTarget(formData: FormData): Promise<{ error: string } | { ta
 
 export async function createQRCode(formData: FormData): Promise<{ error: string } | { id: string }> {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("qr");
   if (!canManageQRCodes(session.roles)) throw new Error("Forbidden");
 
   const label = z.string().min(1).safeParse(formData.get("label"));
@@ -78,6 +80,7 @@ export async function createQRCode(formData: FormData): Promise<{ error: string 
 
 export async function toggleQRCodeActive(qrCodeId: string) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("qr");
   if (!canManageQRCodes(session.roles)) throw new Error("Forbidden");
 
   const qr = await db.qRCode.findUniqueOrThrow({ where: { id: qrCodeId } });
@@ -88,6 +91,7 @@ export async function toggleQRCodeActive(qrCodeId: string) {
 
 export async function updateQRCodeTarget(qrCodeId: string, formData: FormData): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("qr");
   if (!canManageQRCodes(session.roles)) throw new Error("Forbidden");
 
   const label = z.string().min(1).safeParse(formData.get("label"));
@@ -112,6 +116,7 @@ export async function updateQRCodeTarget(qrCodeId: string, formData: FormData): 
 
 export async function deleteQRCode(qrCodeId: string): Promise<{ error: string } | { ok: true }> {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("qr");
   if (!canManageQRCodes(session.roles)) throw new Error("Forbidden");
   await db.qRCode.delete({ where: { id: qrCodeId } });
   revalidatePath("/qr");

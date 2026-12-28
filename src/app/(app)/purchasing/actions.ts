@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import crypto from "node:crypto";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canManageAccounting, canManagePurchasing, isCompanyWide } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
 import { round2 } from "@/lib/utils";
@@ -28,6 +29,7 @@ const supplierSchema = z.object({
 
 export async function createSupplier(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("purchasing");
   if (!canManagePurchasing(session.roles)) throw new Error("Forbidden");
 
   const parsed = supplierSchema.parse({
@@ -64,6 +66,7 @@ function orderNumber() {
 
 export async function createPurchaseOrder(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("purchasing");
   if (!canManagePurchasing(session.roles)) throw new Error("Forbidden");
 
   const branchId = isCompanyWide(session.roles)
@@ -104,6 +107,7 @@ const statusSchema = z.enum(["DRAFT", "ORDERED", "RECEIVED", "CANCELLED"]);
 
 export async function updatePurchaseOrderStatus(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("purchasing");
   if (!canManagePurchasing(session.roles)) throw new Error("Forbidden");
 
   const order = await db.purchaseOrder.findUniqueOrThrow({
@@ -141,6 +145,7 @@ const paymentSchema = z.object({
 
 export async function recordPurchaseOrderPayment(orderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("purchasing");
   if (!canManageAccounting(session.roles)) throw new Error("Forbidden");
 
   const order = await db.purchaseOrder.findUniqueOrThrow({

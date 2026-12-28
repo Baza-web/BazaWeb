@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/planLimits";
 import { isCompanyWide, canManageOrdersScoped } from "@/lib/rbac";
 import { buildExportSheet, buildCsv, xlsxResponse, csvResponse, timestampedFilename, type ExportColumn } from "@/lib/xlsxExport";
 
@@ -43,6 +44,9 @@ export async function GET(request: Request) {
     session = await requireSession();
   } catch {
     return new Response("Unauthenticated", { status: 401 });
+  }
+  if (!(await hasPlanFeature("orders"))) {
+    return new Response("Plan feature unavailable", { status: 403 });
   }
   if (!canManageOrdersScoped(session.roles)) {
     return new Response("Forbidden", { status: 403 });

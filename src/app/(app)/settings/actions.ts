@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canManageIntegrations } from "@/lib/rbac";
 import { disconnectDrive } from "@/lib/googleDrive";
 import { disconnectMail } from "@/lib/googleMail";
@@ -101,6 +102,7 @@ export async function updateStorefrontSettings(formData: FormData) {
  */
 export async function updateWhatsAppInboundSettings(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("whatsapp");
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
 
   const raw = String(formData.get("whatsappPhoneNumberId") ?? "").trim();

@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import crypto from "crypto";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/planLimits";
 import { canManageIntegrations } from "@/lib/rbac";
 import { absoluteUrl } from "@/lib/requestOrigin";
 import { metaConnectConfigured, buildMetaAuthUrl } from "@/lib/metaOAuth";
 
 export async function GET(request: Request) {
   const session = await requireSessionOrRedirect();
+  if (!(await hasPlanFeature("creative"))) {
+    return NextResponse.json({ error: "Plan feature unavailable" }, { status: 403 });
+  }
   if (!canManageIntegrations(session.roles)) {
     return NextResponse.redirect(absoluteUrl(request, "/dashboard"));
   }

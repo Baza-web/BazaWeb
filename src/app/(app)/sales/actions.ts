@@ -5,6 +5,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { revalidatePath } from "next/cache";
 import { canRecordSale, isCompanyWide, COMPANY_WIDE_ROLES, branchScope, canDeleteOrRequest } from "@/lib/rbac";
 import { notifyStaff } from "@/lib/notifications";
@@ -166,6 +167,7 @@ export async function scanOrder(branchId: string, formData: FormData): Promise<S
  */
 export async function reviewWhatsAppOrder(whatsappOrderId: string, branchId: string): Promise<ScanOrderResult> {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("whatsapp");
   if (!canRecordSale(session.roles)) throw new Error("Forbidden");
 
   const order = await db.whatsAppInboundOrder.findUniqueOrThrow({ where: { id: whatsappOrderId } });
@@ -185,6 +187,7 @@ export async function reviewWhatsAppOrder(whatsappOrderId: string, branchId: str
 /** Marks a pending WhatsApp order as not a real order (spam, a question, already handled elsewhere) without creating a sale. */
 export async function dismissWhatsAppOrder(whatsappOrderId: string) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("whatsapp");
   if (!canRecordSale(session.roles)) throw new Error("Forbidden");
 
   await db.whatsAppInboundOrder.update({
@@ -230,6 +233,7 @@ export async function createSale(formData: FormData) {
 
   const rawItems = JSON.parse(String(formData.get("itemsJson") || "[]"));
   const whatsappOrderId = String(formData.get("whatsappOrderId") || "").trim() || null;
+  if (whatsappOrderId) await assertPlanFeature("whatsapp");
 
   const parsed = saleSchema.parse({
     customerId: formData.get("customerId") || undefined,
