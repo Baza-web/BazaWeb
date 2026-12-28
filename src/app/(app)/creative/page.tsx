@@ -5,6 +5,7 @@ import { canAccessCreativeHub, isCompanyWide, canManageStaff } from "@/lib/rbac"
 import { formatDateTime, initials } from "@/lib/utils";
 import { TaskBoard } from "@/components/TaskBoard";
 import { ContentCalendar } from "@/components/ContentCalendar";
+import { ContentMarketingProtection } from "@/components/ContentMarketingProtection";
 import { sendGroupMessage } from "./actions";
 
 const MONTH_NAMES = [
@@ -169,6 +170,8 @@ export default async function CreativeHubPage({
           )}
         </div>
       )}
+
+      <ContentMarketingProtection />
 
       {groups.map((group) => {
         const boardTasks = group.tasks.map((t) => ({
