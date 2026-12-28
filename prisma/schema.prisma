@@ -3745,6 +3745,7 @@ model CustomerCampaign {
   messageBody String
   templateName String?
   templateLanguage String?
+  clickUrl String?
   status CustomerCampaignStatus @default(DRAFT)
   eligibleCount Int @default(0)
   suppressedCount Int @default(0)
@@ -3757,6 +3758,7 @@ model CustomerCampaign {
   business Business @relation(fields:[businessId], references:[id])
   recipients CustomerCampaignRecipient[]
   conversions CustomerCampaignConversion[]
+  deliveries CustomerCampaignDelivery[]
   aiDraftText String?
   aiLanguage String?
   aiTone String?
@@ -3779,6 +3781,7 @@ model CustomerCampaignRecipient {
   campaign CustomerCampaign @relation(fields:[campaignId], references:[id], onDelete:Cascade)
   customer Customer @relation(fields:[customerId], references:[id])
   conversions CustomerCampaignConversion[]
+  deliveries CustomerCampaignDelivery[]
   @@unique([campaignId,customerId])
   @@index([businessId,customerId,channel])
 }
