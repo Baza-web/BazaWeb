@@ -15,6 +15,15 @@ export const productListingSchema=z.object({
  missingFacts:z.array(z.string().max(180)).max(15),
 });
 export type ProductListingDraft=z.infer<typeof productListingSchema>;
+export function sanitizeProductDescriptionHtml(html:string):string {
+ const withoutActive=html.replace(/<(script|style|iframe|object|svg|math)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi,"");
+ return withoutActive
+  .replace(/<(?!\\/?(?:p|strong|em|ul|ol|li|br|b|i)\\b)[^>]*>/gi,"")
+  .replace(/<(\\/?)(p|strong|em|ul|ol|li|br|b|i)\\b[^>]*>/gi,(_m,slash,tag)=>"<"+slash+tag.toLowerCase()+">")
+  .replace(/\\s+on[a-z]+\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)/gi,"")
+  .replace(/javascript:/gi,"");
+}
+
 export class ProductListingAIError extends Error {}
 export async function generateProductListing(input:{brand:string;visualBrief:string;visualStyle:string;designConcept:string;facts:Record<string,string>}):Promise<{listing:ProductListingDraft;provider:"anthropic"|"gemini"}>{
  const prompt=`Create a Shopify product listing draft for a premium jewellery brand. Return ONLY valid JSON matching this schema:
@@ -38,5 +47,5 @@ export async function generateProductListing(input:{brand:string;visualBrief:str
  else throw new ProductListingAIError("AI is not configured. Add ANTHROPIC_API_KEY or GOOGLE_AI_API_KEY.");
  if(!raw?.trim())throw new ProductListingAIError("The AI provider returned an empty product listing.");
  const match=raw.match(/\{[\s\S]*\}/);const parsed=JSON.parse(match?match[0]:raw);
- return {listing:productListingSchema.parse(parsed),provider};
+ const listing=productListingSchema.parse(parsed); listing.descriptionHtml=sanitizeProductDescriptionHtml(listing.descriptionHtml); return {listing,provider};
 }
