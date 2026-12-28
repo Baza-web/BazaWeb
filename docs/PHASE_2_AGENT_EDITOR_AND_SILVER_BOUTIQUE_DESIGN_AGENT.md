@@ -165,3 +165,26 @@ The final route shape must be reconciled with current App Router conventions bef
 - [ ] Playwright: exercise agent CRUD/version/test flow and verify forbidden roles are blocked.
 - [ ] Secret scan before commit; inspect every match.
 - [ ] Open draft PR; do not merge or deploy without review and successful checks.
+
+
+## Phase 2B runtime implementation
+
+- Silver Boutique design brief and validated JSON output contract: src/lib/agents/silver-boutique-jewellery.ts.
+- Server-side Anthropic/Gemini execution: src/lib/agents/run-silver-boutique-jewellery.ts.
+- Authenticated API: src/app/api/creative/agent-studio/jewellery-design/route.ts.
+- Workspace UI: src/app/(app)/creative/agent-studio/.
+
+### Runtime controls
+- Active staff session required; Creative Hub access checked on the server.
+- Provider API keys remain server-side.
+- Input is validated with Zod and provider output is schema-validated.
+- Every design remains NEEDS_REVIEW until a jeweller approves it.
+- No Shopify publishing, order creation, or manufacturing action is connected.
+
+### Remaining work
+1. Persist agent definitions, versions, test runs and audit events in tenant-scoped Prisma models.
+2. Add reusable Agent Editor CRUD, version history and rollback.
+3. Add automated validation, authorization and tenant-isolation tests.
+4. Run TypeScript, production build, Playwright and the documented regression crawl.
+5. Add a navigation entry and provider setup/deployment instructions.
+6. Build Shopify publishing only as a separate approval-gated phase.
