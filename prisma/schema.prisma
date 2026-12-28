@@ -384,6 +384,8 @@ model Business {
   productDrafts             ProductDraft[]
   manufacturingJobs         ManufacturingJob[]
   jewelleryCostings         JewelleryCosting[]
+  jewelleryMaterialLots     JewelleryMaterialLot[]
+  jewelleryMaterialMovements JewelleryMaterialMovement[]
 }
 
 model Branch {
@@ -421,6 +423,7 @@ model Branch {
   supplyItems        SupplyItem[]
   cashDrawerSessions CashDrawerSession[]
   assets             Asset[]
+  jewelleryMaterialLots JewelleryMaterialLot[]
   stockTransfersFrom StockTransfer[]     @relation("StockTransferFrom")
   stockTransfersTo   StockTransfer[]     @relation("StockTransferTo")
   business           Business            @relation(fields: [businessId], references: [id])
@@ -604,6 +607,7 @@ model Staff {
   createdProductDrafts        ProductDraft[]
   manufacturingJobsAssigned   ManufacturingJob[] @relation("ManufacturingJobAssignee")
   manufacturingJobsCreated    ManufacturingJob[] @relation("ManufacturingJobCreator")
+  jewelleryMaterialMovements  JewelleryMaterialMovement[]
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
@@ -1364,6 +1368,7 @@ model Supplier {
   createdAt   DateTime @default(now())
 
   purchaseOrders PurchaseOrder[]
+  jewelleryMaterialLots JewelleryMaterialLot[]
   gemstoneSpecs  OrderGemstoneSpec[]
   business       Business            @relation(fields: [businessId], references: [id])
 
@@ -3045,6 +3050,82 @@ model ManufacturingJob {
   costings JewelleryCosting[]
 }
 
+
+
+enum JewelleryMaterialKind {
+  METAL
+  GEMSTONE
+  FINDING
+  PACKAGING
+  OTHER
+}
+
+enum JewelleryMaterialMovementType {
+  RECEIPT
+  CONSUMPTION
+  RETURN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+/// Physical material lot received from a named supplier, optionally linked to an existing purchase order.
+model JewelleryMaterialLot {
+  id              String @id @default(cuid())
+  businessId      String
+  branchId        String
+  supplierId      String
+  purchaseOrderId String?
+  purchaseOrderItemId String?
+  lotNumber       String
+  materialName    String
+  kind            JewelleryMaterialKind
+  metalType       String?
+  purity          String?
+  gemstoneType    String?
+  unit            String
+  receivedQty     Float
+  remainingQty    Float
+  unitCost        Float
+  currency        String @default("LKR")
+  receivedAt      DateTime @default(now())
+  sourceNote      String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  branch Branch @relation(fields: [branchId], references: [id])
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+  movements JewelleryMaterialMovement[]
+
+  @@unique([businessId, lotNumber])
+  @@index([businessId, kind, receivedAt])
+  @@index([supplierId])
+  @@index([branchId])
+}
+
+/// Append-only stock movement ledger. Quantity changes and movement records are committed atomically.
+model JewelleryMaterialMovement {
+  id              String @id @default(cuid())
+  businessId      String
+  lotId           String
+  manufacturingJobId String?
+  type            JewelleryMaterialMovementType
+  quantity        Float
+  unitCostSnapshot Float
+  reference       String?
+  notes           String?
+  performedById   String
+  createdAt       DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  lot JewelleryMaterialLot @relation(fields: [lotId], references: [id])
+  manufacturingJob ManufacturingJob? @relation(fields: [manufacturingJobId], references: [id])
+  performedBy Staff @relation(fields: [performedById], references: [id])
+
+  @@index([businessId, createdAt])
+  @@index([lotId, createdAt])
+  @@index([manufacturingJobId])
+}
 
 /// Immutable, auditable costing snapshot for a jewellery manufacturing job.
 /// Every recalculation creates a new row; approved records are never overwritten.
