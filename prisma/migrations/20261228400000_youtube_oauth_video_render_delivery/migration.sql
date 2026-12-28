@@ -7,3 +7,5 @@ ALTER TABLE "VideoRenderProject"
   ADD COLUMN "youtubeVideoId" TEXT,
   ADD COLUMN "youtubePrivacyStatus" TEXT;
 CREATE INDEX "VideoRenderProject_youtubeVideoId_idx" ON "VideoRenderProject"("youtubeVideoId");
+ALTER TABLE "VideoRenderProject" ADD COLUMN "youtubeShortsVideoId" TEXT;
+CREATE INDEX "VideoRenderProject_youtubeShortsVideoId_idx" ON "VideoRenderProject"("youtubeShortsVideoId");
