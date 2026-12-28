@@ -602,6 +602,7 @@ model Staff {
   createdAgentMemories        AgentMemory[]              @relation("AgentMemoryCreator")
   createdProductDrafts        ProductDraft[]
   manufacturingJobsAssigned   ManufacturingJob[] @relation("ManufacturingJobAssignee")
+  manufacturingJobsCreated    ManufacturingJob[] @relation("ManufacturingJobCreator")
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
