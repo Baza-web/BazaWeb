@@ -1,0 +1,41 @@
+name: GemLog isolated recovery verification (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'scripts/backup-verified.sh'
+      - 'scripts/verify-backup-isolated.sh'
+      - 'scripts/test-backup-isolated.sh'
+      - '.github/workflows/gemlog-backup-safety.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemlog-backup-safety-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-recovery:
+    name: Disposable backup, checksum and isolated SQL restore test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Shell syntax checks
+        run: |
+          bash -n scripts/backup-verified.sh
+          bash -n scripts/verify-backup-isolated.sh
+          bash -n scripts/test-backup-isolated.sh
+      - name: Create synthetic project, backup, independently restore and reject bad archives
+        run: bash scripts/test-backup-isolated.sh
+      - name: Retain only synthetic verification evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemlog-synthetic-restore-proof-${{ github.run_id }}
+          path: ${{ runner.temp }}/baza-backup-proof.txt
+          if-no-files-found: error
+          retention-days: 14
