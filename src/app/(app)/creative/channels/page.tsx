@@ -255,8 +255,6 @@ export default async function ChannelsPage({
                                 Disconnect
                               </button>
                             </form>
-                          ) : meta.oauthOnly ? (
-                            <a href={`/api/youtube/connect?brandId=${selectedBrand.id}`} className="inline-flex rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Connect YouTube with Google</a>
                           ) : (
                             <div className="flex items-center justify-between gap-2">
                               <details className="text-xs">
@@ -295,6 +293,8 @@ export default async function ChannelsPage({
                     </div>
                   ) : !canManage ? (
                     <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">Not connected.</p>
+                  ) : platform === "YOUTUBE" ? (
+                    <div className="space-y-2"><a href={`/api/youtube/connect?brandId=${selectedBrand.id}`} className="btn-primary block text-center text-sm">Connect YouTube with Google</a><p className="text-xs text-stone-400">Connect this brand channel. Approved landscape videos and Shorts are uploaded privately for review.</p></div>
                   ) : platform === "GOOGLE_BUSINESS" && !showGoogleLogin ? (
                     <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">
                       Ask your developer to set up Google Business Profile login (see DEPLOY.md) — there&apos;s no manual
