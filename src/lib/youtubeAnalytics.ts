@@ -33,7 +33,7 @@ export async function syncYouTubeBrandAnalytics(brandId:string,businessId:string
   const videoIds=[...new Set(videoRecords.map((x:any)=>String(x.video)))];
   const videoDetails=new Map<string,any>();
   for(let offset=0;offset<videoIds.length;offset+=50){
-    const ids=videoIds.slice(offset,offset+50);const details=await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id=${ids.map(encodeURIComponent).join(",")}`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+    const ids=videoIds.slice(offset,offset+50);const details=await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id=${ids.map(id=>encodeURIComponent(String(id))).join(",")}`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
     if(details.ok){const payload:any=await details.json();for(const item of payload.items||[])videoDetails.set(item.id,{title:item.snippet?.title||item.id,publishedAt:item.snippet?.publishedAt||null,thumbnailUrl:item.snippet?.thumbnails?.medium?.url||item.snippet?.thumbnails?.default?.url||null,duration:item.contentDetails?.duration||null,viewCount:Number(item.statistics?.viewCount||0)});}
   }
   for(const row of videoRecords){
