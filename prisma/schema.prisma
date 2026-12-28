@@ -525,6 +525,8 @@ model Brand {
   youtubeExperiments YouTubeContentExperiment[]
   youtubeExperimentVariants YouTubeContentExperimentVariant[]
   youtubeExperimentAttributions YouTubeContentExperimentAttribution[]
+  contentDistributionPlans ContentDistributionPlan[]
+  contentDistributionVariants ContentDistributionVariant[]
   blogPosts           BlogPost[]
   expenses            Expense[]
   sales               Sale[]
