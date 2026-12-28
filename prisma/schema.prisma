@@ -4270,6 +4270,10 @@ model MarketingExecutionEvent {
   status String
   previousBudget Float?
   requestedBudget Float?
+  currentDailyBudget Float?
+  requestedDailyBudget Float?
+  approvedById String?
+  approvedAt DateTime?
   currency String?
   providerReference String?
   errorMessage String?
