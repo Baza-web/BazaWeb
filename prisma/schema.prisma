@@ -236,6 +236,9 @@ model Business {
   // yet — its inbound messages are logged and dropped, never attributed to
   // some other business by default.
   whatsappPhoneNumberId String? @unique
+  marketingSpendEntries MarketingSpendEntry[]
+  marketingBudgetAllocations MarketingBudgetAllocation[]
+  marketingTouchpoints MarketingAttributionTouchpoint[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -404,6 +407,7 @@ model Business {
   campaignRecipients CustomerCampaignRecipient[]
   campaignDeliveries CustomerCampaignDelivery[]
   campaignConversions CustomerCampaignConversion[]
+  marketingTouchpoints MarketingAttributionTouchpoint[]
   salesAttributions SalesAttribution[]
   commissionRules CommissionRule[]
   commissionEntries CommissionEntry[]
@@ -3760,6 +3764,8 @@ model CustomerCampaign {
   conversions CustomerCampaignConversion[]
   deliveries CustomerCampaignDelivery[]
   experiment CustomerCampaignExperiment?
+  spendEntries MarketingSpendEntry[]
+  budgetAllocations MarketingBudgetAllocation[]
   aiDraftText String?
   aiLanguage String?
   aiTone String?
@@ -3846,6 +3852,68 @@ model CustomerCampaignDelivery {
 
 
 /// Controlled A/B experiment attached to one campaign. Assignment is frozen per recipient.
+/// Recorded marketing spend; amounts are never inferred from ad platform activity.
+model MarketingSpendEntry {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String?
+  channel CustomerChannel
+  source String
+  amount Float
+  currency String
+  spendDate DateTime
+  externalReference String?
+  evidenceNote String?
+  recordedById String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign? @relation(fields:[campaignId], references:[id], onDelete:SetNull)
+  @@index([businessId,spendDate,channel])
+  @@index([businessId,campaignId,spendDate])
+}
+
+/// Approved planning envelope by channel and period; does not authorize spend.
+model MarketingBudgetAllocation {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String?
+  channel CustomerChannel
+  name String
+  currency String
+  budgetAmount Float
+  periodStart DateTime
+  periodEnd DateTime
+  status String @default("PLANNED")
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign? @relation(fields:[campaignId], references:[id], onDelete:SetNull)
+  @@index([businessId,periodStart,periodEnd,channel])
+  @@index([businessId,campaignId])
+}
+
+/// Manually verified external touchpoint metadata. No external platform database is queried.
+model MarketingAttributionTouchpoint {
+  id String @id @default(cuid())
+  businessId String
+  customerId String
+  campaignId String?
+  channel CustomerChannel
+  source String
+  occurredAt DateTime
+  externalReference String?
+  verificationNote String?
+  verified Boolean @default(false)
+  recordedById String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  customer Customer @relation(fields:[customerId], references:[id])
+  campaign CustomerCampaign? @relation(fields:[campaignId], references:[id], onDelete:SetNull)
+  @@index([businessId,customerId,occurredAt])
+  @@index([businessId,campaignId,occurredAt])
+}
+
 model CustomerCampaignExperiment {
   id String @id @default(cuid())
   businessId String
