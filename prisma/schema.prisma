@@ -252,6 +252,12 @@ model Business {
   marketingExecutionPolicy MarketingExecutionPolicy?
   youtubeAnalyticsSnapshots YouTubeAnalyticsSnapshot[]
   youtubeGrowthRecommendations YouTubeGrowthRecommendation[]
+  youtubeExperiments YouTubeContentExperiment[]
+  youtubeExperimentVariants YouTubeContentExperimentVariant[]
+  youtubeExperimentAttributions YouTubeContentExperimentAttribution[]
+  youtubeExperiments YouTubeContentExperiment[]
+  youtubeExperimentVariants YouTubeContentExperimentVariant[]
+  youtubeExperimentAttributions YouTubeContentExperimentAttribution[]
   marketingExecutionEvents MarketingExecutionEvent[]
   marketingMonitoringPolicy MarketingMonitoringPolicy?
   marketingMonitoringIncidents MarketingMonitoringIncident[]
@@ -4577,4 +4583,73 @@ model YouTubeGrowthRecommendation {
   business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
   brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
   @@index([businessId,brandId,status,createdAt])
+}
+
+
+/// Controlled content experiments tracked by Baza. Variant changes are applied manually in YouTube.
+model YouTubeContentExperiment {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  name String
+  hypothesis String
+  experimentType String
+  primaryMetric String @default("VIEWS")
+  status String @default("DRAFT")
+  minimumDays Int @default(7)
+  startedAt DateTime?
+  endedAt DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  variants YouTubeContentExperimentVariant[]
+  attributions YouTubeContentExperimentAttribution[]
+  @@index([businessId,brandId,status,createdAt])
+}
+
+/// A content variant can point at a separate YouTube upload or a manually applied title/thumbnail treatment.
+model YouTubeContentExperimentVariant {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  experimentId String
+  label String
+  videoId String?
+  title String?
+  thumbnailUrl String?
+  destinationUrl String?
+  trackingCode String @unique
+  clickCount Int @default(0)
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  experiment YouTubeContentExperiment @relation(fields:[experimentId],references:[id],onDelete:Cascade)
+  attributions YouTubeContentExperimentAttribution[]
+  @@index([businessId,brandId,experimentId])
+  @@index([videoId])
+}
+
+/// Only ERP transactions verified against the source Sale/Order are included in revenue reporting.
+model YouTubeContentExperimentAttribution {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  experimentId String
+  variantId String
+  saleId String? @unique
+  orderId String? @unique
+  revenueAmount Float
+  currency String
+  attributionBasis String
+  evidenceNote String?
+  recordedById String
+  attributedAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  experiment YouTubeContentExperiment @relation(fields:[experimentId],references:[id],onDelete:Cascade)
+  variant YouTubeContentExperimentVariant @relation(fields:[variantId],references:[id],onDelete:Cascade)
+  @@index([businessId,brandId,attributedAt])
+  @@index([experimentId,variantId])
 }
