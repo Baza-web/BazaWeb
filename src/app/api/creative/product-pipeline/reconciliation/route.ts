@@ -11,6 +11,6 @@ const actualByCurrency=Object.fromEntries(Object.entries(buckets).map(([currency
 const latest=job.costings[0]??null;const estimatedMaterialTotal=latest?round((latest.metalWeightG*latest.metalRatePerG*(1+latest.wastagePercent/100)+latest.gemstoneCost)*latest.quantity):null;const estimate=latest?{currency:latest.currency,unitCost:latest.unitCost,totalCost:latest.totalCost,estimatedMaterialTotal,version:latest.version}:null;
 const actualCurrencies=Object.keys(actualByCurrency);const comparable=!!estimate&&actualCurrencies.length===1&&actualCurrencies[0]===estimate.currency;
 const actualNet=comparable?actualByCurrency[estimate!.currency].net:null;
-const variance=actualNet!==null&&estimate?round(actualNet-estimate.estimatedMaterialTotal):null;
+const variance=actualNet!==null&&estimate&&estimate.estimatedMaterialTotal!==null?round(actualNet-estimate.estimatedMaterialTotal):null;
 return{id:job.id,orderNumber:job.order.orderNumber,product:job.order.productOrService,quantity:job.order.quantity,orderStatus:job.order.status,jobStatus:job.status,brand:job.productDraft.brand.name,craftsman:job.assignedStaff.name,estimate,actualByCurrency,comparable,variance,materialCount:job.materialMovements.length};});
 return NextResponse.json({jobs:rows,generatedAt:new Date().toISOString()});}catch(e){if(e instanceof Error&&e.message==="UNAUTHENTICATED")return NextResponse.json({error:"Please sign in."},{status:401});console.error(e);return NextResponse.json({error:"Unable to build workshop reconciliation."},{status:500});}}
