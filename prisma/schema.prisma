@@ -3055,7 +3055,6 @@ model ManufacturingJob {
   @@index([businessId, status, createdAt])
   @@index([assignedStaffId, status])
   costings JewelleryCosting[]
-  whatsappQuotes JewelleryWhatsAppQuote[]
   materialMovements JewelleryMaterialMovement[]
   actualEntries WorkshopActualEntry[]
 }
