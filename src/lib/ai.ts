@@ -478,3 +478,12 @@ Include one object for every pillar x format combination (${params.pillars.lengt
     return null;
   }
 }
+
+
+/**
+ * Phase 2N: concise customer-facing WhatsApp sales response. The caller owns
+ * conversation history and must constrain the prompt to verified business facts.
+ */
+export async function replyToWhatsAppSalesMessage(prompt: string): Promise<string | null> {
+  return runPrompt(prompt);
+}
