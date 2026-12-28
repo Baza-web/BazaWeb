@@ -553,3 +553,13 @@ export async function generateYouTubeMetadata(prompt: string): Promise<{ title: 
     return { title: parsed.title.slice(0,100), description: parsed.description.slice(0,5000), tags: parsed.tags.filter((x:any)=>typeof x==="string").slice(0,20) };
   } catch { return null; }
 }
+
+
+export type YouTubeGrowthInsight = { category:string; title:string; rationale:string; suggestedAction:string; priority:"HIGH"|"MEDIUM"|"LOW" };
+export async function generateYouTubeGrowthInsights(input:string):Promise<YouTubeGrowthInsight[]>{
+  const result=await runPrompt(`Act as a YouTube audience growth analyst for a premium jewellery brand. Analyse only the supplied channel/video analytics. Do not invent causes, benchmarks, audience demographics, sales attribution or certainty. Separate observed evidence from hypotheses. Return ONLY JSON: {"recommendations":[{"category":"RETENTION|DISCOVERY|THUMBNAIL|CONTENT|SHORTS|CONVERSION","title":"short title","rationale":"evidence-led explanation","suggestedAction":"specific testable next step","priority":"HIGH|MEDIUM|LOW"}]}. Return at most 6 recommendations. Prefer testable experiments, do not recommend clickbait or misleading thumbnails. If sample size is too small, explicitly say more data is needed and suggest a measurement action.\n\nAnalytics:\n${input.slice(0,18000)}`);
+  if(!result)return [];
+  try{const parsed=JSON.parse(result.replace(/^```json\s*/i,"").replace(/\s*```$/,""));if(!Array.isArray(parsed.recommendations))return [];
+    return parsed.recommendations.slice(0,6).filter((x:any)=>x&&typeof x.title==="string"&&typeof x.rationale==="string"&&typeof x.suggestedAction==="string").map((x:any)=>({category:["RETENTION","DISCOVERY","THUMBNAIL","CONTENT","SHORTS","CONVERSION"].includes(x.category)?x.category:"CONTENT",title:x.title.slice(0,140),rationale:x.rationale.slice(0,1200),suggestedAction:x.suggestedAction.slice(0,1200),priority:["HIGH","MEDIUM","LOW"].includes(x.priority)?x.priority:"MEDIUM"}));
+  }catch{return [];}
+}
