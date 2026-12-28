@@ -131,3 +131,18 @@ export async function saveGeneratedImage(buffer: Buffer, subdir: string, extensi
   await writeFile(path.join(dir, filename), buffer);
   return `/uploads/${subdir}/${filename}`;
 }
+
+
+/** Saves a rendered MP4 or subtitle sidecar through the configured shared storage backend. */
+export async function saveGeneratedMedia(buffer: Buffer, subdir: string, extension: "mp4" | "srt", contentType: string): Promise<string> {
+  const filename = `${crypto.randomUUID()}.${extension}`;
+  if (useBlobStorage()) {
+    const { put } = await import("@vercel/blob");
+    const blob = await put(`${subdir}/${filename}`, buffer, { access: "public", contentType });
+    return blob.url;
+  }
+  const dir = path.join(UPLOAD_ROOT, subdir);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, filename), buffer);
+  return `/uploads/${subdir}/${filename}`;
+}
