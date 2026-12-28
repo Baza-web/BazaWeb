@@ -116,7 +116,7 @@ test("security release certification remains blocked until every independent rel
   });
   assert.equal(pending.status, "NOT_CERTIFIED");
   assert.equal(pending.releaseBlocked, true);
-  assert.equal(pending.checksReview, 7);
+  assert.equal(pending.checksReview, 8);
 
   const certified = evaluateSecurityReleaseCertification({
     crossTenantSimulationPassed: true,
