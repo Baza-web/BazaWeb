@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {db} from "@/lib/db";
-import {requireSession} from "@/lib/auth";
+import {requireTenantSession} from "@/lib/auth";
 import {canManageStaff} from "@/lib/rbac";
 import {TENANT_UNSCOPED_MODELS,TENANT_WHERE_SCOPED_OPERATIONS,TENANT_CREATE_SCOPED_OPERATIONS,TENANT_UNSCOPED_WITHOUT_CONTEXT} from "@/lib/tenantSecurityPolicy";
 import {writeSecurityAuditEvent} from "@/lib/securityAudit";
@@ -9,7 +9,7 @@ export const runtime="nodejs";
 const windowMs=24*60*60*1000;
 export async function GET(){
  try{
-  const s=await requireSession();if(!canManageStaff(s.roles))return NextResponse.json({error:"Owner/Admin security access required."},{status:403});
+  const s=await requireTenantSession();if(!canManageStaff(s.roles))return NextResponse.json({error:"Owner/Admin security access required."},{status:403});
   const [findings,runs,events]=await Promise.all([
    db.securityThreatFinding.findMany({where:{businessId:s.businessId},orderBy:[{status:"asc"},{lastSeenAt:"desc"}],take:200}),
    db.tenantIsolationVerificationRun.findMany({where:{businessId:s.businessId},orderBy:{startedAt:"desc"},take:30}),
@@ -20,7 +20,7 @@ export async function GET(){
 }
 export async function POST(){
  try{
-  const s=await requireSession();if(!canManageStaff(s.roles))return NextResponse.json({error:"Owner/Admin security access required."},{status:403});
+  const s=await requireTenantSession();if(!canManageStaff(s.roles))return NextResponse.json({error:"Owner/Admin security access required."},{status:403});
   const startedAt=new Date();const since=new Date(startedAt.getTime()-windowMs);
   const [events,staff]=await Promise.all([
    db.securityAuditEvent.findMany({where:{businessId:s.businessId,createdAt:{gte:since},outcome:{in:["DENIED","FAILED"]}},select:{actorStaffId:true,outcome:true,action:true,resourceType:true,createdAt:true},take:5000}),
