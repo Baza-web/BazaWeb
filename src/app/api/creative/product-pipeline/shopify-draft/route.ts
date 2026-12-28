@@ -17,7 +17,9 @@ export async function POST(request:Request){
   const d=schema.parse(await request.json());
   const draft=await db.productDraft.findFirst({where:{listingRunId:d.listingRunId,businessId:s.businessId},include:{brand:true,listingRun:{include:{agent:true}},}});
   if(!draft)return NextResponse.json({error:"Product pipeline draft not found."},{status:404});
-  if(draft.shopifyProductGid)return NextResponse.json({error:"This listing already has a Shopify draft.",adminUrl:draft.shopifyAdminUrl},{status:409});
+  if(draft.shopifyProductGid)return NextResponse.json({error:draft.shopifyProductGid==="CREATING"?"Shopify draft creation is already in progress or needs manual reconciliation. Check Shopify Admin before retrying.":"This listing already has a Shopify draft.",adminUrl:draft.shopifyAdminUrl},{status:409});
+  const claim=await db.productDraft.updateMany({where:{id:draft.id,businessId:s.businessId,shopifyProductGid:null},data:{shopifyProductGid:"CREATING"}});
+  if(claim.count!==1)return NextResponse.json({error:"Another request is creating this Shopify draft. Refresh and check Shopify Admin."},{status:409});
   const listingRun=draft.listingRun;
   if(listingRun.status!=="APPROVED")return NextResponse.json({error:"The product listing must be approved in the Approval Centre before Shopify creation."},{status:409});
   const visual=await db.agentRun.findFirst({where:{id:draft.sourceVisualRunId,businessId:s.businessId,status:"APPROVED"},select:{id:true,output:true}});
