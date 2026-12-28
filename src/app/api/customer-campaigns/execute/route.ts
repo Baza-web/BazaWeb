@@ -13,8 +13,13 @@ export async function POST(req:Request){
   for(const recipient of campaign.recipients){
    const live=await db.customerCampaign.findFirst({where:{id:campaign.id,businessId:campaign.businessId,status:"APPROVED"},select:{id:true,channel:true,messageBody:true,templateName:true,templateLanguage:true,clickUrl:true}});
    if(!live)break;
-   const assignment=await db.customerCampaignExperimentAssignment.findFirst({where:{recipientId:recipient.id,experiment:{campaignId:campaign.id,status:"RUNNING"}},include:{variant:true}});
-   const variant=assignment?.variant;
+   const assignment=await db.marketingIncrementalityAssignment.findFirst({where:{recipientId:recipient.id,test:{campaignId:campaign.id,status:"RUNNING"}}});
+   if(assignment?.arm==="HOLDOUT"){
+    await db.customerCampaignRecipient.updateMany({where:{id:recipient.id,businessId:campaign.businessId,status:"ELIGIBLE"},data:{status:"SUPPRESSED",suppressionReason:"RANDOMIZED_INCREMENTALITY_HOLDOUT"}});
+    results.push({recipientId:recipient.id,status:"HOLDOUT_SUPPRESSED"});continue;
+   }
+   const experimentAssignment=await db.customerCampaignExperimentAssignment.findFirst({where:{recipientId:recipient.id,experiment:{campaignId:campaign.id,status:"RUNNING"}},include:{variant:true}});
+   const variant=experimentAssignment?.variant;
    const consent=await db.customerConsentEvent.findFirst({where:{businessId:campaign.businessId,customerId:recipient.customerId,channel:campaign.channel,purpose:"MARKETING"},orderBy:[{capturedAt:"desc"},{createdAt:"desc"}]});
    if(!consent||consent.status!=="GRANTED"){
     await db.customerCampaignRecipient.updateMany({where:{id:recipient.id,businessId:campaign.businessId,status:"ELIGIBLE"},data:{status:"SUPPRESSED",suppressionReason:"CONSENT_WITHDRAWN_BEFORE_DISPATCH",consentEventId:consent?.id??null}});
@@ -50,6 +55,7 @@ export async function POST(req:Request){
     const providerId=campaign.channel==="WHATSAPP"?data?.messages?.[0]?.id:data?.id;
     if(typeof providerId!=="string")throw new Error("Provider acceptance could not be confirmed by a message ID; manual reconciliation required.");
     await db.customerCampaignDelivery.update({where:{id:delivery.id},data:{status:"SENT",providerMessageId:providerId,sentAt:new Date()}});
+    if(assignment?.arm==="TREATMENT")await db.marketingIncrementalityAssignment.updateMany({where:{id:assignment.id,exposedAt:null},data:{exposedAt:new Date()}});
     results.push({recipientId:recipient.id,status:"SENT"});
    }catch(e){
     const message=e instanceof Error?e.message:"Delivery outcome unknown; reconcile with provider before retrying.";
