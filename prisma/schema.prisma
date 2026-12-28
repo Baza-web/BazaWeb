@@ -4263,6 +4263,7 @@ model MarketingExecutionEvent {
   id String @id @default(cuid())
   businessId String
   decisionId String?
+  executionKey String @unique
   provider String
   externalBudgetId String
   action String
