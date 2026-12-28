@@ -3766,6 +3766,7 @@ model CustomerCampaign {
   experiment CustomerCampaignExperiment?
   spendEntries MarketingSpendEntry[]
   budgetAllocations MarketingBudgetAllocation[]
+  marketingTouchpoints MarketingAttributionTouchpoint[]
   aiDraftText String?
   aiLanguage String?
   aiTone String?
