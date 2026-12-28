@@ -27,7 +27,7 @@ const resultSchema=z.object({
     metaDescription:z.string().max(320),
     keywords:z.array(z.string().max(80)).max(15),
     differentiation:z.string().max(500),
-    confidence:"HIGH"|"MEDIUM"|"LOW",
+    confidence:z.enum(["HIGH","MEDIUM","LOW"]),
     evidenceNeeded:z.array(z.string().max(300)).max(8),
   })).min(1).max(6),
   risksAndGaps:z.array(z.string().max(500)).max(10),
