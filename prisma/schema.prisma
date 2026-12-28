@@ -8,9 +8,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum AgentLifecycleStatus { ACTIVE ARCHIVED }
-enum AgentRunStatus { NEEDS_REVIEW APPROVED REJECTED }
-enum AgentReviewDecision { APPROVED REJECTED REVISION_REQUESTED }
+enum AgentLifecycleStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum AgentRunStatus {
+  NEEDS_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum AgentReviewDecision {
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
 
 enum Role {
   OWNER
@@ -444,10 +457,6 @@ model Business {
   incrementalityAssignments MarketingIncrementalityAssignment[]
   incrementalityOutcomes MarketingIncrementalityOutcome[]
   campaignConversions CustomerCampaignConversion[]
-  marketingTouchpoints MarketingAttributionTouchpoint[]
-  salesAttributions SalesAttribution[]
-  commissionRules CommissionRule[]
-  commissionEntries CommissionEntry[]
 }
 
 model Branch {
