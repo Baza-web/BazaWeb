@@ -1578,6 +1578,7 @@ model SocialPost {
   approvedBy Staff?              @relation("SocialPostApprover", fields: [approvedById], references: [id])
   business   Business            @relation(fields: [businessId], references: [id])
   comments   SocialPostComment[]
+  performanceSnapshots MarketingContentPerformanceSnapshot[]
 
   @@index([groupId, scheduledAt])
   @@index([brandId])
