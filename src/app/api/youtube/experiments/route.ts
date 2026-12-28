@@ -19,8 +19,10 @@ export async function GET(request:Request){
   const snapshots=await db.youTubeAnalyticsSnapshot.findMany({where:{businessId:s.businessId,brandId,videoId:{not:"__CHANNEL__"}},orderBy:{day:"desc"},take:500});
   const latest=new Map<string,any>();for(const row of snapshots){if(!latest.has(row.videoId))latest.set(row.videoId,row);}
   const videoMetrics=[...latest.values()].map(row=>({videoId:row.videoId,metrics:row.metrics,impressions:row.impressions,retention:row.retention,day:row.day}));
-  return NextResponse.json({experiments,videoMetrics,currency:(process.env.CURRENCY||"LKR").toUpperCase(),canManage:canManageSalesTargets(s.roles)});
- }catch{return NextResponse.json({error:"Unable to load content experiments."},{status:500});}
+  const metricByVideo=new Map(videoMetrics.map((x:any)=>[x.videoId,x]));
+  const enriched=experiments.map(experiment=>({...experiment,variants:experiment.variants.map(variant=>({...variant,performance:variant.videoId?metricByVideo.get(variant.videoId)||null:null}))}));
+  return NextResponse.json({experiments:enriched,videoMetrics,currency:(process.env.CURRENCY||"LKR").toUpperCase(),canManage:canManageSalesTargets(s.roles)});
+ }catch(e){if(e instanceof Error&&e.message==="UNAUTHENTICATED")return NextResponse.json({error:"Please sign in."},{status:401});return NextResponse.json({error:"Unable to load content experiments."},{status:500});}
 }
 export async function POST(request:Request){
  try{
