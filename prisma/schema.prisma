@@ -382,6 +382,7 @@ model Business {
   agentReviews              AgentReview[]
   agentMemories             AgentMemory[]
   productDrafts             ProductDraft[]
+  manufacturingJobs         ManufacturingJob[]
 }
 
 model Branch {
@@ -600,6 +601,7 @@ model Staff {
   reviewedAgentRuns           AgentReview[]              @relation("AgentReviewer")
   createdAgentMemories        AgentMemory[]              @relation("AgentMemoryCreator")
   createdProductDrafts        ProductDraft[]
+  manufacturingJobsAssigned   ManufacturingJob[] @relation("ManufacturingJobAssignee")
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
@@ -2973,6 +2975,7 @@ model AgentRun {
   createdBy Staff          @relation("AgentRunCreator", fields: [createdById], references: [id])
   reviews  AgentReview[]
   productDraft ProductDraft?
+  manufacturingJob ManufacturingJob?
 
   @@index([businessId, status, createdAt])
   @@index([agentId, createdAt])
@@ -2993,10 +2996,50 @@ model ProductDraft {
   business Business @relation(fields: [businessId], references: [id])
   brand Brand @relation(fields: [brandId], references: [id])
   listingRun AgentRun @relation(fields: [listingRunId], references: [id], onDelete: Cascade)
+  manufacturingJob ManufacturingJob?
   createdBy Staff @relation(fields: [createdById], references: [id])
 
   @@index([businessId, brandId, createdAt])
   @@index([sourceVisualRunId])
+}
+
+enum ManufacturingJobStatus {
+  SPECIFICATION_REVIEW
+  READY_FOR_WORKSHOP
+  IN_PROGRESS
+  QUALITY_CHECK
+  REVISION_REQUIRED
+  QC_PASSED
+  COMPLETED
+  ON_HOLD
+}
+
+model ManufacturingJob {
+  id              String @id @default(cuid())
+  businessId      String
+  productDraftId  String @unique
+  orderId         String @unique
+  assignedStaffId String
+  status          ManufacturingJobStatus @default(SPECIFICATION_REVIEW)
+  specSnapshot    Json
+  estimatedMaterials Json
+  actualMaterials Json?
+  qcChecklist     Json
+  qcNotes         String?
+  approvedAt      DateTime?
+  completedAt     DateTime?
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  productDraft ProductDraft @relation(fields: [productDraftId], references: [id])
+  order Order @relation(fields: [orderId], references: [id])
+  assignedStaff Staff @relation("ManufacturingJobAssignee", fields: [assignedStaffId], references: [id])
+  createdBy Staff @relation("ManufacturingJobCreator", fields: [createdById], references: [id])
+
+  @@index([businessId, status, createdAt])
+  @@index([assignedStaffId, status])
 }
 
 /// Append-only human decision log. Revisions do not erase previous decisions.
