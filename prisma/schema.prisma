@@ -260,6 +260,7 @@ model Business {
   marketingContentBriefs MarketingContentBrief[]
   contentProductionJobs ContentProductionJob[]
   contentVisualAssets ContentVisualAsset[]
+  videoRenderProjects VideoRenderProject[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -533,6 +534,7 @@ enum ConnectedPlatform {
   WORDPRESS
   SHOPIFY
   GOOGLE_BUSINESS
+  YOUTUBE
 }
 
 /// A brand's own connection to an external marketing platform — never
@@ -1515,6 +1517,7 @@ enum SocialPlatform {
   TIKTOK
   WHATSAPP_STATUS
   GOOGLE_BUSINESS
+  YOUTUBE
   OTHER
 }
 
@@ -4468,6 +4471,7 @@ model ContentProductionJob {
   approvedAt DateTime?
   convertedPostIds String[] @default([])
   visualAssets ContentVisualAsset[]
+  videoRenderProjects VideoRenderProject[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId],references:[id])
@@ -4499,4 +4503,28 @@ model ContentVisualAsset {
   job ContentProductionJob @relation(fields:[jobId],references:[id],onDelete:Cascade)
   @@index([businessId,createdAt])
   @@index([jobId,assetType])
+}
+
+
+/// Render-ready short-form video project with an AI edit plan and multiformat export profiles.
+model VideoRenderProject {
+  id String @id @default(cuid())
+  businessId String
+  jobId String
+  title String
+  sourcePlatform SocialPlatform
+  editPlan Json
+  exportProfiles Json
+  status String @default("DRAFT")
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  renderedAssetUrl String?
+  renderedMimeType String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+  job ContentProductionJob @relation(fields:[jobId],references:[id],onDelete:Cascade)
+  @@index([businessId,status,createdAt])
+  @@index([jobId,createdAt])
 }
