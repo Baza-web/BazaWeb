@@ -4296,6 +4296,7 @@ model MarketingMonitoringPolicy {
   enabled Boolean @default(false)
   spendSpikePercent Float @default(50)
   revenueDropPercent Float @default(30)
+  minGrossProfitToSpendRatio Float @default(0.8)
   staleSyncHours Int @default(36)
   updatedById String
   updatedAt DateTime @updatedAt
