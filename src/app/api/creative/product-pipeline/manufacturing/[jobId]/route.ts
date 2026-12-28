@@ -7,7 +7,7 @@ import { canManageRepairs, canEditDeleteRepairs } from "@/lib/rbac";
 export const runtime="nodejs";
 const schema=z.object({
  status:z.enum(["SPECIFICATION_REVIEW","READY_FOR_WORKSHOP","IN_PROGRESS","QUALITY_CHECK","REVISION_REQUIRED","QC_PASSED","COMPLETED","ON_HOLD"]).optional(),
- actualMaterials:z.record(z.string(),z.unknown()).optional(),
+ actualMaterials:z.object({metalWeightG:z.number().positive().max(10000).nullable().optional(),gemstoneCarat:z.number().positive().max(1000).nullable().optional(),recordedAt:z.string().datetime().optional()}).optional(),
  qcChecklist:z.array(z.object({key:z.string().min(1).max(40),label:z.string().min(1).max(160),checked:z.boolean()})).max(20).optional(),
  qcNotes:z.string().trim().max(2500).optional(),
 });
