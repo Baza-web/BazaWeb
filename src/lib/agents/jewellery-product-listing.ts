@@ -16,11 +16,11 @@ export const productListingSchema=z.object({
 });
 export type ProductListingDraft=z.infer<typeof productListingSchema>;
 export function sanitizeProductDescriptionHtml(html:string):string {
- const withoutActive=html.replace(/<(script|style|iframe|object|svg|math)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi,"");
+ const withoutActive=html.replace(/<(script|style|iframe|object|svg|math)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"");
  return withoutActive
-  .replace(/<(?!\\/?(?:p|strong|em|ul|ol|li|br|b|i)\\b)[^>]*>/gi,"")
-  .replace(/<(\\/?)(p|strong|em|ul|ol|li|br|b|i)\\b[^>]*>/gi,(_m,slash,tag)=>"<"+slash+tag.toLowerCase()+">")
-  .replace(/\\s+on[a-z]+\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)/gi,"")
+  .replace(/<(?!\/?(?:p|strong|em|ul|ol|li|br|b|i)\b)[^>]*>/gi,"")
+  .replace(/<(\/?)(p|strong|em|ul|ol|li|br|b|i)\b[^>]*>/gi,(_m,slash,tag)=>"<"+slash+tag.toLowerCase()+">")
+  .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,"")
   .replace(/javascript:/gi,"");
 }
 
