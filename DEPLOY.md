@@ -1451,7 +1451,7 @@ The Creative Hub can render approved video projects on the self-hosted app conta
 1. Use the Google Cloud project for Baza and enable **YouTube Data API v3**.
 2. Configure the OAuth consent screen and add the YouTube scopes requested by the app:
    - `https://www.googleapis.com/auth/youtube.upload`
-   - `https://www.googleapis.com/auth/youtube.readonly`
+   - `https://www.googleapis.com/auth/youtube.readonly and `https://www.googleapis.com/auth/youtube.force-ssl` for captions and thumbnail operations`
 3. Create a Web application OAuth client. Add the exact redirect URI:
    `https://operation.baza-boutique.com/api/youtube/callback`
 4. Add these values to the server `.env`:
