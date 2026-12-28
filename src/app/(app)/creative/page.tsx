@@ -90,6 +90,7 @@ export default async function CreativeHubPage({
           </p>
         </div>
         <div className="flex items-end gap-2">
+          <Link href="/creative/youtube-growth" className="btn-secondary">YouTube Growth</Link>
           <Link href="/creative/channels" className="btn-secondary">
             Channels
           </Link>
