@@ -484,6 +484,6 @@ Include one object for every pillar x format combination (${params.pillars.lengt
  * Phase 2N: concise customer-facing WhatsApp sales response. The caller owns
  * conversation history and must constrain the prompt to verified business facts.
  */
-export async function replyToWhatsAppSalesMessage(prompt: string): Promise<string | null> {
-  return runPrompt(prompt);
+export async function replyToWhatsAppSalesMessage(prompt: string, image?: { buffer: Buffer; mediaType: string }): Promise<string | null> {
+  return runPrompt(prompt, image);
 }
