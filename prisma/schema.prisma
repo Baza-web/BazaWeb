@@ -400,6 +400,8 @@ model Business {
   whatsappFollowUps WhatsAppFollowUp[]
   whatsappMessageTemplates WhatsAppMessageTemplate[]
   whatsappDeliveryLogs WhatsAppDeliveryLog[]
+  customerCampaigns CustomerCampaign[]
+  campaignRecipients CustomerCampaignRecipient[]
   salesAttributions SalesAttribution[]
   commissionRules CommissionRule[]
   commissionEntries CommissionEntry[]
@@ -914,6 +916,7 @@ model Customer {
   channelIdentities  CustomerChannelIdentity[]
   consentEvents      CustomerConsentEvent[]
   lifecycleTasks     CustomerLifecycleTask[]
+  campaignRecipients CustomerCampaignRecipient[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -3646,6 +3649,19 @@ enum CustomerLifecycleTaskStatus {
   CANCELLED
 }
 
+enum CustomerCampaignStatus {
+  DRAFT
+  READY_FOR_APPROVAL
+  APPROVED
+  PAUSED
+  CANCELLED
+}
+
+enum CustomerCampaignRecipientStatus {
+  ELIGIBLE
+  SUPPRESSED
+}
+
 model CustomerChannelIdentity {
   id              String         @id @default(cuid())
   businessId      String
@@ -3709,4 +3725,49 @@ model CustomerLifecycleTask {
 
   @@index([businessId, status, dueAt])
   @@index([businessId, customerId])
+}
+
+
+/// A planned lifecycle campaign. Approval never dispatches messages.
+model CustomerCampaign {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  channel CustomerChannel
+  purpose CustomerConsentPurpose @default(MARKETING)
+  segmentKey String
+  segmentDefinition Json
+  messageBody String
+  templateName String?
+  templateLanguage String?
+  status CustomerCampaignStatus @default(DRAFT)
+  eligibleCount Int @default(0)
+  suppressedCount Int @default(0)
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  scheduledAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  recipients CustomerCampaignRecipient[]
+  @@index([businessId,status,createdAt])
+}
+
+/// Frozen audience snapshot with consent decision at preview time; rechecked on approval.
+model CustomerCampaignRecipient {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  customerId String
+  channel CustomerChannel
+  consentEventId String?
+  status CustomerCampaignRecipientStatus
+  suppressionReason String?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign @relation(fields:[campaignId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  @@unique([campaignId,customerId])
+  @@index([businessId,customerId,channel])
 }
