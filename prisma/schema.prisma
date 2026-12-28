@@ -534,7 +534,6 @@ enum ConnectedPlatform {
   WORDPRESS
   SHOPIFY
   GOOGLE_BUSINESS
-  YOUTUBE
 }
 
 /// A brand's own connection to an external marketing platform — never
