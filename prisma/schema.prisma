@@ -3445,6 +3445,7 @@ model WhatsAppFollowUp {
   conversation WhatsAppSalesConversation @relation(fields:[conversationId], references:[id], onDelete:Cascade)
   createdBy Staff @relation("WhatsAppFollowUpCreator", fields:[createdById], references:[id])
   approvedBy Staff? @relation("WhatsAppFollowUpApprover", fields:[approvedById], references:[id])
+  deliveryLogs WhatsAppDeliveryLog[]
   @@index([businessId, status, createdAt])
   @@index([conversationId, status])
 }
