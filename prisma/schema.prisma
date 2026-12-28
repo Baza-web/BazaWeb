@@ -2432,6 +2432,7 @@ model Order {
   manufacturingJob ManufacturingJob?
   whatsappQuote JewelleryWhatsAppQuote?
   salesAttribution SalesAttribution?
+  campaignConversions CustomerCampaignConversion[]
 
   statusHistory    OrderStatusHistory[]
   deadlineHistory  OrderDeadlineChange[]
@@ -3751,6 +3752,11 @@ model CustomerCampaign {
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId], references:[id])
   recipients CustomerCampaignRecipient[]
+  conversions CustomerCampaignConversion[]
+  aiDraftText String?
+  aiLanguage String?
+  aiTone String?
+  aiGeneratedAt DateTime?
   @@index([businessId,status,createdAt])
 }
 
@@ -3768,6 +3774,33 @@ model CustomerCampaignRecipient {
   business Business @relation(fields:[businessId], references:[id])
   campaign CustomerCampaign @relation(fields:[campaignId], references:[id], onDelete:Cascade)
   customer Customer @relation(fields:[customerId], references:[id])
+  conversions CustomerCampaignConversion[]
   @@unique([campaignId,customerId])
   @@index([businessId,customerId,channel])
+}
+
+
+/// Manually confirmed campaign-to-transaction attribution. Amount and currency are staff-entered because POS and Order values do not carry a reliable shared currency field.
+model CustomerCampaignConversion {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  recipientId String
+  customerId String
+  orderId String? @unique
+  saleId String? @unique
+  revenueAmount Float
+  currency String
+  attributionBasis String
+  note String?
+  attributedById String
+  attributedAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign @relation(fields:[campaignId], references:[id])
+  recipient CustomerCampaignRecipient @relation(fields:[recipientId], references:[id])
+  customer Customer @relation(fields:[customerId], references:[id])
+  order Order? @relation(fields:[orderId], references:[id])
+  sale Sale? @relation(fields:[saleId], references:[id])
+  @@index([businessId,campaignId,attributedAt])
+  @@index([businessId,customerId])
 }
