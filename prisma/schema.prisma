@@ -241,6 +241,8 @@ model Business {
   marketingTouchpoints MarketingAttributionTouchpoint[]
   incrementalityTests MarketingIncrementalityTest[]
   marketingBudgetProposals MarketingBudgetProposal[]
+  marketingDataImports MarketingDataImport[]
+  marketingRecommendations MarketingGrowthRecommendation[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -4052,6 +4054,52 @@ model MarketingBudgetProposal {
   decisionNote String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  @@index([businessId,status,createdAt])
+}
+
+
+/// Normalized external marketing/ad-commerce metric import. Provider records are idempotent by source + external reference.
+model MarketingDataImport {
+  id String @id @default(cuid())
+  businessId String
+  source String
+  metricType String
+  externalReference String
+  campaignExternalId String?
+  campaignName String?
+  channel String
+  metricDate DateTime
+  amount Float
+  quantity Float @default(0)
+  currency String
+  payloadHash String
+  importedAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  @@unique([businessId,source,externalReference,metricType])
+  @@index([businessId,source,metricDate])
+  @@index([businessId,channel,metricDate])
+}
+
+/// Auditable recommendation; never performs a platform budget change.
+model MarketingGrowthRecommendation {
+  id String @id @default(cuid())
+  businessId String
+  periodStart DateTime
+  periodEnd DateTime
+  currency String
+  sourceChannel String
+  destinationChannel String
+  recommendedAmount Float
+  confidenceLabel String
+  rationale String
+  evidenceJson Json
+  status String @default("PENDING_APPROVAL")
+  createdById String
+  decidedById String?
+  decidedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
   business Business @relation(fields:[businessId], references:[id])
   @@index([businessId,status,createdAt])
 }
