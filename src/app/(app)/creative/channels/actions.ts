@@ -10,7 +10,7 @@ import { upsertBrandAccount, removeBrandAccount } from "@/lib/brandSocialAccount
 import { packWordPressCredential } from "@/lib/wordpress";
 import { packShopifyCredential } from "@/lib/shopify";
 
-const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "WORDPRESS", "SHOPIFY"]);
+const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "WORDPRESS", "SHOPIFY", "YOUTUBE"]);
 
 const EXTERNAL_ID_LABEL: Record<z.infer<typeof platformSchema>, string> = {
   INSTAGRAM: "Instagram business account id",
