@@ -255,9 +255,7 @@ model Business {
   youtubeExperiments YouTubeContentExperiment[]
   youtubeExperimentVariants YouTubeContentExperimentVariant[]
   youtubeExperimentAttributions YouTubeContentExperimentAttribution[]
-  youtubeExperiments YouTubeContentExperiment[]
-  youtubeExperimentVariants YouTubeContentExperimentVariant[]
-  youtubeExperimentAttributions YouTubeContentExperimentAttribution[]
+
   marketingExecutionEvents MarketingExecutionEvent[]
   marketingMonitoringPolicy MarketingMonitoringPolicy?
   marketingMonitoringIncidents MarketingMonitoringIncident[]
@@ -522,6 +520,9 @@ model Brand {
   socialAccounts      BrandSocialAccount[]
   youtubeAnalyticsSnapshots YouTubeAnalyticsSnapshot[]
   youtubeGrowthRecommendations YouTubeGrowthRecommendation[]
+  youtubeExperiments YouTubeContentExperiment[]
+  youtubeExperimentVariants YouTubeContentExperimentVariant[]
+  youtubeExperimentAttributions YouTubeContentExperimentAttribution[]
   blogPosts           BlogPost[]
   expenses            Expense[]
   sales               Sale[]
