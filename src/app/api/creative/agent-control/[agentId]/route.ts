@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
-import { canManageBrands } from "@/lib/rbac";
+import { canManageBrands, canAccessCreativeHub } from "@/lib/rbac";
 const versionSchema=z.object({systemPrompt:z.string().min(20).max(12000),userPrompt:z.string().max(8000).optional(),changeNote:z.string().trim().min(3).max(500)});
 const memorySchema=z.object({category:z.string().trim().min(2).max(60),content:z.string().trim().min(5).max(3000),sourceNote:z.string().trim().max(500).optional()});
 export async function GET(_req:Request,{params}:{params:Promise<{agentId:string}>}){
- try{const s=await requireSession();const {agentId}=await params;
+ try{const s=await requireSession();if(!canAccessCreativeHub(s.roles))return NextResponse.json({error:"Forbidden"},{status:403});const {agentId}=await params;
  const agent=await db.agentDefinition.findFirst({where:{id:agentId,businessId:s.businessId},include:{versions:{orderBy:{version:"desc"}},memories:{orderBy:{updatedAt:"desc"}},runs:{orderBy:{createdAt:"desc"},take:30,include:{reviews:{orderBy:{createdAt:"desc"},include:{reviewer:{select:{name:true,email:true}}}},version:{select:{version:true}},createdBy:{select:{name:true}}}}}});
  if(!agent)return NextResponse.json({error:"Agent not found."},{status:404});
  return NextResponse.json({agent});
