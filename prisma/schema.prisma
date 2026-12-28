@@ -244,6 +244,8 @@ model Business {
   marketingDataImports MarketingDataImport[]
   marketingRecommendations MarketingGrowthRecommendation[]
   marketingPlatformConnections MarketingPlatformConnection[]
+  shopifyCommerceOrders ShopifyCommerceOrder[]
+  shopifyWebhookEvents ShopifyWebhookEvent[]
   marketingSyncRuns MarketingPlatformSyncRun[]
   marketingRevenueReconciliations MarketingRevenueReconciliation[]
   marketingAttributionCredits MarketingAttributionCredit[]
@@ -520,6 +522,7 @@ model Brand {
   contentProductionJobs ContentProductionJob[]
   socialPostTemplates SocialPostTemplate[]
   socialAccounts      BrandSocialAccount[]
+  shopifyCommerceOrders ShopifyCommerceOrder[]
   youtubeAnalyticsSnapshots YouTubeAnalyticsSnapshot[]
   youtubeGrowthRecommendations YouTubeGrowthRecommendation[]
   youtubeExperiments YouTubeContentExperiment[]
@@ -4708,4 +4711,55 @@ model ContentDistributionVariant {
   socialPost SocialPost? @relation(fields:[socialPostId],references:[id],onDelete:SetNull)
   @@index([businessId,brandId,platform,status])
   @@index([planId])
+}
+
+
+model ShopifyCommerceOrder {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  shopDomain String
+  externalOrderId String
+  orderNumber String?
+  customerExternalId String?
+  customerEmail String?
+  customerName String?
+  currency String
+  subtotal Float @default(0)
+  discountTotal Float @default(0)
+  taxTotal Float @default(0)
+  shippingTotal Float @default(0)
+  grossTotal Float @default(0)
+  refundTotal Float @default(0)
+  netTotal Float @default(0)
+  financialStatus String?
+  fulfillmentStatus String?
+  cancelledAt DateTime?
+  processedAt DateTime?
+  sourceName String?
+  rawPayload Json
+  lastSyncedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  @@unique([businessId,shopDomain,externalOrderId])
+  @@index([businessId,brandId,processedAt])
+  @@index([businessId,financialStatus,fulfillmentStatus])
+}
+
+model ShopifyWebhookEvent {
+  id String @id @default(cuid())
+  businessId String
+  shopDomain String
+  webhookId String
+  topic String
+  externalResourceId String?
+  status String @default("RECEIVED")
+  errorMessage String?
+  receivedAt DateTime @default(now())
+  processedAt DateTime?
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  @@unique([businessId,shopDomain,webhookId])
+  @@index([businessId,status,receivedAt])
 }
