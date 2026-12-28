@@ -55,7 +55,6 @@ export async function POST(req:Request){
     const providerId=campaign.channel==="WHATSAPP"?data?.messages?.[0]?.id:data?.id;
     if(typeof providerId!=="string")throw new Error("Provider acceptance could not be confirmed by a message ID; manual reconciliation required.");
     await db.customerCampaignDelivery.update({where:{id:delivery.id},data:{status:"SENT",providerMessageId:providerId,sentAt:new Date()}});
-    if(holdout?.arm==="TREATMENT")await db.marketingIncrementalityAssignment.updateMany({where:{id:holdout.id,exposedAt:null},data:{exposedAt:new Date()}});
     if(assignment?.arm==="TREATMENT")await db.marketingIncrementalityAssignment.updateMany({where:{id:assignment.id,exposedAt:null},data:{exposedAt:new Date()}});
     results.push({recipientId:recipient.id,status:"SENT"});
    }catch(e){
