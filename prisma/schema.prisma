@@ -383,6 +383,7 @@ model Business {
   agentMemories             AgentMemory[]
   productDrafts             ProductDraft[]
   manufacturingJobs         ManufacturingJob[]
+  jewelleryCostings         JewelleryCosting[]
 }
 
 model Branch {
@@ -3041,6 +3042,53 @@ model ManufacturingJob {
 
   @@index([businessId, status, createdAt])
   @@index([assignedStaffId, status])
+  costings JewelleryCosting[]
+}
+
+
+/// Immutable, auditable costing snapshot for a jewellery manufacturing job.
+/// Every recalculation creates a new row; approved records are never overwritten.
+enum JewelleryCostingStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+}
+
+model JewelleryCosting {
+  id                 String @id @default(cuid())
+  businessId         String
+  manufacturingJobId String
+  version            Int
+  status             JewelleryCostingStatus @default(DRAFT)
+  currency           String @default("LKR")
+  metalType          String
+  metalPurity        String
+  metalWeightG       Float
+  metalRatePerG      Float
+  gemstoneCost       Float @default(0)
+  gemstoneDescription String?
+  labourHours        Float @default(0)
+  labourRatePerHour  Float @default(0)
+  overheadCost       Float @default(0)
+  wastagePercent     Float @default(0)
+  otherCost          Float @default(0)
+  unitCost           Float
+  quantity           Int @default(1)
+  totalCost          Float
+  targetMarginPercent Float
+  recommendedUnitPrice Float
+  sourceNote         String
+  rateEffectiveAt    DateTime
+  createdById        String
+  approvedById       String?
+  approvedAt         DateTime?
+  createdAt          DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  manufacturingJob ManufacturingJob @relation(fields: [manufacturingJobId], references: [id], onDelete: Cascade)
+
+  @@unique([manufacturingJobId, version])
+  @@index([businessId, status, createdAt])
 }
 
 /// Append-only human decision log. Revisions do not erase previous decisions.
