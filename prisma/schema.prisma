@@ -388,7 +388,6 @@ model Business {
   jewelleryMaterialMovements JewelleryMaterialMovement[]
   workshopActualEntries       WorkshopActualEntry[]
   jewelleryDesignBriefs       JewelleryDesignBrief[]
-  jewelleryDesignBriefs       JewelleryDesignBrief[]
 }
 
 model Branch {
@@ -612,6 +611,7 @@ model Staff {
   manufacturingJobsCreated    ManufacturingJob[] @relation("ManufacturingJobCreator")
   jewelleryMaterialMovements  JewelleryMaterialMovement[]
   workshopActualEntries       WorkshopActualEntry[]
+  jewelleryDesignBriefs       JewelleryDesignBrief[]
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
