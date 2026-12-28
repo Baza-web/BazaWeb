@@ -78,3 +78,5 @@ ALTER TABLE "CommissionEntry"
  ADD CONSTRAINT "CommissionEntry_attributionId_fkey" FOREIGN KEY ("attributionId") REFERENCES "SalesAttribution"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
  ADD CONSTRAINT "CommissionEntry_salespersonId_fkey" FOREIGN KEY ("salespersonId") REFERENCES "Staff"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
  ADD CONSTRAINT "CommissionEntry_ruleId_fkey" FOREIGN KEY ("ruleId") REFERENCES "CommissionRule"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+ALTER TABLE "CommissionEntry" ADD COLUMN "voidReason" TEXT;
