@@ -297,6 +297,9 @@ model Business {
   inventoryItems            InventoryItem[]
   inventoryAttributeOptions InventoryAttributeOption[]
   customers                 Customer[]
+  customerChannelIdentities CustomerChannelIdentity[]
+  customerConsentEvents     CustomerConsentEvent[]
+  customerLifecycleTasks   CustomerLifecycleTask[]
   customerNotes             CustomerNote[]
   customerActivities        CustomerActivity[]
   sales                     Sale[]
@@ -908,6 +911,9 @@ model Customer {
   activities         CustomerActivity[]
   rewardTransactions RewardTransaction[]
   orders             Order[]
+  channelIdentities  CustomerChannelIdentity[]
+  consentEvents      CustomerConsentEvent[]
+  lifecycleTasks     CustomerLifecycleTask[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -3613,4 +3619,94 @@ model JewelleryWhatsAppQuote {
   salesAttribution SalesAttribution?
   @@index([businessId, status, createdAt])
   @@index([customerPhone, status])
+}
+
+enum CustomerChannel {
+  POS
+  WHATSAPP
+  EMAIL
+  SHOPIFY
+  SELL_ANYTHING
+  OTHER
+}
+
+enum CustomerConsentPurpose {
+  SERVICE
+  MARKETING
+}
+
+enum CustomerConsentStatus {
+  GRANTED
+  WITHDRAWN
+}
+
+enum CustomerLifecycleTaskStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+model CustomerChannelIdentity {
+  id              String         @id @default(cuid())
+  businessId      String
+  customerId      String
+  channel         CustomerChannel
+  externalId      String?
+  normalizedPhone String?
+  normalizedEmail String?
+  displayLabel    String?
+  verified        Boolean        @default(false)
+  linkedById      String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([businessId, channel, externalId])
+  @@index([businessId, customerId])
+  @@index([businessId, normalizedPhone])
+  @@index([businessId, normalizedEmail])
+}
+
+model CustomerConsentEvent {
+  id          String                @id @default(cuid())
+  businessId  String
+  customerId  String
+  channel     CustomerChannel
+  purpose     CustomerConsentPurpose
+  status      CustomerConsentStatus
+  source      String
+  evidenceRef String
+  capturedAt  DateTime
+  recordedById String
+  createdAt   DateTime              @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([businessId, customerId, channel, purpose, createdAt])
+}
+
+model CustomerLifecycleTask {
+  id           String                     @id @default(cuid())
+  businessId   String
+  customerId   String
+  channel      CustomerChannel
+  purpose      CustomerConsentPurpose     @default(MARKETING)
+  title        String
+  note         String?
+  dueAt        DateTime?
+  status       CustomerLifecycleTaskStatus @default(OPEN)
+  createdById  String
+  completedById String?
+  completedAt  DateTime?
+  createdAt    DateTime                   @default(now())
+  updatedAt    DateTime                   @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([businessId, status, dueAt])
+  @@index([businessId, customerId])
 }
