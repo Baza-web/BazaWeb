@@ -103,7 +103,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // business the superadmin is currently logged into — see platformAdmin.ts),
   // so it's appended here instead of living in NAV's roles-based filter.
   const roleFilteredNav = NAV.filter((item) => !item.roles || item.roles.some((r) => session.roles.includes(r)));
-  const nav = isPlatformSuperadmin(session.email)
+  const nav = await isPlatformSuperadmin(session)
     ? [...roleFilteredNav, { href: "/platform-admin", label: "Platform Admin", iconKey: "platformAdmin" }]
     : roleFilteredNav;
   const visibleNav = applyNavOrder(nav, navOrder);

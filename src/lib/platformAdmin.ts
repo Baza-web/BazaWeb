@@ -1,32 +1,28 @@
 import "server-only";
 import { requireSessionOrRedirect, type SessionPayload } from "./auth";
+import { db } from "./db";
+import { matchesPlatformPrincipal } from "./platformPrincipalPolicy";
 
 /**
- * The person who runs this whole deployment, not any one business's Owner —
- * e.g. the one creating businesses via /api/provision-business and deciding
- * who gets a free subscription. Deliberately NOT a Role on a Staff row: a
- * Role is tenant-scoped data (one business's own staff), and this check has
- * to work the same regardless of which business the person is currently
- * logged into. Backed by an env var instead, checked against whichever
- * business's session they're logged into right now — they still need an
- * ordinary Staff login somewhere, this just additionally trusts that email.
+ * Deployment-wide authority belongs only to exact operator-designated Staff
+ * rows in operator-controlled businesses. Email is tenant-local and mutable;
+ * matching an email in another business cannot establish this authority.
+ * A missing/malformed tuple configuration deliberately disables access.
  */
-function platformSuperadminEmails(): string[] {
-  return (process.env.PLATFORM_SUPERADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
+export async function isPlatformSuperadmin(session: Pick<SessionPayload, "businessId" | "staffId">): Promise<boolean> {
+  if (!matchesPlatformPrincipal(process.env.PLATFORM_SUPERADMIN_PRINCIPALS, session)) return false;
+  // Explicitly check current Staff row and identity pair as well as the
+  // authentication helper's active-session check. No email-based fallback.
+  const staff = await db.staff.findFirst({
+    where: { id: session.staffId, businessId: session.businessId, active: true, deletedAt: null },
+    select: { id: true },
+  });
+  return staff !== null;
 }
 
-export function isPlatformSuperadmin(email: string): boolean {
-  return platformSuperadminEmails().includes(email.toLowerCase());
-}
-
-/** Throws/redirects the same way other auth helpers do — never trust a page-level check alone. */
+/** Every deployment-wide mutation must call this before any input processing or write. */
 export async function requirePlatformSuperadmin(): Promise<SessionPayload> {
   const session = await requireSessionOrRedirect();
-  if (!isPlatformSuperadmin(session.email)) {
-    throw new Error("Forbidden");
-  }
+  if (!(await isPlatformSuperadmin(session))) throw new Error("Forbidden");
   return session;
 }
