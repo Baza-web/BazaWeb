@@ -13,7 +13,7 @@ export async function POST(req:Request){
   for(const recipient of campaign.recipients){
    const live=await db.customerCampaign.findFirst({where:{id:campaign.id,businessId:campaign.businessId,status:"APPROVED"},select:{id:true,channel:true,messageBody:true,templateName:true,templateLanguage:true,clickUrl:true}});
    if(!live)break;
-   const consent=await db.customerConsentEvent.findFirst({where:{businessId:campaign.businessId,customerId:recipient.customerId,channel:campaign.channel,purpose:"MARKETING"},orderBy:[{capturedAt:"desc"},{createdAt:"desc"}]});
+   const assignment=await db.customerCampaignExperimentAssignment.findFirst({where:{recipientId:recipient.id,experiment:{campaignId:campaign.id,status:"RUNNING"}},include:{variant:true}});\n   const variant=assignment?.variant;\n   const consent=await db.customerConsentEvent.findFirst({where:{businessId:campaign.businessId,customerId:recipient.customerId,channel:campaign.channel,purpose:"MARKETING"},orderBy:[{capturedAt:"desc"},{createdAt:"desc"}]});
    if(!consent||consent.status!=="GRANTED"){
     await db.customerCampaignRecipient.updateMany({where:{id:recipient.id,businessId:campaign.businessId,status:"ELIGIBLE"},data:{status:"SUPPRESSED",suppressionReason:"CONSENT_WITHDRAWN_BEFORE_DISPATCH",consentEventId:consent?.id??null}});
     results.push({recipientId:recipient.id,status:"SUPPRESSED"});continue;
@@ -30,7 +30,7 @@ export async function POST(req:Request){
     let response:Response;
     if(campaign.channel==="WHATSAPP"){
      const access=process.env.WHATSAPP_ACCESS_TOKEN,phoneId=(await db.business.findUnique({where:{id:campaign.businessId},select:{whatsappPhoneNumberId:true}}))?.whatsappPhoneNumberId;
-     const template=await db.whatsAppMessageTemplate.findFirst({where:{businessId:campaign.businessId,name:campaign.templateName??"",language:campaign.templateLanguage??"",enabled:true,metaStatus:"APPROVED"},select:{name:true,language:true,components:true}});
+     const template=await db.whatsAppMessageTemplate.findFirst({where:{businessId:campaign.businessId,name:variant?.templateName??campaign.templateName??"",language:variant?.templateLanguage??campaign.templateLanguage??"",enabled:true,metaStatus:"APPROVED"},select:{name:true,language:true,components:true}});
      if(!access||!phoneId||!template)throw new Error("WhatsApp credentials, connected phone number, or approved template are missing.");
      response=await fetch(`https://graph.facebook.com/${process.env.WHATSAPP_GRAPH_API_VERSION||"v21.0"}/${phoneId}/messages`,{method:"POST",headers:{Authorization:`Bearer ${access}`,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:recipient.customer.phone!.replace(/\\D/g,""),type:"template",template:{name:template.name,language:{code:template.language},components:template.components}})});
     }else{
@@ -40,8 +40,8 @@ export async function POST(req:Request){
      if(!origin)throw new Error("NEXT_PUBLIC_APP_URL is required for unsubscribe links.");
      const unsubscribe=`${origin.replace(/\\/$/,"")}/api/customer-campaigns/unsubscribe?token=${unsubscribeToken}`;
      const cta=live.clickUrl?`<p><a href="${origin.replace(/\\/$/,"")}/api/customer-campaigns/click?token=${clickToken}">Learn more</a></p>`:"";
-     const html=`<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${esc(live.messageBody)}</div>${cta}<hr/><p style="font-size:12px;color:#777">You received this marketing email because you opted in. <a href="${unsubscribe}">Unsubscribe</a></p>`;
-     response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[recipient.customer.email!],subject:campaign.name,html,headers:{"List-Unsubscribe":`<${unsubscribe}>`,"List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
+     const html=`<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${esc(variant?.messageBody??live.messageBody)}</div>${cta}<hr/><p style="font-size:12px;color:#777">You received this marketing email because you opted in. <a href="${unsubscribe}">Unsubscribe</a></p>`;
+     response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[recipient.customer.email!],subject:variant?.emailSubject??campaign.name,html,headers:{"List-Unsubscribe":`<${unsubscribe}>`,"List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
     }
     const data=await response.json();
     if(!response.ok)throw new Error(String(data?.message??data?.error??"Provider rejected campaign delivery").slice(0,450));
