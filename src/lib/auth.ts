@@ -183,12 +183,25 @@ export async function requireSession(): Promise<SessionPayload> {
   // src/lib/tenantContext.ts), so this lookup — and everything after it — is already
   // scoped to the business the JWT claims, with no separate "set it first" step needed.
   const staff = await db.staff.findUnique({ where: { id: session.staffId } });
-  if (!staff || !staff.active) {
+  if (!staff || !staff.active || staff.businessId !== session.businessId) {
     throw new Error("UNAUTHENTICATED");
   }
   // Refresh role/roles/branch from the row we already fetched, so a role grant or branch
   // move takes effect immediately instead of waiting for the next login.
-  return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId };
+  const refreshed: SessionPayload = { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId };
+  // Every API route and server action that uses requireSession inherits this
+  // tenant binding. The staff lookup above is already Prisma-tenant-scoped;
+  // this explicit equality check prevents a mismatched staff/tenant identity.
+  let cookieTenantId: string;
+  try {
+    cookieTenantId = await requireCurrentBusinessId();
+  } catch {
+    throw new Error("UNAUTHENTICATED");
+  }
+  if (cookieTenantId !== refreshed.businessId) {
+    throw new Error("UNAUTHENTICATED");
+  }
+  return refreshed;
 }
 
 /**
