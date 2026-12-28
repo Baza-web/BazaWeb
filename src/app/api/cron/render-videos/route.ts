@@ -32,7 +32,7 @@ export async function GET(request:Request){
   try{
     const assets=await db.contentVisualAsset.findMany({where:{businessId:project.businessId,jobId:project.jobId,status:"APPROVED",assetType:"IMAGE",assetUrl:{not:null}},orderBy:{createdAt:"asc"},take:8});
     const imageFiles:string[]=[];
-    for(const asset of assets){if(!asset.assetUrl)continue;const buffer=await readUploadedFile(asset.assetUrl);if(!buffer)continue;const file=path.join(dir,`image-${imageFiles.length}.jpg`);await writeFile(file,buffer);imageFiles.push(file);}
+    for(const asset of assets){if(!asset.assetUrl)continue;const buffer=await readUploadedFile(asset.assetUrl);if(!buffer)continue;const ext=asset.mimeType==="image/png"?"png":"jpg";const file=path.join(dir,`image-${imageFiles.length}.${ext}`);await writeFile(file,buffer);imageFiles.push(file);}
     if(!imageFiles.length)throw new Error("Approve at least one campaign image before rendering this video.");
     const plan=project.editPlan as any,script=typeof plan.voiceoverScript==="string"?plan.voiceoverScript:"";
     let audioFile:string|null=null,voiceoverStatus="not_configured";
