@@ -23,7 +23,10 @@ export async function POST(req:Request){try{
   const d=createSchema.parse(raw);const campaign=await db.customerCampaign.findFirst({where:{id:d.campaignId,businessId:s.businessId},include:{recipients:{where:{status:"ELIGIBLE"},select:{id:true,customerId:true}}}});
   if(!campaign)return NextResponse.json({error:"Campaign not found."},{status:404});
   if(!["DRAFT","READY_FOR_APPROVAL"].includes(campaign.status))return NextResponse.json({error:"Create an experiment before the campaign is approved or dispatched."},{status:409});
-  if(campaign.channel==="WHATSAPP"&&d.variants.some(v=>!v.templateName||!v.templateLanguage))return NextResponse.json({error:"Every WhatsApp variant must name an enabled Meta-approved template and language."},{status:400});
+  if(campaign.channel==="WHATSAPP"){
+   if(d.variants.some(v=>!v.templateName||!v.templateLanguage))return NextResponse.json({error:"Every WhatsApp variant must name an enabled Meta-approved template and language."},{status:400});
+   for(const v of d.variants){const approved=await db.whatsAppMessageTemplate.findFirst({where:{businessId:s.businessId,name:v.templateName!,language:v.templateLanguage!,enabled:true,metaStatus:"APPROVED"}});if(!approved)return NextResponse.json({error:`Variant template "${v.templateName}" is not enabled and Meta-approved.`},{status:409});}
+  }
   const existing=await db.customerCampaignExperiment.findUnique({where:{campaignId:campaign.id}});
   if(existing)return NextResponse.json({error:"This campaign already has an experiment."},{status:409});
   const total=d.variants.reduce((n,v)=>n+v.allocationWeight,0);
