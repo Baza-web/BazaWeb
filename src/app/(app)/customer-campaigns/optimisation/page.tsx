@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {ArrowLeft,FlaskConical,RefreshCw,Sparkles,Users} from "lucide-react";
+import {ArrowLeft,FlaskConical,RefreshCw,Sparkles} from "lucide-react";
 type Variant={id:string;name:string;assigned:number;sent:number;delivered:number;clicked:number;converted:number;conversionRate:number;attributedValue:number};
 type EligibleCampaign={id:string;name:string;channel:string;status:string;eligible:number};
 type Experiment={id:string;name:string;status:string;minimumSamplePerVariant:number;campaign:{id:string;name:string;channel:string;status:string;segmentKey:string};variantResults:Variant[];decision:{status:string;zScore:number;candidateVariant:string|null}};
