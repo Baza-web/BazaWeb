@@ -289,3 +289,25 @@ export const ROLE_LABELS: Record<Role, string> = {
   CRAFTSMAN: "Craftsman / Goldsmith",
   CREATIVE: "Creative",
 };
+
+/** Read-only, deterministic permission matrix for security review dashboards. */
+export function getRoleSecurityMatrix() {
+  const roles: Role[] = ["OWNER","ADMIN","MANAGER","SALES","ACCOUNTANT","CRAFTSMAN","CREATIVE"];
+  return roles.map((role) => ({
+    role,
+    manageStaff: canManageStaff([role]),
+    manageStaffScoped: canManageStaffScoped([role]),
+    manageInventory: canManageInventory([role]),
+    recordSale: canRecordSale([role]),
+    manageAccounting: canManageAccounting([role]),
+    viewReports: canViewReports([role]),
+    assignTasks: canAssignTasks([role]),
+    manageRepairs: canManageRepairs([role]),
+    editDeleteRepairs: canEditDeleteRepairs([role]),
+    managePurchasing: canManagePurchasing([role]),
+    manageBrokers: canManageBrokers([role]),
+    manageRewards: canManageRewardProgram([role]),
+    accessTravel: canAccessTravel([role]),
+    manageSalesTargets: canManageSalesTargets([role]),
+  }));
+}
