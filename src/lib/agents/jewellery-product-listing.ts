@@ -27,7 +27,7 @@ export function sanitizeProductDescriptionHtml(html:string):string {
 export class ProductListingAIError extends Error {}
 export async function generateProductListing(input:{brand:string;visualBrief:string;visualStyle:string;designConcept:string;facts:Record<string,string>}):Promise<{listing:ProductListingDraft;provider:"anthropic"|"gemini"}>{
  const prompt=`Create a Shopify product listing draft for a premium jewellery brand. Return ONLY valid JSON matching this schema:
- {"title":"...","descriptionHtml":"...","productType":"...","tags":["..."],"seoTitle":"...","seoDescription":"...","imageAlt":"...","productHighlights":["..."],"missingFacts":["..."]}
+ {"title":"...","descriptionHtml":"...","productType":"...","tags":["..."],"seoTitle":"...","seoDescription":"...","imageAlt":"...","productHighlights":["..."],"recommendedCollections":["..."],"missingFacts":["..."]}
  BRAND: ${input.brand}
  APPROVED VISUAL BRIEF: ${input.visualBrief}
  VISUAL STYLE: ${input.visualStyle}
@@ -40,7 +40,7 @@ export async function generateProductListing(input:{brand:string;visualBrief:str
  - Write refined luxury copy, one concise HTML paragraph plus optional factual bullet list.
  - Include product type and useful natural search terms without keyword stuffing.
  - Return HTML only in descriptionHtml, no markdown.
- - Tags should be concise product/category/style terms, not unsupported gemstone claims.`;
+ - Suggest collection names as recommendations only; do not claim that a Shopify collection exists or assign products to collections.\n - Tags should be concise product/category/style terms, not unsupported gemstone claims.`;
  let raw:string|undefined,provider:"anthropic"|"gemini";
  if(process.env.ANTHROPIC_API_KEY){provider="anthropic";const client=new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY});const response=await client.messages.create({model:"claude-sonnet-5-5",max_tokens:2200,messages:[{role:"user",content:prompt}]});raw=response.content.find(p=>p.type==="text")?.text;}
  else if(process.env.GOOGLE_AI_API_KEY){provider="gemini";const client=new GoogleGenAI({apiKey:process.env.GOOGLE_AI_API_KEY});const response=await client.models.generateContent({model:"gemini-3.8-flash",config:{responseMimeType:"application/json"},contents:prompt});raw=response.text;}
