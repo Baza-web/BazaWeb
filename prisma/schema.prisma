@@ -982,6 +982,7 @@ model Customer {
   campaignRecipients CustomerCampaignRecipient[]
   campaignDeliveries CustomerCampaignDelivery[]
   campaignConversions CustomerCampaignConversion[]
+  marketingTouchpoints MarketingAttributionTouchpoint[]
   incrementalityAssignments MarketingIncrementalityAssignment[]
   incrementalityOutcomes MarketingIncrementalityOutcome[]
   business           Business            @relation(fields: [businessId], references: [id])
