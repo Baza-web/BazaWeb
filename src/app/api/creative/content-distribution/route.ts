@@ -36,7 +36,7 @@ export async function POST(request:Request){
   }
   if(raw?.action==="create_social_post"){
    const d=z.object({action:z.literal("create_social_post"),variantId:z.string()}).parse(raw);
-   const variant=await db.contentDistributionVariant.findFirst({where:{id:d.variantId,businessId:s.businessId},include:{plan:{include:{variants:true}},plan:{include:{}}}});
+   const variant=await db.contentDistributionVariant.findFirst({where:{id:d.variantId,businessId:s.businessId},include:{plan:true}});
    if(!variant)return NextResponse.json({error:"Distribution variant not found."},{status:404});
    if(variant.socialPostId)return NextResponse.json({error:"A Social Post already exists for this variant."},{status:409});
    const source=await db.socialPost.findFirst({where:{id:variant.plan.sourcePostId,businessId:s.businessId}});
