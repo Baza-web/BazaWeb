@@ -388,6 +388,8 @@ model Business {
   jewelleryMaterialMovements JewelleryMaterialMovement[]
   workshopActualEntries       WorkshopActualEntry[]
   jewelleryDesignBriefs       JewelleryDesignBrief[]
+  whatsAppSalesConversations WhatsAppSalesConversation[]
+  jewelleryWhatsAppQuotes JewelleryWhatsAppQuote[]
 }
 
 model Branch {
@@ -2400,6 +2402,7 @@ model Order {
   relatedSale     Sale?     @relation(fields: [relatedSaleId], references: [id])
   supportingStaff Staff[]   @relation("OrderSupportingStaff")
   manufacturingJob ManufacturingJob?
+  whatsappQuote JewelleryWhatsAppQuote?
 
   statusHistory    OrderStatusHistory[]
   deadlineHistory  OrderDeadlineChange[]
@@ -3052,6 +3055,7 @@ model ManufacturingJob {
   @@index([businessId, status, createdAt])
   @@index([assignedStaffId, status])
   costings JewelleryCosting[]
+  whatsappQuotes JewelleryWhatsAppQuote[]
   materialMovements JewelleryMaterialMovement[]
   actualEntries WorkshopActualEntry[]
 }
@@ -3247,6 +3251,7 @@ model JewelleryCosting {
 
   @@unique([manufacturingJobId, version])
   @@index([businessId, status, createdAt])
+  whatsappQuotes JewelleryWhatsAppQuote[]
 }
 
 /// Append-only human decision log. Revisions do not erase previous decisions.
@@ -3350,4 +3355,70 @@ model WhatsAppInboundOrder {
   @@index([fromPhone])
   @@index([businessId])
   @@index([targetOrderId])
+}
+
+enum WhatsAppSalesConversationStatus {
+  OPEN
+  HUMAN_HANDOFF
+  CLOSED
+}
+
+enum JewelleryWhatsAppQuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  CONVERTED
+}
+
+/// Tenant-scoped WhatsApp sales conversation. Message history is retained for support and sales continuity.
+model WhatsAppSalesConversation {
+  id String @id @default(cuid())
+  businessId String
+  phoneE164 String
+  customerName String?
+  preferredLanguage String @default("auto")
+  status WhatsAppSalesConversationStatus @default(OPEN)
+  messages Json
+  lastInboundAt DateTime @default(now())
+  lastOutboundAt DateTime?
+  humanHandoffReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  @@unique([businessId, phoneE164])
+  @@index([businessId, status, lastInboundAt])
+}
+
+/// Customer-facing quote derived from an approved ERP costing. Token hashes only; acceptance is not payment confirmation.
+model JewelleryWhatsAppQuote {
+  id String @id @default(cuid())
+  businessId String
+  costingId String
+  orderId String @unique
+  customerName String?
+  customerPhone String
+  currency String
+  quantity Int
+  unitPrice Float
+  totalPrice Float
+  tokenHash String @unique
+  status JewelleryWhatsAppQuoteStatus @default(DRAFT)
+  expiresAt DateTime
+  sentAt DateTime?
+  acceptedAt DateTime?
+  declinedAt DateTime?
+  convertedAt DateTime?
+  convertedById String?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  costing JewelleryCosting @relation(fields:[costingId], references:[id])
+  order Order @relation(fields:[orderId], references:[id])
+  @@index([businessId, status, createdAt])
+  @@index([customerPhone, status])
 }
