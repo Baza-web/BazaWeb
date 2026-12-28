@@ -243,6 +243,8 @@ model Business {
   marketingBudgetProposals MarketingBudgetProposal[]
   marketingDataImports MarketingDataImport[]
   marketingRecommendations MarketingGrowthRecommendation[]
+  marketingPlatformConnections MarketingPlatformConnection[]
+  marketingSyncRuns MarketingPlatformSyncRun[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -4102,4 +4104,43 @@ model MarketingGrowthRecommendation {
   createdAt DateTime @default(now())
   business Business @relation(fields:[businessId], references:[id])
   @@index([businessId,status,createdAt])
+}
+
+
+/// Tenant-scoped platform credentials. Secret payload is AES-GCM encrypted with AUTH_SECRET.
+model MarketingPlatformConnection {
+  id String @id @default(cuid())
+  businessId String
+  provider String
+  externalAccountId String
+  accountLabel String?
+  encryptedCredential String
+  status String @default("CONNECTED")
+  lastSyncAt DateTime?
+  lastError String?
+  connectedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  syncRuns MarketingPlatformSyncRun[]
+  @@unique([businessId,provider,externalAccountId])
+  @@index([businessId,provider,status])
+}
+
+/// Audit trail for every scheduled or manually initiated provider sync.
+model MarketingPlatformSyncRun {
+  id String @id @default(cuid())
+  businessId String
+  connectionId String
+  provider String
+  status String
+  recordsImported Int @default(0)
+  duplicates Int @default(0)
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+  errorMessage String?
+  business Business @relation(fields:[businessId], references:[id])
+  connection MarketingPlatformConnection @relation(fields:[connectionId], references:[id], onDelete:Cascade)
+  @@index([businessId,startedAt])
+  @@index([connectionId,status])
 }
