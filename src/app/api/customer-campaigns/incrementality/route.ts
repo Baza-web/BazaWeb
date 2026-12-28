@@ -1,62 +1,18 @@
 import {NextResponse} from "next/server";
-import {createHash,randomBytes} from "node:crypto";
+import {createHash} from "node:crypto";
+import {z} from "zod";
 import {db} from "@/lib/db";
-export const runtime="nodejs";
-const hash=(v:string)=>createHash("sha256").update(v).digest("hex");
-const esc=(v:string)=>v.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]!));
-export async function POST(req:Request){
- const secret=process.env.CAMPAIGN_EXECUTION_CRON_SECRET;
- if(!secret||req.headers.get("authorization")!==`Bearer ${secret}`)return NextResponse.json({error:"Forbidden"},{status:403});
- const campaigns=await db.customerCampaign.findMany({where:{status:"APPROVED",recipients:{some:{status:"ELIGIBLE",deliveries:{none:{}}}}},include:{recipients:{where:{status:"ELIGIBLE",deliveries:{none:{}}},include:{customer:true},take:100}},orderBy:{approvedAt:"asc"},take:10});
- const results:any[]=[];
- for(const campaign of campaigns){
-  for(const recipient of campaign.recipients){
-   const live=await db.customerCampaign.findFirst({where:{id:campaign.id,businessId:campaign.businessId,status:"APPROVED"},select:{id:true,channel:true,messageBody:true,templateName:true,templateLanguage:true,clickUrl:true}});
-   if(!live)break;
-   const assignment=await db.customerCampaignExperimentAssignment.findFirst({where:{recipientId:recipient.id,experiment:{campaignId:campaign.id,status:"RUNNING"}},include:{variant:true}});
-   const variant=assignment?.variant;
-   const consent=await db.customerConsentEvent.findFirst({where:{businessId:campaign.businessId,customerId:recipient.customerId,channel:campaign.channel,purpose:"MARKETING"},orderBy:[{capturedAt:"desc"},{createdAt:"desc"}]});
-   if(!consent||consent.status!=="GRANTED"){
-    await db.customerCampaignRecipient.updateMany({where:{id:recipient.id,businessId:campaign.businessId,status:"ELIGIBLE"},data:{status:"SUPPRESSED",suppressionReason:"CONSENT_WITHDRAWN_BEFORE_DISPATCH",consentEventId:consent?.id??null}});
-    results.push({recipientId:recipient.id,status:"SUPPRESSED"});continue;
-   }
-   const destination=campaign.channel==="WHATSAPP"?recipient.customer.phone:recipient.customer.email;
-   if(!destination){await db.customerCampaignRecipient.updateMany({where:{id:recipient.id,status:"ELIGIBLE"},data:{status:"SUPPRESSED",suppressionReason:"MISSING_DESTINATION"}});results.push({recipientId:recipient.id,status:"SUPPRESSED"});continue;}
-   const clickToken=randomBytes(24).toString("hex"),unsubscribeToken=randomBytes(24).toString("hex");
-   let delivery:any;
-   try{delivery=await db.customerCampaignDelivery.create({data:{businessId:campaign.businessId,campaignId:campaign.id,recipientId:recipient.id,customerId:recipient.customerId,channel:campaign.channel,status:"QUEUED",clickTokenHash:hash(clickToken),unsubscribeTokenHash:hash(unsubscribeToken)}});}
-   catch(e){if((e as any)?.code==="P2002")continue;throw e;}
-   const claim=await db.customerCampaignDelivery.updateMany({where:{id:delivery.id,status:"QUEUED"},data:{status:"SENDING",attemptCount:{increment:1}}});
-   if(claim.count!==1)continue;
-   try{
-    let response:Response;
-    if(campaign.channel==="WHATSAPP"){
-     const access=process.env.WHATSAPP_ACCESS_TOKEN,phoneId=(await db.business.findUnique({where:{id:campaign.businessId},select:{whatsappPhoneNumberId:true}}))?.whatsappPhoneNumberId;
-     const template=await db.whatsAppMessageTemplate.findFirst({where:{businessId:campaign.businessId,name:variant?.templateName??campaign.templateName??"",language:variant?.templateLanguage??campaign.templateLanguage??"",enabled:true,metaStatus:"APPROVED"},select:{name:true,language:true,components:true}});
-     if(!access||!phoneId||!template)throw new Error("WhatsApp credentials, connected phone number, or approved template are missing.");
-     response=await fetch(`https://graph.facebook.com/${process.env.WHATSAPP_GRAPH_API_VERSION||"v21.0"}/${phoneId}/messages`,{method:"POST",headers:{Authorization:`Bearer ${access}`,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:recipient.customer.phone!.replace(/\\D/g,""),type:"template",template:{name:template.name,language:{code:template.language},components:template.components}})});
-    }else{
-     const apiKey=process.env.RESEND_API_KEY,from=process.env.CAMPAIGN_EMAIL_FROM;
-     if(!apiKey||!from)throw new Error("Email delivery requires RESEND_API_KEY and CAMPAIGN_EMAIL_FROM.");
-     const origin=process.env.NEXT_PUBLIC_APP_URL;
-     if(!origin)throw new Error("NEXT_PUBLIC_APP_URL is required for unsubscribe links.");
-     const unsubscribe=`${origin.replace(/\\/$/,"")}/api/customer-campaigns/unsubscribe?token=${unsubscribeToken}`;
-     const cta=live.clickUrl?`<p><a href="${origin.replace(/\\/$/,"")}/api/customer-campaigns/click?token=${clickToken}">Learn more</a></p>`:"";
-     const html=`<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${esc(variant?.messageBody??live.messageBody)}</div>${cta}<hr/><p style="font-size:12px;color:#777">You received this marketing email because you opted in. <a href="${unsubscribe}">Unsubscribe</a></p>`;
-     response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[recipient.customer.email!],subject:variant?.emailSubject??campaign.name,html,headers:{"List-Unsubscribe":`<${unsubscribe}>`,"List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
-    }
-    const data=await response.json();
-    if(!response.ok)throw new Error(String(data?.message??data?.error??"Provider rejected campaign delivery").slice(0,450));
-    const providerId=campaign.channel==="WHATSAPP"?data?.messages?.[0]?.id:data?.id;
-    if(typeof providerId!=="string")throw new Error("Provider acceptance could not be confirmed by a message ID; manual reconciliation required.");
-    await db.customerCampaignDelivery.update({where:{id:delivery.id},data:{status:"SENT",providerMessageId:providerId,sentAt:new Date()}});
-    results.push({recipientId:recipient.id,status:"SENT"});
-   }catch(e){
-    const message=e instanceof Error?e.message:"Delivery outcome unknown; reconcile with provider before retrying.";
-    await db.customerCampaignDelivery.update({where:{id:delivery.id},data:{status:"FAILED",failedAt:new Date(),errorMessage:message.slice(0,500)}});
-    results.push({recipientId:recipient.id,status:"FAILED"});
-   }
-  }
- }
- return NextResponse.json({processed:results.length,results});
-}
+import {requireSession} from "@/lib/auth";
+import {canManageSalesTargets} from "@/lib/rbac";
+const testSchema=z.object({action:z.literal("create_test"),campaignId:z.string(),name:z.string().min(2).max(120),currency:z.string().regex(/^[A-Z]{3}$/),treatmentPercent:z.number().int().min(50).max(95).default(80),outcomeWindowDays:z.number().int().min(7).max(90).default(30),minimumSamplePerArm:z.number().int().min(20).max(10000).default(50)});
+const outcomeSchema=z.object({action:z.literal("record_outcome"),assignmentId:z.string(),revenueAmount:z.number().min(0),grossProfitAmount:z.number(),currency:z.string().regex(/^[A-Z]{3}$/),transactionReference:z.string().min(2).max(160),outcomeAt:z.string().datetime(),evidenceNote:z.string().min(4).max(500)});
+const proposalSchema=z.object({action:z.literal("propose_budget"),name:z.string().min(2).max(120),currency:z.string().regex(/^[A-Z]{3}$/),sourceChannel:z.enum(["EMAIL","WHATSAPP"]),destinationChannel:z.enum(["EMAIL","WHATSAPP"]),amount:z.number().positive(),rationale:z.string().min(10).max(1000)});
+function zScore(a:number,na:number,b:number,nb:number){if(!na||!nb)return 0;const p=(a+b)/(na+nb),se=Math.sqrt(p*(1-p)*(1/na+1/nb));return se?Math.abs(a/na-b/nb)/se:0;}
+export async function GET(){try{const s=await requireSession();if(!canManageSalesTargets(s.roles))return NextResponse.json({error:"Manager access required."},{status:403});const [tests,proposals]=await Promise.all([db.marketingIncrementalityTest.findMany({where:{businessId:s.businessId},include:{assignments:{include:{outcomes:true}}},orderBy:{createdAt:"desc"},take:50}),db.marketingBudgetProposal.findMany({where:{businessId:s.businessId},orderBy:{createdAt:"desc"},take:100})]);return NextResponse.json({tests:tests.map(t=>{const arms=["TREATMENT","HOLDOUT"].map(arm=>{const rows=t.assignments.filter(a=>a.arm===arm),out=rows.flatMap(a=>a.outcomes),n=rows.length,k=out.length,revenue=out.reduce((v,x)=>v+x.revenueAmount,0),profit=out.reduce((v,x)=>v+x.grossProfitAmount,0);return {arm,assigned:n,conversions:k,conversionRate:n?k/n:0,revenuePerAssigned:n?revenue/n:0,grossProfitPerAssigned:n?profit/n:0};});const treated=arms[0],control=arms[1],valid=t.assignments.flatMap(a=>a.outcomes).every(o=>o.currency===t.currency),z=zScore(treated.conversions,treated.assigned,control.conversions,control.assigned),gate=treated.assigned>=t.minimumSamplePerArm&&control.assigned>=t.minimumSamplePerArm&&valid;return {...t,assignments:undefined,results:{treatment:treated,holdout:control,conversionRateLift:control.conversionRate?(treated.conversionRate-control.conversionRate)/control.conversionRate:null,revenuePerCustomerLift:control.revenuePerAssigned?(treated.revenuePerAssigned-control.revenuePerAssigned)/control.revenuePerAssigned:null,zScore:Number(z.toFixed(2)),sampleGate:gate?"MET":"NOT_MET",candidateSignal:gate&&z>=1.96,warning:"Approximate unadjusted two-proportion z-test. Interpret causally only when randomization, holdout suppression, exposure logging and outcome capture are valid."}};}),proposals});}catch(e){if(e instanceof Error&&e.message==="UNAUTHENTICATED")return NextResponse.json({error:"Please sign in."},{status:401});return NextResponse.json({error:"Unable to load incrementality report."},{status:500});}}
+export async function POST(req:Request){try{const s=await requireSession();if(!canManageSalesTargets(s.roles))return NextResponse.json({error:"Manager access required."},{status:403});const raw=await req.json();
+if(raw?.action==="create_test"){const d=testSchema.parse(raw);const c=await db.customerCampaign.findFirst({where:{id:d.campaignId,businessId:s.businessId,status:{in:["DRAFT","READY_FOR_APPROVAL"]}},include:{recipients:{where:{status:"ELIGIBLE"},select:{id:true,customerId:true}}}});if(!c)return NextResponse.json({error:"Eligible draft campaign not found."},{status:404});if(c.recipients.length<d.minimumSamplePerArm*2)return NextResponse.json({error:"Audience is below the required sample for both arms."},{status:400});const t=await db.marketingIncrementalityTest.create({data:{businessId:s.businessId,campaignId:c.id,name:d.name,currency:d.currency,treatmentPercent:d.treatmentPercent,outcomeWindowDays:d.outcomeWindowDays,minimumSamplePerArm:d.minimumSamplePerArm,createdById:s.staffId}});const rows=c.recipients.map(r=>({testId:t.id,businessId:s.businessId,customerId:r.customerId,recipientId:r.id,arm:Number.parseInt(createHash("sha256").update(t.id+":"+r.customerId).digest("hex").slice(0,8),16)%100<d.treatmentPercent?"TREATMENT":"HOLDOUT"}));await db.marketingIncrementalityAssignment.createMany({data:rows,skipDuplicates:true});return NextResponse.json({success:true,testId:t.id,assigned:rows.length,treatment:rows.filter(x=>x.arm==="TREATMENT").length,holdout:rows.filter(x=>x.arm==="HOLDOUT").length,status:"DRAFT",warning:"A different manager must approve. Holdout recipients are suppressed by the protected campaign dispatcher once the test is RUNNING."},{status:201});}
+if(raw?.action==="approve_test"){const d=z.object({action:z.literal("approve_test"),testId:z.string()}).parse(raw);const t=await db.marketingIncrementalityTest.findFirst({where:{id:d.testId,businessId:s.businessId}});if(!t)return NextResponse.json({error:"Test not found."},{status:404});if(t.status!=="DRAFT")return NextResponse.json({error:"Test is no longer awaiting approval."},{status:409});if(t.createdById===s.staffId)return NextResponse.json({error:"A different manager must approve the test."},{status:403});const r=await db.marketingIncrementalityTest.update({where:{id:t.id},data:{status:"RUNNING",approvedById:s.staffId,approvedAt:new Date(),startedAt:new Date()}});return NextResponse.json({success:true,status:r.status});}
+if(raw?.action==="record_outcome"){const d=outcomeSchema.parse(raw);const a=await db.marketingIncrementalityAssignment.findFirst({where:{id:d.assignmentId,businessId:s.businessId},include:{test:true,outcomes:true}});if(!a)return NextResponse.json({error:"Assignment not found."},{status:404});if(a.outcomes.length)return NextResponse.json({error:"Outcome already recorded."},{status:409});if(a.test.status!=="RUNNING")return NextResponse.json({error:"Test is not running."},{status:409});if(a.arm==="TREATMENT"&&!a.exposedAt)return NextResponse.json({error:"No confirmed treatment exposure exists."},{status:409});if(d.currency!==a.test.currency)return NextResponse.json({error:"Currency must match test currency."},{status:400});const at=new Date(d.outcomeAt),end=new Date(a.assignedAt.getTime()+a.test.outcomeWindowDays*86400000);if(at<a.assignedAt||at>end)return NextResponse.json({error:"Outcome outside measurement window."},{status:400});if(d.grossProfitAmount>d.revenueAmount)return NextResponse.json({error:"Gross profit cannot exceed revenue."},{status:400});const row=await db.marketingIncrementalityOutcome.create({data:{testId:a.testId,assignmentId:a.id,businessId:s.businessId,customerId:a.customerId,revenueAmount:d.revenueAmount,grossProfitAmount:d.grossProfitAmount,currency:d.currency,transactionReference:d.transactionReference,outcomeAt:at,evidenceNote:d.evidenceNote,recordedById:s.staffId}});return NextResponse.json({success:true,id:row.id},{status:201});}
+if(raw?.action==="propose_budget"){const d=proposalSchema.parse(raw);if(d.sourceChannel===d.destinationChannel)return NextResponse.json({error:"Choose different channels."},{status:400});const row=await db.marketingBudgetProposal.create({data:{businessId:s.businessId,name:d.name,currency:d.currency,sourceChannel:d.sourceChannel,destinationChannel:d.destinationChannel,amount:d.amount,rationale:d.rationale,createdById:s.staffId}});return NextResponse.json({success:true,id:row.id,status:row.status},{status:201});}
+if(raw?.action==="decide_proposal"){const d=z.object({action:z.literal("decide_proposal"),proposalId:z.string(),decision:z.enum(["APPROVE","REJECT"]),note:z.string().max(500).optional()}).parse(raw);const p=await db.marketingBudgetProposal.findFirst({where:{id:d.proposalId,businessId:s.businessId}});if(!p)return NextResponse.json({error:"Proposal not found."},{status:404});if(p.status!=="PENDING_APPROVAL")return NextResponse.json({error:"Proposal already decided."},{status:409});if(p.createdById===s.staffId)return NextResponse.json({error:"Different manager must approve."},{status:403});const r=await db.marketingBudgetProposal.update({where:{id:p.id},data:{status:d.decision==="APPROVE"?"APPROVED":"REJECTED",approvedById:s.staffId,approvedAt:new Date(),decisionNote:d.note}});return NextResponse.json({success:true,status:r.status});}
+return NextResponse.json({error:"Unsupported action."},{status:400});}catch(e){if(e instanceof z.ZodError)return NextResponse.json({error:"Invalid incrementality request."},{status:400});if(e instanceof Error&&e.message==="UNAUTHENTICATED")return NextResponse.json({error:"Please sign in."},{status:401});return NextResponse.json({error:"Unable to save incrementality record."},{status:500});}}
