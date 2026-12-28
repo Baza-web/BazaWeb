@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server";
 import {z} from "zod";
 import {db} from "@/lib/db";
-import {requireSession} from "@/lib/auth";
+import {requireTenantSession} from "@/lib/auth";
 import {canManageStaff} from "@/lib/rbac";
 import {getRoleSecurityMatrix} from "@/lib/rbac";
 import {writeSecurityAuditEvent} from "@/lib/securityAudit";
@@ -10,7 +10,7 @@ export const runtime="nodejs";
 const reviewSchema=z.object({action:z.literal("record_review"),resourceType:z.enum(["ACCESS_REVIEW","TENANT_REVIEW","SECURITY_EXCEPTION"]),resourceId:z.string().max(120).optional(),outcome:z.enum(["SUCCESS","DENIED","FAILED"]).default("SUCCESS"),reason:z.string().trim().min(8).max(1000),metadata:z.record(z.string(),z.unknown()).optional()});
 export async function GET(){
  try{
-  const s=await requireSession();
+  const s=await requireTenantSession();
   if(!canManageStaff(s.roles))return NextResponse.json({error:"Owner/Admin security access required."},{status:403});
   const [events,staff,branches]=await Promise.all([
    db.securityAuditEvent.findMany({where:{businessId:s.businessId},orderBy:{createdAt:"desc"},take:200,include:{actor:{select:{id:true,name:true,email:true,role:true,additionalRoles:true}}}}),
@@ -22,7 +22,7 @@ export async function GET(){
 }
 export async function POST(request:Request){
  try{
-  const s=await requireSession();
+  const s=await requireTenantSession();
   if(!canManageStaff(s.roles))return NextResponse.json({error:"Owner/Admin security access required."},{status:403});
   const d=reviewSchema.parse(await request.json());
   const event=await writeSecurityAuditEvent({businessId:s.businessId,actorStaffId:s.staffId,action:"SECURITY_REVIEW_RECORDED",resourceType:d.resourceType,resourceId:d.resourceId,outcome:d.outcome,reason:d.reason,ipAddress:request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||null,userAgent:request.headers.get("user-agent"),metadata:d.metadata});
