@@ -107,6 +107,9 @@ export default async function CreativeHubPage({
           <Link href="/creative/agent-studio" className="btn-secondary">
             Agent Studio
           </Link>
+          <Link href="/creative/agent-control" className="btn-secondary">
+            Approval Centre
+          </Link>
           <Link href="/creative/collection-studio" className="btn-secondary">
             Collection Studio
           </Link>
