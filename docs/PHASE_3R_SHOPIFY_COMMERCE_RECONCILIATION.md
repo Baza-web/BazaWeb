@@ -2,7 +2,7 @@
 
 ## Implemented
 - Adds tenant- and brand-scoped `ShopifyCommerceOrder` records, storing Shopify order identifiers, customer contact hints, currency, subtotal, discount, tax, shipping, gross, refund and net totals, payment/fulfillment states and source payload.
-- Adds `ShopifyWebhookEvent` idempotency and processing audit records.
+- Adds `ShopifyWebhookEvent` idempotency and processing audit records, plus a `ShopifyCommerceRefund` ledger keyed by Shopify refund ID for retry-safe refund aggregation.
 - Adds signed Shopify webhook receiver at `POST /api/webhooks/shopify`.
 - Resolves the connected Shopify brand by normalized `x-shopify-shop-domain` and verifies `X-Shopify-Hmac-Sha256` against the connected Shopify app client secret before accepting the payload.
 - Handles `orders/create`, `orders/updated`, `orders/paid`, `orders/cancelled` and `refunds/create`.
