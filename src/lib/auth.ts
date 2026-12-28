@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
+import { requireCurrentBusinessId } from "./tenantContext";
 import type { Role } from "@prisma/client";
 
 const COOKIE_NAME = "baza_session";
@@ -188,6 +189,27 @@ export async function requireSession(): Promise<SessionPayload> {
   // Refresh role/roles/branch from the row we already fetched, so a role grant or branch
   // move takes effect immediately instead of waiting for the next login.
   return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId };
+}
+
+/**
+ * Zero-trust API gate: validates the signed session, confirms the staff account
+ * is still active, and independently verifies that the cookie-derived tenant
+ * matches the tenant carried by the refreshed session. Use this for protected
+ * tenant-owned API routes; public/webhook routes must use their own verified
+ * tenant-resolution contract instead.
+ */
+export async function requireTenantSession(): Promise<SessionPayload> {
+  const session = await requireSession();
+  let tenantId: string;
+  try {
+    tenantId = await requireCurrentBusinessId();
+  } catch {
+    throw new Error("UNAUTHENTICATED");
+  }
+  if (tenantId !== session.businessId) {
+    throw new Error("UNAUTHENTICATED");
+  }
+  return session;
 }
 
 /** For pages/layouts: redirects to /login instead of throwing. */
