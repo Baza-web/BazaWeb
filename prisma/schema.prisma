@@ -596,7 +596,12 @@ model Staff {
   createdAgentVersions        AgentVersion[] @relation("AgentVersionCreator")
   createdAgentRuns            AgentRun[] @relation("AgentRunCreator")
   reviewedAgentRuns           AgentReview[] @relation("AgentReviewer")
-  createdAgentMemories        AgentMemory[] @relation("AgentMemoryCreator")            @relation("GroupMembers")
+  groups                      StaffGroup[]            @relation("GroupMembers")
+  createdAgentDefinitions     AgentDefinition[]         @relation("AgentDefinitionCreator")
+  createdAgentVersions        AgentVersion[]            @relation("AgentVersionCreator")
+  createdAgentRuns            AgentRun[]                @relation("AgentRunCreator")
+  reviewedAgentRuns           AgentReview[]              @relation("AgentReviewer")
+  createdAgentMemories        AgentMemory[]              @relation("AgentMemoryCreator")
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
