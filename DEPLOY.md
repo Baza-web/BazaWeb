@@ -1500,3 +1500,15 @@ The upload worker uses the approved project's generated title, description and t
 - Rendered MP4s and SRT files are saved through the configured Vercel Blob or local VPS upload storage.
 - The worker is intended for the self-hosted Node.js Docker runtime with FFmpeg installed; do not run it on a serverless deployment with short execution limits.
 - Voiceover and subtitle scripts are AI-generated drafts. Human review is required before public release.
+
+
+### Phase 3L video worker schedules
+
+Phase 3L adds two self-hosted worker endpoints. Add these cron lines after applying the Phase 3L migration and configuring YouTube OAuth / optional ElevenLabs credentials:
+
+```bash
+*/5 * * * * curl -fsS 'https://operation.baza-boutique.com/api/cron/render-videos?token=YOUR_CRON_TOKEN' >/dev/null
+*/5 * * * * curl -fsS 'https://operation.baza-boutique.com/api/cron/upload-youtube-private?token=YOUR_CRON_TOKEN' >/dev/null
+```
+
+The first worker renders one approved project per invocation. The second uploads one rendered YouTube project as a **private** draft. Review it in YouTube Studio and publish manually. See `docs/PHASE_3L_VIDEO_RENDERING_VOICEOVER_YOUTUBE.md` for Google Cloud, OAuth, voiceover and operational setup.
