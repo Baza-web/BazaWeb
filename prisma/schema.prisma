@@ -387,6 +387,8 @@ model Business {
   jewelleryMaterialLots     JewelleryMaterialLot[]
   jewelleryMaterialMovements JewelleryMaterialMovement[]
   workshopActualEntries       WorkshopActualEntry[]
+  jewelleryDesignBriefs       JewelleryDesignBrief[]
+  jewelleryDesignBriefs       JewelleryDesignBrief[]
 }
 
 model Branch {
@@ -3056,6 +3058,39 @@ model ManufacturingJob {
 
 
 
+
+
+enum JewelleryDesignBriefStatus {
+  DRAFT
+  CONCEPT_READY
+  SENT_FOR_APPROVAL
+  CUSTOMER_APPROVED
+  REVISION_REQUESTED
+}
+
+/// Staff-captured customer design brief with source media and generated concept; customer approval is not manufacturing approval.
+model JewelleryDesignBrief {
+  id String @id @default(cuid())
+  businessId String
+  createdById String
+  customerName String?
+  customerContact String?
+  sourceText String?
+  audioTranscript String?
+  referenceImages String[] @default([])
+  referenceAudioUrl String?
+  structuredBrief Json
+  generatedImageUrl String?
+  status JewelleryDesignBriefStatus @default(DRAFT)
+  revisionNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  createdBy Staff @relation(fields:[createdById], references:[id])
+  @@index([businessId,status,createdAt])
+  @@index([createdById,createdAt])
+}
 
 enum WorkshopActualKind {
   METAL_USED
