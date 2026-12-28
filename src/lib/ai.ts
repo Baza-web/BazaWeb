@@ -535,3 +535,21 @@ export async function generateVideoStoryboard(prompt: string): Promise<string | 
   const result = await runPrompt(`Create a practical short-form video storyboard for a jewellery brand. Return only a concise numbered sequence with shot, camera/motion, on-screen text (only if supplied facts support it), and duration for each shot. Do not invent product specifications, prices, offers, customer testimonials or claims. Include a final CTA only if one is supplied.\n\nCreative brief:\n${prompt}`);
   return result?.trim() || null;
 }
+
+
+/** Produces a concise spoken narration grounded only in verified campaign facts. */
+export async function generateVideoVoiceoverScript(prompt: string): Promise<string | null> {
+  const result = await runPrompt(`Write a natural 20–35 second spoken voiceover for a premium jewellery brand video. Use only the supplied verified facts. Do not invent metal, stone, origin, price, warranty, certification, availability, discounts or testimonials. Avoid unsupported superlatives. Return only narration text, no stage directions.\n\nBrief:\n${prompt}`);
+  return result?.trim() || null;
+}
+
+/** YouTube metadata follows search intent: useful title, human description and relevant tags, without keyword stuffing. */
+export async function generateYouTubeMetadata(prompt: string): Promise<{ title: string; description: string; tags: string[] } | null> {
+  const result = await runPrompt(`Create YouTube SEO metadata for a jewellery brand video using only verified facts. Return valid JSON with title (max 95 characters), description (80–250 words, natural search language, include a clear CTA only if supplied), and tags (8–15 relevant phrases, no misleading terms). No invented specifications, prices, offers or claims.\n\nBrief:\n${prompt}`);
+  if (!result) return null;
+  try {
+    const parsed = JSON.parse(result.replace(/^```json\s*/i,"").replace(/\s*```$/,""));
+    if (typeof parsed.title !== "string" || typeof parsed.description !== "string" || !Array.isArray(parsed.tags)) return null;
+    return { title: parsed.title.slice(0,100), description: parsed.description.slice(0,5000), tags: parsed.tags.filter((x:any)=>typeof x==="string").slice(0,20) };
+  } catch { return null; }
+}
