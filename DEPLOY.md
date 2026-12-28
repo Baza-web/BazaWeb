@@ -1570,3 +1570,10 @@ A GitHub Actions workflow at `.github/workflows/production-readiness.yml` runs P
 A minimal database readiness endpoint is available at `GET /api/health/ready` (200 when the database query succeeds, 503 otherwise). It does not validate third-party providers or business workflows.
 
 Do not treat a green CI run as production approval. Review migrations, run staging tenant/RBAC/security/integration/financial tests, verify backup restoration and rollback, and release modules in controlled batches. See `docs/PHASE_3S_PRODUCTION_READINESS_CONTROLLED_DEPLOYMENT.md` for the release gate and test matrix.
+
+
+## Phase 3T — Security, tenant and RBAC audit centre
+
+Apply migration `20261228460000_security_audit_events` and regenerate Prisma Client before deploying this phase. Owner/Admin users can access `/security/audit` and `/api/security/audit`. The workspace lists staff access, the configured RBAC matrix and recorded security reviews; it intentionally omits credentials and sensitive HR/banking data.
+
+Run `npm run test:security` and the full production-readiness CI workflow. Before production, test Owner/Admin vs other roles, two-business tenant isolation, public webhook/cron tenant resolution, and audit event scoping. The current audit feed records review events, not every application action; the permission matrix is not proof that every route enforces its policy. See `docs/PHASE_3T_SECURITY_TENANT_RBAC_AUDIT.md`.
