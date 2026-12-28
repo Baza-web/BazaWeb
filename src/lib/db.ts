@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { getCurrentBusinessId } from "./tenantContext";
+import { TENANT_UNSCOPED_MODELS, TENANT_WHERE_SCOPED_OPERATIONS } from "./tenantSecurityPolicy";
 
 const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createClient> };
 
@@ -21,22 +22,9 @@ const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof cr
  * worse than running unscoped in the handful of places that manage this
  * themselves.
  */
-const UNSCOPED_MODELS = new Set(["Business"]);
+const UNSCOPED_MODELS = new Set<string>(TENANT_UNSCOPED_MODELS);
 
-const WHERE_SCOPED_OPERATIONS = new Set([
-  "findFirst",
-  "findFirstOrThrow",
-  "findUnique",
-  "findUniqueOrThrow",
-  "findMany",
-  "count",
-  "aggregate",
-  "groupBy",
-  "update",
-  "updateMany",
-  "delete",
-  "deleteMany",
-]);
+const WHERE_SCOPED_OPERATIONS = new Set<string>(TENANT_WHERE_SCOPED_OPERATIONS);
 
 function createClient() {
   const client = new PrismaClient();
