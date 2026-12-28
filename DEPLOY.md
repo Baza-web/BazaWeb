@@ -1526,3 +1526,12 @@ Schedule the daily analytics sync on the self-hosted VPS after applying the Phas
 ```
 
 Open Creative → YouTube Growth to view channel totals, video rankings, available impressions/CTR and sampled retention curves. Managers can generate evidence-based recommendations and approve or reject them. Approval does not automatically change YouTube metadata, thumbnails, content or publishing schedules. See `docs/PHASE_3M_YOUTUBE_GROWTH_ANALYTICS.md` for metric definitions and limitations.
+
+
+## YouTube content experimentation and ERP revenue attribution — Phase 3N
+
+Apply migration `20261228420000_youtube_content_experiments_attribution`, regenerate Prisma Client and redeploy the app. Open **Creative → YouTube Experiments** to create a two-variant or multi-variant test, start/complete experiments, track aggregate destination-link clicks and record manager-verified POS Sale / Order attribution. The server derives revenue from the ERP transaction; clients cannot submit an arbitrary amount.
+
+Variant redirect URLs use `/api/youtube/experiment-click/<tracking-code>`. Use these links in descriptions, pinned comments or campaign placements when tracking a variant's destination clicks. The redirect accepts HTTPS destinations only.
+
+YouTube's public APIs do not allow Baza to control YouTube Studio's native title/thumbnail experiments. Staff must apply the variants manually in Studio. This workspace does not randomise viewers, automatically swap titles/thumbnails or publish content. Attribution is staff-verified descriptive evidence, not proof of incremental or causal sales. See `docs/PHASE_3N_YOUTUBE_CONTENT_EXPERIMENTS_ATTRIBUTION.md`.
