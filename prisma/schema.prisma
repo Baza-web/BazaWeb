@@ -3466,6 +3466,7 @@ model CommissionEntry {
   paidById String?
   paidAt DateTime?
   paymentReference String?
+  voidReason String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId], references:[id])
