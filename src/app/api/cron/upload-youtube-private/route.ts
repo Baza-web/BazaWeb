@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { readUploadedFile } from "@/lib/uploads";
-import { uploadYouTubePrivateDraft } from "@/lib/youtube";
+import { uploadYouTubePrivateDraft, setYouTubeThumbnail, uploadYouTubeCaption } from "@/lib/youtube";
 
 export const runtime="nodejs";
 export const maxDuration=900;
@@ -14,11 +14,23 @@ export async function GET(request:Request){
   if(!claim.count)return NextResponse.json({message:"Project was claimed by another worker.",uploaded:0});
   try{
     if(!project.job.brandId)throw new Error("The production package is not linked to a brand.");
-    const video=await readUploadedFile(project.renderedAssetUrl!);if(!video)throw new Error("Rendered MP4 could not be read from shared storage.");
+    const variants=Array.isArray(project.renderVariants)?project.renderVariants as any[]:[];
+    const landscape=variants.find(v=>v.name==="youtube-landscape"&&typeof v.url==="string");
+    const vertical=variants.find(v=>v.name==="vertical-short"&&typeof v.url==="string");
+    const master=await readUploadedFile(landscape?.url||project.renderedAssetUrl!);if(!master)throw new Error("Rendered YouTube landscape MP4 could not be read from shared storage.");
     const plan=project.editPlan as any,metadata=plan.youtubeMetadata||{};
-    const result=await uploadYouTubePrivateDraft({brandId:project.job.brandId,video,title:typeof metadata.title==="string"?metadata.title:project.title,description:typeof metadata.description==="string"?metadata.description:`Video from ${project.job.brand?.name||"the selected brand"}.`,tags:Array.isArray(metadata.tags)?metadata.tags.filter((x:any)=>typeof x==="string"):[]});
-    await db.videoRenderProject.update({where:{id:project.id},data:{status:"YOUTUBE_PRIVATE_DRAFT",youtubeVideoId:result.videoId,youtubePrivacyStatus:"private",renderError:null}});
-    return NextResponse.json({uploaded:1,projectId:project.id,videoId:result.videoId,privacyStatus:"private",youtubeStudioUrl:`https://studio.youtube.com/video/${result.videoId}/edit`});
+    const title=typeof metadata.title==="string"?metadata.title:project.title;
+    const description=typeof metadata.description==="string"?metadata.description:`Video from ${project.job.brand?.name||"the selected brand"}.`;
+    const tags=Array.isArray(metadata.tags)?metadata.tags.filter((x:any)=>typeof x==="string"):[];
+    const result=await uploadYouTubePrivateDraft({brandId:project.job.brandId,video:master,title,description,tags});
+    let shortsVideoId:string|null=null,thumbnailUploaded=false,captionsUploaded=false,shortsCaptionsUploaded=false;
+    if(vertical){const shortBuffer=await readUploadedFile(vertical.url);if(shortBuffer){const shorts=await uploadYouTubePrivateDraft({brandId:project.job.brandId,video:shortBuffer,title:`${title.slice(0,88)} #Shorts`,description,tags:[...tags,"Shorts"]});shortsVideoId=shorts.videoId;}}
+    const approvedThumbnail=await db.contentVisualAsset.findFirst({where:{businessId:project.businessId,jobId:project.jobId,status:"APPROVED",assetType:"IMAGE",aspectRatio:"16:9",assetUrl:{not:null}},orderBy:{createdAt:"desc"}});
+    if(approvedThumbnail?.assetUrl){const image=await readUploadedFile(approvedThumbnail.assetUrl);if(image&&image.length<=2*1024*1024){try{await setYouTubeThumbnail(project.job.brandId,result.videoId,image,approvedThumbnail.mimeType==="image/png"?"image/png":"image/jpeg");thumbnailUploaded=true;}catch{}}}
+    const subtitleUrl=variants.find(v=>typeof v.subtitleUrl==="string")?.subtitleUrl;
+    if(subtitleUrl){const srt=await readUploadedFile(subtitleUrl);if(srt){const lang=plan.voiceoverLanguage==="Sinhala"?"si":"en";try{await uploadYouTubeCaption({brandId:project.job.brandId,videoId:result.videoId,srt,language:lang,name:`Baza ${plan.voiceoverLanguage||"English"} captions`});captionsUploaded=true;}catch{}if(shortsVideoId){try{await uploadYouTubeCaption({brandId:project.job.brandId,videoId:shortsVideoId,srt,language:lang,name:`Baza ${plan.voiceoverLanguage||"English"} captions`});shortsCaptionsUploaded=true;}catch{}}}}
+    await db.videoRenderProject.update({where:{id:project.id},data:{status:"YOUTUBE_PRIVATE_DRAFT",youtubeVideoId:result.videoId,youtubeShortsVideoId:shortsVideoId,youtubePrivacyStatus:"private",renderError:null}});
+    return NextResponse.json({uploaded:1,projectId:project.id,videoId:result.videoId,shortsVideoId,privacyStatus:"private",thumbnailUploaded,captionsUploaded,shortsCaptionsUploaded,youtubeStudioUrl:`https://studio.youtube.com/video/${result.videoId}/edit`,shortsStudioUrl:shortsVideoId?`https://studio.youtube.com/video/${shortsVideoId}/edit`:null});
   }catch(error){
     const message=error instanceof Error?error.message:"YouTube upload failed.";
     await db.videoRenderProject.update({where:{id:project.id},data:{status:"RENDERED",renderError:message}});
