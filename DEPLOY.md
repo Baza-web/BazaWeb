@@ -1440,3 +1440,63 @@ nothing breaks — no current feature depends on it being set.
 
 None of these are hard to add — they just weren't needed for a first
 working version. Ask for any of them whenever your team needs it.
+
+
+## YouTube video production — Phase 3L
+
+The Creative Hub can render approved video projects on the self-hosted app container and upload the finished YouTube landscape master as a **private** YouTube draft. Public publishing is deliberately a manual decision in YouTube Studio.
+
+### 1. Google Cloud / YouTube OAuth
+
+1. Use the Google Cloud project for Baza and enable **YouTube Data API v3**.
+2. Configure the OAuth consent screen and add the YouTube scopes requested by the app:
+   - `https://www.googleapis.com/auth/youtube.upload`
+   - `https://www.googleapis.com/auth/youtube.readonly`
+3. Create a Web application OAuth client. Add the exact redirect URI:
+   `https://operation.baza-boutique.com/api/youtube/callback`
+4. Add these values to the server `.env`:
+   ```bash
+   YOUTUBE_CLIENT_ID=<Google OAuth client ID>
+   GOOGLE_CLIENT_SECRET=<Google OAuth client secret>
+   YOUTUBE_REDIRECT_URI=https://operation.baza-boutique.com/api/youtube/callback
+   ```
+   If reusing the existing Google OAuth client, `YOUTUBE_CLIENT_ID` may be omitted and `GOOGLE_CLIENT_ID` is used.
+5. Redeploy the app. In Creative → Channels, select the brand and connect YouTube. Each brand has its own channel credential. The OAuth callback stores encrypted access/refresh tokens; never paste tokens into chat or commit them.
+
+Google may require OAuth consent-screen verification or test-user configuration before external users can connect. The Google account must have a YouTube channel and permission to upload to it.
+
+### 2. Voiceover
+
+Optional ElevenLabs voiceover configuration:
+```bash
+ELEVENLABS_API_KEY=<API key>
+ELEVENLABS_VOICE_ID=<voice ID>
+ELEVENLABS_MODEL_ID=eleven_multilingual_v2
+```
+The video workspace supports English and Sinhala script generation. The selected ElevenLabs voice must support the chosen language. Without these settings, the FFmpeg worker still renders silent video and reports voiceover as not configured. Generated subtitles are provided as an SRT sidecar; they are not burned into the MP4 in this phase.
+
+### 3. Run the production workers
+
+The production Docker image already installs FFmpeg. After deploying Phase 3L and applying migrations, schedule the following jobs on the VPS. Use the same secret as `CRON_TOKEN`; do not expose it in browser code.
+
+```bash
+# Render approved video projects into vertical, landscape, square and portrait MP4s.
+*/5 * * * * curl -fsS 'https://operation.baza-boutique.com/api/cron/render-videos?token=YOUR_CRON_TOKEN' >/dev/null
+
+# Upload rendered YouTube projects as PRIVATE review drafts.
+*/5 * * * * curl -fsS 'https://operation.baza-boutique.com/api/cron/upload-youtube-private?token=YOUR_CRON_TOKEN' >/dev/null
+```
+
+Run the workers sequentially in the same five-minute slot (render first, upload second) if you use a single cron runner. For higher volume, use a queue worker and dedicated concurrency limits. Monitor FFmpeg memory/disk usage and Blob/VPS storage. A video project needs at least one approved image asset. The worker processes one project per invocation.
+
+### 4. YouTube review and publication
+
+The upload worker uses the approved project's generated title, description and tags and uploads the landscape MP4 with `privacyStatus=private`. Review the draft in YouTube Studio, check the thumbnail, title, description, captions, music rights and product accuracy, then publish manually. Phase 3L does not automatically make videos public, schedule public releases, or upload Shorts; the vertical Shorts MP4 is available in the project exports for manual review/upload.
+
+### Operational notes
+
+- Migrations `20261228400000_youtube_oauth_video_render_delivery` must be applied after the Phase 3K migrations, followed by Prisma Client generation and app rebuild.
+- Keep `AUTH_SECRET`, Google OAuth credentials, ElevenLabs credentials and `CRON_TOKEN` private.
+- Rendered MP4s and SRT files are saved through the configured Vercel Blob or local VPS upload storage.
+- The worker is intended for the self-hosted Node.js Docker runtime with FFmpeg installed; do not run it on a serverless deployment with short execution limits.
+- Voiceover and subtitle scripts are AI-generated drafts. Human review is required before public release.
