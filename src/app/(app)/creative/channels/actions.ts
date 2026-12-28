@@ -20,6 +20,7 @@ const EXTERNAL_ID_LABEL: Record<z.infer<typeof platformSchema>, string> = {
   BLUESKY: "Bluesky handle",
   WORDPRESS: "WordPress site URL",
   SHOPIFY: "Shopify shop domain",
+  YOUTUBE: "YouTube channel ID",
 };
 
 /**
