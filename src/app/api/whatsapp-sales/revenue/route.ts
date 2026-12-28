@@ -2,7 +2,7 @@ import {NextResponse} from "next/server";
 import {z} from "zod";
 import {db} from "@/lib/db";
 import {requireSession} from "@/lib/auth";
-import {canManageSalesTargets,canViewCost,canManageAccounting,canManageIntegrations,canCreateOrders} from "@/lib/rbac";
+import {canManageSalesTargets,canViewCost,canManageIntegrations,canCreateOrders} from "@/lib/rbac";
 const ruleInput=z.object({action:z.literal("save_rule"),name:z.string().trim().min(2).max(100),ratePercent:z.number().min(0).max(100),currency:z.string().regex(/^[A-Z]{3}$/),salespersonId:z.string().optional().nullable()});
 const attributionInput=z.object({action:z.literal("attribute_order"),orderId:z.string().min(1),salespersonId:z.string().min(1),revenueAmount:z.number().positive(),currency:z.string().regex(/^[A-Z]{3}$/),source:z.string().trim().min(2).max(80).default("MANUAL")});
 const statusInput=z.discriminatedUnion("action",[z.object({action:z.literal("approve_commission"),entryId:z.string().min(1)}),z.object({action:z.literal("mark_paid"),entryId:z.string().min(1),paymentReference:z.string().trim().min(2).max(120)}),z.object({action:z.literal("void_commission"),entryId:z.string().min(1),reason:z.string().trim().min(3).max(250)})]);
