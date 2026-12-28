@@ -70,7 +70,7 @@ export async function POST() {
         businessId: session.businessId,
         status: result.status,
         checksPassed: result.checksPassed,
-        checksFailed: result.checksFailed + result.checksReview,
+        checksFailed: result.checksFailed,
         findingsCount: 0,
         summary: {
           phase: "3V",
