@@ -157,6 +157,13 @@ export async function POST(request: Request) {
   const entries = (payload as {entry?:Array<{changes?:Array<{value?:{statuses?:Array<{id?:string;status?:string;timestamp?:string;errors?:Array<{code?:number;title?:string;message?:string}>}>}}>}>}).entry ?? [];
   for (const entry of entries) for (const change of entry.changes ?? []) for (const receipt of change.value?.statuses ?? []) {
     if (!receipt.id || !receipt.status) continue;
+    const campaignDelivery = await db.customerCampaignDelivery.findFirst({where:{providerMessageId:receipt.id,businessId:business.id}});
+    if(campaignDelivery){
+      const at=receipt.timestamp?new Date(Number(receipt.timestamp)*1000):new Date();
+      if(receipt.status==="delivered")await db.customerCampaignDelivery.update({where:{id:campaignDelivery.id},data:{status:"DELIVERED",deliveredAt:at}});
+      else if(receipt.status==="read")await db.customerCampaignDelivery.update({where:{id:campaignDelivery.id},data:{status:"READ",readAt:at,deliveredAt:campaignDelivery.deliveredAt??at}});
+      else if(receipt.status==="failed")await db.customerCampaignDelivery.update({where:{id:campaignDelivery.id},data:{status:"FAILED",failedAt:at,errorMessage:(receipt.errors?.[0]?.message??receipt.errors?.[0]?.title??"Meta delivery failed").slice(0,500)}});
+    }
     const log = await db.whatsAppDeliveryLog.findFirst({where:{providerMessageId:receipt.id,businessId:business.id}});
     if (!log) continue;
     const at = receipt.timestamp ? new Date(Number(receipt.timestamp)*1000) : new Date();
