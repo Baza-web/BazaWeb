@@ -36,3 +36,16 @@
 
 ## Verification status
 Implementation files were committed and re-fetched. Tests were authored and included in the existing test glob; they have not been executed here. Migration is unapplied, Prisma Client has not been regenerated, and no Prisma validation, TypeScript, lint, build, CI, staging or production run is confirmed.
+
+
+## Phase 3U hardening update
+- Extracted the tenant-scope transformation into the pure `applyTenantScope` function; the Prisma extension and regression tests now use the same implementation.
+- Verified tenant identity is applied last on read/update/delete selectors, create payloads, bulk-create payloads and the create branch of upserts. A caller-supplied foreign `businessId` cannot override the verified request tenant in these scoped operations.
+- Added regression cases for all declared where-scoped operations, single create, array and object bulk-create forms, upsert, Business exemption, and deliberate no-context behavior.
+- The tests assert that the helper does not mutate the original Prisma argument object.
+
+## Remaining verification gates
+- The regression tests are authored but must run in CI; no passing result is claimed until the workflow reports success.
+- The tests above verify the shared scope transformation, not a live two-tenant database. A disposable two-business integration suite is still required to prove cross-tenant read/update/delete denial against the actual schema and database.
+- Every public, webhook and cron route that can run without a session still requires a route-by-route tenant-resolution review. The no-context path intentionally remains caller-owned and is not safe by itself.
+- API/server-action authorization coverage, session revocation tests, and staging validation remain outstanding.
