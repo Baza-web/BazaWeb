@@ -1,0 +1,1 @@
+ALTER TABLE "MarketingMonitoringPolicy" ADD COLUMN "minGrossProfitToSpendRatio" DOUBLE PRECISION NOT NULL DEFAULT 0.8;
