@@ -13,7 +13,11 @@ export async function GET(){
   const s=await requireSession();if(!canAccessCreativeHub(s.roles))return NextResponse.json({error:"Creative Hub access required."},{status:403});
   const runs=await db.agentRun.findMany({where:{businessId:s.businessId,status:"APPROVED"},include:{agent:{include:{brand:{select:{id:true,name:true}}}},version:{select:{version:true}},reviews:{where:{decision:"APPROVED"},orderBy:{createdAt:"desc"},take:1}},orderBy:{updatedAt:"desc"},take:100});
   const visuals=runs.filter(r=>{const o=r.output as Record<string,unknown>;return typeof o.imageUrl==="string"&&r.agent.brand!==null;}).map(r=>({id:r.id,agentId:r.agentId,agentName:r.agent.name,brandId:r.agent.brand?.id,brandName:r.agent.brand?.name,version:r.version.version,imageUrl:(r.output as Record<string,string>).imageUrl,style:(r.output as Record<string,string>).style,brief:(r.output as Record<string,string>).brief,createdAt:r.createdAt}));
-  return NextResponse.json({visuals});
+  const productDrafts=await db.productDraft.findMany({where:{businessId:s.businessId},include:{brand:{select:{name:true}},listingRun:{select:{id:true,status:true,output:true,createdAt:true}}},orderBy:{createdAt:"desc"},take:50});
+  const sourceIds=productDrafts.map(p=>p.sourceVisualRunId);
+  const approvedSourceIds=new Set((await db.agentRun.findMany({where:{id:{in:sourceIds},businessId:s.businessId,status:"APPROVED"},select:{id:true}})).map(v=>v.id));
+  const listings=productDrafts.map(p=>({id:p.id,listingRunId:p.listingRunId,brandName:p.brand.name,status:p.listingRun.status,listing:p.listingRun.output,sourceVisualRunId:p.sourceVisualRunId,sourceVisualApproved:approvedSourceIds.has(p.sourceVisualRunId),shopifyProductGid:p.shopifyProductGid,shopifyAdminUrl:p.shopifyAdminUrl,createdAt:p.createdAt}));
+  return NextResponse.json({visuals,listings});
  }catch(e){if(e instanceof Error&&e.message==="UNAUTHENTICATED")return NextResponse.json({error:"Please sign in."},{status:401});console.error(e);return NextResponse.json({error:"Unable to load approved visual concepts."},{status:500});}
 }
 export async function POST(request:Request){
