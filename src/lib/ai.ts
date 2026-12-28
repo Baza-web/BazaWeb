@@ -538,8 +538,8 @@ export async function generateVideoStoryboard(prompt: string): Promise<string | 
 
 
 /** Produces a concise spoken narration grounded only in verified campaign facts. */
-export async function generateVideoVoiceoverScript(prompt: string): Promise<string | null> {
-  const result = await runPrompt(`Write a natural 20–35 second spoken voiceover for a premium jewellery brand video. Use only the supplied verified facts. Do not invent metal, stone, origin, price, warranty, certification, availability, discounts or testimonials. Avoid unsupported superlatives. Return only narration text, no stage directions.\n\nBrief:\n${prompt}`);
+export async function generateVideoVoiceoverScript(prompt: string, language = "English"): Promise<string | null> {
+  const result = await runPrompt(`Write a natural 20–35 second spoken voiceover in ${language} for a premium jewellery brand video. Use only the supplied verified facts. Do not invent metal, stone, origin, price, warranty, certification, availability, discounts or testimonials. Avoid unsupported superlatives. Return only narration text, no stage directions.\n\nBrief:\n${prompt}`);
   return result?.trim() || null;
 }
 
