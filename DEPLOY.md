@@ -1561,3 +1561,12 @@ Sync attempts and errors are recorded in `MarketingPlatformSyncRun`; imported no
 Apply migration `20261228450000_shopify_commerce_webhook_sync`, regenerate Prisma Client and deploy before configuring live webhooks. In the Shopify app, enable Orders read access and subscribe to `orders/create`, `orders/updated`, `orders/paid`, `orders/cancelled` and `refunds/create`. Use destination `https://<your-deployed-host>/api/webhooks/shopify`. The connected store's app client secret in Creative → Channels is used for HMAC verification. Send test deliveries first and verify idempotency and refund review behavior.
 
 Imported Shopify orders appear in Creative → Content Revenue Intelligence. A manager can match an LKR Shopify order to an ERP POS Sale and a content post only when the net Shopify order amount matches the Sale total. Webhook ingestion does not create ERP sales, inventory movements or customers automatically; no gross-profit figure is inferred. See `docs/PHASE_3R_SHOPIFY_COMMERCE_RECONCILIATION.md`.
+
+
+## Phase 3S — CI quality gates and readiness probe
+
+A GitHub Actions workflow at `.github/workflows/production-readiness.yml` runs Prisma validation/generation, clean PostgreSQL migration deployment, TypeScript, lint and production build checks. It uses disposable CI infrastructure and CI-only secrets.
+
+A minimal database readiness endpoint is available at `GET /api/health/ready` (200 when the database query succeeds, 503 otherwise). It does not validate third-party providers or business workflows.
+
+Do not treat a green CI run as production approval. Review migrations, run staging tenant/RBAC/security/integration/financial tests, verify backup restoration and rollback, and release modules in controlled batches. See `docs/PHASE_3S_PRODUCTION_READINESS_CONTROLLED_DEPLOYMENT.md` for the release gate and test matrix.
