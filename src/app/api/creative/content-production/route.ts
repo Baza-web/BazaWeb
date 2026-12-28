@@ -4,7 +4,7 @@ import {db} from "@/lib/db";
 import {requireSession} from "@/lib/auth";
 import {canAccessCreativeHub,canManageSalesTargets} from "@/lib/rbac";
 import {aiConfigured,draftSocialCaption} from "@/lib/ai";
-const platforms=z.array(z.enum(["INSTAGRAM","FACEBOOK","PINTEREST","TELEGRAM","BLUESKY","TIKTOK","WHATSAPP_STATUS","GOOGLE_BUSINESS","OTHER"])).min(1).max(6);
+const platforms=z.array(z.enum(["INSTAGRAM","FACEBOOK","PINTEREST","TELEGRAM","BLUESKY","TIKTOK","WHATSAPP_STATUS","GOOGLE_BUSINESS","YOUTUBE","OTHER"])).min(1).max(6);
 const generateSchema=z.object({action:z.literal("generate"),briefId:z.string().optional(),brandId:z.string(),title:z.string().trim().min(3).max(140),objective:z.string().trim().min(3).max(500),audience:z.string().max(300).optional(),contentAngle:z.string().trim().min(3).max(1200),callToAction:z.string().max(300).optional(),verifiedFacts:z.array(z.string().trim().min(2).max(300)).max(20),platforms});
 const approveSchema=z.object({action:z.literal("approve"),jobId:z.string()});
 const convertSchema=z.object({action:z.literal("convert"),jobId:z.string(),platform:z.string(),groupId:z.string(),variantIndex:z.number().int().min(0).max(2)});
