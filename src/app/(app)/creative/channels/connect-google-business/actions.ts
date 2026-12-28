@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canManageIntegrations } from "@/lib/rbac";
 import { decryptToken } from "@/lib/tokenCrypto";
 import { upsertBrandAccount } from "@/lib/brandSocialAccounts";
@@ -14,6 +15,9 @@ type PendingPayload = { brandId: string; refreshToken: string; locations: Google
 const PENDING_MAX_AGE_MS = 10 * 60 * 1000;
 
 export async function readPendingGoogleBusinessConnect(): Promise<PendingPayload | null> {
+  const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
+  if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
   const cookieStore = await cookies();
   const raw = cookieStore.get("google_business_oauth_pending")?.value;
   if (!raw) return null;
@@ -38,6 +42,7 @@ export async function readPendingGoogleBusinessConnect(): Promise<PendingPayload
  */
 export async function finalizeGoogleBusinessConnect(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
 
   const pending = await readPendingGoogleBusinessConnect();

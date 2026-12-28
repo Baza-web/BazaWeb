@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canAccessCreativeHub } from "@/lib/rbac";
 import { cloneVoice, textToSpeech, deleteVoice, DEFAULT_VOICE_SETTINGS, type VoiceSettings } from "@/lib/elevenlabs";
 import { detectFileKind, saveUploadedFile, readUploadedFile } from "@/lib/uploads";
@@ -28,6 +29,7 @@ function parseVoiceSettings(formData: FormData): VoiceSettings {
 
 async function requireCreativeAccess() {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
   return session;
 }

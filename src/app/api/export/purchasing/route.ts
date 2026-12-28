@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/auth";
+import { hasPlanFeature } from "@/lib/planLimits";
 import { branchScope, canManageAccounting, canManagePurchasing } from "@/lib/rbac";
 import { buildExportWorkbook, xlsxResponse, timestampedFilename, type ExportColumn } from "@/lib/xlsxExport";
 
@@ -9,6 +10,9 @@ export async function GET() {
     session = await requireSession();
   } catch {
     return new Response("Unauthenticated", { status: 401 });
+  }
+  if (!(await hasPlanFeature("purchasing"))) {
+    return new Response("Plan feature unavailable", { status: 403 });
   }
   if (!canManagePurchasing(session.roles) && !canManageAccounting(session.roles)) {
     return new Response("Forbidden", { status: 403 });

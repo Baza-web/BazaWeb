@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canManageIntegrations } from "@/lib/rbac";
 import { upsertBrandAccount, removeBrandAccount } from "@/lib/brandSocialAccounts";
 import { packWordPressCredential } from "@/lib/wordpress";
@@ -30,6 +31,7 @@ const EXTERNAL_ID_LABEL: Record<z.infer<typeof platformSchema>, string> = {
  */
 export async function connectChannel(brandId: string, platformRaw: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
 
   const platform = platformSchema.parse(platformRaw);
@@ -68,6 +70,7 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
 
 export async function disconnectChannel(brandId: string, platformRaw: string) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canManageIntegrations(session.roles)) throw new Error("Forbidden");
 
   const platform = platformSchema.parse(platformRaw);

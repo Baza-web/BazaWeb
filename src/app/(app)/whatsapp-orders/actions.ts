@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { db } from "@/lib/db";
 import { changeOrderStatus, addOrderComment } from "../orders/actions";
 
@@ -18,6 +19,7 @@ import { changeOrderStatus, addOrderComment } from "../orders/actions";
  */
 export async function approveWhatsAppOrderUpdate(whatsappOrderId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("whatsapp");
 
   const suggestion = await db.whatsAppInboundOrder.findUniqueOrThrow({ where: { id: whatsappOrderId } });
   if (suggestion.kind !== "ORDER_UPDATE" || suggestion.status !== "PENDING") {
@@ -67,6 +69,7 @@ export async function approveWhatsAppOrderUpdate(whatsappOrderId: string, formDa
 
 export async function dismissWhatsAppOrderUpdate(whatsappOrderId: string) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("whatsapp");
   await db.whatsAppInboundOrder.update({
     where: { id: whatsappOrderId },
     data: { status: "DISMISSED", reviewedById: session.staffId, reviewedAt: new Date() },

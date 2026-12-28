@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type SessionPayload } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canAccessCreativeHub, canManageStaff } from "@/lib/rbac";
 import { saveUploadedImages } from "@/lib/uploads";
 import { requireCurrentBusinessId } from "@/lib/tenantContext";
@@ -32,6 +33,7 @@ const postSchema = z.object({
 
 export async function createBlogPost(formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   const parsed = postSchema.parse({
@@ -73,6 +75,7 @@ async function requirePostAccess(postId: string, session: SessionPayload) {
 
 export async function updateBlogPost(postId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   const post = await requirePostAccess(postId, session);
 
   const parsed = postSchema.parse({
@@ -112,6 +115,7 @@ export async function updateBlogPost(postId: string, formData: FormData) {
 /** Owner/Admin only — required before a scheduled post is eligible to actually publish to WordPress. */
 export async function approveBlogPost(postId: string) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canManageStaff(session.roles)) throw new Error("Forbidden");
 
   const post = await db.blogPost.findUniqueOrThrow({ where: { id: postId } });
@@ -131,6 +135,7 @@ export async function approveBlogPost(postId: string) {
 
 export async function deleteBlogPost(postId: string) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   await db.blogPost.delete({ where: { id: postId } });

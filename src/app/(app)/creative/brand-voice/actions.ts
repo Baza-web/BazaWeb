@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
+import { assertPlanFeature } from "@/lib/planLimits";
 import { canAccessCreativeHub } from "@/lib/rbac";
 
 const voiceSchema = z.object({
@@ -29,6 +30,7 @@ function emptyToNull(value: string | undefined): string | null {
  */
 export async function updateBrandVoice(brandId: string, formData: FormData) {
   const session = await requireSessionOrRedirect();
+  await assertPlanFeature("creative");
   if (!canAccessCreativeHub(session.roles)) throw new Error("Forbidden");
 
   const parsed = voiceSchema.safeParse({
