@@ -41,7 +41,7 @@ export async function POST(req:Request){
      const unsubscribe=`${origin.replace(/\\/$/,"")}/api/customer-campaigns/unsubscribe?token=${unsubscribeToken}`;
      const cta=live.clickUrl?`<p><a href="${origin.replace(/\\/$/,"")}/api/customer-campaigns/click?token=${clickToken}">Learn more</a></p>`:"";
      const html=`<div style="font-family:Arial,sans-serif;white-space:pre-wrap">${esc(live.messageBody)}</div>${cta}<hr/><p style="font-size:12px;color:#777">You received this marketing email because you opted in. <a href="${unsubscribe}">Unsubscribe</a></p>`;
-     response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[recipient.customer.email],subject:campaign.name,html,headers:{"List-Unsubscribe":`<${unsubscribe}>`,"List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
+     response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[recipient.customer.email!],subject:campaign.name,html,headers:{"List-Unsubscribe":`<${unsubscribe}>`,"List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
     }
     const data=await response.json();
     if(!response.ok)throw new Error(String(data?.message??data?.error??"Provider rejected campaign delivery").slice(0,450));
