@@ -591,11 +591,6 @@ model Staff {
   repairOrdersCreated         RepairOrder[]           @relation("RepairCreatedBy")
   projectsCreated             Project[]
   purchaseOrdersCreated       PurchaseOrder[]
-  groups                      StaffGroup[]
-  createdAgentDefinitions     AgentDefinition[] @relation("AgentDefinitionCreator")
-  createdAgentVersions        AgentVersion[] @relation("AgentVersionCreator")
-  createdAgentRuns            AgentRun[] @relation("AgentRunCreator")
-  reviewedAgentRuns           AgentReview[] @relation("AgentReviewer")
   groups                      StaffGroup[]            @relation("GroupMembers")
   createdAgentDefinitions     AgentDefinition[]         @relation("AgentDefinitionCreator")
   createdAgentVersions        AgentVersion[]            @relation("AgentVersionCreator")
