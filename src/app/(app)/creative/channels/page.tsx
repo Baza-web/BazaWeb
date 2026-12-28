@@ -23,7 +23,7 @@ const PLATFORM_META: Record<
     /** Set when this platform's credential has two parts packed together (WordPress: username; Shopify: Client ID) — see each platform's own lib. */
     extraFieldLabel?: string;
     extraFieldPlaceholder?: string;
-    icon: typeof InstagramLogo;
+    icon: any;
     iconBg: string;
     /** No self-serve manual token exists for this platform — it can only be connected via its own login button, never pasted in. */
     oauthOnly?: boolean;
