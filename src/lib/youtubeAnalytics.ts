@@ -21,7 +21,7 @@ export async function syncYouTubeBrandAnalytics(brandId:string,businessId:string
   const start=new Date(end);start.setUTCDate(start.getUTCDate()-27);
   const common={ids:"channel==MINE",startDate:dateOnly(start),endDate:dateOnly(end)};
   const daily=await report(token,{...common,metrics:"views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares",dimensions:"day",sort:"day"});
-  const videos=await report(token,{...common,metrics:"views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares",dimensions:"day,video",sort:"-views",maxResults:"200"});
+  const videos=await report(token,{...common,metrics:"views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares",dimensions:"video",sort:"-views",maxResults:"200"});
   let channelRows=0,videoRows=0;
   for(const row of records(daily)){
     const day=new Date(`${row.day}T00:00:00.000Z`);
@@ -37,7 +37,7 @@ export async function syncYouTubeBrandAnalytics(brandId:string,businessId:string
     if(details.ok){const payload:any=await details.json();for(const item of payload.items||[])videoDetails.set(item.id,{title:item.snippet?.title||item.id,publishedAt:item.snippet?.publishedAt||null,thumbnailUrl:item.snippet?.thumbnails?.medium?.url||item.snippet?.thumbnails?.default?.url||null,duration:item.contentDetails?.duration||null,viewCount:Number(item.statistics?.viewCount||0)});}
   }
   for(const row of videoRecords){
-    const day=new Date(`${row.day}T00:00:00.000Z`);
+    const day=new Date(`${common.endDate}T00:00:00.000Z`);
     const metrics={views:Number(row.views||0),estimatedMinutesWatched:Number(row.estimatedMinutesWatched||0),averageViewDuration:Number(row.averageViewDuration||0),averageViewPercentage:Number(row.averageViewPercentage||0),subscribersGained:Number(row.subscribersGained||0),subscribersLost:Number(row.subscribersLost||0),likes:Number(row.likes||0),comments:Number(row.comments||0),shares:Number(row.shares||0),videoDetails:videoDetails.get(String(row.video))||null};
     await db.youTubeAnalyticsSnapshot.upsert({where:{brandId_videoId_day:{brandId,videoId:String(row.video),day}},create:{businessId,brandId,videoId:String(row.video),day,metrics},update:{metrics,fetchedAt:new Date()}});
     videoRows++;
@@ -45,9 +45,9 @@ export async function syncYouTubeBrandAnalytics(brandId:string,businessId:string
   // Impressions and CTR are queried separately because YouTube applies distinct metric/dimension compatibility rules.
   let impressionRows=0;
   try{
-    const data=await report(token,{...common,metrics:"impressions,impressionClickThroughRate",dimensions:"day,video",sort:"-impressions",maxResults:"200"});
+    const data=await report(token,{...common,metrics:"impressions,impressionClickThroughRate",dimensions:"video",sort:"-impressions",maxResults:"200"});
     for(const row of records(data)){
-      const day=new Date(`${row.day}T00:00:00.000Z`);
+      const day=new Date(`${common.endDate}T00:00:00.000Z`);
       const prior=await db.youTubeAnalyticsSnapshot.findUnique({where:{brandId_videoId_day:{brandId,videoId:String(row.video),day}},select:{id:true,metrics:true}});
       if(!prior)continue;
       await db.youTubeAnalyticsSnapshot.update({where:{id:prior.id},data:{impressions:{impressions:Number(row.impressions||0),impressionClickThroughRate:Number(row.impressionClickThroughRate||0)}}});
