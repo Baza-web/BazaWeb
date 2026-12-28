@@ -402,6 +402,7 @@ model Business {
   whatsappDeliveryLogs WhatsAppDeliveryLog[]
   customerCampaigns CustomerCampaign[]
   campaignRecipients CustomerCampaignRecipient[]
+  campaignConversions CustomerCampaignConversion[]
   salesAttributions SalesAttribution[]
   commissionRules CommissionRule[]
   commissionEntries CommissionEntry[]
@@ -992,6 +993,7 @@ model Sale {
   customer           Customer?             @relation(fields: [customerId], references: [id])
   taxRate            TaxRate?              @relation(fields: [taxRateId], references: [id])
   items              SaleItem[]
+  campaignConversions CustomerCampaignConversion[]
   payments           SalePayment[]
   installments       SaleInstallment[]
   ledgerEntry        LedgerEntry?
