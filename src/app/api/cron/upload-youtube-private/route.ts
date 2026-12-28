@@ -8,6 +8,9 @@ export const maxDuration=900;
 export async function GET(request:Request){
   const secret=process.env.CRON_TOKEN;if(!secret)return NextResponse.json({error:"CRON_TOKEN is not configured."},{status:500});
   if(new URL(request.url).searchParams.get("token")!==secret)return NextResponse.json({error:"Forbidden"},{status:403});
+  const staleBefore=new Date(Date.now()-60*60*1000);
+  await db.videoRenderProject.updateMany({where:{status:"YOUTUBE_UPLOADING",updatedAt:{lt:staleBefore},youtubeVideoId:{not:null}},data:{status:"YOUTUBE_PRIVATE_DRAFT",renderError:"Landscape private draft uploaded; worker timed out before optional Shorts or caption completion."}});
+  await db.videoRenderProject.updateMany({where:{status:"YOUTUBE_UPLOADING",updatedAt:{lt:staleBefore},youtubeVideoId:null},data:{status:"RENDERED",renderError:"YouTube upload worker timed out before a video was confirmed. Safe to retry."}});
   const project=await db.videoRenderProject.findFirst({where:{status:"RENDERED",sourcePlatform:"YOUTUBE",youtubeVideoId:null,renderedAssetUrl:{not:null}},include:{job:{select:{brandId:true,brand:{select:{name:true}}}}},orderBy:{renderedAt:"asc"}});
   if(!project)return NextResponse.json({message:"No rendered YouTube projects are waiting for private upload.",uploaded:0});
   const claim=await db.videoRenderProject.updateMany({where:{id:project.id,status:"RENDERED",youtubeVideoId:null},data:{status:"YOUTUBE_UPLOADING",renderError:null}});
