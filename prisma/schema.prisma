@@ -4525,6 +4525,7 @@ model VideoRenderProject {
   renderError String?
   renderVariants Json?
   youtubeVideoId String?
+  youtubeShortsVideoId String?
   youtubePrivacyStatus String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
