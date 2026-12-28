@@ -245,6 +245,9 @@ model Business {
   marketingRecommendations MarketingGrowthRecommendation[]
   marketingPlatformConnections MarketingPlatformConnection[]
   marketingSyncRuns MarketingPlatformSyncRun[]
+  marketingRevenueReconciliations MarketingRevenueReconciliation[]
+  marketingAttributionCredits MarketingAttributionCredit[]
+  marketingForecasts MarketingGrowthForecast[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -1010,6 +1013,7 @@ model Sale {
   taxRate            TaxRate?              @relation(fields: [taxRateId], references: [id])
   items              SaleItem[]
   campaignConversions CustomerCampaignConversion[]
+  marketingReconciliations MarketingRevenueReconciliation[]
   payments           SalePayment[]
   installments       SaleInstallment[]
   ledgerEntry        LedgerEntry?
@@ -2451,6 +2455,7 @@ model Order {
   whatsappQuote JewelleryWhatsAppQuote?
   salesAttribution SalesAttribution?
   campaignConversions CustomerCampaignConversion[]
+  marketingReconciliations MarketingRevenueReconciliation[]
 
   statusHistory    OrderStatusHistory[]
   deadlineHistory  OrderDeadlineChange[]
@@ -4143,4 +4148,68 @@ model MarketingPlatformSyncRun {
   connection MarketingPlatformConnection @relation(fields:[connectionId], references:[id], onDelete:Cascade)
   @@index([businessId,startedAt])
   @@index([connectionId,status])
+}
+
+
+/// Manager-reviewed match between an imported commerce order and the ERP financial record.
+model MarketingRevenueReconciliation {
+  id String @id @default(cuid())
+  businessId String
+  source String
+  externalReference String
+  currency String
+  importedAmount Float
+  saleId String?
+  orderId String?
+  verifiedRevenue Float?
+  paidAmount Float?
+  grossProfit Float?
+  status String @default("PENDING")
+  decisionNote String?
+  matchedById String?
+  matchedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+  sale Sale? @relation(fields:[saleId],references:[id])
+  order Order? @relation(fields:[orderId],references:[id])
+  @@unique([businessId,source,externalReference])
+  @@index([businessId,status,createdAt])
+  @@index([businessId,saleId])
+  @@index([businessId,orderId])
+}
+
+/// Explicit campaign credit derived from verified ERP revenue and recorded customer touchpoints.
+model MarketingAttributionCredit {
+  id String @id @default(cuid())
+  businessId String
+  reconciliationId String
+  campaignId String?
+  channel String
+  model String
+  creditedRevenue Float
+  currency String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  reconciliation MarketingRevenueReconciliation @relation(fields:[reconciliationId],references:[id],onDelete:Cascade)
+  @@unique([reconciliationId,campaignId,model])
+  @@index([businessId,channel,createdAt])
+}
+
+/// Descriptive forecast snapshot; not a guaranteed result or automated spend instruction.
+model MarketingGrowthForecast {
+  id String @id @default(cuid())
+  businessId String
+  currency String
+  horizonDays Int
+  forecastSpend Float
+  forecastRevenue Float
+  forecastGrossProfit Float?
+  confidenceLabel String
+  method String
+  evidenceJson Json
+  createdById String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  @@index([businessId,createdAt])
 }
