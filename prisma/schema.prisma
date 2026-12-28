@@ -2977,7 +2977,6 @@ model AgentRun {
   createdBy Staff          @relation("AgentRunCreator", fields: [createdById], references: [id])
   reviews  AgentReview[]
   productDraft ProductDraft?
-  manufacturingJob ManufacturingJob?
 
   @@index([businessId, status, createdAt])
   @@index([agentId, createdAt])
