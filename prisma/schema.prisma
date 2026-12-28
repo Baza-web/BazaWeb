@@ -397,6 +397,9 @@ model Business {
   whatsappFollowUps WhatsAppFollowUp[]
   whatsappMessageTemplates WhatsAppMessageTemplate[]
   whatsappDeliveryLogs WhatsAppDeliveryLog[]
+  salesAttributions SalesAttribution[]
+  commissionRules CommissionRule[]
+  commissionEntries CommissionEntry[]
 }
 
 model Branch {
@@ -683,6 +686,10 @@ model Staff {
   qrCodesCreated              QRCode[]
   whatsappOrdersReviewed      WhatsAppInboundOrder[] @relation("WhatsAppReviewedBy")
   whatsappMessagesSent        WhatsAppInboundOrder[] @relation("WhatsAppSenderStaff")
+  whatsappQuotesAssigned      JewelleryWhatsAppQuote[] @relation("WhatsAppQuoteSalesperson")
+  salesAttributions           SalesAttribution[]
+  commissionRules             CommissionRule[]
+  commissionEntries           CommissionEntry[]
   salePaymentsRecorded        SalePayment[]
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
