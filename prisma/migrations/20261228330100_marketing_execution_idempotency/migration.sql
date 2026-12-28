@@ -1,0 +1,1 @@
+ALTER TABLE "MarketingExecutionEvent" ADD COLUMN "executionKey" TEXT NOT NULL DEFAULT ''; CREATE UNIQUE INDEX "MarketingExecutionEvent_executionKey_key" ON "MarketingExecutionEvent"("executionKey");
