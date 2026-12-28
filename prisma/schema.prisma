@@ -928,6 +928,8 @@ model Customer {
   lifecycleTasks     CustomerLifecycleTask[]
   campaignRecipients CustomerCampaignRecipient[]
   campaignDeliveries CustomerCampaignDelivery[]
+  incrementalityAssignments MarketingIncrementalityAssignment[]
+  incrementalityOutcomes MarketingIncrementalityOutcome[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
