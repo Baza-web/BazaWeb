@@ -68,6 +68,16 @@ export async function POST(request:Request){
    const updated=await db.youTubeContentExperiment.update({where:{id:experiment.id},data:{status:"COMPLETED",endedAt:new Date()}});
    return NextResponse.json({success:true,experiment:updated});
   }
+  if(raw?.action==="update_variant"){
+   if(!canManageSalesTargets(s.roles))return NextResponse.json({error:"Manager permission required."},{status:403});
+   const d=z.object({action:z.literal("update_variant"),variantId:z.string(),videoId:z.string().max(40).optional(),title:z.string().max(160).optional(),thumbnailUrl:z.string().url().optional(),destinationUrl:z.string().url().optional()}).parse(raw);
+   if(d.destinationUrl&&new URL(d.destinationUrl).protocol!=="https:")return NextResponse.json({error:"Destination URL must use HTTPS."},{status:400});
+   const variant=await db.youTubeContentExperimentVariant.findFirst({where:{id:d.variantId,businessId:s.businessId},include:{experiment:true}});
+   if(!variant)return NextResponse.json({error:"Variant not found."},{status:404});
+   if(variant.experiment.status!=="DRAFT")return NextResponse.json({error:"Variant details can only be edited while the experiment is a draft."},{status:409});
+   const updated=await db.youTubeContentExperimentVariant.update({where:{id:variant.id},data:{videoId:d.videoId||null,title:d.title||null,thumbnailUrl:d.thumbnailUrl||null,destinationUrl:d.destinationUrl||null}});
+   return NextResponse.json({success:true,variant:updated});
+  }
   if(raw?.action==="record_attribution"){
    if(!canManageSalesTargets(s.roles))return NextResponse.json({error:"Manager permission required to attribute revenue."},{status:403});
    const d=attributionSchema.parse(raw),variant=await db.youTubeContentExperimentVariant.findFirst({where:{id:d.variantId,businessId:s.businessId,experimentId:d.experimentId},include:{experiment:true}});
