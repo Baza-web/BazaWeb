@@ -8,6 +8,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum AgentLifecycleStatus { ACTIVE ARCHIVED }
+enum AgentRunStatus { NEEDS_REVIEW APPROVED REJECTED }
+enum AgentReviewDecision { APPROVED REJECTED REVISION_REQUESTED }
+
 enum Role {
   OWNER
   ADMIN
@@ -372,6 +376,11 @@ model Business {
   assetDepreciationEntries  AssetDepreciationEntry[]
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
+  agentDefinitions          AgentDefinition[]
+  agentVersions             AgentVersion[]
+  agentRuns                 AgentRun[]
+  agentReviews              AgentReview[]
+  agentMemories             AgentMemory[]
 }
 
 model Branch {
@@ -453,6 +462,7 @@ model Brand {
   inventoryItems      InventoryItem[]
   orders              Order[]
   project             Project?
+  agentDefinitions    AgentDefinition[]
   business            Business             @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -581,7 +591,12 @@ model Staff {
   repairOrdersCreated         RepairOrder[]           @relation("RepairCreatedBy")
   projectsCreated             Project[]
   purchaseOrdersCreated       PurchaseOrder[]
-  groups                      StaffGroup[]            @relation("GroupMembers")
+  groups                      StaffGroup[]
+  createdAgentDefinitions     AgentDefinition[] @relation("AgentDefinitionCreator")
+  createdAgentVersions        AgentVersion[] @relation("AgentVersionCreator")
+  createdAgentRuns            AgentRun[] @relation("AgentRunCreator")
+  reviewedAgentRuns           AgentReview[] @relation("AgentReviewer")
+  createdAgentMemories        AgentMemory[] @relation("AgentMemoryCreator")            @relation("GroupMembers")
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
@@ -2887,6 +2902,113 @@ model QRScan {
   @@index([qrCodeId])
   @@index([scannedAt])
   @@index([businessId])
+}
+
+
+/// Reusable, tenant-owned AI agent. Brand is optional for business-wide agents.
+model AgentDefinition {
+  id          String               @id @default(cuid())
+  businessId  String
+  brandId     String?
+  name        String
+  slug        String
+  description String?
+  status      AgentLifecycleStatus @default(ACTIVE)
+  createdById String
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  business  Business       @relation(fields: [businessId], references: [id])
+  brand     Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  createdBy Staff          @relation("AgentDefinitionCreator", fields: [createdById], references: [id])
+  versions  AgentVersion[]
+  runs      AgentRun[]
+  memories  AgentMemory[]
+
+  @@unique([businessId, slug])
+  @@index([businessId, brandId])
+}
+
+/// Immutable prompt/config snapshot. Editing or restoring always creates a new version.
+model AgentVersion {
+  id             String   @id @default(cuid())
+  businessId     String
+  agentId        String
+  version        Int
+  systemPrompt   String
+  userPrompt     String?
+  configuration Json     @default("{}")
+  changeNote     String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  business Business       @relation(fields: [businessId], references: [id])
+  agent    AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  createdBy Staff          @relation("AgentVersionCreator", fields: [createdById], references: [id])
+  runs     AgentRun[]
+
+  @@unique([agentId, version])
+  @@index([businessId, agentId, createdAt])
+}
+
+/// Persisted execution snapshot, including exact prompt version and structured I/O.
+model AgentRun {
+  id          String         @id @default(cuid())
+  businessId  String
+  agentId     String
+  versionId   String
+  status      AgentRunStatus @default(NEEDS_REVIEW)
+  input       Json
+  output      Json
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  business Business        @relation(fields: [businessId], references: [id])
+  agent    AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  version  AgentVersion    @relation(fields: [versionId], references: [id])
+  createdBy Staff          @relation("AgentRunCreator", fields: [createdById], references: [id])
+  reviews  AgentReview[]
+
+  @@index([businessId, status, createdAt])
+  @@index([agentId, createdAt])
+}
+
+/// Append-only human decision log. Revisions do not erase previous decisions.
+model AgentReview {
+  id         String               @id @default(cuid())
+  businessId String
+  runId      String
+  decision   AgentReviewDecision
+  comment    String?
+  reviewerId String
+  createdAt  DateTime             @default(now())
+
+  business Business  @relation(fields: [businessId], references: [id])
+  run      AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  reviewer Staff     @relation("AgentReviewer", fields: [reviewerId], references: [id])
+
+  @@index([businessId, createdAt])
+  @@index([runId, createdAt])
+}
+
+/// Curated, tenant-scoped agent memory. Entries are explicit and attributable, not hidden model memory.
+model AgentMemory {
+  id          String   @id @default(cuid())
+  businessId  String
+  agentId     String
+  category    String   @default("GENERAL")
+  content     String
+  sourceNote  String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business        @relation(fields: [businessId], references: [id])
+  agent    AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  createdBy Staff          @relation("AgentMemoryCreator", fields: [createdById], references: [id])
+
+  @@index([businessId, agentId, category])
 }
 
 enum WhatsAppOrderStatus {
