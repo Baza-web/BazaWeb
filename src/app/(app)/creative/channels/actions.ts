@@ -37,7 +37,7 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
   await db.brand.findUniqueOrThrow({ where: { id: brandId } });
 
   let accessToken = String(formData.get("accessToken") ?? "").trim();
-  const externalAccountId = String(formData.get("externalAccountId") ?? "").trim();
+  let externalAccountId = String(formData.get("externalAccountId") ?? "").trim();
   const extraField = String(formData.get("extraField") ?? "").trim();
 
   if (!accessToken || !externalAccountId || ((platform === "WORDPRESS" || platform === "SHOPIFY") && !extraField)) {
