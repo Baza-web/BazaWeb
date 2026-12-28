@@ -3759,6 +3759,7 @@ model CustomerCampaign {
   recipients CustomerCampaignRecipient[]
   conversions CustomerCampaignConversion[]
   deliveries CustomerCampaignDelivery[]
+  experiment CustomerCampaignExperiment?
   aiDraftText String?
   aiLanguage String?
   aiTone String?
@@ -3840,4 +3841,57 @@ model CustomerCampaignDelivery {
   customer Customer @relation(fields:[customerId], references:[id])
   @@index([businessId,campaignId,status])
   @@index([businessId,providerMessageId])
+}
+
+
+/// Controlled A/B experiment attached to one campaign. Assignment is frozen per recipient.
+model CustomerCampaignExperiment {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String @unique
+  name String
+  status String @default("RUNNING")
+  minimumSamplePerVariant Int @default(30)
+  confidenceThreshold Float @default(0.95)
+  startedAt DateTime @default(now())
+  endedAt DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  campaign CustomerCampaign @relation(fields:[campaignId],references:[id],onDelete:Cascade)
+  variants CustomerCampaignExperimentVariant[]
+  assignments CustomerCampaignExperimentAssignment[]
+  @@index([businessId,status,createdAt])
+}
+
+/// Variant content is immutable after the first delivery assignment.
+model CustomerCampaignExperimentVariant {
+  id String @id @default(cuid())
+  experimentId String
+  name String
+  messageBody String
+  emailSubject String?
+  templateName String?
+  templateLanguage String?
+  allocationWeight Int @default(1)
+  createdAt DateTime @default(now())
+  experiment CustomerCampaignExperiment @relation(fields:[experimentId],references:[id],onDelete:Cascade)
+  assignments CustomerCampaignExperimentAssignment[]
+  @@index([experimentId])
+}
+
+/// Deterministic randomized assignment, persisted once and reused for every dispatch attempt.
+model CustomerCampaignExperimentAssignment {
+  id String @id @default(cuid())
+  experimentId String
+  variantId String
+  recipientId String
+  customerId String
+  assignedAt DateTime @default(now())
+  experiment CustomerCampaignExperiment @relation(fields:[experimentId],references:[id],onDelete:Cascade)
+  variant CustomerCampaignExperimentVariant @relation(fields:[variantId],references:[id],onDelete:Cascade)
+  recipient CustomerCampaignRecipient @relation(fields:[recipientId],references:[id],onDelete:Cascade)
+  @@unique([experimentId,recipientId])
+  @@index([experimentId,variantId])
+  @@index([customerId])
 }
