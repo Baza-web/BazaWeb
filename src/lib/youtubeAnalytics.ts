@@ -30,9 +30,15 @@ export async function syncYouTubeBrandAnalytics(brandId:string,businessId:string
     channelRows++;
   }
   const videoRecords=records(videos);
+  const videoIds=[...new Set(videoRecords.map((x:any)=>String(x.video)))];
+  const videoDetails=new Map<string,any>();
+  for(let offset=0;offset<videoIds.length;offset+=50){
+    const ids=videoIds.slice(offset,offset+50);const details=await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id=${ids.map(encodeURIComponent).join(",")}`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+    if(details.ok){const payload:any=await details.json();for(const item of payload.items||[])videoDetails.set(item.id,{title:item.snippet?.title||item.id,publishedAt:item.snippet?.publishedAt||null,thumbnailUrl:item.snippet?.thumbnails?.medium?.url||item.snippet?.thumbnails?.default?.url||null,duration:item.contentDetails?.duration||null,viewCount:Number(item.statistics?.viewCount||0)});}
+  }
   for(const row of videoRecords){
     const day=new Date(`${row.day}T00:00:00.000Z`);
-    const metrics={views:Number(row.views||0),estimatedMinutesWatched:Number(row.estimatedMinutesWatched||0),averageViewDuration:Number(row.averageViewDuration||0),averageViewPercentage:Number(row.averageViewPercentage||0),subscribersGained:Number(row.subscribersGained||0),subscribersLost:Number(row.subscribersLost||0),likes:Number(row.likes||0),comments:Number(row.comments||0),shares:Number(row.shares||0)};
+    const metrics={views:Number(row.views||0),estimatedMinutesWatched:Number(row.estimatedMinutesWatched||0),averageViewDuration:Number(row.averageViewDuration||0),averageViewPercentage:Number(row.averageViewPercentage||0),subscribersGained:Number(row.subscribersGained||0),subscribersLost:Number(row.subscribersLost||0),likes:Number(row.likes||0),comments:Number(row.comments||0),shares:Number(row.shares||0),videoDetails:videoDetails.get(String(row.video))||null};
     await db.youTubeAnalyticsSnapshot.upsert({where:{brandId_videoId_day:{brandId,videoId:String(row.video),day}},create:{businessId,brandId,videoId:String(row.video),day,metrics},update:{metrics,fetchedAt:new Date()}});
     videoRows++;
   }
