@@ -6,7 +6,7 @@ import {canAccessCreativeHub,canManageSalesTargets} from "@/lib/rbac";
 import {generateVisualCreative,generateVideoStoryboard,visualGenerationConfigured} from "@/lib/ai";
 import {saveGeneratedImage,detectFileKind} from "@/lib/uploads";
 const ratios=z.enum(["1:1","4:5","9:16","16:9","3:4"]);
-const imageSchema=z.object({action:z.literal("generate_image"),jobId:z.string(),platform:z.enum(["INSTAGRAM","FACEBOOK","PINTEREST","TELEGRAM","BLUESKY","TIKTOK","WHATSAPP_STATUS","GOOGLE_BUSINESS","OTHER"]),aspectRatio:ratios,creativeDirection:z.string().max(1200).optional()});
+const imageSchema=z.object({action:z.literal("generate_image"),jobId:z.string(),platform:z.enum(["INSTAGRAM","FACEBOOK","PINTEREST","TELEGRAM","BLUESKY","TIKTOK","WHATSAPP_STATUS","GOOGLE_BUSINESS","YOUTUBE","OTHER"]),aspectRatio:ratios,creativeDirection:z.string().max(1200).optional()});
 const storySchema=z.object({action:z.literal("generate_storyboard"),jobId:z.string(),platform:z.enum(["INSTAGRAM","FACEBOOK","PINTEREST","TELEGRAM","BLUESKY","TIKTOK","WHATSAPP_STATUS","GOOGLE_BUSINESS","OTHER"]),creativeDirection:z.string().max(1200).optional()});
 const approveSchema=z.object({action:z.literal("approve_asset"),assetId:z.string()});
 const attachSchema=z.object({action:z.literal("attach_asset"),assetId:z.string(),postId:z.string()});
