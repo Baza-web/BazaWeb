@@ -404,7 +404,6 @@ model Business {
   campaignRecipients CustomerCampaignRecipient[]
   campaignDeliveries CustomerCampaignDelivery[]
   campaignConversions CustomerCampaignConversion[]
-  campaignDeliveries CustomerCampaignDelivery[]
   salesAttributions SalesAttribution[]
   commissionRules CommissionRule[]
   commissionEntries CommissionEntry[]
@@ -920,6 +919,7 @@ model Customer {
   consentEvents      CustomerConsentEvent[]
   lifecycleTasks     CustomerLifecycleTask[]
   campaignRecipients CustomerCampaignRecipient[]
+  campaignDeliveries CustomerCampaignDelivery[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
