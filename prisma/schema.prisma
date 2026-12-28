@@ -248,6 +248,7 @@ model Business {
   marketingRevenueReconciliations MarketingRevenueReconciliation[]
   marketingAttributionCredits MarketingAttributionCredit[]
   marketingForecasts MarketingGrowthForecast[]
+  marketingBudgetDecisions MarketingBudgetDecision[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -4212,4 +4213,30 @@ model MarketingGrowthForecast {
   createdAt DateTime @default(now())
   business Business @relation(fields:[businessId],references:[id])
   @@index([businessId,createdAt])
+}
+
+
+/// Auditable, approval-gated channel budget decision. Does not execute platform spend changes.
+model MarketingBudgetDecision {
+  id String @id @default(cuid())
+  businessId String
+  currency String
+  periodStart DateTime
+  periodEnd DateTime
+  currentMetaBudget Float
+  currentGoogleBudget Float
+  proposedMetaBudget Float
+  proposedGoogleBudget Float
+  maxShiftPercent Float
+  rationale String
+  evidenceJson Json
+  confidenceLabel String
+  status String @default("PENDING_APPROVAL")
+  createdById String
+  decidedById String?
+  decidedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  @@index([businessId,status,createdAt])
 }
