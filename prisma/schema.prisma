@@ -250,6 +250,8 @@ model Business {
   marketingForecasts MarketingGrowthForecast[]
   marketingBudgetDecisions MarketingBudgetDecision[]
   marketingExecutionPolicy MarketingExecutionPolicy?
+  youtubeAnalyticsSnapshots YouTubeAnalyticsSnapshot[]
+  youtubeGrowthRecommendations YouTubeGrowthRecommendation[]
   marketingExecutionEvents MarketingExecutionEvent[]
   marketingMonitoringPolicy MarketingMonitoringPolicy?
   marketingMonitoringIncidents MarketingMonitoringIncident[]
@@ -512,6 +514,8 @@ model Brand {
   contentProductionJobs ContentProductionJob[]
   socialPostTemplates SocialPostTemplate[]
   socialAccounts      BrandSocialAccount[]
+  youtubeAnalyticsSnapshots YouTubeAnalyticsSnapshot[]
+  youtubeGrowthRecommendations YouTubeGrowthRecommendation[]
   blogPosts           BlogPost[]
   expenses            Expense[]
   sales               Sale[]
@@ -4533,4 +4537,44 @@ model VideoRenderProject {
   job ContentProductionJob @relation(fields:[jobId],references:[id],onDelete:Cascade)
   @@index([businessId,status,createdAt])
   @@index([jobId,createdAt])
+}
+
+
+/// Daily YouTube Analytics API snapshots. videoId uses "__CHANNEL__" for channel totals.
+model YouTubeAnalyticsSnapshot {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  videoId String
+  day DateTime
+  metrics Json
+  retention Json?
+  impressions Json?
+  fetchedAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  @@unique([brandId,videoId,day])
+  @@index([businessId,brandId,day])
+}
+
+/// AI recommendations remain drafts until a manager explicitly approves them.
+model YouTubeGrowthRecommendation {
+  id String @id @default(cuid())
+  businessId String
+  brandId String
+  category String
+  title String
+  rationale String
+  suggestedAction String
+  evidence Json
+  priority String @default("MEDIUM")
+  status String @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  decidedAt DateTime?
+  decidedById String?
+  decisionNote String?
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  brand Brand @relation(fields:[brandId],references:[id],onDelete:Cascade)
+  @@index([businessId,brandId,status,createdAt])
 }
