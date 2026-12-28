@@ -24,6 +24,7 @@ function srtTime(ms:number){const total=Math.max(0,ms);const h=Math.floor(total/
 export async function GET(request:Request){
   const secret=process.env.CRON_TOKEN;if(!secret)return NextResponse.json({error:"CRON_TOKEN is not configured."},{status:500});
   if(new URL(request.url).searchParams.get("token")!==secret)return NextResponse.json({error:"Forbidden"},{status:403});
+  await db.videoRenderProject.updateMany({where:{status:"RENDERING",updatedAt:{lt:new Date(Date.now()-60*60*1000)}},data:{status:"FAILED",renderError:"Render worker timed out. A manager can retry this project."}});
   const project=await db.videoRenderProject.findFirst({where:{status:"APPROVED"},orderBy:{createdAt:"asc"}});
   if(!project)return NextResponse.json({message:"No approved video projects are waiting for rendering.",rendered:0});
   const claim=await db.videoRenderProject.updateMany({where:{id:project.id,status:"APPROVED"},data:{status:"RENDERING",renderError:null}});
