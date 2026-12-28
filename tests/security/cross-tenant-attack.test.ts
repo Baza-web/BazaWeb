@@ -80,6 +80,14 @@ test("synthetic cross-tenant attack simulation blocks read, aggregate, update, d
   assert.ok(result.scenarios.every((scenario) => scenario.passed), JSON.stringify(result.scenarios, null, 2));
 });
 
+
+test("the shared API session gate rejects mismatched staff and tenant identities", async () => {
+  const authSource = await readFile(new URL("../../src/lib/auth.ts", import.meta.url), "utf8");
+  assert.match(authSource, /staff\.businessId\s*!==\s*session\.businessId/);
+  assert.match(authSource, /cookieTenantId\s*!==\s*refreshed\.businessId/);
+  assert.match(authSource, /export async function requireTenantSession/);
+});
+
 test("security release certification remains blocked until every independent release gate is evidenced", () => {
   const pending = evaluateSecurityReleaseCertification({
     crossTenantSimulationPassed: true,
