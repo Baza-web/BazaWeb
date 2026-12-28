@@ -22,12 +22,10 @@ export async function POST(request:Request){
  let payload:any;try{payload=JSON.parse(raw);}catch{return NextResponse.json({error:"Invalid JSON payload."},{status:400});}
  const externalResourceId=String(payload.id??payload.order_id??"");
  if(!externalResourceId)return NextResponse.json({error:"Shopify resource ID is missing."},{status:400});
- try{
-  await db.shopifyWebhookEvent.create({data:{businessId:account.businessId,shopDomain:domain,webhookId,topic,externalResourceId,status:"PROCESSING"}});
- }catch(e:any){
-  if(e?.code==="P2002")return NextResponse.json({received:true,duplicate:true});
-  throw e;
- }
+ let prior=await db.shopifyWebhookEvent.findUnique({where:{businessId_shopDomain_webhookId:{businessId:account.businessId,shopDomain:domain,webhookId}}});
+ if(prior&&(prior.status==="PROCESSED"||prior.status==="IGNORED"))return NextResponse.json({received:true,duplicate:true});
+ if(prior){await db.shopifyWebhookEvent.update({where:{id:prior.id},data:{status:"PROCESSING",errorMessage:null,processedAt:null}});}
+ else{try{await db.shopifyWebhookEvent.create({data:{businessId:account.businessId,shopDomain:domain,webhookId,topic,externalResourceId,status:"PROCESSING"}});}catch(e:any){if(e?.code==="P2002")return NextResponse.json({received:true,duplicate:true});throw e;}}
  try{
   if(topic==="orders/create"||topic==="orders/updated"||topic==="orders/paid"||topic==="orders/cancelled"){
    const currency=String(payload.currency||payload.presentment_currency||"LKR").toUpperCase();
