@@ -8,6 +8,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum AgentLifecycleStatus { ACTIVE ARCHIVED }
+enum AgentRunStatus { NEEDS_REVIEW APPROVED REJECTED }
+enum AgentReviewDecision { APPROVED REJECTED REVISION_REQUESTED }
+
 enum Role {
   OWNER
   ADMIN
@@ -232,6 +236,19 @@ model Business {
   // yet — its inbound messages are logged and dropped, never attributed to
   // some other business by default.
   whatsappPhoneNumberId String? @unique
+  marketingSpendEntries MarketingSpendEntry[]
+  marketingBudgetAllocations MarketingBudgetAllocation[]
+  marketingTouchpoints MarketingAttributionTouchpoint[]
+  incrementalityTests MarketingIncrementalityTest[]
+  marketingBudgetProposals MarketingBudgetProposal[]
+  marketingDataImports MarketingDataImport[]
+  marketingRecommendations MarketingGrowthRecommendation[]
+  marketingPlatformConnections MarketingPlatformConnection[]
+  marketingSyncRuns MarketingPlatformSyncRun[]
+  marketingRevenueReconciliations MarketingRevenueReconciliation[]
+  marketingAttributionCredits MarketingAttributionCredit[]
+  marketingForecasts MarketingGrowthForecast[]
+  marketingBudgetDecisions MarketingBudgetDecision[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -293,6 +310,9 @@ model Business {
   inventoryItems            InventoryItem[]
   inventoryAttributeOptions InventoryAttributeOption[]
   customers                 Customer[]
+  customerChannelIdentities CustomerChannelIdentity[]
+  customerConsentEvents     CustomerConsentEvent[]
+  customerLifecycleTasks   CustomerLifecycleTask[]
   customerNotes             CustomerNote[]
   customerActivities        CustomerActivity[]
   sales                     Sale[]
@@ -372,6 +392,37 @@ model Business {
   assetDepreciationEntries  AssetDepreciationEntry[]
   stockTransfers            StockTransfer[]
   staffActivityLogs         StaffActivityLog[]
+  agentDefinitions          AgentDefinition[]
+  agentVersions             AgentVersion[]
+  agentRuns                 AgentRun[]
+  agentReviews              AgentReview[]
+  agentMemories             AgentMemory[]
+  productDrafts             ProductDraft[]
+  manufacturingJobs         ManufacturingJob[]
+  jewelleryCostings         JewelleryCosting[]
+  jewelleryMaterialLots     JewelleryMaterialLot[]
+  jewelleryMaterialMovements JewelleryMaterialMovement[]
+  workshopActualEntries       WorkshopActualEntry[]
+  jewelleryDesignBriefs       JewelleryDesignBrief[]
+  whatsAppSalesConversations WhatsAppSalesConversation[]
+  jewelleryWhatsAppQuotes JewelleryWhatsAppQuote[]
+  whatsappQuotesAssigned JewelleryWhatsAppQuote[] @relation("WhatsAppQuoteSalesperson")
+  salesAttributions SalesAttribution[]
+  commissionRules CommissionRule[]
+  commissionEntries CommissionEntry[]
+  whatsappFollowUps WhatsAppFollowUp[]
+  whatsappMessageTemplates WhatsAppMessageTemplate[]
+  whatsappDeliveryLogs WhatsAppDeliveryLog[]
+  customerCampaigns CustomerCampaign[]
+  campaignRecipients CustomerCampaignRecipient[]
+  campaignDeliveries CustomerCampaignDelivery[]
+  incrementalityAssignments MarketingIncrementalityAssignment[]
+  incrementalityOutcomes MarketingIncrementalityOutcome[]
+  campaignConversions CustomerCampaignConversion[]
+  marketingTouchpoints MarketingAttributionTouchpoint[]
+  salesAttributions SalesAttribution[]
+  commissionRules CommissionRule[]
+  commissionEntries CommissionEntry[]
 }
 
 model Branch {
@@ -409,6 +460,7 @@ model Branch {
   supplyItems        SupplyItem[]
   cashDrawerSessions CashDrawerSession[]
   assets             Asset[]
+  jewelleryMaterialLots JewelleryMaterialLot[]
   stockTransfersFrom StockTransfer[]     @relation("StockTransferFrom")
   stockTransfersTo   StockTransfer[]     @relation("StockTransferTo")
   business           Business            @relation(fields: [businessId], references: [id])
@@ -453,6 +505,8 @@ model Brand {
   inventoryItems      InventoryItem[]
   orders              Order[]
   project             Project?
+  agentDefinitions    AgentDefinition[]
+  productDrafts       ProductDraft[]
   business            Business             @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -582,7 +636,23 @@ model Staff {
   projectsCreated             Project[]
   purchaseOrdersCreated       PurchaseOrder[]
   groups                      StaffGroup[]            @relation("GroupMembers")
+  createdAgentDefinitions     AgentDefinition[]         @relation("AgentDefinitionCreator")
+  createdAgentVersions        AgentVersion[]            @relation("AgentVersionCreator")
+  createdAgentRuns            AgentRun[]                @relation("AgentRunCreator")
+  reviewedAgentRuns           AgentReview[]              @relation("AgentReviewer")
+  createdAgentMemories        AgentMemory[]              @relation("AgentMemoryCreator")
+  createdProductDrafts        ProductDraft[]
+  manufacturingJobsAssigned   ManufacturingJob[] @relation("ManufacturingJobAssignee")
+  manufacturingJobsCreated    ManufacturingJob[] @relation("ManufacturingJobCreator")
+  jewelleryMaterialMovements  JewelleryMaterialMovement[]
+  workshopActualEntries       WorkshopActualEntry[]
+  jewelleryDesignBriefs       JewelleryDesignBrief[]
   salesTargets                SalesTarget[]
+  assignedWhatsAppConversations WhatsAppSalesConversation[] @relation("WhatsAppSalesAssignee")
+  assignedWhatsAppConversationsByMe WhatsAppSalesConversation[] @relation("WhatsAppSalesAssigner")
+  verifiedWhatsAppConsents WhatsAppSalesConversation[] @relation("WhatsAppConsentVerifier")
+  createdWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpCreator")
+  approvedWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpApprover")
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
   memoEditsRequested          BrokerMemoEditRequest[] @relation("MemoEditRequester")
@@ -639,6 +709,10 @@ model Staff {
   qrCodesCreated              QRCode[]
   whatsappOrdersReviewed      WhatsAppInboundOrder[] @relation("WhatsAppReviewedBy")
   whatsappMessagesSent        WhatsAppInboundOrder[] @relation("WhatsAppSenderStaff")
+  whatsappQuotesAssigned      JewelleryWhatsAppQuote[] @relation("WhatsAppQuoteSalesperson")
+  salesAttributions           SalesAttribution[]
+  commissionRules             CommissionRule[]
+  commissionEntries           CommissionEntry[]
   salePaymentsRecorded        SalePayment[]
   cashDrawerSessionsOpened    CashDrawerSession[]     @relation("CashDrawerOpenedBy")
   cashDrawerSessionsClosed    CashDrawerSession[]     @relation("CashDrawerClosedBy")
@@ -857,6 +931,13 @@ model Customer {
   activities         CustomerActivity[]
   rewardTransactions RewardTransaction[]
   orders             Order[]
+  channelIdentities  CustomerChannelIdentity[]
+  consentEvents      CustomerConsentEvent[]
+  lifecycleTasks     CustomerLifecycleTask[]
+  campaignRecipients CustomerCampaignRecipient[]
+  campaignDeliveries CustomerCampaignDelivery[]
+  incrementalityAssignments MarketingIncrementalityAssignment[]
+  incrementalityOutcomes MarketingIncrementalityOutcome[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([branchId])
@@ -932,6 +1013,8 @@ model Sale {
   customer           Customer?             @relation(fields: [customerId], references: [id])
   taxRate            TaxRate?              @relation(fields: [taxRateId], references: [id])
   items              SaleItem[]
+  campaignConversions CustomerCampaignConversion[]
+  marketingReconciliations MarketingRevenueReconciliation[]
   payments           SalePayment[]
   installments       SaleInstallment[]
   ledgerEntry        LedgerEntry?
@@ -1342,6 +1425,7 @@ model Supplier {
   createdAt   DateTime @default(now())
 
   purchaseOrders PurchaseOrder[]
+  jewelleryMaterialLots JewelleryMaterialLot[]
   gemstoneSpecs  OrderGemstoneSpec[]
   business       Business            @relation(fields: [businessId], references: [id])
 
@@ -2368,6 +2452,11 @@ model Order {
   createdBy       Staff     @relation("OrderCreatedBy", fields: [createdById], references: [id])
   relatedSale     Sale?     @relation(fields: [relatedSaleId], references: [id])
   supportingStaff Staff[]   @relation("OrderSupportingStaff")
+  manufacturingJob ManufacturingJob?
+  whatsappQuote JewelleryWhatsAppQuote?
+  salesAttribution SalesAttribution?
+  campaignConversions CustomerCampaignConversion[]
+  marketingReconciliations MarketingRevenueReconciliation[]
 
   statusHistory    OrderStatusHistory[]
   deadlineHistory  OrderDeadlineChange[]
@@ -2889,6 +2978,372 @@ model QRScan {
   @@index([businessId])
 }
 
+
+/// Reusable, tenant-owned AI agent. Brand is optional for business-wide agents.
+model AgentDefinition {
+  id          String               @id @default(cuid())
+  businessId  String
+  brandId     String?
+  name        String
+  slug        String
+  description String?
+  status      AgentLifecycleStatus @default(ACTIVE)
+  createdById String
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  business  Business       @relation(fields: [businessId], references: [id])
+  brand     Brand?         @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  createdBy Staff          @relation("AgentDefinitionCreator", fields: [createdById], references: [id])
+  versions  AgentVersion[]
+  runs      AgentRun[]
+  memories  AgentMemory[]
+
+  @@unique([businessId, slug])
+  @@index([businessId, brandId])
+}
+
+/// Immutable prompt/config snapshot. Editing or restoring always creates a new version.
+model AgentVersion {
+  id             String   @id @default(cuid())
+  businessId     String
+  agentId        String
+  version        Int
+  systemPrompt   String
+  userPrompt     String?
+  configuration Json     @default("{}")
+  changeNote     String?
+  createdById    String
+  createdAt      DateTime @default(now())
+
+  business Business       @relation(fields: [businessId], references: [id])
+  agent    AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  createdBy Staff          @relation("AgentVersionCreator", fields: [createdById], references: [id])
+  runs     AgentRun[]
+
+  @@unique([agentId, version])
+  @@index([businessId, agentId, createdAt])
+}
+
+/// Persisted execution snapshot, including exact prompt version and structured I/O.
+model AgentRun {
+  id          String         @id @default(cuid())
+  businessId  String
+  agentId     String
+  versionId   String
+  status      AgentRunStatus @default(NEEDS_REVIEW)
+  input       Json
+  output      Json
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  business Business        @relation(fields: [businessId], references: [id])
+  agent    AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  version  AgentVersion    @relation(fields: [versionId], references: [id])
+  createdBy Staff          @relation("AgentRunCreator", fields: [createdById], references: [id])
+  reviews  AgentReview[]
+  productDraft ProductDraft?
+
+  @@index([businessId, status, createdAt])
+  @@index([agentId, createdAt])
+}
+
+model ProductDraft {
+  id                String   @id @default(cuid())
+  businessId        String
+  brandId           String
+  listingRunId      String   @unique
+  sourceVisualRunId String
+  shopifyProductGid String?
+  shopifyAdminUrl   String?
+  createdById       String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  brand Brand @relation(fields: [brandId], references: [id])
+  listingRun AgentRun @relation(fields: [listingRunId], references: [id], onDelete: Cascade)
+  manufacturingJob ManufacturingJob?
+  createdBy Staff @relation(fields: [createdById], references: [id])
+
+  @@index([businessId, brandId, createdAt])
+  @@index([sourceVisualRunId])
+}
+
+enum ManufacturingJobStatus {
+  SPECIFICATION_REVIEW
+  READY_FOR_WORKSHOP
+  IN_PROGRESS
+  QUALITY_CHECK
+  REVISION_REQUIRED
+  QC_PASSED
+  COMPLETED
+  ON_HOLD
+}
+
+model ManufacturingJob {
+  id              String @id @default(cuid())
+  businessId      String
+  productDraftId  String @unique
+  orderId         String @unique
+  assignedStaffId String
+  status          ManufacturingJobStatus @default(SPECIFICATION_REVIEW)
+  specSnapshot    Json
+  estimatedMaterials Json
+  actualMaterials Json?
+  qcChecklist     Json
+  qcNotes         String?
+  approvedAt      DateTime?
+  completedAt     DateTime?
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  productDraft ProductDraft @relation(fields: [productDraftId], references: [id])
+  order Order @relation(fields: [orderId], references: [id])
+  assignedStaff Staff @relation("ManufacturingJobAssignee", fields: [assignedStaffId], references: [id])
+  createdBy Staff @relation("ManufacturingJobCreator", fields: [createdById], references: [id])
+
+  @@index([businessId, status, createdAt])
+  @@index([assignedStaffId, status])
+  costings JewelleryCosting[]
+  materialMovements JewelleryMaterialMovement[]
+  actualEntries WorkshopActualEntry[]
+}
+
+
+
+
+
+enum JewelleryDesignBriefStatus {
+  DRAFT
+  CONCEPT_READY
+  SENT_FOR_APPROVAL
+  CUSTOMER_APPROVED
+  REVISION_REQUESTED
+}
+
+/// Staff-captured customer design brief with source media and generated concept; customer approval is not manufacturing approval.
+model JewelleryDesignBrief {
+  id String @id @default(cuid())
+  businessId String
+  externalSourceId String?
+  createdById String
+  customerName String?
+  customerContact String?
+  sourceText String?
+  audioTranscript String?
+  referenceImages String[] @default([])
+  referenceAudioUrl String?
+  structuredBrief Json
+  generatedImageUrl String?
+  status JewelleryDesignBriefStatus @default(DRAFT)
+  revisionNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  createdBy Staff @relation(fields:[createdById], references:[id])
+  @@unique([businessId,externalSourceId])
+  @@index([businessId,status,createdAt])
+  @@index([createdById,createdAt])
+}
+
+enum WorkshopActualKind {
+  METAL_USED
+  GEMSTONE_USED
+  LABOUR
+  WASTAGE
+  SCRAP_RECOVERY
+  OTHER_COST
+}
+
+/// Append-only measured workshop actual. Scrap recovery is recorded separately from gross consumption.
+model WorkshopActualEntry {
+  id                 String @id @default(cuid())
+  businessId         String
+  manufacturingJobId String
+  recordedById       String
+  kind               WorkshopActualKind
+  quantity           Float
+  unit               String
+  unitRate           Float?
+  amount             Float?
+  currency           String @default("LKR")
+  description        String
+  reference          String?
+  occurredAt         DateTime @default(now())
+  createdAt          DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  manufacturingJob ManufacturingJob @relation(fields: [manufacturingJobId], references: [id])
+  recordedBy Staff @relation(fields: [recordedById], references: [id])
+
+  @@index([businessId, occurredAt])
+  @@index([manufacturingJobId, occurredAt])
+  @@index([recordedById])
+}
+
+enum JewelleryMaterialKind {
+  METAL
+  GEMSTONE
+  FINDING
+  PACKAGING
+  OTHER
+}
+
+enum JewelleryMaterialMovementType {
+  RECEIPT
+  CONSUMPTION
+  RETURN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+}
+
+/// Physical material lot received from a named supplier, optionally linked to an existing purchase order.
+model JewelleryMaterialLot {
+  id              String @id @default(cuid())
+  businessId      String
+  branchId        String
+  supplierId      String
+  purchaseOrderId String?
+  purchaseOrderItemId String?
+  lotNumber       String
+  materialName    String
+  kind            JewelleryMaterialKind
+  metalType       String?
+  purity          String?
+  gemstoneType    String?
+  unit            String
+  receivedQty     Float
+  remainingQty    Float
+  unitCost        Float
+  currency        String @default("LKR")
+  receivedAt      DateTime @default(now())
+  sourceNote      String
+  createdById     String
+  createdAt       DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  branch Branch @relation(fields: [branchId], references: [id])
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+  movements JewelleryMaterialMovement[]
+
+  @@unique([businessId, lotNumber])
+  @@index([businessId, kind, receivedAt])
+  @@index([supplierId])
+  @@index([branchId])
+}
+
+/// Append-only stock movement ledger. Quantity changes and movement records are committed atomically.
+model JewelleryMaterialMovement {
+  id              String @id @default(cuid())
+  businessId      String
+  lotId           String
+  manufacturingJobId String?
+  type            JewelleryMaterialMovementType
+  quantity        Float
+  unitCostSnapshot Float
+  reference       String?
+  notes           String?
+  performedById   String
+  createdAt       DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  lot JewelleryMaterialLot @relation(fields: [lotId], references: [id])
+  manufacturingJob ManufacturingJob? @relation(fields: [manufacturingJobId], references: [id])
+  performedBy Staff @relation(fields: [performedById], references: [id])
+
+  @@index([businessId, createdAt])
+  @@index([lotId, createdAt])
+  @@index([manufacturingJobId])
+}
+
+/// Immutable, auditable costing snapshot for a jewellery manufacturing job.
+/// Every recalculation creates a new row; approved records are never overwritten.
+enum JewelleryCostingStatus {
+  DRAFT
+  APPROVED
+  SUPERSEDED
+}
+
+model JewelleryCosting {
+  id                 String @id @default(cuid())
+  businessId         String
+  manufacturingJobId String
+  version            Int
+  status             JewelleryCostingStatus @default(DRAFT)
+  currency           String @default("LKR")
+  metalType          String
+  metalPurity        String
+  metalWeightG       Float
+  metalRatePerG      Float
+  gemstoneCost       Float @default(0)
+  gemstoneDescription String?
+  labourHours        Float @default(0)
+  labourRatePerHour  Float @default(0)
+  overheadCost       Float @default(0)
+  wastagePercent     Float @default(0)
+  otherCost          Float @default(0)
+  unitCost           Float
+  quantity           Int @default(1)
+  totalCost          Float
+  targetMarginPercent Float
+  recommendedUnitPrice Float
+  sourceNote         String
+  rateEffectiveAt    DateTime
+  createdById        String
+  approvedById       String?
+  approvedAt         DateTime?
+  createdAt          DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  manufacturingJob ManufacturingJob @relation(fields: [manufacturingJobId], references: [id], onDelete: Cascade)
+
+  @@unique([manufacturingJobId, version])
+  @@index([businessId, status, createdAt])
+  whatsappQuotes JewelleryWhatsAppQuote[]
+}
+
+/// Append-only human decision log. Revisions do not erase previous decisions.
+model AgentReview {
+  id         String               @id @default(cuid())
+  businessId String
+  runId      String
+  decision   AgentReviewDecision
+  comment    String?
+  reviewerId String
+  createdAt  DateTime             @default(now())
+
+  business Business  @relation(fields: [businessId], references: [id])
+  run      AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  reviewer Staff     @relation("AgentReviewer", fields: [reviewerId], references: [id])
+
+  @@index([businessId, createdAt])
+  @@index([runId, createdAt])
+}
+
+/// Curated, tenant-scoped agent memory. Entries are explicit and attributable, not hidden model memory.
+model AgentMemory {
+  id          String   @id @default(cuid())
+  businessId  String
+  agentId     String
+  category    String   @default("GENERAL")
+  content     String
+  sourceNote  String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  business Business        @relation(fields: [businessId], references: [id])
+  agent    AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  createdBy Staff          @relation("AgentMemoryCreator", fields: [createdById], references: [id])
+
+  @@index([businessId, agentId, category])
+}
+
 enum WhatsAppOrderStatus {
   PENDING
   CONVERTED
@@ -2953,4 +3408,835 @@ model WhatsAppInboundOrder {
   @@index([fromPhone])
   @@index([businessId])
   @@index([targetOrderId])
+}
+
+enum WhatsAppSalesConversationStatus {
+  OPEN
+  HUMAN_HANDOFF
+  CLOSED
+}
+
+enum JewelleryWhatsAppQuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  CONVERTED
+}
+
+enum CommissionEntryStatus {
+  PENDING
+  APPROVED
+  PAID
+  VOID
+}
+
+enum WhatsAppFollowUpStatus {
+  DRAFT
+  APPROVED
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+
+/// Explicit sales credit for a confirmed order. Independent from production's primaryStaffId.
+model SalesAttribution {
+  id String @id @default(cuid())
+  businessId String
+  orderId String @unique
+  salespersonId String
+  quoteId String? @unique
+  conversationId String?
+  source String @default("MANUAL")
+  revenueAmount Float
+  currency String
+  attributedById String
+  attributedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  order Order @relation(fields:[orderId], references:[id])
+  salesperson Staff @relation(fields:[salespersonId], references:[id])
+  quote JewelleryWhatsAppQuote? @relation(fields:[quoteId], references:[id])
+  commissionEntry CommissionEntry?
+  @@index([businessId, salespersonId, attributedAt])
+  @@index([businessId, currency, attributedAt])
+}
+
+/// Tenant commission policy. Percentage is applied to explicitly attributed order revenue.
+model CommissionRule {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  ratePercent Float
+  currency String
+  salespersonId String?
+  active Boolean @default(true)
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  salesperson Staff? @relation(fields:[salespersonId], references:[id])
+  @@index([businessId, active])
+}
+
+/// Commission amount and rate are snapshotted when attribution is created; approval and payment are separate.
+model CommissionEntry {
+  id String @id @default(cuid())
+  businessId String
+  attributionId String @unique
+  salespersonId String
+  ruleId String?
+  revenueAmount Float
+  ratePercent Float
+  commissionAmount Float
+  currency String
+  status CommissionEntryStatus @default(PENDING)
+  approvedById String?
+  approvedAt DateTime?
+  paidById String?
+  paidAt DateTime?
+  paymentReference String?
+  voidReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  attribution SalesAttribution @relation(fields:[attributionId], references:[id])
+  salesperson Staff @relation(fields:[salespersonId], references:[id])
+  rule CommissionRule? @relation(fields:[ruleId], references:[id])
+  @@index([businessId, salespersonId, status])
+  @@index([businessId, currency, createdAt])
+}
+
+/// Tenant-scoped WhatsApp sales conversation. Message history is retained for support and sales continuity.
+model WhatsAppSalesConversation {
+  id String @id @default(cuid())
+  businessId String
+  phoneE164 String
+  customerName String?
+  preferredLanguage String @default("auto")
+  status WhatsAppSalesConversationStatus @default(OPEN)
+  messages Json
+  lastInboundAt DateTime @default(now())
+  lastOutboundAt DateTime?
+  humanHandoffReason String?
+  assignedStaffId String?
+  assignedAt DateTime?
+  assignedById String?
+  consentVerifiedAt DateTime?
+  consentVerifiedById String?
+  consentSource String?
+  consentEvidenceRef String?
+  consentCapturedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  assignedStaff Staff? @relation("WhatsAppSalesAssignee", fields:[assignedStaffId], references:[id])
+  assignedBy Staff? @relation("WhatsAppSalesAssigner", fields:[assignedById], references:[id])
+  consentVerifiedBy Staff? @relation("WhatsAppConsentVerifier", fields:[consentVerifiedById], references:[id])
+  followUps WhatsAppFollowUp[]
+  @@unique([businessId, phoneE164])
+  @@index([businessId, status, lastInboundAt])
+  @@index([businessId, assignedStaffId, status])
+}
+
+/// Manager-approved follow-up copy. This model never sends WhatsApp messages.
+model WhatsAppFollowUp {
+  id String @id @default(cuid())
+  businessId String
+  conversationId String
+  message String
+  status WhatsAppFollowUpStatus @default(DRAFT)
+  consentVerified Boolean @default(false)
+  templateName String?
+  templateRequired Boolean @default(false)
+  scheduledAt DateTime?
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  sentAt DateTime?
+  providerMessageId String? @unique
+  lastError String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  conversation WhatsAppSalesConversation @relation(fields:[conversationId], references:[id], onDelete:Cascade)
+  createdBy Staff @relation("WhatsAppFollowUpCreator", fields:[createdById], references:[id])
+  approvedBy Staff? @relation("WhatsAppFollowUpApprover", fields:[approvedById], references:[id])
+  deliveryLogs WhatsAppDeliveryLog[]
+  @@index([businessId, status, createdAt])
+  @@index([conversationId, status])
+}
+
+
+/// Owner-managed snapshot of a Meta-approved WhatsApp template. Components must match the approved Meta template definition.
+model WhatsAppMessageTemplate {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  language String @default("en")
+  category String
+  components Json @default("[]")
+  metaStatus String @default("PENDING")
+  enabled Boolean @default(false)
+  verifiedAt DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  @@unique([businessId, name, language])
+  @@index([businessId, enabled, metaStatus])
+}
+
+/// Immutable attempt/receipt history for outbound WhatsApp follow-ups.
+model WhatsAppDeliveryLog {
+  id String @id @default(cuid())
+  businessId String
+  followUpId String
+  attempt Int
+  status String
+  providerMessageId String? @unique
+  errorCode String?
+  errorMessage String?
+  sentAt DateTime?
+  deliveredAt DateTime?
+  readAt DateTime?
+  failedAt DateTime?
+  rawStatus Json?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  followUp WhatsAppFollowUp @relation(fields:[followUpId], references:[id], onDelete:Cascade)
+  @@unique([followUpId, attempt])
+  @@index([businessId, status, createdAt])
+}
+
+/// Customer-facing quote derived from an approved ERP costing. Token hashes only; acceptance is not payment confirmation.
+model JewelleryWhatsAppQuote {
+  id String @id @default(cuid())
+  businessId String
+  costingId String
+  orderId String @unique
+  customerName String?
+  customerPhone String
+  currency String
+  quantity Int
+  unitPrice Float
+  totalPrice Float
+  tokenHash String @unique
+  status JewelleryWhatsAppQuoteStatus @default(DRAFT)
+  expiresAt DateTime
+  sentAt DateTime?
+  acceptedAt DateTime?
+  declinedAt DateTime?
+  convertedAt DateTime?
+  convertedById String?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  business Business @relation(fields:[businessId], references:[id])
+  costing JewelleryCosting @relation(fields:[costingId], references:[id])
+  order Order @relation(fields:[orderId], references:[id])
+  salespersonId String?
+  salesperson Staff? @relation("WhatsAppQuoteSalesperson", fields:[salespersonId], references:[id])
+  salesAttribution SalesAttribution?
+  @@index([businessId, status, createdAt])
+  @@index([customerPhone, status])
+}
+
+enum CustomerChannel {
+  POS
+  WHATSAPP
+  EMAIL
+  SHOPIFY
+  SELL_ANYTHING
+  OTHER
+}
+
+enum CustomerConsentPurpose {
+  SERVICE
+  MARKETING
+}
+
+enum CustomerConsentStatus {
+  GRANTED
+  WITHDRAWN
+}
+
+enum CustomerLifecycleTaskStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+enum CustomerCampaignStatus {
+  DRAFT
+  READY_FOR_APPROVAL
+  APPROVED
+  PAUSED
+  CANCELLED
+}
+
+enum CustomerCampaignRecipientStatus {
+  ELIGIBLE
+  SUPPRESSED
+}
+
+model CustomerChannelIdentity {
+  id              String         @id @default(cuid())
+  businessId      String
+  customerId      String
+  channel         CustomerChannel
+  externalId      String?
+  normalizedPhone String?
+  normalizedEmail String?
+  displayLabel    String?
+  verified        Boolean        @default(false)
+  linkedById      String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([businessId, channel, externalId])
+  @@index([businessId, customerId])
+  @@index([businessId, normalizedPhone])
+  @@index([businessId, normalizedEmail])
+}
+
+model CustomerConsentEvent {
+  id          String                @id @default(cuid())
+  businessId  String
+  customerId  String
+  channel     CustomerChannel
+  purpose     CustomerConsentPurpose
+  status      CustomerConsentStatus
+  source      String
+  evidenceRef String
+  capturedAt  DateTime
+  recordedById String
+  createdAt   DateTime              @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([businessId, customerId, channel, purpose, createdAt])
+}
+
+model CustomerLifecycleTask {
+  id           String                     @id @default(cuid())
+  businessId   String
+  customerId   String
+  channel      CustomerChannel
+  purpose      CustomerConsentPurpose     @default(MARKETING)
+  title        String
+  note         String?
+  dueAt        DateTime?
+  status       CustomerLifecycleTaskStatus @default(OPEN)
+  createdById  String
+  completedById String?
+  completedAt  DateTime?
+  createdAt    DateTime                   @default(now())
+  updatedAt    DateTime                   @updatedAt
+
+  business Business @relation(fields: [businessId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([businessId, status, dueAt])
+  @@index([businessId, customerId])
+}
+
+
+/// A planned lifecycle campaign. Approval never dispatches messages.
+model CustomerCampaign {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  channel CustomerChannel
+  purpose CustomerConsentPurpose @default(MARKETING)
+  segmentKey String
+  segmentDefinition Json
+  messageBody String
+  templateName String?
+  templateLanguage String?
+  clickUrl String?
+  status CustomerCampaignStatus @default(DRAFT)
+  eligibleCount Int @default(0)
+  suppressedCount Int @default(0)
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  scheduledAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  recipients CustomerCampaignRecipient[]
+  conversions CustomerCampaignConversion[]
+  deliveries CustomerCampaignDelivery[]
+  experiment CustomerCampaignExperiment?
+  spendEntries MarketingSpendEntry[]
+  budgetAllocations MarketingBudgetAllocation[]
+  marketingTouchpoints MarketingAttributionTouchpoint[]
+  aiDraftText String?
+  aiLanguage String?
+  aiTone String?
+  aiGeneratedAt DateTime?
+  @@index([businessId,status,createdAt])
+}
+
+/// Frozen audience snapshot with consent decision at preview time; rechecked on approval.
+model CustomerCampaignRecipient {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  customerId String
+  channel CustomerChannel
+  consentEventId String?
+  status CustomerCampaignRecipientStatus
+  suppressionReason String?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign @relation(fields:[campaignId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  conversions CustomerCampaignConversion[]
+  deliveries CustomerCampaignDelivery[]
+  experimentAssignments CustomerCampaignExperimentAssignment[]
+  @@unique([campaignId,customerId])
+  @@index([businessId,customerId,channel])
+}
+
+
+/// Manually confirmed campaign-to-transaction attribution. Amount and currency are staff-entered because POS and Order values do not carry a reliable shared currency field.
+model CustomerCampaignConversion {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  recipientId String
+  customerId String
+  orderId String? @unique
+  saleId String? @unique
+  revenueAmount Float
+  currency String
+  attributionBasis String
+  note String?
+  attributedById String
+  attributedAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign @relation(fields:[campaignId], references:[id])
+  recipient CustomerCampaignRecipient @relation(fields:[recipientId], references:[id])
+  customer Customer @relation(fields:[customerId], references:[id])
+  order Order? @relation(fields:[orderId], references:[id])
+  sale Sale? @relation(fields:[saleId], references:[id])
+  @@index([businessId,campaignId,attributedAt])
+  @@index([businessId,customerId])
+}
+
+
+/// One durable provider-delivery record per frozen campaign recipient.
+model CustomerCampaignDelivery {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  recipientId String @unique
+  customerId String
+  channel CustomerChannel
+  status String @default("QUEUED")
+  providerMessageId String? @unique
+  clickTokenHash String? @unique
+  unsubscribeTokenHash String? @unique
+  sentAt DateTime?
+  deliveredAt DateTime?
+  readAt DateTime?
+  clickedAt DateTime?
+  failedAt DateTime?
+  errorMessage String?
+  attemptCount Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign @relation(fields:[campaignId], references:[id], onDelete:Cascade)
+  recipient CustomerCampaignRecipient @relation(fields:[recipientId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  @@index([businessId,campaignId,status])
+  @@index([businessId,providerMessageId])
+}
+
+
+/// Controlled A/B experiment attached to one campaign. Assignment is frozen per recipient.
+/// Recorded marketing spend; amounts are never inferred from ad platform activity.
+model MarketingSpendEntry {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String?
+  channel CustomerChannel
+  source String
+  amount Float
+  currency String
+  spendDate DateTime
+  externalReference String?
+  evidenceNote String?
+  recordedById String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign? @relation(fields:[campaignId], references:[id], onDelete:SetNull)
+  @@index([businessId,spendDate,channel])
+  @@index([businessId,campaignId,spendDate])
+}
+
+/// Approved planning envelope by channel and period; does not authorize spend.
+model MarketingBudgetAllocation {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String?
+  channel CustomerChannel
+  name String
+  currency String
+  budgetAmount Float
+  periodStart DateTime
+  periodEnd DateTime
+  status String @default("PLANNED")
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  campaign CustomerCampaign? @relation(fields:[campaignId], references:[id], onDelete:SetNull)
+  @@index([businessId,periodStart,periodEnd,channel])
+  @@index([businessId,campaignId])
+}
+
+/// Manually verified external touchpoint metadata. No external platform database is queried.
+model MarketingAttributionTouchpoint {
+  id String @id @default(cuid())
+  businessId String
+  customerId String
+  campaignId String?
+  channel CustomerChannel
+  source String
+  occurredAt DateTime
+  externalReference String?
+  verificationNote String?
+  verified Boolean @default(false)
+  recordedById String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  customer Customer @relation(fields:[customerId], references:[id])
+  campaign CustomerCampaign? @relation(fields:[campaignId], references:[id], onDelete:SetNull)
+  @@index([businessId,customerId,occurredAt])
+  @@index([businessId,campaignId,occurredAt])
+}
+
+model CustomerCampaignExperiment {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String @unique
+  name String
+  status String @default("RUNNING")
+  minimumSamplePerVariant Int @default(30)
+  confidenceThreshold Float @default(0.95)
+  startedAt DateTime @default(now())
+  endedAt DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  campaign CustomerCampaign @relation(fields:[campaignId],references:[id],onDelete:Cascade)
+  variants CustomerCampaignExperimentVariant[]
+  assignments CustomerCampaignExperimentAssignment[]
+  @@index([businessId,status,createdAt])
+}
+
+/// Variant content is immutable after the first delivery assignment.
+model CustomerCampaignExperimentVariant {
+  id String @id @default(cuid())
+  experimentId String
+  name String
+  messageBody String
+  emailSubject String?
+  templateName String?
+  templateLanguage String?
+  allocationWeight Int @default(1)
+  createdAt DateTime @default(now())
+  experiment CustomerCampaignExperiment @relation(fields:[experimentId],references:[id],onDelete:Cascade)
+  assignments CustomerCampaignExperimentAssignment[]
+  @@index([experimentId])
+}
+
+/// Deterministic randomized assignment, persisted once and reused for every dispatch attempt.
+model CustomerCampaignExperimentAssignment {
+  id String @id @default(cuid())
+  experimentId String
+  variantId String
+  recipientId String
+  customerId String
+  assignedAt DateTime @default(now())
+  experiment CustomerCampaignExperiment @relation(fields:[experimentId],references:[id],onDelete:Cascade)
+  variant CustomerCampaignExperimentVariant @relation(fields:[variantId],references:[id],onDelete:Cascade)
+  recipient CustomerCampaignRecipient @relation(fields:[recipientId],references:[id],onDelete:Cascade)
+  @@unique([experimentId,recipientId])
+  @@index([experimentId,variantId])
+  @@index([customerId])
+}
+
+
+/// Randomized treatment/holdout test. Assignment is frozen; no message is sent by this model.
+model MarketingIncrementalityTest {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  name String
+  status String @default("DRAFT")
+  treatmentPercent Int @default(80)
+  outcomeWindowDays Int @default(30)
+  minimumSamplePerArm Int @default(50)
+  currency String
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  startedAt DateTime?
+  endedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  assignments MarketingIncrementalityAssignment[]
+  outcomes MarketingIncrementalityOutcome[]
+  @@index([businessId,status,createdAt])
+}
+
+/// Treatment or unexposed holdout assignment, persisted once per test/customer.
+model MarketingIncrementalityAssignment {
+  id String @id @default(cuid())
+  testId String
+  businessId String
+  customerId String
+  recipientId String?
+  arm String
+  assignedAt DateTime @default(now())
+  exposedAt DateTime?
+  test MarketingIncrementalityTest @relation(fields:[testId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  outcomes MarketingIncrementalityOutcome[]
+  @@unique([testId,customerId])
+  @@index([businessId,arm])
+}
+
+/// Staff-verified transaction outcome within the predeclared measurement window.
+model MarketingIncrementalityOutcome {
+  id String @id @default(cuid())
+  testId String
+  assignmentId String @unique
+  businessId String
+  customerId String
+  revenueAmount Float
+  grossProfitAmount Float
+  currency String
+  transactionReference String
+  outcomeAt DateTime
+  evidenceNote String
+  recordedById String
+  createdAt DateTime @default(now())
+  test MarketingIncrementalityTest @relation(fields:[testId], references:[id], onDelete:Cascade)
+  assignment MarketingIncrementalityAssignment @relation(fields:[assignmentId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  @@index([businessId,testId,outcomeAt])
+}
+
+/// Proposed budget movement. Approval is a recorded decision, not a platform spend API call.
+model MarketingBudgetProposal {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  currency String
+  rationale String
+  sourceChannel CustomerChannel
+  destinationChannel CustomerChannel
+  amount Float
+  status String @default("PENDING_APPROVAL")
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  @@index([businessId,status,createdAt])
+}
+
+
+/// Normalized external marketing/ad-commerce metric import. Provider records are idempotent by source + external reference.
+model MarketingDataImport {
+  id String @id @default(cuid())
+  businessId String
+  source String
+  metricType String
+  externalReference String
+  campaignExternalId String?
+  campaignName String?
+  channel String
+  metricDate DateTime
+  amount Float
+  quantity Float @default(0)
+  currency String
+  payloadHash String
+  importedAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  @@unique([businessId,source,externalReference,metricType])
+  @@index([businessId,source,metricDate])
+  @@index([businessId,channel,metricDate])
+}
+
+/// Auditable recommendation; never performs a platform budget change.
+model MarketingGrowthRecommendation {
+  id String @id @default(cuid())
+  businessId String
+  periodStart DateTime
+  periodEnd DateTime
+  currency String
+  sourceChannel String
+  destinationChannel String
+  recommendedAmount Float
+  confidenceLabel String
+  rationale String
+  evidenceJson Json
+  status String @default("PENDING_APPROVAL")
+  createdById String
+  decidedById String?
+  decidedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId], references:[id])
+  @@index([businessId,status,createdAt])
+}
+
+
+/// Tenant-scoped platform credentials. Secret payload is AES-GCM encrypted with AUTH_SECRET.
+model MarketingPlatformConnection {
+  id String @id @default(cuid())
+  businessId String
+  provider String
+  externalAccountId String
+  accountLabel String?
+  encryptedCredential String
+  status String @default("CONNECTED")
+  lastSyncAt DateTime?
+  lastError String?
+  connectedById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  syncRuns MarketingPlatformSyncRun[]
+  @@unique([businessId,provider,externalAccountId])
+  @@index([businessId,provider,status])
+}
+
+/// Audit trail for every scheduled or manually initiated provider sync.
+model MarketingPlatformSyncRun {
+  id String @id @default(cuid())
+  businessId String
+  connectionId String
+  provider String
+  status String
+  recordsImported Int @default(0)
+  duplicates Int @default(0)
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+  errorMessage String?
+  business Business @relation(fields:[businessId], references:[id])
+  connection MarketingPlatformConnection @relation(fields:[connectionId], references:[id], onDelete:Cascade)
+  @@index([businessId,startedAt])
+  @@index([connectionId,status])
+}
+
+
+/// Manager-reviewed match between an imported commerce order and the ERP financial record.
+model MarketingRevenueReconciliation {
+  id String @id @default(cuid())
+  businessId String
+  source String
+  externalReference String
+  currency String
+  importedAmount Float
+  saleId String?
+  orderId String?
+  verifiedRevenue Float?
+  paidAmount Float?
+  grossProfit Float?
+  status String @default("PENDING")
+  decisionNote String?
+  matchedById String?
+  matchedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+  sale Sale? @relation(fields:[saleId],references:[id])
+  order Order? @relation(fields:[orderId],references:[id])
+  @@unique([businessId,source,externalReference])
+  @@index([businessId,status,createdAt])
+  @@index([businessId,saleId])
+  @@index([businessId,orderId])
+}
+
+/// Explicit campaign credit derived from verified ERP revenue and recorded customer touchpoints.
+model MarketingAttributionCredit {
+  id String @id @default(cuid())
+  businessId String
+  reconciliationId String
+  campaignId String?
+  channel String
+  model String
+  creditedRevenue Float
+  currency String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  reconciliation MarketingRevenueReconciliation @relation(fields:[reconciliationId],references:[id],onDelete:Cascade)
+  @@unique([reconciliationId,campaignId,model])
+  @@index([businessId,channel,createdAt])
+}
+
+/// Descriptive forecast snapshot; not a guaranteed result or automated spend instruction.
+model MarketingGrowthForecast {
+  id String @id @default(cuid())
+  businessId String
+  currency String
+  horizonDays Int
+  forecastSpend Float
+  forecastRevenue Float
+  forecastGrossProfit Float?
+  confidenceLabel String
+  method String
+  evidenceJson Json
+  createdById String
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  @@index([businessId,createdAt])
+}
+
+
+/// Auditable, approval-gated channel budget decision. Does not execute platform spend changes.
+model MarketingBudgetDecision {
+  id String @id @default(cuid())
+  businessId String
+  currency String
+  periodStart DateTime
+  periodEnd DateTime
+  currentMetaBudget Float
+  currentGoogleBudget Float
+  proposedMetaBudget Float
+  proposedGoogleBudget Float
+  maxShiftPercent Float
+  rationale String
+  evidenceJson Json
+  confidenceLabel String
+  status String @default("PENDING_APPROVAL")
+  createdById String
+  decidedById String?
+  decidedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  @@index([businessId,status,createdAt])
 }

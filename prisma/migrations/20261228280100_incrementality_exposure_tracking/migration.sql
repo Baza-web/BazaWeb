@@ -1,0 +1,1 @@
+ALTER TABLE "MarketingIncrementalityAssignment" ADD COLUMN "exposedAt" TIMESTAMP(3);
