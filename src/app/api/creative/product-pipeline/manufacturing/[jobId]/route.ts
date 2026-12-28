@@ -31,7 +31,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{jobId:stri
   const updated=await db.$transaction(async tx=>{
    const next=await tx.manufacturingJob.update({where:{id:job.id},data:{...(d.status?{status:d.status}:{}),...(d.actualMaterials?{actualMaterials:d.actualMaterials as object}:{}),...(d.qcChecklist?{qcChecklist:d.qcChecklist as object}:{}),...(d.qcNotes!==undefined?{qcNotes:d.qcNotes}:{}),...(d.status==="READY_FOR_WORKSHOP"?{approvedAt:new Date()}:{}),...(d.status==="COMPLETED"?{completedAt:new Date()}:{})}});
    if(d.status){
-    const orderStatus=d.status==="IN_PROGRESS"?"IN_PRODUCTION":d.status==="QUALITY_CHECK"?"QUALITY_CHECK":d.status==="REVISION_REQUIRED"?"REVISION_REQUIRED":d.status==="COMPLETED"?"COMPLETED":d.status==="ON_HOLD"?"ON_HOLD":d.status==="READY_FOR_WORKSHOP"?"ORDER_CONFIRMED":undefined;
+    const orderStatus=d.status==="IN_PROGRESS"?"IN_PRODUCTION":d.status==="QUALITY_CHECK"?"QUALITY_CHECK":d.status==="REVISION_REQUIRED"?"REVISION_REQUIRED":d.status==="QC_PASSED"?"APPROVED":d.status==="COMPLETED"?"COMPLETED":d.status==="ON_HOLD"?"ON_HOLD":d.status==="READY_FOR_WORKSHOP"?"ORDER_CONFIRMED":undefined;
     if(orderStatus)await tx.order.update({where:{id:job.orderId},data:{status:orderStatus,...(orderStatus==="COMPLETED"?{completedAt:new Date()}:{})}});
     if(orderStatus)await tx.orderStatusHistory.create({data:{businessId:s.businessId,orderId:job.orderId,fromStatus:job.order.status,toStatus:orderStatus,reason:"Manufacturing handoff status updated.",changedById:s.staffId}});
    }
