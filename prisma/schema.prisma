@@ -1581,7 +1581,6 @@ model SocialPost {
   business   Business            @relation(fields: [businessId], references: [id])
   comments   SocialPostComment[]
   performanceSnapshots MarketingContentPerformanceSnapshot[]
-  productionJobs ContentProductionJob[]
 
   @@index([groupId, scheduledAt])
   @@index([brandId])
