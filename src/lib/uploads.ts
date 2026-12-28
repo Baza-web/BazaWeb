@@ -116,3 +116,18 @@ export async function saveUploadedImages(files: File[], subdir: string, allowPdf
   }
   return results;
 }
+
+
+/** Saves a server-generated PNG/JPEG image using the same Blob/VPS storage policy as staff uploads. */
+export async function saveGeneratedImage(buffer: Buffer, subdir: string, extension: "png" | "jpg" = "png"): Promise<string> {
+  const filename = `${crypto.randomUUID()}.${extension}`;
+  if (useBlobStorage()) {
+    const { put } = await import("@vercel/blob");
+    const blob = await put(`${subdir}/${filename}`, buffer, { access: "public", contentType: extension === "png" ? "image/png" : "image/jpeg" });
+    return blob.url;
+  }
+  const dir = path.join(UPLOAD_ROOT, subdir);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, filename), buffer);
+  return `/uploads/${subdir}/${filename}`;
+}
