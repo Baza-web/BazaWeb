@@ -247,6 +247,8 @@ model Business {
   shopifyCommerceOrders ShopifyCommerceOrder[]
   shopifyWebhookEvents ShopifyWebhookEvent[]
   securityAuditEvents SecurityAuditEvent[]
+  securityThreatFindings SecurityThreatFinding[]
+  tenantIsolationRuns TenantIsolationVerificationRun[]
   marketingSyncRuns MarketingPlatformSyncRun[]
   marketingRevenueReconciliations MarketingRevenueReconciliation[]
   marketingAttributionCredits MarketingAttributionCredit[]
@@ -685,6 +687,7 @@ model Staff {
   assignedWhatsAppConversationsByMe WhatsAppSalesConversation[] @relation("WhatsAppSalesAssigner")
   verifiedWhatsAppConsents WhatsAppSalesConversation[] @relation("WhatsAppConsentVerifier")
   securityAuditEvents SecurityAuditEvent[]
+  securityThreatFindings SecurityThreatFinding[]
   createdWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpCreator")
   approvedWhatsAppFollowUps WhatsAppFollowUp[] @relation("WhatsAppFollowUpApprover")
   brokersCreated              Broker[]
@@ -4803,4 +4806,40 @@ model SecurityAuditEvent {
   @@index([businessId,action,createdAt])
   @@index([businessId,actorStaffId,createdAt])
   @@index([businessId,resourceType,resourceId])
+}
+
+
+model SecurityThreatFinding {
+  id String @id @default(cuid())
+  businessId String
+  actorStaffId String?
+  findingKey String
+  severity String
+  status String @default("OPEN")
+  title String
+  description String
+  evidence Json?
+  firstSeenAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  occurrenceCount Int @default(1)
+  resolvedAt DateTime?
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  actor Staff? @relation(fields:[actorStaffId],references:[id],onDelete:SetNull)
+  @@unique([businessId,findingKey])
+  @@index([businessId,status,severity,lastSeenAt])
+  @@index([businessId,actorStaffId,lastSeenAt])
+}
+
+model TenantIsolationVerificationRun {
+  id String @id @default(cuid())
+  businessId String
+  status String
+  checksPassed Int @default(0)
+  checksFailed Int @default(0)
+  findingsCount Int @default(0)
+  summary Json
+  startedAt DateTime @default(now())
+  completedAt DateTime?
+  business Business @relation(fields:[businessId],references:[id],onDelete:Cascade)
+  @@index([businessId,startedAt])
 }
