@@ -7,7 +7,7 @@ const esc=(v:string)=>v.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 export async function POST(req:Request){
  const secret=process.env.CAMPAIGN_EXECUTION_CRON_SECRET;
  if(!secret||req.headers.get("authorization")!==`Bearer ${secret}`)return NextResponse.json({error:"Forbidden"},{status:403});
- const campaigns=await db.customerCampaign.findMany({where:{status:"APPROVED"},include:{recipients:{where:{status:"ELIGIBLE"},include:{customer:true},take:100}},orderBy:{approvedAt:"asc"},take:10});
+ const campaigns=await db.customerCampaign.findMany({where:{status:"APPROVED",recipients:{some:{status:"ELIGIBLE",deliveries:{none:{}}}}},include:{recipients:{where:{status:"ELIGIBLE",deliveries:{none:{}}},include:{customer:true},take:100}},orderBy:{approvedAt:"asc"},take:10});
  const results:any[]=[];
  for(const campaign of campaigns){
   for(const recipient of campaign.recipients){
