@@ -2389,6 +2389,7 @@ model Order {
   createdBy       Staff     @relation("OrderCreatedBy", fields: [createdById], references: [id])
   relatedSale     Sale?     @relation(fields: [relatedSaleId], references: [id])
   supportingStaff Staff[]   @relation("OrderSupportingStaff")
+  manufacturingJob ManufacturingJob?
 
   statusHistory    OrderStatusHistory[]
   deadlineHistory  OrderDeadlineChange[]
