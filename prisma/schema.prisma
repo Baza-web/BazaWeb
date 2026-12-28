@@ -258,6 +258,7 @@ model Business {
   marketingContentSnapshots MarketingContentPerformanceSnapshot[]
   marketingContentRecommendations MarketingContentRecommendation[]
   marketingContentBriefs MarketingContentBrief[]
+  contentProductionJobs ContentProductionJob[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -506,6 +507,7 @@ model Brand {
 
   staff               Staff[]              @relation("StaffBrands")
   socialPosts         SocialPost[]
+  contentProductionJobs ContentProductionJob[]
   socialPostTemplates SocialPostTemplate[]
   socialAccounts      BrandSocialAccount[]
   blogPosts           BlogPost[]
@@ -1579,6 +1581,7 @@ model SocialPost {
   business   Business            @relation(fields: [businessId], references: [id])
   comments   SocialPostComment[]
   performanceSnapshots MarketingContentPerformanceSnapshot[]
+  productionJobs ContentProductionJob[]
 
   @@index([groupId, scheduledAt])
   @@index([brandId])
@@ -4444,5 +4447,32 @@ model MarketingContentBrief {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId],references:[id])
+  productionJobs ContentProductionJob[]
   @@index([businessId,status,createdAt])
 }
+
+/// Brand-safe AI production package. Variants are drafts until a manager approves them.
+model ContentProductionJob {
+  id String @id @default(cuid())
+  businessId String
+  briefId String?
+  brandId String?
+  sourceTitle String
+  objective String
+  verifiedFacts Json
+  guardrails Json
+  variants Json
+  status String @default("DRAFT")
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  convertedPostIds String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+  brief MarketingContentBrief? @relation(fields:[briefId],references:[id],onDelete:SetNull)
+  brand Brand? @relation(fields:[brandId],references:[id])
+  @@index([businessId,status,createdAt])
+  @@index([brandId,createdAt])
+}
+
