@@ -2,8 +2,9 @@ import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub } from "@/lib/rbac";
 import { JewelleryProductPipeline } from "./studio";
 import { JewelleryManufacturingHandoff } from "./manufacturing";
+import { JewelleryCostingEngine } from "./costing";
 export default async function JewelleryProductPipelinePage(){
  const session=await requireSessionOrRedirect();
  if(!canAccessCreativeHub(session.roles))return <p className="text-sm text-stone-500">You don&apos;t have access to the Jewellery Product Pipeline.</p>;
- return <div className="space-y-6"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Baza AI · Phases 2E–2F</p><h1 className="page-title">Jewellery Design-to-Product Pipeline</h1><p className="mt-1 max-w-3xl text-sm text-stone-500">Turn approved jewellery concepts into product listings, Shopify drafts and traceable workshop manufacturing orders.</p></div><JewelleryProductPipeline/><JewelleryManufacturingHandoff/></div>;
+ return <div className="space-y-6"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Baza AI · Phases 2E–2G</p><h1 className="page-title">Jewellery Design-to-Product Pipeline</h1><p className="mt-1 max-w-3xl text-sm text-stone-500">Turn approved jewellery concepts into product listings, Shopify drafts and traceable workshop manufacturing orders.</p></div><JewelleryProductPipeline/><JewelleryManufacturingHandoff/><JewelleryCostingEngine/></div>;
 }
