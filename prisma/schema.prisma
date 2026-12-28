@@ -259,6 +259,7 @@ model Business {
   marketingContentRecommendations MarketingContentRecommendation[]
   marketingContentBriefs MarketingContentBrief[]
   contentProductionJobs ContentProductionJob[]
+  contentVisualAssets ContentVisualAsset[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -4466,6 +4467,7 @@ model ContentProductionJob {
   approvedById String?
   approvedAt DateTime?
   convertedPostIds String[] @default([])
+  visualAssets ContentVisualAsset[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId],references:[id])
@@ -4475,3 +4477,26 @@ model ContentProductionJob {
   @@index([brandId,createdAt])
 }
 
+
+
+/// Generated visual assets and video storyboards attached to an approved production package.
+model ContentVisualAsset {
+  id String @id @default(cuid())
+  businessId String
+  jobId String
+  assetType String
+  platform SocialPlatform
+  aspectRatio String
+  prompt String
+  assetUrl String?
+  mimeType String?
+  status String @default("DRAFT")
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  business Business @relation(fields:[businessId],references:[id])
+  job ContentProductionJob @relation(fields:[jobId],references:[id],onDelete:Cascade)
+  @@index([businessId,createdAt])
+  @@index([jobId,assetType])
+}
