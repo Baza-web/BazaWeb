@@ -8,6 +8,23 @@ const ROOT = process.cwd();
 const API_ROOT = path.join(ROOT, "src/app/api");
 
 const PUBLIC_ROUTE_EVIDENCE: Record<string, { reason: string; required: string[] }> = {
+  "api/auth/google/route.ts": { reason: "OAuth initiation binds a random state to a short-lived HttpOnly same-site cookie.", required: ["google_oauth_state", "randomUUID"] },
+  "api/auth/google/callback/route.ts": { reason: "Google sign-in callback requires the matching one-time OAuth state cookie and verifies the Google ID token.", required: ["google_oauth_state", "verifyGoogleIdToken"] },
+  "api/cron/customer-followups/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/drive-backup/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/order-deadlines/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/publish-bluesky/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/publish-facebook/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/publish-instagram/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/publish-pinterest/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/publish-telegram/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/publish-wordpress/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/refresh-meta-tokens/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/cron/reminders/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
+  "api/provision-business/route.ts": { reason: "Platform provisioning endpoint requires a dedicated PROVISION_TOKEN.", required: ["PROVISION_TOKEN"] },
+  "api/push/vapid-public-key/route.ts": { reason: "Returns only the public VAPID key; contains no tenant data or mutation.", required: ["VAPID_PUBLIC_KEY"] },
+  "api/setup/route.ts": { reason: "One-time bootstrap endpoint requires SETUP_TOKEN and refuses after initial setup.", required: ["SETUP_TOKEN"] },
+  "api/stripe/webhook/route.ts": { reason: "Stripe server webhook verifies the Stripe signature with STRIPE_WEBHOOK_SECRET.", required: ["STRIPE_WEBHOOK_SECRET", "stripe-signature"] },
   "api/cron/render-videos/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
   "api/cron/sync-marketing-analytics/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
   "api/cron/sync-youtube-analytics/route.ts": { reason: "Scheduled worker protected by CRON_TOKEN.", required: ["CRON_TOKEN"] },
