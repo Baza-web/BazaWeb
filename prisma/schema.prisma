@@ -386,6 +386,7 @@ model Business {
   jewelleryCostings         JewelleryCosting[]
   jewelleryMaterialLots     JewelleryMaterialLot[]
   jewelleryMaterialMovements JewelleryMaterialMovement[]
+  workshopActualEntries       WorkshopActualEntry[]
 }
 
 model Branch {
@@ -608,6 +609,7 @@ model Staff {
   manufacturingJobsAssigned   ManufacturingJob[] @relation("ManufacturingJobAssignee")
   manufacturingJobsCreated    ManufacturingJob[] @relation("ManufacturingJobCreator")
   jewelleryMaterialMovements  JewelleryMaterialMovement[]
+  workshopActualEntries       WorkshopActualEntry[]
   salesTargets                SalesTarget[]
   brokersCreated              Broker[]
   memosCreated                BrokerMemo[]            @relation("MemoCreatedBy")
@@ -3049,9 +3051,46 @@ model ManufacturingJob {
   @@index([assignedStaffId, status])
   costings JewelleryCosting[]
   materialMovements JewelleryMaterialMovement[]
+  actualEntries WorkshopActualEntry[]
 }
 
 
+
+
+enum WorkshopActualKind {
+  METAL_USED
+  GEMSTONE_USED
+  LABOUR
+  WASTAGE
+  SCRAP_RECOVERY
+  OTHER_COST
+}
+
+/// Append-only measured workshop actual. Scrap recovery is recorded separately from gross consumption.
+model WorkshopActualEntry {
+  id                 String @id @default(cuid())
+  businessId         String
+  manufacturingJobId String
+  recordedById       String
+  kind               WorkshopActualKind
+  quantity           Float
+  unit               String
+  unitRate           Float?
+  amount             Float?
+  currency           String @default("LKR")
+  description        String
+  reference          String?
+  occurredAt         DateTime @default(now())
+  createdAt          DateTime @default(now())
+
+  business Business @relation(fields: [businessId], references: [id])
+  manufacturingJob ManufacturingJob @relation(fields: [manufacturingJobId], references: [id])
+  recordedBy Staff @relation(fields: [recordedById], references: [id])
+
+  @@index([businessId, occurredAt])
+  @@index([manufacturingJobId, occurredAt])
+  @@index([recordedById])
+}
 
 enum JewelleryMaterialKind {
   METAL
