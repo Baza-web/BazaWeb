@@ -3609,6 +3609,7 @@ model JewelleryWhatsAppQuote {
   order Order @relation(fields:[orderId], references:[id])
   salespersonId String?
   salesperson Staff? @relation("WhatsAppQuoteSalesperson", fields:[salespersonId], references:[id])
+  salesAttribution SalesAttribution?
   @@index([businessId, status, createdAt])
   @@index([customerPhone, status])
 }
