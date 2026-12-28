@@ -48,7 +48,7 @@ export async function sendGroupMessage(groupId: string, formData: FormData) {
   revalidatePath("/creative");
 }
 
-const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "TIKTOK", "WHATSAPP_STATUS", "GOOGLE_BUSINESS", "OTHER"]);
+const platformSchema = z.enum(["INSTAGRAM", "FACEBOOK", "PINTEREST", "TELEGRAM", "BLUESKY", "TIKTOK", "WHATSAPP_STATUS", "GOOGLE_BUSINESS", "YOUTUBE", "OTHER"]);
 const statusSchema = z.enum(["IDEA", "DRAFTING", "READY", "SCHEDULED", "POSTED"]);
 const contentTypeSchema = z.enum(["POST", "STORY"]).default("POST");
 
