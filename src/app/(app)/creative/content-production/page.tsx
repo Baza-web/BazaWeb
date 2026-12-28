@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {ArrowLeft,RefreshCw,Sparkles,ShieldCheck,FileText,ExternalLink} from "lucide-react";
-const platforms=["INSTAGRAM","FACEBOOK","PINTEREST","TIKTOK","TELEGRAM","BLUESKY","WHATSAPP_STATUS","GOOGLE_BUSINESS","OTHER"];
+const platforms=["INSTAGRAM","FACEBOOK","PINTEREST","TIKTOK","TELEGRAM","BLUESKY","WHATSAPP_STATUS","GOOGLE_BUSINESS","YOUTUBE","OTHER"];
 export default function ContentProduction(){const [data,setData]=useState<any>(null),[form,setForm]=useState<any>({brandId:"",briefId:"",title:"",objective:"",audience:"",contentAngle:"",callToAction:"",verifiedFacts:"",platforms:["INSTAGRAM","FACEBOOK","PINTEREST"]}),[groupByJob,setGroupByJob]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
 async function load(){try{const r=await fetch("/api/creative/content-production"),d=await r.json();if(!r.ok)throw Error(d.error);setData(d);if(!form.brandId&&d.brands?.length)setForm((f:any)=>({...f,brandId:d.brands[0].id}));}catch(e){setError(e instanceof Error?e.message:"Unable to load production studio")}}useEffect(()=>{load()},[]);
 async function post(body:any){setBusy(true);setError("");setNotice("");try{const r=await fetch("/api/creative/content-production",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);setNotice(d.warning||"Production action saved.");await load()}catch(e){setError(e instanceof Error?e.message:"Production request failed")}finally{setBusy(false)}}
