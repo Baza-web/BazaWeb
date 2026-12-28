@@ -239,6 +239,8 @@ model Business {
   marketingSpendEntries MarketingSpendEntry[]
   marketingBudgetAllocations MarketingBudgetAllocation[]
   marketingTouchpoints MarketingAttributionTouchpoint[]
+  incrementalityTests MarketingIncrementalityTest[]
+  marketingBudgetProposals MarketingBudgetProposal[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -3964,4 +3966,87 @@ model CustomerCampaignExperimentAssignment {
   @@unique([experimentId,recipientId])
   @@index([experimentId,variantId])
   @@index([customerId])
+}
+
+
+/// Randomized treatment/holdout test. Assignment is frozen; no message is sent by this model.
+model MarketingIncrementalityTest {
+  id String @id @default(cuid())
+  businessId String
+  campaignId String
+  name String
+  status String @default("DRAFT")
+  treatmentPercent Int @default(80)
+  outcomeWindowDays Int @default(30)
+  minimumSamplePerArm Int @default(50)
+  currency String
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  startedAt DateTime?
+  endedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  assignments MarketingIncrementalityAssignment[]
+  outcomes MarketingIncrementalityOutcome[]
+  @@index([businessId,status,createdAt])
+}
+
+/// Treatment or unexposed holdout assignment, persisted once per test/customer.
+model MarketingIncrementalityAssignment {
+  id String @id @default(cuid())
+  testId String
+  businessId String
+  customerId String
+  recipientId String?
+  arm String
+  assignedAt DateTime @default(now())
+  test MarketingIncrementalityTest @relation(fields:[testId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  outcomes MarketingIncrementalityOutcome[]
+  @@unique([testId,customerId])
+  @@index([businessId,arm])
+}
+
+/// Staff-verified transaction outcome within the predeclared measurement window.
+model MarketingIncrementalityOutcome {
+  id String @id @default(cuid())
+  testId String
+  assignmentId String @unique
+  businessId String
+  customerId String
+  revenueAmount Float
+  grossProfitAmount Float
+  currency String
+  transactionReference String
+  outcomeAt DateTime
+  evidenceNote String
+  recordedById String
+  createdAt DateTime @default(now())
+  test MarketingIncrementalityTest @relation(fields:[testId], references:[id], onDelete:Cascade)
+  assignment MarketingIncrementalityAssignment @relation(fields:[assignmentId], references:[id], onDelete:Cascade)
+  customer Customer @relation(fields:[customerId], references:[id])
+  @@index([businessId,testId,outcomeAt])
+}
+
+/// Proposed budget movement. Approval is a recorded decision, not a platform spend API call.
+model MarketingBudgetProposal {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  currency String
+  rationale String
+  sourceChannel CustomerChannel
+  destinationChannel CustomerChannel
+  amount Float
+  status String @default("PENDING_APPROVAL")
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  decisionNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId], references:[id])
+  @@index([businessId,status,createdAt])
 }
