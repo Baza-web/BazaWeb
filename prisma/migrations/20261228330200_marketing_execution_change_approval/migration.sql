@@ -1,0 +1,1 @@
+ALTER TABLE "MarketingExecutionEvent" ADD COLUMN "currentDailyBudget" DOUBLE PRECISION; ALTER TABLE "MarketingExecutionEvent" ADD COLUMN "requestedDailyBudget" DOUBLE PRECISION; ALTER TABLE "MarketingExecutionEvent" ADD COLUMN "approvedById" TEXT; ALTER TABLE "MarketingExecutionEvent" ADD COLUMN "approvedAt" TIMESTAMP(3);
