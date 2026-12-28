@@ -7,7 +7,7 @@ import {canCreateOrders,canManageSalesTargets} from "@/lib/rbac";
 const channels=["POS","WHATSAPP","EMAIL","SHOPIFY","SELL_ANYTHING","OTHER"] as const;
 const purposes=["SERVICE","MARKETING"] as const;
 const schema=z.discriminatedUnion("action",[
- z.object({action:z.literal("link_identity"),customerId:z.string().min(1),channel:z.enum(channels),externalId:z.string().trim().max(300).optional(),phone:z.string().trim().max(40).optional(),email:z.string().trim().email().max(254).optional(),displayLabel:z.string().trim().max(120).optional(),verified:z.boolean().default(false)}),
+ z.object({action:z.literal("link_identity"),customerId:z.string().min(1),channel:z.enum(channels),externalId:z.string().trim().max(300).optional(),phone:z.string().trim().max(40).optional(),email:z.string().trim().email().max(254).optional(),displayLabel:z.string().trim().max(120).optional()}),
  z.object({action:z.literal("record_consent"),customerId:z.string().min(1),channel:z.enum(channels),purpose:z.enum(purposes),status:z.enum(["GRANTED","WITHDRAWN"]),source:z.string().trim().min(2).max(120),evidenceRef:z.string().trim().min(2).max(500),capturedAt:z.string().datetime()}),
  z.object({action:z.literal("create_task"),customerId:z.string().min(1),channel:z.enum(channels),purpose:z.enum(purposes).default("MARKETING"),title:z.string().trim().min(2).max(160),note:z.string().trim().max(1000).optional(),dueAt:z.string().datetime().optional()}),
  z.object({action:z.literal("complete_task"),taskId:z.string().min(1)})
@@ -33,7 +33,7 @@ export async function POST(req:Request){
    const phone=normalizePhone(d.phone),email=normalizeEmail(d.email);
    if(!d.externalId&&!phone&&!email)return NextResponse.json({error:"Provide an external channel ID, phone or email identity."},{status:400});
    if(d.externalId){const exists=await db.customerChannelIdentity.findFirst({where:{businessId:s.businessId,channel:d.channel,externalId:d.externalId}});if(exists&&exists.customerId!==customer.id)return NextResponse.json({error:"This channel ID is already linked to another customer. No merge was performed."},{status:409});}
-   const row=await db.customerChannelIdentity.create({data:{businessId:s.businessId,customerId:customer.id,channel:d.channel,externalId:d.externalId??null,normalizedPhone:phone,normalizedEmail:email,displayLabel:d.displayLabel??null,verified:d.verified,linkedById:s.staffId}});
+   const row=await db.customerChannelIdentity.create({data:{businessId:s.businessId,customerId:customer.id,channel:d.channel,externalId:d.externalId??null,normalizedPhone:phone,normalizedEmail:email,displayLabel:d.displayLabel??null,verified:false,linkedById:s.staffId}});
    return NextResponse.json({success:true,identityId:row.id,merged:false},{status:201});
   }
   if(d.action==="record_consent"){
