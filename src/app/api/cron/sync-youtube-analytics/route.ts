@@ -8,6 +8,6 @@ export async function GET(request:Request){
   if(new URL(request.url).searchParams.get("token")!==secret)return NextResponse.json({error:"Forbidden"},{status:403});
   const accounts=await db.brandSocialAccount.findMany({where:{platform:"YOUTUBE"},select:{brandId:true,businessId:true},take:30});
   const results:any[]=[];
-  for(const account of accounts){try{results.push({brandId:account.brandId,success:true,...await syncYouTubeBrandAnalytics(account.brandId,account.businessId)});}catch(e){const message=e instanceof Error?e.message:"YouTube analytics sync failed.";await db.brandSocialAccount.updateMany({where:{brandId:account.brandId,platform:"YOUTUBE"},data:{lastError:message}});results.push({brandId:account.brandId,success:false,error:message});}}
+  for(const account of accounts){try{results.push({...await syncYouTubeBrandAnalytics(account.brandId,account.businessId),brandId:account.brandId,success:true});}catch(e){const message=e instanceof Error?e.message:"YouTube analytics sync failed.";await db.brandSocialAccount.updateMany({where:{brandId:account.brandId,platform:"YOUTUBE"},data:{lastError:message}});results.push({brandId:account.brandId,success:false,error:message});}}
   return NextResponse.json({processed:accounts.length,results});
 }
