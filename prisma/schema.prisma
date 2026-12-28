@@ -3072,6 +3072,7 @@ enum JewelleryDesignBriefStatus {
 model JewelleryDesignBrief {
   id String @id @default(cuid())
   businessId String
+  externalSourceId String?
   createdById String
   customerName String?
   customerContact String?
@@ -3088,6 +3089,7 @@ model JewelleryDesignBrief {
 
   business Business @relation(fields:[businessId], references:[id])
   createdBy Staff @relation(fields:[createdById], references:[id])
+  @@unique([businessId,externalSourceId])
   @@index([businessId,status,createdAt])
   @@index([createdById,createdAt])
 }
