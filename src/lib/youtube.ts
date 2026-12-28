@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import "server-only";
 import { db } from "@/lib/db";
 import { decryptToken, encryptToken } from "@/lib/tokenCrypto";
@@ -30,4 +31,27 @@ export async function uploadYouTubePrivateDraft(params:{brandId:string;video:Buf
   const data:any=await uploaded.json().catch(()=>({}));
   if(!uploaded.ok||!data.id)throw new Error(`YouTube video upload failed (${uploaded.status}).`);
   return {videoId:data.id,privacyStatus:data.status?.privacyStatus||"private"};
+}
+
+export async function setYouTubeThumbnail(brandId:string,videoId:string,image:Buffer,mimeType:"image/jpeg"|"image/png"="image/jpeg"){
+  if(image.length>2*1024*1024)throw new Error("YouTube thumbnail must be 2 MB or smaller.");
+  const token=await getYouTubeAccessToken(brandId);if(!token)throw new Error("YouTube channel is not connected.");
+  const response=await fetch(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":mimeType,"Content-Length":String(image.length)},body:image});
+  if(!response.ok)throw new Error(`YouTube thumbnail upload failed (${response.status}).`);
+  return true;
+}
+
+export async function uploadYouTubeCaption(params:{brandId:string;videoId:string;srt:Buffer;language:"en"|"si";name:string}){
+  const token=await getYouTubeAccessToken(params.brandId);if(!token)throw new Error("YouTube channel is not connected.");
+  const boundary=`baza_${crypto.randomUUID().replace(/-/g,"")}`;
+  const metadata={snippet:{videoId:params.videoId,language:params.language,name:params.name,isDraft:false}};
+  const body=Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`),
+    Buffer.from(`--${boundary}\r\nContent-Type: application/octet-stream\r\nContent-Transfer-Encoding: binary\r\n\r\n`),
+    params.srt,
+    Buffer.from(`\r\n--${boundary}--`),
+  ]);
+  const response=await fetch("https://www.googleapis.com/upload/youtube/v3/captions?part=snippet&uploadType=multipart",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":`multipart/related; boundary=${boundary}`,"Content-Length":String(body.length)},body});
+  if(!response.ok)throw new Error(`YouTube captions upload failed (${response.status}).`);
+  return true;
 }
