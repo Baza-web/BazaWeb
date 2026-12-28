@@ -254,6 +254,7 @@ model Business {
   marketingMonitoringPolicy MarketingMonitoringPolicy?
   marketingMonitoringIncidents MarketingMonitoringIncident[]
   marketingMonitoringRuns MarketingMonitoringRun[]
+  marketingRecoveryActions MarketingRecoveryAction[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -4324,6 +4325,7 @@ model MarketingMonitoringIncident {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   business Business @relation(fields:[businessId],references:[id])
+  recoveryActions MarketingRecoveryAction[]
   @@unique([businessId,dedupeKey])
   @@index([businessId,status,createdAt])
   @@index([businessId,severity,createdAt])
@@ -4342,4 +4344,31 @@ model MarketingMonitoringRun {
   errorMessage String?
   business Business @relation(fields:[businessId],references:[id])
   @@index([businessId,startedAt])
+}
+
+
+/// Auditable, approval-gated recovery plan. Includes Content Engine protection tasks.
+model MarketingRecoveryAction {
+  id String @id @default(cuid())
+  businessId String
+  incidentId String
+  actionType String
+  targetProvider String?
+  targetResourceId String?
+  contentScope String?
+  rationale String
+  checklist Json
+  status String @default("PROPOSED")
+  createdById String
+  approvedById String?
+  approvedAt DateTime?
+  completedById String?
+  completedAt DateTime?
+  completionNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+  incident MarketingMonitoringIncident @relation(fields:[incidentId],references:[id],onDelete:Cascade)
+  @@index([businessId,status,createdAt])
+  @@index([incidentId])
 }
