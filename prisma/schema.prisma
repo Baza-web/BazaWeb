@@ -251,6 +251,9 @@ model Business {
   marketingBudgetDecisions MarketingBudgetDecision[]
   marketingExecutionPolicy MarketingExecutionPolicy?
   marketingExecutionEvents MarketingExecutionEvent[]
+  marketingMonitoringPolicy MarketingMonitoringPolicy?
+  marketingMonitoringIncidents MarketingMonitoringIncident[]
+  marketingMonitoringRuns MarketingMonitoringRun[]
 
   // Subscription/billing state. Lives directly on Business (not a related
   // model) deliberately: Business is the one model the tenant-scoping Prisma
@@ -4282,4 +4285,61 @@ model MarketingExecutionEvent {
   business Business @relation(fields:[businessId],references:[id])
   @@index([businessId,createdAt])
   @@index([businessId,status,createdAt])
+}
+
+
+/// Per-tenant thresholds for marketing anomaly monitoring.
+model MarketingMonitoringPolicy {
+  id String @id @default(cuid())
+  businessId String @unique
+  enabled Boolean @default(false)
+  spendSpikePercent Float @default(50)
+  revenueDropPercent Float @default(30)
+  staleSyncHours Int @default(36)
+  updatedById String
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+}
+
+/// Deduplicated, auditable marketing performance or connector health incident.
+model MarketingMonitoringIncident {
+  id String @id @default(cuid())
+  businessId String
+  dedupeKey String
+  type String
+  severity String
+  status String @default("OPEN")
+  provider String?
+  campaignExternalId String?
+  campaignName String?
+  currency String?
+  title String
+  description String
+  evidenceJson Json
+  recommendedAction String
+  acknowledgedById String?
+  acknowledgedAt DateTime?
+  resolvedById String?
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  business Business @relation(fields:[businessId],references:[id])
+  @@unique([businessId,dedupeKey])
+  @@index([businessId,status,createdAt])
+  @@index([businessId,severity,createdAt])
+}
+
+/// Monitoring scan audit. Stores counts and outcomes, not provider credentials.
+model MarketingMonitoringRun {
+  id String @id @default(cuid())
+  businessId String
+  status String
+  incidentsCreated Int @default(0)
+  incidentsUpdated Int @default(0)
+  scannedRecords Int @default(0)
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+  errorMessage String?
+  business Business @relation(fields:[businessId],references:[id])
+  @@index([businessId,startedAt])
 }
