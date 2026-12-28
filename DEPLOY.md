@@ -167,13 +167,26 @@ comp. This is a `/platform-admin` page — separate from every business's own
 Owner account, since no single business's Owner should be able to see or
 change another business's subscription.
 
-1. In your `.env` on the server, list the email(s) allowed to open it
-   (must be an email you actually log into a Staff account with, on any
-   business — this doesn't create a new kind of account):
+1. Before deploying the principal-binding change, independently identify each
+   intended operator's exact existing Staff ID and owning Business ID in an
+   operator-controlled business. Use an authorized read-only database session
+   and verify the business identity, Staff row and active/not-deleted status
+   against the authenticated operator; never select a principal by email alone.
+   Restrict trusted business staff administration and password resets to
+   trusted operator personnel. Use the exact IDs (not email, display name, or
+   slug) in the server-only environment variable:
    ```
-   PLATFORM_SUPERADMIN_EMAILS=you@example.com
+   PLATFORM_SUPERADMIN_PRINCIPALS=<businessId>:<staffId>,<businessId>:<staffId>
    ```
-   Redeploy (`docker compose up -d --build app`) so it takes effect.
+   The old `PLATFORM_SUPERADMIN_EMAILS` is intentionally ignored. Missing,
+   malformed or duplicate tuples disable all platform administration; there is
+   no automatic migration or unsafe email fallback. Do not disclose these IDs
+   in screenshots, reports or public logs. Validate a genuine operator and a
+   foreign same-email account in staging before the operator-controlled
+   deployment, preserving a verified backup and normal tenant access.
+   If the mapping is wrong, correct the server-only tuple, not the old
+   email allowlist, and repeat staging checks. This change needs no database
+   migration.
 2. Visit `https://operation.baza-boutique.com/platform-admin` and sign in
    as usual. You'll see every business on the deployment, each with a Plan
    (Free / Basic $29/mo / Pro), a Status (Active / Canceled), and a "Free

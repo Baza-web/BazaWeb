@@ -4,6 +4,9 @@ on:
     paths:
       - 'src/lib/planFeatures.ts'
       - 'src/lib/planLimits.ts'
+      - 'src/lib/platformAdmin.ts'
+      - 'src/lib/platformPrincipalPolicy.ts'
+      - 'tests/platform-principal*.ts'
       - 'src/app/**'
       - 'tests/plan-entitlements*.ts'
       - '.github/workflows/gemlog-entitlements.yml'
@@ -40,6 +43,11 @@ jobs:
       AUTH_SECRET: gemlog-ci-only-entitlement-secret-2026
       ENTITLEMENT_TEST_URL: http://127.0.0.1:3200
       NEXT_TELEMETRY_DISABLED: "1"
+      PLATFORM_SUPERADMIN_PRINCIPALS: ci-platform-business:ci-platform-staff
+      PLATFORM_SUPERADMIN_EMAILS: duplicate@example.invalid
+      STRIPE_SECRET_KEY: ""
+      STRIPE_WEBHOOK_SECRET: ""
+      RESEND_API_KEY: ""
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,7 +62,7 @@ jobs:
           npx prisma generate
       - name: Unit, static entrypoint coverage and typecheck
         run: |
-          npx tsx --test tests/plan-entitlements.test.ts
+          npx tsx --test tests/plan-entitlements.test.ts tests/platform-principal.test.ts
           npx tsc --noEmit
       - name: Prepare exact disposable schema
         run: |
@@ -75,6 +83,10 @@ jobs:
           done
           curl -s -o /dev/null http://127.0.0.1:3200/
           if ! npx tsx --test tests/plan-entitlements.integration.test.ts; then
+            tail -n 200 /tmp/gemlog-entitlements-next.log
+            exit 1
+          fi
+          if ! npx tsx --test tests/platform-principal.integration.test.ts; then
             tail -n 200 /tmp/gemlog-entitlements-next.log
             exit 1
           fi

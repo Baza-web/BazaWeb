@@ -1,0 +1,9 @@
+# GemLog Phase 0: deployment-wide platform principal boundary
+
+Draft atop verified #38. Tenant-local email is not identity: separate tenant Staff rows may share the same email and independently assigned login credentials. Platform authority now requires explicit immutable businessId:staffId operator mapping, an existing authenticated active session, and the current active/non-deleted Staff row in that business. Pages, navigation and every existing admin mutation use this boundary. Legacy email config grants nothing; malformed/missing tuple configuration fails closed.
+
+Operator handoff: follow DEPLOY.md before deployment. Identify trusted Staff rows in an operator-controlled business using authorized private read-only records and independent account confirmation; configure the server-only tuple list, not a customer email or a tenant you do not control. Restrict trusted staff admin/reset rights. No schema change, provider call, live credential, real record, production config or deployment in this branch. Preserve normal tenant access. A mistaken config disables platform administration, not tenant operations; correct tuple configuration on staging and rerun positive/negative controls. Do not restore email-only grants.
+
+Synthetic CI: exact existing App Router action forms, real signed sessions and separate duplicate-email tenants. Foreign, ordinary, invalid tenant and anonymous callers cannot read the registry or create/update/delete a synthetic target. Positive authorized create/update controls validate actual mutation forms. Deactivation denies stale rendered forms. Prior #38 plan downgrade regression reruns; no production or provider readiness claims.
+
+Open release gates: independent code review, operator mapping, controlled staging and production backup verification, cancellation enforcement, Stripe onboarding transaction/idempotency and full platform authorization review. This does not activate billing or authorize main merge/deploy.
