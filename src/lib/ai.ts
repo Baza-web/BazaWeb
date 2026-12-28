@@ -487,3 +487,51 @@ Include one object for every pillar x format combination (${params.pillars.lengt
 export async function replyToWhatsAppSalesMessage(prompt: string, image?: { buffer: Buffer; mediaType: string }): Promise<string | null> {
   return runPrompt(prompt, image);
 }
+
+
+export type GeneratedVisual = { buffer: Buffer; mimeType: "image/png" | "image/jpeg" };
+
+/**
+ * Image generation is explicitly Gemini-only. Text-only providers are never
+ * treated as image generators; callers must show a clear unavailable state.
+ */
+export function visualGenerationConfigured() {
+  return Boolean(process.env.GOOGLE_AI_API_KEY);
+}
+
+export async function generateVisualCreative(params: {
+  prompt: string;
+  aspectRatio: "1:1" | "4:5" | "9:16" | "16:9" | "3:4";
+  referenceImage?: { buffer: Buffer; mediaType: string };
+}): Promise<GeneratedVisual | null> {
+  const gemini = ensureGemini();
+  if (!gemini) return null;
+  try {
+    const contents: any = params.referenceImage
+      ? [
+          { inlineData: { data: params.referenceImage.buffer.toString("base64"), mimeType: params.referenceImage.mediaType } },
+          { text: params.prompt },
+        ]
+      : params.prompt;
+    const response: any = await gemini.models.generateContent({
+      model: "gemini-2.5-flash-image",
+      contents,
+      config: { responseModalities: ["IMAGE", "TEXT"], imageConfig: { aspectRatio: params.aspectRatio } },
+    });
+    const parts = response.candidates?.[0]?.content?.parts ?? [];
+    const imagePart = parts.find((part: any) => part.inlineData?.data && /^image\/(png|jpeg)$/.test(part.inlineData.mimeType || ""));
+    if (!imagePart) return null;
+    return {
+      buffer: Buffer.from(imagePart.inlineData.data, "base64"),
+      mimeType: imagePart.inlineData.mimeType === "image/jpeg" ? "image/jpeg" : "image/png",
+    };
+  } catch (err) {
+    console.error("Visual creative generation failed:", err);
+    return null;
+  }
+}
+
+export async function generateVideoStoryboard(prompt: string): Promise<string | null> {
+  const result = await runPrompt(`Create a practical short-form video storyboard for a jewellery brand. Return only a concise numbered sequence with shot, camera/motion, on-screen text (only if supplied facts support it), and duration for each shot. Do not invent product specifications, prices, offers, customer testimonials or claims. Include a final CTA only if one is supplied.\n\nCreative brief:\n${prompt}`);
+  return result?.trim() || null;
+}
