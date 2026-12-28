@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Youtube } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canAccessCreativeHub, canManageIntegrations } from "@/lib/rbac";
@@ -96,6 +97,7 @@ const PLATFORM_META: Record<
     icon: Storefront,
     iconBg: "#95bf47",
   },
+  YOUTUBE: { label:"YouTube", description:"Connect this brand’s YouTube channel using Google OAuth. Approved videos upload as private drafts for review; public publishing remains manual.", externalIdLabel:"YouTube channel ID", externalIdPlaceholder:"UC…", tokenLabel:"OAuth credential", icon:Youtube, iconBg:"#FF0000", oauthOnly:true },
   GOOGLE_BUSINESS: {
     label: "Google Business Profile",
     description:
@@ -113,6 +115,7 @@ const PLATFORM_ORDER: ConnectedPlatform[] = [
   "INSTAGRAM",
   "FACEBOOK",
   "GOOGLE_BUSINESS",
+  "YOUTUBE",
   "PINTEREST",
   "TELEGRAM",
   "BLUESKY",
@@ -198,6 +201,7 @@ export default async function ChannelsPage({
               const account = accounts.get(platform);
               const showMetaLogin = (platform === "FACEBOOK" || platform === "INSTAGRAM") && metaConnectConfigured();
               const showGoogleLogin = platform === "GOOGLE_BUSINESS" && googleBusinessConnectConfigured();
+              const showYouTubeLogin = platform === "YOUTUBE";
 
               return (
                 <div key={platform} className="card space-y-4">
@@ -239,6 +243,7 @@ export default async function ChannelsPage({
                               Reconnect via Facebook login
                             </a>
                           )}
+                          {showYouTubeLogin && <a href={`/api/youtube/connect?brandId=${selectedBrand.id}`} className="block text-xs font-medium text-brand-700 hover:underline">Reconnect YouTube via Google</a>}
                           {showGoogleLogin && (
                             <a href={`/api/auth/google/business/connect?brand=${selectedBrand.id}`} className="block text-xs font-medium text-brand-700 hover:underline">
                               Reconnect via Google login
@@ -250,6 +255,8 @@ export default async function ChannelsPage({
                                 Disconnect
                               </button>
                             </form>
+                          ) : meta.oauthOnly ? (
+                            <a href={`/api/youtube/connect?brandId=${selectedBrand.id}`} className="inline-flex rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Connect YouTube with Google</a>
                           ) : (
                             <div className="flex items-center justify-between gap-2">
                               <details className="text-xs">
