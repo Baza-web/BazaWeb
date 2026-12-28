@@ -37,8 +37,14 @@ export async function POST(request:Request){
    const videos=rows.filter(x=>x.videoId!=="__CHANNEL__");
    if(!channel.length&&!videos.length)return NextResponse.json({error:"No analytics data yet. Run the YouTube analytics sync first."},{status:409});
    const byVideo=new Map<string,any>();
-   for(const row of videos){const current=byVideo.get(row.videoId)||{videoId:row.videoId,views:0,watchMinutes:0,avgViewPct:0,avgDuration:0,subscribersGained:0,subscribersLost:0,likes:0,comments:0,shares:0,days:0,retention:row.retention,impressions:row.impressions};const m=row.metrics as any;current.views+=Number(m.views||0);current.watchMinutes+=Number(m.estimatedMinutesWatched||0);current.avgViewPct+=Number(m.averageViewPercentage||0);current.avgDuration+=Number(m.averageViewDuration||0);current.subscribersGained+=Number(m.subscribersGained||0);current.subscribersLost+=Number(m.subscribersLost||0);current.likes+=Number(m.likes||0);current.comments+=Number(m.comments||0);current.shares+=Number(m.shares||0);current.days++;if(row.retention)current.retention=row.retention;if(row.impressions)current.impressions=row.impressions;byVideo.set(row.videoId,current);}
-   const videoSummary=[...byVideo.values()].map(v=>({...v,averageViewPercentage:v.days?v.avgViewPct/v.days:0,averageViewDuration:v.days?v.avgDuration/v.days:0,avgViewPct:undefined,avgDuration:undefined,days:undefined})).sort((a,b)=>b.views-a.views).slice(0,30);
+   // Each video row is a rolling 28-day aggregate keyed by the report end date.
+   // Keep only the newest snapshot per video; summing daily rolling windows would double-count.
+   for(const row of videos.sort((a,b)=>b.day.getTime()-a.day.getTime())){
+    if(byVideo.has(row.videoId))continue;
+    const m=row.metrics as any;
+    byVideo.set(row.videoId,{videoId:row.videoId,views:Number(m.views||0),watchMinutes:Number(m.estimatedMinutesWatched||0),averageViewPercentage:Number(m.averageViewPercentage||0),averageViewDuration:Number(m.averageViewDuration||0),subscribersGained:Number(m.subscribersGained||0),subscribersLost:Number(m.subscribersLost||0),likes:Number(m.likes||0),comments:Number(m.comments||0),shares:Number(m.shares||0),videoDetails:m.videoDetails||null,retention:row.retention,impressions:row.impressions,reportDate:row.day});
+   }
+   const videoSummary=[...byVideo.values()].sort((a,b)=>b.views-a.views).slice(0,30);
    const channelSummary=channel.map(x=>({day:x.day,metrics:x.metrics}));
    const existingPending=await db.youTubeGrowthRecommendation.count({where:{businessId:s.businessId,brandId:brand.id,status:"PENDING",createdAt:{gte:new Date(Date.now()-7*24*60*60*1000)}}});
    if(existingPending>0)return NextResponse.json({error:"This brand already has pending YouTube recommendations from the last seven days. Review them before generating another batch."},{status:409});
