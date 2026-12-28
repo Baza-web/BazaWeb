@@ -232,7 +232,16 @@ export async function requireSessionOrRedirect(): Promise<SessionPayload> {
     redirect("/login");
   }
   const staff = await db.staff.findUnique({ where: { id: session.staffId } });
-  if (!staff || !staff.active) {
+  if (!staff || !staff.active || staff.businessId !== session.businessId) {
+    redirect("/login");
+  }
+  let cookieTenantId: string;
+  try {
+    cookieTenantId = await requireCurrentBusinessId();
+  } catch {
+    redirect("/login");
+  }
+  if (cookieTenantId !== session.businessId) {
     redirect("/login");
   }
   return { ...session, role: staff.role, roles: effectiveRoles(staff), branchId: staff.branchId };
