@@ -58,6 +58,7 @@ export async function connectChannel(brandId: string, platformRaw: string, formD
     accessToken = packWordPressCredential({ username: extraField, applicationPassword: accessToken });
   }
   if (platform === "SHOPIFY") {
+    externalAccountId = externalAccountId.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
     accessToken = packShopifyCredential({ clientId: extraField, clientSecret: accessToken });
   }
 
