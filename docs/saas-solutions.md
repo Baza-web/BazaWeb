@@ -27,7 +27,7 @@ advert may say less than this list, never more.
 - **Built, ready to show you**: it works, and we can show it with sample data.
 - **Built on request**: we don't have it yet. Say so before anything else.
 
-## The sixteen tools
+## The eighteen tools
 
 | Name | One line | What it does today | Label | Comes from |
 |---|---|---|---|---|
@@ -47,6 +47,8 @@ advert may say less than this list, never more.
 | Repeat Orders | They choose how often. The next order makes itself. | Customers pick a product and how often they want it; each order is made on its day; cash on delivery; they can cancel at any time | Live in our own systems | Ceylon Tea shop, Subscribe |
 | Photo Desk | Clean product photos, without sending them anywhere. | Takes the background out and puts in white or any colour; removes dust, fixes light, enlarges; a one-press shot for jewellery; the work is done on your own phone or computer | Built, ready to show you | Content Engine, Photo editor |
 | Name Necklaces | Type the name. Send 12 designs. Print the one they choose. | One picture with 12 numbered designs to send to the customer; the chosen one printed at its exact size for the workshop, for cutting or engraving; a file for laser software; many customers' names on one A4 page | Built, ready to show you | GemLog OS, Name Necklace fonts |
+| Table Order | Guests scan the table, choose, and send. You accept, and the kitchen starts. | A code for each table or the counter, ready to print; guests see the menu and order on their own phone, with no app; nothing reaches the kitchen until your staff accept it; each dish goes to the right station; the guest sees when it is accepted | Built, ready to show you | DineFlow, QR codes and Orders |
+| Food Cost | Know what every dish really costs you. | Write the recipe once; each dish shows its ingredient cost beside its price; ingredients come off your stock when the kitchen starts cooking; food cost and what is left after ingredients, for all your outlets | Built, ready to show you | DineFlow, Menu and Inventory |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
@@ -77,7 +79,27 @@ run on a test copy. It is for jewellers and for shops selling personal gifts. En
 letters only. It draws flat outlines, not 3D models. Nothing is saved to an order:
 the file or the printed sheet is kept with it.
 
-The list is full at sixteen. From here a new tool replaces a weaker one.
+Table Order and Food Cost were added on 29 December 2026, after DineFlow's own tests
+and a run on a test copy: a guest's order waited, a person accepted it, and only then
+did it reach the kitchen. Both are for restaurants, cafés, food stalls and hotels.
+- Table Order: guests pay the staff as usual. Never say that they pay on the phone.
+  It needs the internet, and the menu has to be put in first.
+- Food Cost counts ingredients only, not wages, rent or gas: say "left after
+  ingredients", never "profit". It is only as right as the recipes and the prices
+  paid for ingredients, and it needs the orders to be taken in DineFlow.
+- DineFlow is not online yet. Show it on a test copy, and don't say that a
+  restaurant uses it.
+
+The owner asked on 26 December 2026 to keep finding more. The list may grow past
+sixteen, but only with tools at least as strong as these. Weak ones are left out, and
+the owner decides what is removed or joined.
+
+Next in line, seen on 26 December 2026: **Payment Reminders** (RealtyOS,
+Collections). It shows who is late or due this week and begins the message; a person
+sends it, and the day the customer promised is remembered. Read in the code with its
+tests, not run. It only knows property instalments, so it can't be offered alone
+until it works for any customer. A place for it: Repeat Orders needs an online shop
+anyway, so it could become part of Online Shop. The owner decides.
 
 Works, but not listed because SLAPS already offers it on the same page: yearly
 member fees.
@@ -90,9 +112,8 @@ On this page Photo Desk covers the photos. Never say that it checks a stone: it 
 writes what the seller typed.
 
 Looked at and not ready: machine and vehicle care (Ceylon Tea; no list of what is
-due, no reminders), tours (GemLog OS; no bookings), the parts of
-DineFlow (still being built), and buying requests and orders (Ceylon Tea; still to be
-finished).
+due, no reminders), tours (GemLog OS; no bookings), and buying
+requests and orders (Ceylon Tea; still to be finished).
 
 Built on request, for businesses in Sri Lanka: VAT invoices sent straight to the
 tax department's system. Not built yet.
@@ -109,7 +130,7 @@ tax department's system. Not built yet.
 
 Real screens with made-up names and figures are in `creatives/solutions/screens`.
 Finished pictures come from AGENT EDITOR, in `creatives/websites/solutions` on
-that chat's own branch.
+that chat's own branch. The newest style is in the `dark` folder there.
 
 ## How it moves
 
@@ -128,8 +149,8 @@ that chat's own branch.
    only the tools they asked for (`DEPLOY.md`, "Accounts with only one tool, or a
    few"). This works for the ten that come from GemLog OS: the first seven, Goods
    Out, Fair Stand and Name Necklaces. Proof is a GemLab OS account. Help Desk
-   24/7, Online Shop, Weigh & Pay, Repeat Orders and Photo Desk are still set up
-   by hand.
+   24/7, Online Shop, Weigh & Pay, Repeat Orders, Photo Desk, Table Order and
+   Food Cost are still set up by hand.
 6. The owner writes the agreed price down in Clients → *What they pay*, and each
    payment as it arrives (`DEPLOY.md`, "Money from clients").
 7. A new tool made from GemLog OS also needs its line in `src/lib/tools.ts`.
