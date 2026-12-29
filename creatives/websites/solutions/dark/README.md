@@ -2,6 +2,7 @@
 
 Use this set for the "Need only one part?" section on https://aura.baza-boutique.com.
 Made on 25 December 2026 to the request of the chat that looks after the page's design.
+`table-order` and `food-cost` were added on 29 December 2026.
 The owner left the design to the maker and has not gone through each picture one by one.
 
 All are 1600 x 1200 and under 200 KB. Each shows one or two real screens as glass-edged
@@ -26,8 +27,10 @@ The page has its own opening picture, so there is none here.
 | `repeat-orders.webp` | #F8AE2E | A customer's choice of how often tea is delivered, set to every two weeks, and the first order made from it. |
 | `photo-desk.webp` | #E57BC4 | A tea packet photographed outdoors, and the same packet on a plain white background. |
 | `name-necklaces.webp` | #FFD98F | Twelve numbered designs of the name Amara, and the chosen one with its width and height in millimetres and a button to print it at exact size. |
+| `table-order.webp` | #FF8A70 | A restaurant menu open on a guest's phone, and the order from table 3 waiting for staff, with accept and decline buttons. |
+| `food-cost.webp` | #7BD88F | The recipe for one dish with three ingredients, and below it the ingredient cost, the selling price and the food cost, 18.6%. |
 
-The page had no colour for the last six, so those were chosen here.
+The page had no colour for the last eight, so those were chosen here.
 
 **Placing them:** the pictures fill their frame edge to edge. If one has to be cropped, take
 it from the edges with no panel. At 360 pixels wide the main words can be read, but the
@@ -50,5 +53,11 @@ and figures are made up, so do not present them as a customer's results.
 - `photo-desk`: a faint leaf is left beside the packet. That is the tool's real result.
 - `name-necklaces`: the size boxes and the print button were moved under the chosen design;
   on the real screen they are beside it. The name is made up.
+- `table-order`: the line with the place and table number was removed from the phone, because
+  that screen was table 1 and the order beside it is from table 3. No table code is shown.
+  Guests pay the staff, so do not say that they pay on the phone.
+- `food-cost`: one screen shown as two panels. The line about stock, the "add ingredient" link
+  and the save buttons were left out, and the gap in the cost lines was made narrower. It
+  counts ingredients only, so do not call what is left "profit".
 
 All the QR codes open https://aura.baza-boutique.com.
