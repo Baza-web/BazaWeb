@@ -5,12 +5,15 @@ import {
   parseCertificate,
   parseCertificateStatusResponse,
   parseMe,
+  parsePublicCheck,
   parseSubmission,
   parseSubmissionListResponse,
   type GemLabCertificate,
   type GemLabMe,
   type GemLabSubmissionRecord,
   type ItemKind,
+  type PrintedCode,
+  type PublicCheck,
 } from "./gemlabContract";
 
 /**
@@ -59,7 +62,7 @@ export function gemLabApiConfigured(): boolean {
   return Boolean(process.env.GEMLAB_API_BASE_URL);
 }
 
-function partnerBaseUrl(): string {
+function baseUrl(part: "partner" | "public"): string {
   const base = process.env.GEMLAB_API_BASE_URL;
   if (!base) throw new GemLabApiError("not_configured", null);
   let parsed: URL;
@@ -69,7 +72,7 @@ function partnerBaseUrl(): string {
     throw new GemLabApiError("not_configured", null);
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new GemLabApiError("not_configured", null);
-  return `${base.replace(/\/+$/, "")}/api/v1/partner`;
+  return `${base.replace(/\/+$/, "")}/api/v1/${part}`;
 }
 
 export type CallOptions = {
@@ -102,9 +105,10 @@ type RequestSpec = {
   body?: unknown;
 };
 
-async function request(apiKey: string, spec: RequestSpec, options: CallOptions = {}): Promise<unknown> {
+/** `apiKey` null: the public check, which is asked without one and never sees a key. */
+async function request(apiKey: string | null, spec: RequestSpec, options: CallOptions = {}): Promise<unknown> {
   const { timeoutMs, retries, maxBackoffMs } = { ...INTERACTIVE, ...options };
-  const url = new URL(partnerBaseUrl() + spec.path);
+  const url = new URL(baseUrl(apiKey === null ? "public" : "partner") + spec.path);
   for (const [key, value] of Object.entries(spec.query ?? {})) url.searchParams.set(key, value);
 
   let lastError: GemLabApiError = new GemLabApiError("unavailable", null);
@@ -121,7 +125,7 @@ async function request(apiKey: string, spec: RequestSpec, options: CallOptions =
       res = await fetch(url, {
         method: spec.method,
         headers: {
-          Authorization: `ApiKey ${apiKey}`,
+          ...(apiKey === null ? {} : { Authorization: `ApiKey ${apiKey}` }),
           Accept: "application/json",
           ...(spec.body !== undefined ? { "Content-Type": "application/json" } : {}),
         },
@@ -189,6 +193,25 @@ export async function getCertificate(
   // were handed a different certificate than the one asked for.
   if (certificate.certificateNumber.toLowerCase() !== number.toLowerCase()) malformed();
   return certificate;
+}
+
+/**
+ * GemLab OS's public check, the same one anybody's phone opens from the QR on
+ * a certificate: which lab issued it, and does it still stand? Null when no lab
+ * there knows it.
+ */
+export async function checkPrintedCertificate(code: PrintedCode, options?: CallOptions): Promise<PublicCheck | null> {
+  const path = "qr" in code ? `/verify/qr/${encodeURIComponent(code.qr)}` : `/verify/${encodeURIComponent(code.number)}`;
+  let found: PublicCheck | null | undefined;
+  try {
+    found = parsePublicCheck(await request(null, { method: "GET", path }, options));
+  } catch (err) {
+    if (err instanceof GemLabApiError && err.kind === "not_found") return null;
+    throw err;
+  }
+  if (found === undefined) malformed();
+  if (found && "number" in code && found.certificateNumber.toLowerCase() !== code.number.toLowerCase()) malformed();
+  return found;
 }
 
 export const STATUS_BATCH_SIZE = 100;

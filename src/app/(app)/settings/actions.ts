@@ -87,6 +87,10 @@ export async function updateStorefrontSettings(formData: FormData) {
     redirect("/settings?error=" + encodeURIComponent("That WhatsApp number doesn't look right — digits only, country code first (e.g. 94771234567)."));
   }
 
+  if (enabled) {
+    const { subdomainEnabled } = await db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { subdomainEnabled: true } });
+    if (!subdomainEnabled) throw new Error("Forbidden");
+  }
   await db.business.update({
     where: { id: session.businessId },
     data: { storefrontEnabled: enabled, ...(await newContactNumber(session.businessId, rawNumber || null)) },

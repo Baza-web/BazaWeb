@@ -164,19 +164,37 @@ test("these pages exist on the marketplace's address only, whatever a visitor cl
   }
 });
 
-test("pieces kept aside stay on the device, and a piece made private leaves them", async ({ browser, baseURL }) => {
+test("no typeface stands between the letters and the zeros of a price", async ({ browser, baseURL }) => {
+  // The zeros come from the second typeface on purpose. A stand-in between the two (next/font adds a
+  // resized Arial by itself) drew them at two thirds of their height on every phone that has Arial.
+  const page = await stranger(browser, { width: 390, height: 844 });
+  for (const path of [`/?q=${word}`, "/my-orders/sign-in"]) {
+    await page.goto(at(baseURL, path));
+    for (const place of ["h1", "header nav a"]) {
+      const fonts = await page.locator(place).first().evaluate((el) => getComputedStyle(el).fontFamily.split(",").map((f) => f.trim()));
+      expect(fonts[1], `${path} ${place}: ${fonts}`).toMatch(/mona/i);
+      expect(fonts[1]).not.toMatch(/fallback/i);
+    }
+  }
+  await page.context().close();
+});
+
+test("pieces that were saved stay on the device, and a piece made private leaves them", async ({ browser, baseURL }) => {
   const page = await stranger(browser, { width: 390, height: 844 });
   await page.goto(at(baseURL, "/favourites"));
   await expect(page.getByText("Nothing here yet")).toBeVisible();
   await page.goto(at(baseURL, `/?q=${word}`), { waitUntil: "networkidle" });
+  await expect(page.getByRole("link", { name: "Saved pieces, none yet" })).toBeVisible();
   for (const key of ["cheap", "dear"]) {
-    const keep = page.getByRole("button", { name: `Keep aside: ${word} ${key}` });
+    const keep = page.getByRole("button", { name: `Save: ${word} ${key}` });
     await keep.click();
     await expect(keep).toHaveAttribute("aria-pressed", "true");
   }
+  await expect(page.getByRole("link", { name: "Saved pieces: 2" })).toContainText("2");
+  expect((await page.locator("header").boundingBox())!.height, "one line for the logo, the heart and the button").toBeLessThan(165);
   await page.goto(at(baseURL, "/favourites"), { waitUntil: "networkidle" });
   expect(await page.locator("article h3").allTextContents()).toEqual([`${word} dear`, `${word} cheap`]);
-  await page.getByRole("button", { name: `Keep aside: ${word} dear` }).click();
+  await page.getByRole("button", { name: `Save: ${word} dear` }).click();
   await expect(page.locator("article")).toHaveCount(1);
 
   await prisma.inventoryItem.update({ where: { id: id.cheap }, data: { visibility: "SHOP" } });

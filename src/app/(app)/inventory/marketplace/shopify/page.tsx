@@ -50,7 +50,7 @@ export default async function ShopifyShelfPage({ searchParams }: { searchParams:
         <Notice>This is a practice account: its pieces are never shown to the public.</Notice>
       ) : !business.storefrontEnabled ? (
         <Notice>
-          Your public shop page is switched off, so buyers can&apos;t see your pieces yet. An Owner can turn it on in <Link href="/settings" className="font-medium underline underline-offset-4">Settings</Link>.
+          Your shop is closed, so buyers can&apos;t see your pieces yet. An Owner can open it on the <Link href="/inventory/marketplace" className="font-medium underline underline-offset-4">Marketplace page</Link>.
         </Notice>
       ) : (
         business.marketStatus !== "APPROVED" && <Notice>Your shop is not open to buyers on the marketplace at the moment.</Notice>

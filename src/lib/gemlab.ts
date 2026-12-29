@@ -235,7 +235,7 @@ async function adoptUnassignedRows(businessId: string, lab: { laboratoryId: stri
   if (!lab.laboratoryName) return;
   const where = { businessId, laboratoryId: null, laboratoryName: lab.laboratoryName };
   const data = { laboratoryId: lab.laboratoryId };
-  await db.gemLabCertificateLink.updateMany({ where, data });
+  await db.gemLabCertificateLink.updateMany({ where: { ...where, publicCheck: false }, data });
   await db.gemLabSubmission.updateMany({ where, data });
 }
 

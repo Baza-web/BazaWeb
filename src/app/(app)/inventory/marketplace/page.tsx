@@ -3,14 +3,16 @@ import type { ItemVisibility } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canRunShop } from "@/lib/myShop";
-import { canPublishItems } from "@/lib/rbac";
+import { canManageBrands, canManageIntegrations, canPublishItems } from "@/lib/rbac";
 import { askingPrice, dealerPrice, type Price } from "@/lib/currency";
 import { formatMoney } from "@/lib/utils";
 import { ITEM_VISIBILITIES, PRICE_ON_REQUEST, itemVisibility } from "@/lib/itemVisibility";
 import { photoAt } from "@/lib/shopifyStones";
 import { isMarketApart } from "@/lib/storefront";
+import { SELLER_ROW, SellerDetailsForm } from "@/components/market/SellerDetailsForm";
 import { GemflowMark } from "@/components/GemflowLogo";
 import { ArrowLeft } from "@/components/icons";
+import { OpenToBuyers } from "./OpenToBuyers";
 import { setItemsBrand, setItemsVisibility } from "./actions";
 
 const LIMIT = 300;
@@ -64,7 +66,7 @@ export default async function MarketplacePage({
       take: LIMIT,
     }),
     db.inventoryItem.groupBy({ by: ["visibility"], where: mine, _count: { _all: true } }),
-    db.business.findUnique({ where: { id: session.businessId }, select: { storefrontEnabled: true, tradeApprovedAt: true, practiceFilledAt: true } }),
+    db.business.findUnique({ where: { id: session.businessId }, select: { storefrontEnabled: true, tradeApprovedAt: true, practiceFilledAt: true, marketNote: true, ...SELLER_ROW } }),
     db.shopifyShelf.findMany({ orderBy: { createdAt: "asc" }, select: { collectionTitle: true, active: true, problem: true, heldCount: true } }),
   ]);
 
@@ -99,11 +101,17 @@ export default async function MarketplacePage({
       {business?.practiceFilledAt && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">This is a practice account: you can try the buttons, but its pieces are never shown to the public or to dealers.</p>
       )}
-      {countOf("PUBLIC") > 0 && !business?.practiceFilledAt && !business?.storefrontEnabled && (
-        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          Your public shop page is switched off, so nobody outside can see your public stones yet. An Owner can turn it on in Settings.
+      {business && !business.practiceFilledAt && business.marketStatus !== "APPROVED" && (
+        <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 [overflow-wrap:anywhere]">
+          {business.marketStatus === "HIDDEN"
+            ? `The public can't see your stones at the moment. ${business.marketNote ?? "Please write to us on the Help page."}`
+            : business.sellerDetailsAt
+              ? "We are looking at your business details. The public can see your stones after we say yes; you'll get a notice."
+              : `Before the public can see your stones, we need to know your business. ${canManageIntegrations(session.roles) ? "Send your details below." : "The Owner can send the details on this page."}`}
         </p>
       )}
+      {business && !business.practiceFilledAt && canManageIntegrations(session.roles) && (business.marketStatus !== "APPROVED" || business.storefrontEnabled) && <SellerDetailsForm seller={business} />}
+      <OpenToBuyers back="marketplace" />
       {countOf("TRADE") > 0 && !business?.practiceFilledAt && !business?.tradeApprovedAt && (
         <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Your business isn&apos;t an approved dealer yet, so other dealers can&apos;t see your trade stones.
@@ -115,6 +123,24 @@ export default async function MarketplacePage({
           <Link href="/inventory/marketplace/brands" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
             <span className="font-medium text-ink-900">Brand shops</span>
             <span className="text-stone-600">{brandShops > 0 ? `${brandShops + 1} shops` : "Give a brand its own shop"}</span>
+          </Link>
+        )}
+        {canRunShop(session) && canManageBrands(session.roles) && (
+          <>
+            <Link href="/inventory/marketplace/logins" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
+              <span className="font-medium text-ink-900">Shop logins</span>
+              <span className="text-stone-600">Let somebody run one shop</span>
+            </Link>
+            <Link href="/inventory/marketplace/collections" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
+              <span className="font-medium text-ink-900">Your Shopify collections</span>
+              <span className="text-stone-600">Into your shops, all at once</span>
+            </Link>
+          </>
+        )}
+        {canRunShop(session) && shelves.some((s) => s.active) && (
+          <Link href="/listing-help/many" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
+            <span className="font-medium text-ink-900">White photos and 360 views</span>
+            <span className="text-stone-600">Many Shopify pieces at once</span>
           </Link>
         )}
         <Link href="/inventory/marketplace/shopify" className="card flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-1 !py-3 text-sm hover:border-stone-400">
@@ -162,8 +188,8 @@ export default async function MarketplacePage({
               const current = itemVisibility(item.visibility);
               const hiddenNow = item.visibility !== "SHOP" && (item.status !== "IN_STOCK" || item.quantity < 1);
               return (
-                <li key={item.id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-stone-50 has-[:checked]:bg-brand-50">
+                <li key={item.id} className="flex items-center has-[:checked]:bg-brand-50">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 hover:bg-stone-50">
                     <input type="checkbox" name="itemId" value={item.id} className="h-5 w-5 shrink-0 rounded border-stone-300" />
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-stone-100 text-stone-400">
                       {item.images[0] ? (
@@ -195,6 +221,11 @@ export default async function MarketplacePage({
                     </span>
                     <span className="hidden shrink-0 sm:block"><span className={`badge ${current.badge}`}>{current.label}</span></span>
                   </label>
+                  {canRunShop(session) && (
+                    <Link href={`/listing-help/${item.id}`} className="mr-3 inline-flex min-h-[44px] max-w-[4.5rem] shrink-0 items-center text-sm font-medium text-brand-700 underline sm:mr-4 sm:max-w-none">
+                      Photos and words<span className="sr-only"> of {item.name}</span>
+                    </Link>
+                  )}
                 </li>
               );
             })}

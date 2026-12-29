@@ -13,30 +13,42 @@ import { afterCancel, termsFor } from "@/lib/marketCheckout";
 import { saveAccount } from "@/lib/marketBank";
 import { sellerMove, shopOrder, writeNote, type PayWay, type SellerInput } from "@/lib/marketOrders";
 import { accountEnd, typedAccount } from "@/lib/marketPayRules";
-import { canRunShop } from "@/lib/myShop";
+import { canRunShop, isShopkeeper, ordersSession, ownOrders } from "@/lib/myShop";
 import { canManageIntegrations } from "@/lib/rbac";
 import { POLICY_LENGTH, payWayNames, typedPayWays } from "@/lib/shopPolicies";
 import { tooMany } from "@/lib/visitorLimit";
 
+/** For what is the whole business's: its promises, its terms, its bank account. */
 async function requireOrders() {
   const session = await requireSessionOrRedirect();
   if (!canRunShop(session)) throw new Error("Forbidden");
   return session;
 }
 
+/** For one order: also whoever runs the shop it was ordered in. Null: it isn't there, or not theirs. */
+async function requireOrder(id: string) {
+  const session = await ordersSession();
+  if (!session) throw new Error("Forbidden");
+  return { session, order: await shopOrder(session.businessId, String(id), ownOrders(session)) };
+}
+const GONE = { error: "This order isn't here any more." };
+
 const words = (formData: FormData, name: string, most: number) => String(formData.get(name) ?? "").trim().slice(0, most);
 
 /** The shop's answer or next step. What may be done when is checked again in src/lib/marketOrders.ts. */
 export async function answerOrder(id: string, move: SellerInput["move"], formData: FormData): Promise<FieldFormResult> {
-  const session = await requireOrders();
-  const order = await shopOrder(session.businessId, id);
-  if (!order) return { error: "This order isn't here any more." };
+  const { session, order } = await requireOrder(id);
+  if (!order) return GONE;
+  const keeper = isShopkeeper(session);
+  // The money is the business's: whoever runs one of its shops can't say that it came, or give it back.
+  if (keeper && (move === "paid" || (move === "cancel" && order.paidAt))) return { error: `Please ask ${session.businessName} to do this.` };
   const currency = asCurrency(order.currency);
 
   let input: SellerInput;
   if (move === "accept" || move === "counter") {
     const deliveryCost = typedMoney(words(formData, "deliveryCost", 20));
-    const terms = await termsFor(await db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, plan: true } }));
+    const business = await db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, plan: true, marketPayInfo: true } });
+    const terms = await termsFor(business);
     // What the page said it costs. Nobody agrees to percentages they haven't seen.
     if (String(formData.get("terms") ?? "") !== (terms ? `${terms.commission} ${terms.cardRate}` : "")) return { error: "How buyers pay has just changed on the marketplace. Load this page again to read it." };
     let amount = 0;
@@ -50,7 +62,8 @@ export async function answerOrder(id: string, move: SellerInput["move"], formDat
     if (terms) {
       way = { commissionRate: terms.commission, cardRate: terms.cardRate };
     } else {
-      const payInfo = words(formData, "payInfo", 1000);
+      const payInfo = keeper ? (order.payInfo ?? business.marketPayInfo ?? "") : words(formData, "payInfo", 1000);
+      if (keeper && payInfo.length < 10) return { error: `${session.businessName} hasn't written how buyers pay yet. Ask them to answer one order first.` };
       if (payInfo.length < 10) return { error: "Write how the buyer pays you, for example your bank, account name and number.", field: "payInfo" };
       way = { payInfo };
     }
@@ -78,7 +91,8 @@ export async function answerOrder(id: string, move: SellerInput["move"], formDat
 }
 
 export async function writeToBuyer(id: string, formData: FormData): Promise<FieldFormResult> {
-  const session = await requireOrders();
+  const { session, order } = await requireOrder(id);
+  if (!order) return GONE;
   const body = String(formData.get("body") ?? "").trim();
   if (!body || body.length > NOTE_LENGTH) return { error: body ? "Please make the message shorter." : "Write your message first.", field: "body" };
   if (tooMany(`shop-note:${session.businessId}`, 200)) return { error: "That's a lot in a short time. Please wait a while and try again." };
@@ -89,7 +103,8 @@ export async function writeToBuyer(id: string, formData: FormData): Promise<Fiel
 
 /** The shop's answer under a buyer's review. It can be changed; the review can't. */
 export async function answerBuyerReview(id: string, formData: FormData): Promise<FieldFormResult> {
-  const session = await requireOrders();
+  const { session, order } = await requireOrder(id);
+  if (!order) return GONE;
   const answer = String(formData.get("answer") ?? "").trim();
   if (!answer || answer.length > REVIEW_LENGTH) return { error: answer ? "Please make it shorter." : "Write your answer first.", field: "answer" };
   if (tooMany(`shop-answer:${session.businessId}`, 60)) return { error: "That's a lot in a short time. Please wait a while and try again." };

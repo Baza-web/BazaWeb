@@ -4,6 +4,9 @@ import { useState } from "react";
 import { FieldError, FieldForm } from "@/components/FieldForm";
 import { GemDetailFields } from "@/components/GemDetailFields";
 import { PhotoField } from "@/components/PhotoField";
+import { HelpProvider, type Help } from "@/components/listing-help/HelpContext";
+import { WordsFields } from "@/components/listing-help/WordsFields";
+import { SpinField, type Spin } from "@/components/spin/SpinField";
 import { SellingPriceFields } from "@/components/custody/SellingPriceFields";
 import type { CurrencyCode, Price } from "@/lib/currency";
 import type { GemDetails } from "@/lib/gemDetails";
@@ -39,6 +42,7 @@ export type Piece = GemDetails & {
   quantity: number;
   sold: boolean;
   images: string[];
+  spin: Spin | null;
   publicShowPrice: boolean;
   onlineDescription: string | null;
   price: Price;
@@ -69,11 +73,13 @@ function Box({ name, label, help, list, ...rest }: { name: string; label: string
 }
 
 /** Add or change a piece, made for a phone: photos first, then only what fits the kind of piece. */
-export function PieceForm({ piece, rates }: { piece?: Piece; rates: Partial<Record<CurrencyCode, number>> }) {
+export function PieceForm({ piece, rates, help }: { piece?: Piece; rates: Partial<Record<CurrencyCode, number>>; help: Help }) {
   const [kind, setKind] = useState(piece?.category ?? "LOOSE_STONE");
   const loose = kind === "LOOSE_STONE";
   return (
+    <HelpProvider help={help}>
     <FieldForm action={savePiece.bind(null, piece?.id ?? null)} submit={piece ? "Save changes" : "Put it in my shop"} pending="Saving…" className="public-form space-y-6" buttonClassName="btn-primary w-full sm:w-auto sm:px-8" errorClassName="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+      {"key" in help.on && <input type="hidden" name="helpKey" value={help.on.key} />}
       <section className="card" aria-labelledby="piece-photos">
         <h2 id="piece-photos" className="section-title">
           Photos
@@ -81,8 +87,16 @@ export function PieceForm({ piece, rates }: { piece?: Piece; rates: Partial<Reco
         <p id="piece-photos-help" className="mb-3 text-sm text-stone-600">
           Daylight and a plain background work best. Up to {MAX_PHOTOS}.
         </p>
-        <PhotoField had={piece?.images ?? []} max={MAX_PHOTOS} describedBy="piece-photos-help photos-problem" />
+        <PhotoField had={piece?.images ?? []} max={MAX_PHOTOS} describedBy="piece-photos-help photos-problem" loose={loose} />
         <FieldError name="photos" />
+      </section>
+
+      <section className="card" aria-labelledby="piece-spin">
+        <h2 id="piece-spin" className="section-title mb-2">
+          A view buyers can turn (optional)
+        </h2>
+        <SpinField had={piece?.spin ?? null} />
+        <FieldError name="spin" />
       </section>
 
       <section className="card space-y-4" aria-labelledby="piece-what">
@@ -100,13 +114,6 @@ export function PieceForm({ piece, rates }: { piece?: Piece; rates: Partial<Reco
               </option>
             ))}
           </select>
-        </div>
-        <Box name="name" label="Name buyers see" required maxLength={120} defaultValue={piece?.name} placeholder={loose ? "Royal blue sapphire, cushion" : "Gold ring with a ruby"} />
-        <div>
-          <label className="label" htmlFor="piece-about">
-            More about it (optional)
-          </label>
-          <textarea id="piece-about" name="onlineDescription" className="input" rows={4} maxLength={3000} defaultValue={piece?.onlineDescription ?? ""} />
         </div>
       </section>
 
@@ -139,6 +146,13 @@ export function PieceForm({ piece, rates }: { piece?: Piece; rates: Partial<Reco
         </section>
       )}
 
+      <section className="card" aria-labelledby="piece-words">
+        <h2 id="piece-words" className="section-title mb-4">
+          What buyers read
+        </h2>
+        <WordsFields name={piece?.name} about={piece?.onlineDescription ?? ""} example={loose ? "Royal blue sapphire, cushion" : "Gold ring with a ruby"} />
+      </section>
+
       <section className="card space-y-4" aria-labelledby="piece-price">
         <h2 id="piece-price" className="section-title">
           Price
@@ -154,5 +168,6 @@ export function PieceForm({ piece, rates }: { piece?: Piece; rates: Partial<Reco
         </label>
       </section>
     </FieldForm>
+    </HelpProvider>
   );
 }

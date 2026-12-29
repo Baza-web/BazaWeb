@@ -6,6 +6,7 @@ import { GemflowMark } from "@/components/GemflowLogo";
 import { WhatsappLogo } from "@/components/icons";
 import { MarketShell } from "@/components/market/MarketShell";
 import { LawFirst, ShopWords } from "@/components/market/Policies";
+import { OrderedLettering } from "@/components/market/OrderedLettering";
 import { OrderNotes } from "@/components/market/OrderNotes";
 import { ReturnPromise, Stars } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
@@ -16,6 +17,7 @@ import { NOTE_LENGTH, buyerMay, isOver, mayWrite, stateWords, type BuyerMove } f
 import { REVIEW_LENGTH, STARS, STAR_WORDS, mayReview, returnUntil } from "@/lib/marketTrustRules";
 import { checkPayments, payPlans } from "@/lib/marketCheckout";
 import { buyerOrder, orderShopName } from "@/lib/marketOrders";
+import { letteringWords } from "@/lib/nameNecklace";
 import { paidWhen } from "@/lib/marketPayRules";
 import { isMarketplaceHost, marketplaceCategories } from "@/lib/storefront";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -41,7 +43,7 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
   const until = returnUntil(o);
   const { review } = o;
   const agreed = o.acceptedAt !== null && o.status !== "CANCELLED";
-  const chat = o.business.whatsappContactNumber ? `https://wa.me/${o.business.whatsappContactNumber}?text=${encodeURIComponent(`Hi, this is about order ${o.number} on GemLog Marketplace: ${o.itemName}.`)}` : null;
+  const chat = o.business.whatsappContactNumber ? `https://wa.me/${o.business.whatsappContactNumber}?text=${encodeURIComponent(`Hi, this is about order ${o.number} on GemLog Marketplace: ${o.itemName}${o.lettering ? `, with ${letteringWords(o.lettering, o.letteringDesign)}` : ""}.`)}` : null;
   const button = (move: BuyerMove, label: string, look = `${PRIMARY} w-full sm:w-auto`) =>
     buyerMay(o, move) && (
       <FieldForm action={moveMyOrder.bind(null, o.id, move)} submit={label} pending="One moment…" buttonClassName={look} errorClassName={FORM_ERROR}>
@@ -100,6 +102,12 @@ export default async function MyOrderPage({ params, searchParams }: { params: Pr
             <p className="text-[15px] [overflow-wrap:anywhere]">Sold by {orderShopName(o)}</p>
           </div>
         </section>
+        {o.lettering && (
+          <section aria-label="On the piece" className="mt-4 rounded-2xl border border-paper-line p-4">
+            <h2 className="mb-1 text-[15px] text-paper-muted">You want this on it</h2>
+            <OrderedLettering text={o.lettering} design={o.letteringDesign} />
+          </section>
+        )}
         <dl className="mt-4 border-t border-paper-ink">
           {o.askingPrice !== null && o.askingPrice !== o.amount && <Line label="Shop's price" value={formatMoney(o.askingPrice, currency)} />}
           <Line label={o.status === "ASKED" && o.isOffer ? "Your offer" : "Price"} value={formatMoney(o.amount, currency)} />

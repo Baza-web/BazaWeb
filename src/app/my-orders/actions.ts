@@ -12,11 +12,13 @@ import { roundMoney } from "@/lib/currency";
 import { unscopedDb } from "@/lib/db";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { marketUrl } from "@/lib/externalApp";
+import { orderedLettering } from "@/lib/lettering";
 import { NOTE_LENGTH, typedMoney, type BuyerMove } from "@/lib/marketOrderRules";
 import { afterCancel, payPageFor, reportWrong } from "@/lib/marketCheckout";
 import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
 import { saveReview } from "@/lib/marketTrust";
 import { REVIEW_LENGTH } from "@/lib/marketTrustRules";
+import { FINISHES } from "@/lib/plating";
 import { shopPromise } from "@/lib/shopPolicies";
 import { assertStrongOwnerPassword } from "@/lib/provisioning";
 import { stillInShopify } from "@/lib/shopifyShelf";
@@ -51,7 +53,8 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
   // The metal or size is part of what is ordered: its name and its price go into the order.
   const choice = found.choices.find((c) => c.name === formData.get("choice"));
   if (found.choices.length > 0 && !choice) return { error: "Choose which one you would like.", field: "choice" };
-  const item = choice ? { ...found, name: `${found.name}, ${choice.name}`, price: choice.price } : found;
+  const finish = choice && found.finishes?.[found.choices.indexOf(choice)];
+  const item = choice ? { ...found, name: `${found.name}, ${finish ? FINISHES[finish].words : choice.name}`, price: choice.price } : found;
 
   let offer: number | null = null;
   if (asOffer) {
@@ -95,7 +98,7 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
 
   let placed;
   try {
-    placed = await placeOrder(item, offer, to, words, who);
+    placed = await placeOrder(item, offer, to, words, who, found.personal ? orderedLettering(formData.get("lettering"), formData.get("design")) : null);
   } catch (err) {
     if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
     return { error: "You have an account with this email already. Sign in first; the link is above this form.", field: "email" };

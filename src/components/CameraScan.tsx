@@ -29,11 +29,11 @@ async function makeReader(): Promise<Reader> {
   };
 }
 
-function cameraProblem(err: unknown): string {
+function cameraProblem(err: unknown, instead: string): string {
   const name = err instanceof Error ? err.name : "";
-  if (name === "NotAllowedError") return "The camera is blocked. Allow it for this site in your browser's settings, or type the stock number instead.";
-  if (name === "NotFoundError") return "No camera was found. Type the stock number instead.";
-  return "The camera couldn't be opened. Close other apps that use it and try again, or type the stock number instead.";
+  if (name === "NotAllowedError") return `The camera is blocked. Allow it for this site in your browser's settings, or ${instead}.`;
+  if (name === "NotFoundError") return `No camera was found. You can ${instead}.`;
+  return `The camera couldn't be opened. Close other apps that use it and try again, or ${instead}.`;
 }
 
 /**
@@ -42,15 +42,33 @@ function cameraProblem(err: unknown): string {
  * over the picture. The same label is read again only after it left the view.
  * `once` closes the camera after the first label.
  */
-export function CameraScan({ label = "Scan with camera", onScan, once = false, className = "btn-secondary min-h-[44px]" }: { label?: string; onScan: (text: string) => ScanAnswer; once?: boolean; className?: string }) {
+export function CameraScan({
+  label = "Scan with camera",
+  onScan,
+  once = false,
+  className = "btn-secondary min-h-[44px]",
+  hint = "Point the camera at the QR code on a label.",
+  instead = "type the stock number instead",
+}: {
+  label?: string;
+  onScan: (text: string) => ScanAnswer;
+  once?: boolean;
+  className?: string;
+  /** What to point it at. */
+  hint?: string;
+  /** What to do when the camera doesn't open. */
+  instead?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [answer, setAnswer] = useState<(ScanAnswer & { at: number }) | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const onScanRef = useRef(onScan);
+  const insteadRef = useRef(instead);
   useEffect(() => {
     onScanRef.current = onScan;
+    insteadRef.current = instead;
   });
 
   const close = useCallback(() => setOpen(false), []);
@@ -94,7 +112,7 @@ export function CameraScan({ label = "Scan with camera", onScan, once = false, c
         };
         look();
       } catch (err) {
-        if (!stopped) setProblem(cameraProblem(err));
+        if (!stopped) setProblem(cameraProblem(err, insteadRef.current));
       }
     })();
 
@@ -119,7 +137,7 @@ export function CameraScan({ label = "Scan with camera", onScan, once = false, c
             e.preventDefault();
             close();
           }}
-          aria-label="Scan labels with the camera"
+          aria-label={label}
           className="!m-0 h-dvh max-h-none w-screen max-w-none bg-black p-0 text-white"
         >
           <div className="flex h-full flex-col">
@@ -141,7 +159,7 @@ export function CameraScan({ label = "Scan with camera", onScan, once = false, c
                     <span>{answer.message}</span>
                   </p>
                 ) : (
-                  <p className="text-base text-white/80">Point the camera at the QR code on a label.</p>
+                  <p className="text-base text-white/80">{hint}</p>
                 )}
               </div>
               <button type="button" onClick={close} className="min-h-[48px] w-full rounded-lg bg-white px-4 text-base font-semibold text-ink-900">

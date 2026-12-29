@@ -178,6 +178,11 @@ change another business's subscription.
    PLATFORM_SUPERADMIN_EMAILS=you@example.com
    ```
    Redeploy (`docker compose up -d --build app`) so it takes effect.
+   Only these accounts can give a free subscription; no other role can.
+   Also set `PLATFORM_ALERT_EMAIL=` to the mailbox that should hear when
+   something looks wrong: five wrong passwords on the platform owner's account,
+   or a free subscription given or ended. It always comes as a notice in the
+   app too; the e-mail needs `RESEND_API_KEY` and `EMAIL_FROM`.
 2. Visit `https://operation.baza-boutique.com/platform-admin` and sign in
    as usual. You'll see every business on the deployment, each with a Plan
    (Free / Basic $29/mo / Pro), a Status (Active / Canceled), and a "Lifetime
@@ -418,7 +423,14 @@ the Free plan, and signs its owner in. No card, no commission.
   Business > Shops** (`/platform-admin/shops`, only for
   `PLATFORM_SUPERADMIN_EMAILS`). You get a notice for each one. *Not yet* or
   *Hold it back* asks for a reason, which the shop reads. Businesses that were
-  here before the migration, and those you or Stripe make, count as approved.
+  here before the migration, and those you make yourself, count as approved.
+- **Business details first.** *Yes* is refused until the shop's owner has sent
+  who is behind it: a registered business or one person, the name, the
+  registration number, the address and the country (the box on My shop; for the
+  full system under Stock > Marketplace). You read them on the shop's card,
+  buyers never do. A business that signs up by itself and pays (Stripe) waits in
+  the same way, from the moment it switches its public shop on. Migration
+  `20270111090000_certificates_and_seller_details`, applied by the update.
 - Check before you say yes: message the WhatsApp number (neither it nor the
   email is verified by the system), the photos, the treatment, the licence
   answer. The answer is the seller's own statement.
@@ -468,7 +480,7 @@ setting. It works for every shop that is on the marketplace, free or not.
 
 GemLog OS (the traders' system) and GemLog Marketplace (where the public buys)
 can have an address each: `GEMFLOW_HOME_HOST=gemlog.baza-boutique.com` and
-`MARKET_HOST=mpgem.baza-boutique.com`. While `MARKET_HOST` is blank, the first
+`MARKET_HOST=marketplace.baza-boutique.com`. While `MARKET_HOST` is blank, the first
 one is both, as before.
 
 What is where, once both are set (`src/lib/addresses.ts` holds the lists):
@@ -500,11 +512,18 @@ password. A new page of the system must be put in one of the lists in
 1. DNS: an A record for the new address to the server's IP.
 2. The normal update (no new migration for the address; the brand shops use
    `20270108090000_brand_shops`, applied by the update).
-3. On the server: `cd ~/bazaweb && bash scripts/market-address.sh mpgem.baza-boutique.com`.
+3. On the server: `cd ~/bazaweb && bash scripts/market-address.sh marketplace.baza-boutique.com`.
    It checks the address, gets a certificate of its own (`market`), writes
    `nginx/conf.d/market.conf`, sets `MARKET_HOST` in `.env` and restarts the app.
    **You should see** `MARKETPLACE OK`. `scripts/renew-cert.sh` renews this
    certificate with the others.
+
+To change the address later: add the DNS record for the new one, then run the
+same command with it. The address before it (until 26 December 2026
+`mpgem.baza-boutique.com`) stays in `market.conf` and in the certificate, and
+sends every link on to the same page at the new one, so its DNS record must
+stay. Buyers and sellers sign in once more at the new address, and hearts saved
+on a device start empty there, because browsers keep both per address.
 
 Links to pieces and shops that were sent round with the old address are sent on
 to the new one. To undo it, delete the `MARKET_HOST` line from `.env` and run
@@ -526,6 +545,29 @@ colour and line by itself. A logo that was uploaded comes before the built-in
 one. At Silver Boutique buyers type a name, see it as a necklace and ask for it
 on WhatsApp with the design number of Name Necklace fonts. That part shows once
 the business has a WhatsApp number in Settings. Nothing else to switch on.
+
+Every piece of Silver Boutique has a small version of it under its price: a box
+for a name or letters (at most 16), the letters in silver, and the designs in
+one row. It is optional. What the buyer chose goes into the order
+(`MarketOrder.lettering` and `letteringDesign`, migration
+`20270116090000_market_order_lettering`, applied by the normal update) and into
+the WhatsApp message. The shop sees it drawn on the order page, with a link to
+the same name and design in Name Necklace fonts. It shows the style of the
+letters, not the finished piece: whether a name fits is for the shop to say.
+
+**Plain silver or plated** (`src/lib/plating.ts`). The jewellery is 925 silver,
+and Shopify calls its options Silver, Yellow Gold, Rose Gold and Rhodium. Buyers
+see four swatches under the price: plain silver, or plated in yellow gold, rose
+gold or white rhodium, and the letters change colour with them. The order says
+"sterling silver, rose gold plated", never just "gold". The options, prices and
+stock stay those of Shopify. Only for the business `default-business`, and only
+where the options are exactly these colours; other shops keep their plain list.
+
+**Stock of pieces that come in several metals.** Shopify's public pages give no
+numbers, only which metals can be bought. A piece brought in from Shopify
+therefore counts as one of each metal, and is filled up again on the next check
+(every ten minutes) while Shopify still has it, so one order doesn't take it off
+the marketplace. A stone, and anything that comes in one way only, is one.
 
 ### From the free shop to the full system
 
@@ -584,9 +626,36 @@ setting. Everything you decide is in **SaaS Business > Shops**
   room, and the shop reads your reason; only you can put it back. For a shop
   that keeps doing it, use *Hold it back*. Limits per server process: 6 reports
   an hour from one address, 120 in all.
-- **Lab reports**: a certificate from a connected lab shows "Certified by" with
-  a Verify link. A report the seller only typed in shows "Lab report, says the
-  seller" and that we haven't confirmed it.
+- **Lab reports**: see "Certificates and lab reports" below.
+
+### Certificates and lab reports
+
+Migration `20270111090000_certificates_and_seller_details`, applied by the
+update. The part for outside labs works at once. The part for partner labs
+works as soon as `GEMLAB_API_BASE_URL` is set (section "GemLab certification");
+until then the pages say "Opening soon" and the marketplace has no link to them.
+
+- **A lab on GemLab OS** is a partner lab. The seller opens the piece, taps
+  *Scan the QR on the certificate*, and buyers read "Certified by a GemLog
+  partner lab" with the lab's name. The number alone is not enough: anybody can
+  read it off a photo. The certificate must be valid, say the same weight
+  (within 0.02 ct) and the same stone, and stand in one shop only.
+- **Any other lab** (GRS, GIA...): the seller writes the lab and the number and
+  can add a photo or PDF, up to 3 MB. Buyers read "GRS report, says the seller".
+  Look the number up on that lab's own website, then press *Found it* on **SaaS
+  Business > Shops**: buyers then read "Verified by GRS". Never press it without
+  having looked. When the seller changes the report or the weight, it goes back
+  to the seller's word by itself.
+- **Soft copies** are private to the business unless it ticks "Buyers may open
+  the soft copy". They are kept in the database, so the nightly backup has them.
+  Room: 100 MB for a free shop, 2 GB for the others. **Certificates** in the
+  menu lists all papers of the business.
+- **Verify a certificate** (`/verify`, marketplace address only, linked at the
+  foot of every page): anybody scans or types a certificate and reads what the
+  lab says about it now. Limit per server process: 40 an hour from one address.
+- Certificates put on by their QR are asked about again once a day by the same
+  15-minute timer as the others (`/api/cron/gemlab-refresh`). One the lab
+  withdraws leaves the listing.
 
 ### The trade room (approved gem dealers only)
 
@@ -813,6 +882,11 @@ tracked by git, so a plain `git pull` never updates it on its own.
 
 Migrations run automatically on container start, so this is safe to do
 without extra steps. Nginx and the database are untouched.
+
+Before anybody is given an update: `sh scripts/check-build-without-settings.sh`
+on a developer's machine. The image is built without a database, and a page that
+needs one while building stops the update ("Export encountered an error on
+..."). The version that is running keeps running then.
 
 ## Backups
 
@@ -2525,6 +2599,11 @@ docker compose exec db psql -U baza -d baza -c "DELETE FROM \"StaffPhoneCode\" W
 ```
 
   The password alone works again; set the code up anew straight away.
+- **The platform owner forgot their password**: on the server,
+  `cd ~/bazaweb && bash scripts/new-owner-password.sh`. It asks for a new one
+  twice, without showing it, and ends the 15-minute lock. Only the account in
+  `PLATFORM_SUPERADMIN_EMAILS` is changed; a phone code stays on. Everybody
+  else's is set by an Owner or Admin on their page under Staff.
 
 **One login**: the platform owner opens Content Engine and Ceylon Tea from the SaaS
 Business menu without their passwords (`docs/one-login.md`). In this order:
@@ -2583,6 +2662,73 @@ hour per visitor, 8 answers by the assistant per question, 200 a day in total.
 
 To try it without a key: `node scripts/fake-ai.mjs`, and start the app with
 `ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`.
+
+## The listing helper (photo backgrounds, titles and captions)
+
+Sellers press **New background** under a photo, and the piece is cut out and put on
+white, grey, black, cream, velvet, blush or marble. **Write it for me** writes the
+name, the text for buyers, and posts for Instagram and WhatsApp. Free shops find both
+under *My shop → Add a piece*; a business with the whole system under *Photos and
+words* on a stock item. Owners and Admins only. Nothing is posted or put on sale by
+itself, and the seller's own photo always stays in the listing.
+
+**How it is counted.** One stone is counted once, when the first result is there; ten
+tries at the words and any number of backgrounds for it are included. A failure
+counts nothing. The numbers are in `src/lib/listingHelpRules.ts`: Starter 100 a month,
+Growth 500, Pro 1,400, ten while trying the system out, and $9 for 100 more, which
+don't run out at the end of the month.
+
+**When somebody orders 100 more.** Nothing is charged by itself. You get a notice, and
+the order stands on *SaaS Business → Shops* (`/platform-admin/shops`, "Want more
+listing help"). Collect the $9 your usual way, then press **Paid, add 100 stones**.
+
+To turn it on:
+
+1. **Database**: migration `20270112090000_listing_helper`. The app applies it when it
+   starts.
+2. **Photo backgrounds** need nothing. The cutting happens on the seller's own phone or
+   computer with files from `public/cutout` (about 60 MB, loaded once and kept), so it
+   costs you nothing and no photo goes to another company. To replace those files,
+   put the new ones in `public/cutout/2` and change the folder in
+   `src/components/photo-editor/cutter.ts`: browsers keep the old ones for a year.
+3. **The words** need `ANTHROPIC_API_KEY` or `GOOGLE_AI_API_KEY` in `.env` ("AI
+   scanning" above says where to get one), then `docker compose up -d app`. Without a
+   key the button isn't shown and sellers write by hand. The details of the piece and
+   its first photo, made small, are sent to that AI company. What the month used is on
+   the same Shops page; check it against your bill before changing the prices.
+4. **Three stones free, once**: every free shop has three to try, without any setting.
+   `LISTING_HELPER_GIFT` in `.env` changes the number; `0` gives none.
+
+What the AI writes is checked before the seller sees it (`src/lib/listingWords.ts`): a
+sentence that names an origin, a treatment, a lab or a weight the seller didn't give,
+or that promises value or rarity, is taken out.
+
+To try it without a key: `PORT=4640 node scripts/fake-ai.mjs`, and start the app with
+`ANTHROPIC_API_KEY=local ANTHROPIC_BASE_URL=http://127.0.0.1:4640`. The test is
+`tests/listing-help.spec.ts`.
+
+## The view buyers can turn (360 view)
+
+A seller chooses a short video of the piece, or films one: under *My shop → Add a
+piece*, or under *Photos and words* on a stock item. 45 small pictures are taken from
+it on their own phone or computer, and buyers turn the piece with a finger, the mouse
+or the arrow keys. The video itself is never uploaded, nothing is drawn or made up by a
+computer, and it costs you nothing: every seller has it, and it isn't counted as a
+listing-help stone. Pieces that follow Shopify can have one too.
+
+**When it says "360 view".** Only when the video holds one whole turn (looked for in
+`src/lib/spin.ts`) *and* the seller says so after looking at it. Everything else is
+called "Moving view" and swings back and forth. It is never made from photos.
+
+To turn it on: only the database migration `20270113090000_spin_view`, which the app
+applies when it starts. No key and no setting. One view takes about 1 MB of disk, in
+the same uploads folder as the photos, so `scripts/backup.sh` keeps it with them.
+
+What helps a seller: daylight from a window, plain paper under the stone, the phone
+leaning on something so it stands still, and the plate turned slowly once round in
+about 10 seconds.
+
+The test is `tests/spin-view.spec.ts` (needs `ffmpeg`).
 
 ## Short invoice numbers
 
@@ -2660,13 +2806,78 @@ the normal `prisma migrate deploy` step. The page is **Booths** in the menu (`/i
 - A voided booth sale puts the stone back on the booth while the booth is open, and into the shop once it is closed.
 - A booth can only be closed when every stone is sold or back, so a missing stone stays on the list.
 
+## Shop logins: somebody runs one of your shops
+
+**Inventory → Marketplace → Shop logins** (Owner and Admin) makes a link for a
+brand shop. Send it by WhatsApp or copy it. Whoever opens it writes their name
+and e-mail address and chooses their own password, so no password is ever sent.
+The link works once, for 14 days, and can be cancelled. The person sees only
+that shop: its pieces, its orders and its name, words and logo. They don't see
+customers, costs, other shops, reports or settings, and they can't mark a
+payment as arrived or say how buyers pay: the money stays with the business.
+*Take the login away* stops them at once. A forgotten password: make a new link
+for the same shop, and they use the same e-mail address again.
+
+Nothing to configure: migration `20270114090000_shopkeepers` runs with the
+deploy, and the links use `AUTH_SECRET` (changing that secret cancels them).
+Each login counts as one of the plan's staff logins.
+
+## Shopify collections into your brand shops
+
+**Inventory → Marketplace → Your Shopify collections** (Owner and Admin) lists
+the collections of your Shopify shop, ticked where they are a kind of piece and
+not ticked where they are only a list (Best Sellers, sales, For Her). Beside
+each one stands the shop it goes into, already chosen and yours to change:
+
+- **Your brands** (the usual way, once the business has a brand): a collection
+  that starts with a brand's name goes to that brand, loose gems go to *Gem
+  Boutique*, made-for-you pieces (names, initials, engraving) to *Silver
+  Boutique*, the rest to the main shop. The rules are in
+  `src/lib/collectionShops.ts` (`brandFor`).
+- **Each collection its own**: every ticked collection becomes a shop.
+
+One press brings them in. Keep the page open meanwhile; if it stops, press again
+and it goes on where it was. Each collection is followed like any other from
+then on (next section).
+
+A piece is in one shop only: the brands are filled before the main shop, and
+with a shop for each collection the small ones go first. Tea and spices never
+come in, from any collection. Nothing is written to Shopify.
+
+While the business's shop is closed to buyers, this page and *Marketplace* show
+**Open my shop to buyers** to an Owner or Admin. A business sees the button once
+it has its own web address (Platform Admin → Subdomain setup); the platform
+owner always sees it.
+
+### White photos and 360 views for pieces from Shopify
+
+Inventory → Marketplace → *White photos and 360 views*. Up to 25 pieces at a
+time: the browser takes each piece's first photo and its video from the store,
+puts the piece on white and makes the view buyers can turn. Nothing is saved
+until somebody has looked at it and pressed Save, and nothing is written to
+Shopify: the new photo is kept here (`InventoryItem.ownCover`) and stays in
+front of the store's photos at every check.
+
+No setting is needed. The migration `20270115090000_own_cover` runs by itself
+on deploy. The server must reach `cdn.shopify.com`, where Shopify keeps its
+files; it only passes them on, the work is done on the computer that has the
+page open (best a laptop with Chrome, page left in front). Each photo counts as
+one stone of the listing helper; the turning views don't.
+
+**"Shopify is busy" on every collection**: the store refuses this server. See which
+page it refuses (about 20 seconds, it only reads):
+
+```
+cd ~/bazaweb && docker compose exec -T app node --input-type=module - www.example.com < scripts/shopify-check.mjs
+```
+
 ## A Shopify collection on the marketplace
 
 Nothing to configure and no key. Migration `20270105090000_shopify_shelf` runs by itself on deploy. An Owner or Admin
 opens **Inventory → Marketplace → Bring in a collection from Shopify**, types the shop's address, chooses the collection,
 looks at what comes in and presses the button. **Settings → Public storefront** must be on for buyers to see the pieces.
 
-- **How it stays up to date:** the running app reads the shop's public pages every 10 minutes (`src/lib/timers.ts`), so
+- **How it stays up to date:** the running app reads the shop through Shopify's Storefront API, which needs no key, every 10 minutes (`src/lib/timers.ts`), so
   no cron job is needed. "Check now" on the page does it at once. The server must be able to reach the shop's address
   over HTTPS. By hand: `curl "https://operation.baza-boutique.com/api/cron/shopify-shelf?token=$CRON_TOKEN"`.
 - **Shopify leads** for the name, photos, description, price and "still for sale". Cost, notes, certificate and place are

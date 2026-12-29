@@ -172,15 +172,18 @@ test("one lab withdrawing a certificate takes only that badge off the shop", asy
   const shop = `http://${fx.businessA.slug}.localhost:${APP_PORT}/shop`;
   const tile = (name: string) => visitor.locator("article", { hasText: name });
   await visitor.goto(shop, { waitUntil: "networkidle" });
-  await expect(tile(fx.items.link.name).getByText(`Certified by ${GRL}`)).toBeVisible();
-  await expect(tile(fx.items.request.name).getByText(`Certified by ${OTHER}`)).toBeVisible();
+  await expect(tile(fx.items.link.name).getByText(`Certified by a GemLog partner lab: ${GRL}`)).toBeVisible();
+  await expect(tile(fx.items.request.name).getByText(/Certified by/), "a certificate of 2.01 ct says nothing about a stone of 1.52 ct").toHaveCount(0);
+  await db().inventoryItem.update({ where: { id: fx.items.request.id }, data: { caratWeight: 2.01 } });
+  await visitor.goto(shop, { waitUntil: "networkidle" });
+  await expect(tile(fx.items.request.name).getByText(`Certified by a GemLog partner lab: ${OTHER}`)).toBeVisible();
 
   await fakeLab.revokeCertificate(CERTS.otherLab);
   await runCron(request);
   await visitor.goto(shop, { waitUntil: "networkidle" });
   await expect(tile(fx.items.request.name)).toBeVisible();
   await expect(tile(fx.items.request.name).getByText(/Certified by/)).toHaveCount(0);
-  await expect(tile(fx.items.link.name).getByText(`Certified by ${GRL}`)).toBeVisible();
+  await expect(tile(fx.items.link.name).getByText(`Certified by a GemLog partner lab: ${GRL}`)).toBeVisible();
   await visitor.close();
 });
 

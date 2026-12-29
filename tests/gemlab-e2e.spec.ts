@@ -329,7 +329,7 @@ test("the certificate is on the invoice, the storefront item page and the market
   // Public pages: a brand-new, logged-out browser.
   const visitor = await browser.newPage({ viewport: DESKTOP });
   await visitor.goto(shopUrl(fx.businessA.slug, "GRL-TEST-REQUEST"), { waitUntil: "networkidle" });
-  await expect(visitor.getByText("Certified by Gem Research Lab Ceylon")).toBeVisible();
+  await expect(visitor.getByText("Gem Research Lab Ceylon", { exact: true })).toBeVisible();
   await expect(visitor.getByText(issuedNumber)).toBeVisible();
   const verify = visitor.getByRole("link", { name: /Verify this certificate with the lab/ });
   await expect(verify).toHaveAttribute("href", `https://gemlab.baza-boutique.com/verify/${issuedNumber}`);

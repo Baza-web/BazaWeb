@@ -16,6 +16,8 @@ enum Role {
   ACCOUNTANT
   CRAFTSMAN
   CREATIVE
+  /// Runs one of the business's shops on the marketplace (Staff.shopBrandId) and sees nothing else. No permission list names it.
+  SHOPKEEPER
 }
 
 enum Plan {
@@ -298,6 +300,15 @@ model Business {
   payWays              String[]     @default([])
   deliveryPolicy       String?
   shopTerms            String?
+  // Who is behind the shop (src/lib/sellerDetails.ts), asked before a new shop
+  // is approved. Only the platform owner reads it, never a buyer. No copies of
+  // ID papers are kept: the owner looks at those outside the system.
+  sellerKind           String? // COMPANY or PERSON
+  sellerLegalName      String?
+  sellerRegNumber      String?
+  sellerAddress        String?
+  sellerCountry        String?
+  sellerDetailsAt      DateTime?
 
   // Approved gem dealer: may open the trade room and see other approved
   // dealers' TRADE/PUBLIC stones, and has its own stones shown there. Set
@@ -340,6 +351,11 @@ model Business {
   // the plan on when the money has arrived (Platform Admin → Shops).
   askedPlan     Plan?
   askedPlanAt   DateTime?
+
+  // The listing helper (src/lib/listingHelp.ts): stones it bought on top of its
+  // plan and hasn't used, and since when it waits for more to be switched on.
+  helpExtra   Int       @default(0)
+  helpAskedAt DateTime?
 
   // Inbound WhatsApp order ingestion (src/app/api/whatsapp/webhook/route.ts).
   // This is Meta's own per-number id for THIS business's connected WhatsApp
@@ -426,7 +442,9 @@ model Business {
   performanceReviews        PerformanceReview[]
   disciplinaryRecords       DisciplinaryRecord[]
   inventoryItems            InventoryItem[]
+  listingHelps              ListingHelp[]
   shopifyShelves            ShopifyShelf[]
+  shopInvites               ShopInvite[]
   shopifyStones             ShopifyStone[]
   inventoryAttributeOptions InventoryAttributeOption[]
   customers                 Customer[]
@@ -527,6 +545,8 @@ model Business {
   staffActivityLogs      StaffActivityLog[]
   gemLabIntegrations     GemLabIntegration[]
   gemLabCertificateLinks GemLabCertificateLink[]
+  stoneReports           StoneReport[]
+  stoneReportCopies      StoneReportCopy[]
   gemLabSubmissions      GemLabSubmission[]
   exchangeRates          BusinessExchangeRate[]
 
@@ -636,6 +656,8 @@ model Brand {
   inventoryItems      InventoryItem[]
   orders              Order[]
   project             Project?
+  shopkeepers         Staff[]              @relation("Shopkeepers")
+  shopInvites         ShopInvite[]
   business            Business             @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
@@ -723,6 +745,8 @@ model Staff {
   /// Permissions are the union of role + additionalRoles; `role` alone still drives their
   /// dashboard home and the "Manager/Sales/etc." badges shown elsewhere in the app.
   additionalRoles     Role[]    @default([])
+  /// The one shop a SHOPKEEPER runs. Null for everybody else. Without it a shopkeeper can't get in at all (src/lib/auth.ts).
+  shopBrandId         String?
   branchId            String?
   active              Boolean   @default(true)
   failedLoginAttempts Int       @default(0)
@@ -744,7 +768,8 @@ model Staff {
   baseSalary            Float?
   documents             String[]        @default([])
 
-  branch Branch? @relation(fields: [branchId], references: [id])
+  branch    Branch? @relation(fields: [branchId], references: [id])
+  shopBrand Brand?  @relation("Shopkeepers", fields: [shopBrandId], references: [id], onDelete: SetNull)
 
   phoneCode       StaffPhoneCode?
   oneLoginSystems PlatformConnection[]
@@ -844,6 +869,7 @@ model Staff {
   activityLogs                StaffActivityLog[]
   gemLabIntegrationsConnected GemLabIntegration[]
   gemLabCertificatesLinked    GemLabCertificateLink[]
+  stoneReports                StoneReport[]
   gemLabSubmissionsRequested  GemLabSubmission[]
   business                    Business                @relation(fields: [businessId], references: [id])
 
@@ -852,6 +878,7 @@ model Staff {
   supportTickets SupportTicket[]
 
   @@unique([businessId, email])
+  @@index([shopBrandId])
   @@index([branchId])
   @@index([businessId])
 }
@@ -945,6 +972,13 @@ model InventoryItem {
   costPrice            Float
   sellingPrice         Float
   images               String[]       @default([])
+  // For a piece that follows Shopify: a photo made here that stays in front of
+  // the store's own ones, which are written over (src/lib/shopifyStones.ts).
+  ownCover             String?
+  // A view buyers can turn, from the seller's own video (src/lib/spin.ts):
+  // tall files with 9 pictures each. spinFull = one whole turn, "360 view".
+  spinFiles            String[]       @default([])
+  spinFull             Boolean        @default(false)
   documents            String[]       @default([])
   driveLink            String?
   status               ItemStatus     @default(IN_STOCK)
@@ -1000,7 +1034,9 @@ model InventoryItem {
   // the item (onDelete: Cascade); a request is never cascaded — see
   // performInventoryDeletion in src/lib/deletion.ts for the rule.
   gemLabCertificateLinks GemLabCertificateLink[]
+  stoneReports           StoneReport[]
   gemLabSubmissions      GemLabSubmission[]
+  listingHelps           ListingHelp[]
   marketOrders           MarketOrder[]
   marketReports          MarketReport[]
   shopifyStone           ShopifyStone?
@@ -2395,6 +2431,10 @@ model GemLabCertificateLink {
   // Treated like a revocation everywhere it matters: hidden from public
   // pages, flagged on the item.
   missingAtLabSince             DateTime?
+  // Linked by scanning the QR printed on the certificate (src/lib/gemlabCheck.ts),
+  // by a business without a key of that lab. Refreshed from GemLab OS's public
+  // check instead of the lab's Partner API.
+  publicCheck                   Boolean                 @default(false)
   updatedAt                     DateTime                @updatedAt
 
   inventoryItem InventoryItem     @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
@@ -2405,7 +2445,57 @@ model GemLabCertificateLink {
   @@unique([businessId, certificateNumber])
   @@index([inventoryItemId])
   @@index([businessId, status])
+  // Whose piece shows a certificate when two businesses linked the same one.
+  @@index([certificateNumber])
+  @@index([publicCheck, lastSyncedAt])
   @@index([businessId, lastSyncedAt])
+}
+
+/// A report from a lab outside GemLab OS (GRS, GIA…), as the seller states it,
+/// with its soft copy (src/lib/stoneReports.ts).
+model StoneReport {
+  id               String    @id @default(cuid())
+  businessId       String
+  inventoryItemId  String
+  labName          String
+  reportNumber     String
+  /// Buyers may open the soft copy.
+  showCopy         Boolean   @default(false)
+  /// The platform owner found it on the lab's own website. Empty again whenever the report, or the stone's weight or kind, changes.
+  checkedAt        DateTime?
+  checkedByEmail   String?
+  /// The weight that was looked up: another weight on the piece and the check no longer counts.
+  checkedCarats    Float?
+  /// Why the platform owner didn't accept it: buyers don't see it until the shop changes it.
+  refusedNote      String?
+  createdByStaffId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  inventoryItem InventoryItem    @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  business      Business         @relation(fields: [businessId], references: [id])
+  createdBy     Staff?           @relation(fields: [createdByStaffId], references: [id], onDelete: SetNull)
+  copy          StoneReportCopy?
+
+  @@unique([inventoryItemId, reportNumber])
+  @@index([businessId])
+  @@index([checkedAt])
+}
+
+/// The soft copy itself. In the database, not among the uploads: those are
+/// served to anybody who has the address, and this only through
+/// src/app/api/stone-report/[id]/route.ts. Its own table so no list ever loads it.
+model StoneReportCopy {
+  id         String   @id @default(cuid())
+  reportId   String   @unique
+  businessId String
+  mime       String
+  size       Int
+  bytes      Bytes
+  createdAt  DateTime @default(now())
+
+  report   StoneReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  business Business    @relation(fields: [businessId], references: [id])
 }
 
 enum GemLabSubmissionStatus {
@@ -4155,6 +4245,43 @@ model StaffPhoneCode {
   staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
 }
 
+// Where a stone of the listing helper was counted: the plan's own for that
+// month, the ones given once to a free shop, or bought on top.
+enum HelpSource {
+  PLAN
+  GIFT
+  EXTRA
+}
+
+/// One stone the listing helper worked on, counted once however often it is
+/// tried again (src/lib/listingHelp.ts). It stays when the piece is deleted.
+model ListingHelp {
+  id         String     @id @default(cuid())
+  businessId String
+  /// Made by the form, before the piece itself exists.
+  key        String
+  itemId     String?
+  /// "2026-12", in UTC.
+  month      String
+  source     HelpSource
+  /// How often words were written for it.
+  tries      Int        @default(0)
+  /// The last words, as ListingWords (src/lib/listingWords.ts).
+  words      Json?
+  /// What the AI counted, to know what a stone costs us.
+  tokensIn   Int        @default(0)
+  tokensOut  Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, key])
+  @@index([businessId, month, source])
+  @@index([itemId])
+}
+
 // --- Buying on the marketplace (src/lib/marketOrders.ts) -------------------
 
 /// Somebody who buys on the marketplace. Belongs to the platform, not to one
@@ -4207,6 +4334,9 @@ model MarketOrder {
   itemName       String
   itemSku        String
   itemImage      String?
+  /// A name or letters the buyer wants on a piece of the shop for personal pieces, and the design number of Name Necklace fonts.
+  lettering       String?
+  letteringDesign Int?
   askingPrice    Float?
   // One piece per order. What is on the table now, then what was agreed.
   amount         Float
@@ -4440,6 +4570,25 @@ model ShopifyShelf {
   @@unique([businessId, store, collection])
   @@index([brandId])
   @@index([active])
+}
+
+/// A link with which somebody makes their own login for one shop on the
+/// marketplace, once (src/lib/shopInvites.ts). The link itself isn't kept: it
+/// is worked out from the id and the server's own secret when it is shown.
+model ShopInvite {
+  id          String    @id @default(cuid())
+  businessId  String
+  brandId     String
+  createdById String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  usedAt      DateTime?
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  brand    Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@index([brandId])
 }
 
 /// Which stock item is which piece in Shopify.

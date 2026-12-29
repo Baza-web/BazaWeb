@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { canManageStaff, canManageStaffScoped, canManageRoster, canViewSalary, isCompanyWide, ROLE_LABELS, ADMIN_GRANTABLE_ROLES } from "@/lib/rbac";
+import { canManageStaff, canManageStaffScoped, canManageRoster, canViewSalary, isCompanyWide, ROLE_LABELS, STAFF_ROLES, ADMIN_GRANTABLE_ROLES } from "@/lib/rbac";
 import { formatDate, formatDateTime, formatMoney, round2 } from "@/lib/utils";
 import { StaffProfileForm } from "@/components/StaffProfileForm";
 import { StaffPayForm } from "@/components/StaffPayForm";
@@ -254,7 +254,7 @@ export default async function StaffProfilePage({ params }: { params: Promise<{ i
             currentRole={staff.role}
             currentAdditionalRoles={staff.additionalRoles}
             disabled={!!pendingEdit}
-            roleOptions={(session.roles.includes("OWNER") ? (Object.keys(ROLE_LABELS) as (keyof typeof ROLE_LABELS)[]) : ADMIN_GRANTABLE_ROLES).map(
+            roleOptions={(session.roles.includes("OWNER") ? STAFF_ROLES : ADMIN_GRANTABLE_ROLES).map(
               (r) => ({ value: r, label: ROLE_LABELS[r] }),
             )}
           />

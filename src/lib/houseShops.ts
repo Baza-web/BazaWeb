@@ -6,6 +6,9 @@
  */
 const HOUSE = "default-business"; // made by the migration 20261126010000_multi_tenant_business
 
+/** The business that runs the platform, whose jewellery is known to be sterling silver (src/lib/plating.ts). */
+export const isHouse = (businessId: string) => businessId === HOUSE;
+
 type Character = {
   /** Its files in public/market/shops. */
   files: string;

@@ -11,7 +11,7 @@ import { readAccount } from "@/lib/marketBank";
 import { paidWhen, type PayAccount } from "@/lib/marketPayRules";
 import { SHOWN_BRAND, brandShopName } from "@/lib/brandShops";
 import { shopOrders } from "@/lib/marketOrders";
-import { ordersSession } from "@/lib/myShop";
+import { isShopkeeper, ordersSession, ownOrders } from "@/lib/myShop";
 import { canManageIntegrations } from "@/lib/rbac";
 import { LAW_FIRST, PAY_WAYS, POLICY_LENGTH, SHOP_POLICIES, type ShopPolicies } from "@/lib/shopPolicies";
 import { formatDate, formatMoney } from "@/lib/utils";
@@ -27,19 +27,20 @@ type Order = Awaited<ReturnType<typeof shopOrders>>[number];
 export default async function MarketOrdersPage({ searchParams }: { searchParams: Promise<{ brand?: string }> }) {
   const session = await ordersSession();
   if (!session) return <p className="text-sm text-stone-600">You don&apos;t have access to this page.</p>;
-  const asked = (await searchParams).brand;
+  const keeper = isShopkeeper(session);
+  const asked = keeper ? undefined : (await searchParams).brand;
   // Only one of the business's shops: a brand's, or its own.
   const one = asked && asked !== "none" ? await db.brand.findFirst({ where: { id: asked }, select: { id: true, name: true, marketName: true } }) : null;
-  const only = asked === "none" ? null : one?.id;
+  const only = asked === "none" ? null : (ownOrders(session) ?? one?.id);
   const [orders, reviews, ratings, rules, brandShops] = await Promise.all([
     shopOrders(session.businessId, SHOWN, only),
-    ownReviews(session.businessId),
+    ownReviews(session.businessId, ownOrders(session)),
     shopRatings([session.businessId]),
     db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { id: true, plan: true, ...SHOP_POLICIES, marketPayoutEnc: true, marketPayoutOkAt: true } }),
     db.brand.count({ where: SHOWN_BRAND }),
   ]);
   const terms = await termsFor(rules);
-  const showAccount = terms ? !terms.own : !!rules.marketPayoutEnc;
+  const showAccount = !keeper && (terms ? !terms.own : !!rules.marketPayoutEnc);
   const plan = showAccount ? (await payPlans([session.businessId])).get(session.businessId)! : null;
   const rating = ratings.get(session.businessId);
   const now = new Date();
@@ -50,8 +51,8 @@ export default async function MarketOrdersPage({ searchParams }: { searchParams:
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="page-title">Marketplace orders</h1>
-        <p className="mt-1 text-sm text-stone-600">Orders and offers from buyers on the marketplace{only !== undefined && <>, only {one ? brandShopName(one) : "your main shop"}</>}.</p>
-        {only !== undefined && <Link href="/market-orders" className="inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 hover:underline">Show all my shops</Link>}
+        <p className="mt-1 text-sm text-stone-600">Orders and offers from buyers on the marketplace{!keeper && only !== undefined && <>, only {one ? brandShopName(one) : "your main shop"}</>}.</p>
+        {!keeper && only !== undefined && <Link href="/market-orders" className="inline-flex min-h-[44px] items-center text-sm font-medium text-brand-700 hover:underline">Show all my shops</Link>}
       </div>
       {orders.length === 0 ? (
         <p className="card text-sm leading-relaxed text-stone-700">No orders yet. When a buyer orders a piece or makes an offer, it appears here and you get a notice.</p>
@@ -86,7 +87,7 @@ export default async function MarketOrdersPage({ searchParams }: { searchParams:
           <h2 id="reviews" className="section-title mb-1">
             What buyers say
           </h2>
-          <p className="mb-3 text-sm text-stone-600">{rating ? ratingWords(rating) : "Buyers see no reviews at the moment."}</p>
+          <p className="mb-3 text-sm text-stone-600">{keeper ? "About orders of your shop." : rating ? ratingWords(rating) : "Buyers see no reviews at the moment."}</p>
           <ul className="card divide-y divide-stone-100 !p-0">
             {reviews.map((r) => (
               <li key={r.id}>
@@ -108,8 +109,17 @@ export default async function MarketOrdersPage({ searchParams }: { searchParams:
 
       {plan && <Account account={readAccount(rules.marketPayoutEnc)} checked={!!rules.marketPayoutOkAt} plan={plan} returnDays={rules.returnDays} mayChange={canManageIntegrations(session.roles)} />}
 
-      <Returns rules={{ returnDays: rules.returnDays, returnShopPays: rules.returnShopPays, returnNote: rules.returnNote }} />
-      <Policies own={rules} asksWays={!terms} brandShops={brandShops > 0} />
+      {keeper ? (
+        <p className="card text-sm leading-relaxed text-stone-700">
+          {rules.returnDays === null ? "" : `Buyers read about sending a piece back: “${returnWords(rules)}” `}
+          How buyers pay, returns and terms are the same in every shop of {session.businessName}. Ask them if something should change.
+        </p>
+      ) : (
+        <>
+          <Returns rules={{ returnDays: rules.returnDays, returnShopPays: rules.returnShopPays, returnNote: rules.returnNote }} />
+          <Policies own={rules} asksWays={!terms} brandShops={brandShops > 0} />
+        </>
+      )}
     </div>
   );
 }

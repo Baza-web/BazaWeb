@@ -13,6 +13,8 @@ const hubot = localFont({
   weight: "200 900",
   variable: "--font-display",
   display: "swap",
+  // Otherwise an Arial made smaller for Hubot comes before Mona, and draws the zeros on every phone and computer that has Arial.
+  adjustFontFallback: false,
   declarations: [{ prop: "font-stretch", value: "75% 125%" }, { prop: "unicode-range", value: "U+0-2F, U+31-10FFFF" }],
 });
 
@@ -26,6 +28,13 @@ const mona = localFont({
 // Only for what a customer is handed (.customer-paper in globals.css), so fetched only there.
 const paperTitle = localFont({ src: "./fonts/cormorant-garamond-variable.woff2", weight: "500 700", variable: "--font-paper-display", display: "swap", preload: false });
 const paper = localFont({ src: "./fonts/montserrat-variable.woff2", weight: "400 700", variable: "--font-paper", display: "swap", preload: false });
+
+/**
+ * No page is made while the app is being built: the server builds it without a
+ * database or settings (Dockerfile), and a page that asks for either would stop
+ * the whole update. scripts/check-build-without-settings.sh builds the same way.
+ */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   // Signed-in pages carry the business's own name and icon: src/app/(app)/layout.tsx.

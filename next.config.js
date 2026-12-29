@@ -13,7 +13,7 @@ const nextConfig = {
     // Middleware sees every request, and cuts off a body above this. Same as nginx's client_max_body_size.
     middlewareClientMaxBodySize: "20mb",
     serverActions: {
-      bodySizeLimit: "10mb",
+      bodySizeLimit: "16mb", // twelve photos of a piece, made smaller by the form
     },
   },
   // Saved screens of systems that have no server yet (scripts/previews). Plain pages:
@@ -23,6 +23,8 @@ const nextConfig = {
   },
   async headers() {
     return [
+      // What cuts a stone out of its photo, 64 MB: kept for a year. A new version gets a new folder (public/cutout/1/README.md).
+      { source: "/cutout/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       {
         source: "/preview/:path*",
         headers: [

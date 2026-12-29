@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { COLLEAGUES } from "@/lib/rbac";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
 
@@ -8,7 +9,7 @@ export default async function InboxPage() {
 
   const [staff, messages] = await Promise.all([
     db.staff.findMany({
-      where: { id: { not: session.staffId }, active: true },
+      where: { ...COLLEAGUES, id: { not: session.staffId }, active: true },
       orderBy: { name: "asc" },
     }),
     db.message.findMany({

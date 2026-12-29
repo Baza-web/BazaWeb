@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, isCompanyWide, canManageRewardProgram, canDeleteOrRequestCustomer } from "@/lib/rbac";
 import { createCustomer, setRewardRateAction, deleteCustomerPermanently } from "./actions";
+import { PhoneFold } from "@/components/PhoneFold";
 import { PrintButton } from "@/components/PrintButton";
 import { ExportButton } from "@/components/ExportButton";
 import { DeleteRecordButton } from "@/components/DeleteRecordButton";
@@ -68,16 +69,17 @@ export default async function CustomersPage({
   if (segmentFilter) customers = customers.filter((c) => c.segment === segmentFilter);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="page-title">Customers</h1>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
+    <div className="list-page space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <h1 className="page-title mr-auto">Customers</h1>
+        <PhoneFold label="More" picks className="flex flex-wrap gap-2">
           <ExportButton href={`/api/export/customers${q ? `?q=${encodeURIComponent(q)}` : ""}`} />
           <PrintButton selector="#customers-table" />
           <Link href="/customers/bulk-add" className="btn-secondary">
             Import
           </Link>
-        </div>
+        </PhoneFold>
+        <a href="#add-customer" className="btn-primary max-sm:min-h-[44px]">Add customer</a>
       </div>
 
       <div className="print-report-header">
@@ -87,14 +89,15 @@ export default async function CustomersPage({
         </p>
       </div>
 
-      <form className="card flex flex-wrap items-end gap-3 print:hidden" action="/customers">
-        <div>
-          <label className="label">Search</label>
-          <input className="input max-w-xs" name="q" placeholder="Name, phone, email…" defaultValue={q} />
+      <form className="card flex flex-wrap items-end gap-2 max-sm:!border-0 max-sm:!bg-transparent max-sm:!p-0 max-sm:!shadow-none sm:gap-3 print:hidden" action="/customers">
+        <div className="max-sm:min-w-0 max-sm:flex-1">
+          <label className="label max-sm:sr-only" htmlFor="customer-search">Search</label>
+          <input id="customer-search" type="search" enterKeyHint="search" className="input max-sm:min-h-[44px] max-sm:text-base sm:max-w-xs" name="q" placeholder="Name, phone, email…" defaultValue={q} />
         </div>
+        <PhoneFold label="Filter" count={[tag, segmentFilter, stage].filter(Boolean).length} className="grid grid-cols-2 gap-2">
         <div>
-          <label className="label">Tag</label>
-          <select className="input max-w-[160px]" name="tag" defaultValue={tag ?? ""}>
+          <label className="label" htmlFor="customer-tag">Tag</label>
+          <select id="customer-tag" className="input max-sm:min-h-[44px] sm:max-w-[160px]" name="tag" defaultValue={tag ?? ""}>
             <option value="">Any tag</option>
             {allTags.map((t) => (
               <option key={t} value={t}>
@@ -104,8 +107,8 @@ export default async function CustomersPage({
           </select>
         </div>
         <div>
-          <label className="label">Segment</label>
-          <select className="input max-w-[160px]" name="segment" defaultValue={segmentFilter ?? ""}>
+          <label className="label" htmlFor="customer-segment">Segment</label>
+          <select id="customer-segment" className="input max-sm:min-h-[44px] sm:max-w-[160px]" name="segment" defaultValue={segmentFilter ?? ""}>
             <option value="">Any segment</option>
             {(Object.keys(RFM_SEGMENT_LABELS) as RfmSegment[])
               .filter((s) => s !== "NONE")
@@ -117,8 +120,8 @@ export default async function CustomersPage({
           </select>
         </div>
         <div>
-          <label className="label">Stage</label>
-          <select className="input max-w-[140px]" name="stage" defaultValue={stage ?? ""}>
+          <label className="label" htmlFor="customer-stage">Stage</label>
+          <select id="customer-stage" className="input max-sm:min-h-[44px] sm:max-w-[140px]" name="stage" defaultValue={stage ?? ""}>
             <option value="">Any stage</option>
             {(["LEAD", "PROSPECT", "CUSTOMER"] as const).map((s) => (
               <option key={s} value={s}>
@@ -127,12 +130,14 @@ export default async function CustomersPage({
             ))}
           </select>
         </div>
-        <button type="submit" className="btn-secondary">
-          Filter
+        <button type="submit" className="btn-secondary max-sm:min-h-[44px] max-sm:self-end">
+          <span className="sm:hidden">Show</span>
+          <span className="max-sm:hidden">Filter</span>
         </button>
+        </PhoneFold>
       </form>
 
-      <div id="customers-table" className="card overflow-x-auto">
+      <div id="customers-table" className="card phone-rows overflow-x-auto">
         <table className="table-base">
           <thead>
             <tr>
@@ -153,16 +158,19 @@ export default async function CustomersPage({
           <tbody>
             {customers.map((c) => (
               <tr key={c.id} data-print-row>
-                <td className="print:hidden">
+                <td className="p-tick print:hidden">
                   <input type="checkbox" data-print-checkbox defaultChecked className="h-4 w-4 rounded border-stone-300" aria-label={`Include ${c.name} in print`} />
                 </td>
-                <td>
-                  <Link href={`/customers/${c.id}`} className="text-brand-700 hover:underline">
+                <td className="p-main">
+                  <Link href={`/customers/${c.id}`} className="p-open font-medium text-brand-700 hover:underline max-sm:text-ink-900">
                     {c.name}
                   </Link>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-stone-600 sm:hidden print:hidden">
+                    {[c.phone, c._count.sales === 1 ? "1 purchase" : `${c._count.sales} purchases`].filter(Boolean).join(" · ")}
+                  </span>
                 </td>
-                <td>{c.phone ?? "—"}</td>
-                <td>
+                <td className="p-hide whitespace-nowrap">{c.phone ?? "—"}</td>
+                <td className="p-hide">
                   {c.email ? (
                     <span className="inline-flex items-center gap-1.5">
                       {c.email}
@@ -181,17 +189,17 @@ export default async function CustomersPage({
                     "—"
                   )}
                 </td>
-                <td>{c._count.sales}</td>
-                <td>
+                <td className="p-hide">{c._count.sales}</td>
+                <td className="p-end">
                   <span className={`badge ${STAGE_BADGE_CLASS[c.stage]}`}>{STAGE_LABELS[c.stage]}</span>
                 </td>
-                <td>
+                <td className={c.segment === "NONE" ? "p-hide" : "p-end"}>
                   <span className={`badge ${SEGMENT_BADGE_CLASS[c.segment]}`}>{RFM_SEGMENT_LABELS[c.segment]}</span>
                 </td>
-                <td className="max-w-[160px] truncate text-xs text-stone-500">{c.tags.join(", ") || "—"}</td>
-                <td className="text-amber-700">{c.rewardBalance > 0 ? formatMoney(c.rewardBalance, session.currency) : "—"}</td>
+                <td className="p-hide max-w-[160px] truncate text-xs text-stone-500">{c.tags.join(", ") || "—"}</td>
+                <td className="p-hide text-amber-700">{c.rewardBalance > 0 ? formatMoney(c.rewardBalance, session.currency) : "—"}</td>
                 {canDelete && (
-                  <td className="print:hidden">
+                  <td className="p-hide print:hidden">
                     <div className="flex items-center gap-3">
                       <Link href={`/customers/${c.id}`} className="text-xs text-brand-700 hover:underline">
                         Edit
@@ -253,7 +261,7 @@ export default async function CustomersPage({
         </div>
       )}
 
-      <div className="card max-w-lg print:hidden">
+      <div id="add-customer" className="card max-w-lg scroll-mt-20 print:hidden">
         <h2 className="mb-3 font-medium">Add a customer</h2>
         <form action={createCustomer} className="space-y-3">
           {isCompanyWide(session.roles) && (

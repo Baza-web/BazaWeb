@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { gemLabConnectConfigured } from "@/lib/gemlab";
+import { refreshPrinted } from "@/lib/gemlabCheck";
 import { refreshAllBusinesses } from "@/lib/gemlabSync";
 
 // Always run fresh — never serve a cached "nothing changed".
@@ -45,12 +46,15 @@ export async function GET(request: Request) {
   }
 
   const results = await refreshAllBusinesses();
+  // Certificates that sellers put on a piece by scanning the paper, without a key of the lab.
+  const scanned = await refreshPrinted();
   if (results.length === 0) {
-    return NextResponse.json({ ok: true, skipped: "No business has connected GemLab yet." });
+    return NextResponse.json({ ok: true, skipped: "No business has connected GemLab yet.", scanned });
   }
 
   return NextResponse.json({
     ok: results.every((r) => r.result.ok),
+    scanned,
     businesses: results.map(({ businessId, result }) =>
       result.ok
         ? {

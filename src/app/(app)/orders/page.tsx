@@ -19,7 +19,8 @@ import {
 import { ORDER_STATUS_STYLES, ORDER_STATUS_LABELS } from "./shared";
 import { formatDate } from "@/lib/utils";
 import { updatePrioritySettings } from "./actions";
-import { ClipboardText, WarningCircle, Clock, CheckCircle, ArrowRight, Plus } from "@/components/icons";
+import { WarningCircle, Clock, CheckCircle, ArrowRight, Plus } from "@/components/icons";
+import { PhoneFold } from "@/components/PhoneFold";
 import { RankedBarChart } from "@/components/RankedBarChart";
 import { OrderVolumeChart } from "@/components/OrderVolumeChart";
 
@@ -127,6 +128,9 @@ export default async function OrdersCommandCentrePage({
     }),
   ]);
 
+  // What is due today has a list of its own.
+  const dueTomorrow = due24hList.filter((o) => !dueTodayList.some((t) => t.id === o.id));
+
   const byBrand = new Map<string, number>();
   const byDepartment = new Map<string, number>();
   const byEmployee = new Map<string, number>();
@@ -171,20 +175,17 @@ export default async function OrdersCommandCentrePage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="page-title flex items-center gap-2">
-            <ClipboardText size={26} className="text-brand-500" aria-hidden="true" />
-            Order Command Centre
-          </h1>
-          <p className="text-sm text-stone-500">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="mr-auto min-w-0 max-sm:flex-1 sm:max-2xl:w-full">
+          <h1 className="page-title">Orders</h1>
+          <p className="text-sm text-stone-600 max-sm:hidden">
             {manageCompanyWide ? "Every order across every brand and branch." : manageScoped ? "Orders in your branch." : "Orders assigned to you."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <PhoneFold label="More" className="flex flex-wrap gap-2">
           <form className="flex items-center gap-2">
-            <select className="input text-sm" name="brand" defaultValue={brandFilter ?? "ALL"}>
-              <option value="ALL">All Brands</option>
+            <select className="input text-sm" name="brand" aria-label="Brand" defaultValue={brandFilter ?? "ALL"}>
+              <option value="ALL">All brands</option>
               {brands.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -192,20 +193,15 @@ export default async function OrdersCommandCentrePage({
               ))}
             </select>
             <button type="submit" className="btn-secondary text-sm">
-              Apply
+              Show
             </button>
           </form>
-          {canCreateOrders(session.roles) && (
-            <Link href="/orders/new" className="btn-primary text-sm">
-              <Plus size={16} aria-hidden="true" /> Create New Order
-            </Link>
-          )}
           <Link href="/orders/all" className="btn-secondary text-sm">
-            All Orders <ArrowRight size={16} aria-hidden="true" />
+            All orders <ArrowRight size={16} aria-hidden="true" />
           </Link>
           {canManageOrdersCompanyWide(session.roles) && (
             <Link href="/orders/qc-settings" className="btn-secondary text-sm">
-              QC Settings
+              QC settings
             </Link>
           )}
           {canOpen(session.tools, "/workshop") && (
@@ -213,59 +209,81 @@ export default async function OrdersCommandCentrePage({
               Workshop &amp; Supplies
             </Link>
           )}
-        </div>
+        </PhoneFold>
+        {canCreateOrders(session.roles) && (
+          <Link href="/orders/new" className="btn-primary text-sm max-sm:min-h-[44px]">
+            <Plus size={16} aria-hidden="true" /> New order
+          </Link>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">
-        <StatTile label="Total Orders" value={totalOrders} />
-        <StatTile label="Active Orders" value={activeOrders} />
-        <StatTile label="New Orders" value={newOrders} />
-        <StatTile label="In Progress" value={inProgress} />
-        <StatTile label="Due Today" value={dueTodayCount} tone="amber" />
-        <StatTile label="Due in 24h" value={due24hCount} tone="amber" />
-        <StatTile label="Due in 48h" value={due48hCount} tone="amber" />
-        <StatTile label="Critical" value={criticalCount} tone="red" />
-        <StatTile label="High" value={highCount} tone="amber" />
-        <StatTile label="Overdue" value={overdueCount} tone="red" />
-        <StatTile label="Delayed" value={delayedCount} tone="red" />
-        <StatTile label="Awaiting Approval" value={awaitingApprovalCount} tone="blue" />
-        <StatTile label="Completed" value={completedCount} tone="green" />
-        <StatTile label="On Hold" value={onHoldCount} />
-      </div>
+      {totalOrders === 0 ? (
+        <div className="card py-12 text-center">
+          <h2 className="section-title">No orders yet</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-stone-600">When an order is added, you see here what is late, what is due today and what waits for a yes.</p>
+        </div>
+      ) : (
+        <>
+          {/* The questions of the morning first, large. The other counts stay in one quiet list. */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <StatTile label="Overdue" value={overdueCount} tone="red" />
+            <StatTile label="Due today" value={dueTodayCount} tone="amber" />
+            <StatTile label="Awaiting approval" value={awaitingApprovalCount} tone="blue" />
+            <StatTile label="Active orders" value={activeOrders} />
+          </div>
+          <dl className="card grid grid-cols-2 gap-x-8 !py-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
+            {(
+              [["New", newOrders], ["In progress", inProgress], ["Due in 24 hours", due24hCount], ["Due in 48 hours", due48hCount], ["Critical", criticalCount], ["High priority", highCount], ["Delayed", delayedCount], ["On hold", onHoldCount], ["Completed", completedCount], ["All orders", totalOrders]] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-3 py-2">
+                <dt className="text-stone-600">{label === "All orders" ? <Link href="/orders/all" className="text-brand-700 underline underline-offset-4 hover:no-underline">{label}</Link> : label}</dt>
+                <dd className={`font-semibold ${value > 0 ? "text-ink-900" : "text-stone-400"}`}>{value}</dd>
+              </div>
+            ))}
+          </dl>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <PrioritySection title="Overdue Orders" icon={<WarningCircle size={18} className="text-red-600" aria-hidden="true" />} orders={overdueList} settings={settings} emptyText="Nothing overdue." />
-        <PrioritySection title="Due Today" icon={<Clock size={18} className="text-amber-600" aria-hidden="true" />} orders={dueTodayList} settings={settings} emptyText="Nothing due today." />
-        <PrioritySection title="Due Within 24 Hours" icon={<Clock size={18} className="text-amber-600" aria-hidden="true" />} orders={due24hList} settings={settings} emptyText="Nothing critical right now." />
-        <PrioritySection title="No Recent Progress" icon={<WarningCircle size={18} className="text-stone-500" aria-hidden="true" />} orders={noRecentProgressList} settings={settings} emptyText="Everything has moved recently." showUpdated />
-      </div>
+          {overdueList.length + dueTodayList.length + dueTomorrow.length + noRecentProgressList.length === 0 ? (
+            <p className="card flex items-center gap-3 text-sm text-stone-700">
+              <CheckCircle size={22} className="shrink-0 text-green-700" aria-hidden="true" />
+              Nothing is late, nothing is due in the next 24 hours, and every open order has moved in the last 3 days.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <PrioritySection title="Overdue" icon={<WarningCircle size={18} className="text-red-600" aria-hidden="true" />} orders={overdueList} settings={settings} />
+              <PrioritySection title="Due today" icon={<Clock size={18} className="text-amber-600" aria-hidden="true" />} orders={dueTodayList} settings={settings} />
+              <PrioritySection title="Due within 24 hours" icon={<Clock size={18} className="text-amber-600" aria-hidden="true" />} orders={dueTomorrow} settings={settings} />
+              <PrioritySection title="No progress for 3 days" icon={<WarningCircle size={18} className="text-stone-500" aria-hidden="true" />} orders={noRecentProgressList} settings={settings} showUpdated />
+            </div>
+          )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="card">
-          <h2 className="section-title mb-3">Orders by Brand</h2>
-          <RankedBarChart data={toRows(byBrand)} />
-        </div>
-        <div className="card">
-          <h2 className="section-title mb-3">Orders by Department</h2>
-          <RankedBarChart data={toRows(byDepartment)} />
-        </div>
-        <div className="card">
-          <h2 className="section-title mb-3">Orders by Employee</h2>
-          <RankedBarChart data={toRows(byEmployee)} />
-        </div>
-        <div className="card">
-          <h2 className="section-title mb-3">Orders by Status</h2>
-          <RankedBarChart data={toRows(byStatus, 15)} />
-        </div>
-        <div className="card">
-          <h2 className="section-title mb-3">On-Time vs Delayed (Completed Orders)</h2>
-          <RankedBarChart data={onTimeVsDelayed} />
-        </div>
-        <div className="card">
-          <h2 className="section-title mb-3">Monthly Order Volume</h2>
-          <OrderVolumeChart data={monthlyRows} />
-        </div>
-      </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="card">
+              <h2 className="section-title mb-3">Orders by Brand</h2>
+              <RankedBarChart data={toRows(byBrand)} />
+            </div>
+            <div className="card">
+              <h2 className="section-title mb-3">Orders by Department</h2>
+              <RankedBarChart data={toRows(byDepartment)} />
+            </div>
+            <div className="card">
+              <h2 className="section-title mb-3">Orders by Employee</h2>
+              <RankedBarChart data={toRows(byEmployee)} />
+            </div>
+            <div className="card">
+              <h2 className="section-title mb-3">Orders by Status</h2>
+              <RankedBarChart data={toRows(byStatus, 15)} />
+            </div>
+            <div className="card">
+              <h2 className="section-title mb-3">On-Time vs Delayed (Completed Orders)</h2>
+              <RankedBarChart data={onTimeVsDelayed} />
+            </div>
+            <div className="card">
+              <h2 className="section-title mb-3">Monthly Order Volume</h2>
+              <OrderVolumeChart data={monthlyRows} />
+            </div>
+          </div>
+        </>
+      )}
 
       {manageCompanyWide && (
         <div className="card max-w-xl">
@@ -300,11 +318,11 @@ export default async function OrdersCommandCentrePage({
 
 function StatTile({ label, value, tone }: { label: string; value: number; tone?: "amber" | "red" | "green" | "blue" }) {
   const toneClass =
-    tone === "red" ? "text-red-700" : tone === "amber" ? "text-amber-700" : tone === "green" ? "text-green-700" : tone === "blue" ? "text-blue-700" : "text-ink-900";
+    value === 0 ? "text-stone-400" : tone === "red" ? "text-red-700" : tone === "amber" ? "text-amber-700" : tone === "green" ? "text-green-700" : tone === "blue" ? "text-blue-700" : "text-ink-900";
   return (
     <div className="stat-tile">
       <p className="text-[13px] font-medium text-stone-500">{label}</p>
-      <p className={`mt-1 text-xl sm:text-2xl font-semibold ${toneClass}`}>{value}</p>
+      <p className={`mt-1 text-3xl font-semibold ${toneClass}`}>{value}</p>
     </div>
   );
 }
@@ -314,25 +332,21 @@ function PrioritySection({
   icon,
   orders,
   settings,
-  emptyText,
   showUpdated,
 }: {
   title: string;
   icon: React.ReactNode;
   orders: { id: string; orderNumber: string; productOrService: string; currentDeadline: Date; status: string; updatedAt?: Date; primaryStaff: { name: string }; brand: { name: string } | null }[];
   settings: { criticalHours: number; highHours: number; mediumDays: number };
-  emptyText: string;
   showUpdated?: boolean;
 }) {
+  if (orders.length === 0) return null;
   return (
     <div className="card">
       <h2 className="section-title mb-3 flex items-center gap-2">
         {icon}
         {title}
       </h2>
-      {orders.length === 0 ? (
-        <p className="text-sm text-stone-400">{emptyText}</p>
-      ) : (
         <ul className="divide-y divide-stone-100">
           {orders.map((o) => {
             const priority = computeAutoPriority(o.currentDeadline, o.status as never, settings);
@@ -358,7 +372,6 @@ function PrioritySection({
             );
           })}
         </ul>
-      )}
     </div>
   );
 }

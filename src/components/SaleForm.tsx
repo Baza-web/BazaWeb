@@ -256,8 +256,8 @@ export function SaleForm({
           {scanNotice && !scanError && <p className="mt-2 text-xs text-amber-700">{scanNotice}</p>}
         </div>
       ) : (
-        <div className="rounded-lg border border-dashed border-brand-300 bg-brand-50/40 p-3">
-          <p className="mb-2 text-sm font-medium text-ink-900">Scan an order (optional)</p>
+        <details className="rounded-lg border border-dashed border-brand-300 bg-brand-50/40 px-3">
+          <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-medium text-brand-700">Fill it in from a WhatsApp order</summary>
           <p className="mb-2 text-xs text-stone-500">
             Upload a screenshot of a WhatsApp order, or paste the chat text — AI will try to match the
             customer and items against your records and fill in the form below for you to check.
@@ -285,7 +285,8 @@ export function SaleForm({
 
           {scanError && <p className="mt-2 text-xs text-red-600">{scanError}</p>}
           {scanNotice && !scanError && <p className="mt-2 text-xs text-amber-700">{scanNotice}</p>}
-        </div>
+          <div className="h-3" />
+        </details>
       )}
 
       {showBranchSelect ? (
@@ -307,20 +308,6 @@ export function SaleForm({
         </div>
       ) : (
         <input type="hidden" name="branchId" value={defaultBranchId} />
-      )}
-
-      {brands.length > 0 && (
-        <div>
-          <label className="label">Brand (optional)</label>
-          <select className="input" name="brandId" defaultValue="">
-            <option value="">No specific brand</option>
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
       )}
 
       <div>
@@ -400,7 +387,7 @@ export function SaleForm({
                   onChange={(e) => updateLine(index, { quantity: Number(e.target.value) })}
                 />
                 <input
-                  className="input w-24 shrink-0 sm:w-28"
+                  className="input min-w-0 flex-1 sm:w-32 sm:flex-none"
                   type="number"
                   aria-label={`Price each in ${currency}`}
                   step="0.01"
@@ -491,29 +478,46 @@ export function SaleForm({
         </div>
       </div>
 
+      {brands.length > 0 && (
+        <div>
+          <label className="label">Brand (optional)</label>
+          <select className="input" name="brandId" defaultValue="">
+            <option value="">No specific brand</option>
+            {brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div>
         <label className="label">Notes</label>
         <textarea className="input" name="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-4">
-        <div className="text-sm text-stone-500">
-          Subtotal: {formatMoney(charged.subtotal, currency)} · Discount: {formatMoney(charged.discount, currency)} · Tax: {formatMoney(charged.tax, currency)}
-        </div>
-        <div className="text-right">
-          <p className="text-lg font-semibold">Total: {formatMoney(charged.total, currency)}</p>
-          {foreign && isUsableRate(rate) && <p className="text-xs text-stone-500">{formatMoney(books.total, book)} in your books</p>}
+      <p className="border-t border-stone-100 pt-4 text-sm text-stone-600">
+        Subtotal: {formatMoney(charged.subtotal, currency)} · Discount: {formatMoney(charged.discount, currency)} · Tax: {formatMoney(charged.tax, currency)}
+      </p>
+
+      {/* On a phone the total and the button stay at the foot of the screen, however long the sale is. */}
+      <div className="space-y-3 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-5 max-sm:-mb-5 max-sm:rounded-b-2xl max-sm:border-t max-sm:border-stone-200 max-sm:bg-white max-sm:px-5 max-sm:pb-[max(12px,env(safe-area-inset-bottom))] max-sm:pt-3">
+        {saveError && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {saveError}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-lg font-semibold leading-tight">Total: {formatMoney(charged.total, currency)}</p>
+            {foreign && isUsableRate(rate) && <p className="text-xs text-stone-500">{formatMoney(books.total, book)} in your books</p>}
+          </div>
+          <button type="submit" className="btn-primary min-h-[44px] shrink-0" disabled={lines.length === 0 || saving}>
+            {saving ? "Saving…" : "Record sale"}
+          </button>
         </div>
       </div>
-
-      {saveError && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {saveError}
-        </p>
-      )}
-      <button type="submit" className="btn-primary" disabled={lines.length === 0 || saving}>
-        {saving ? "Saving…" : "Record sale"}
-      </button>
     </form>
   );
 }

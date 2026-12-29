@@ -25,7 +25,7 @@ function tenantSlugFromHost(host: string | null): string | null {
 /**
  * The platform's two addresses, both exact hostnames (no tenant has them).
  *
- * MARKET_HOST, e.g. mpgem.baza-boutique.com: GemLog Marketplace, where the
+ * MARKET_HOST, e.g. marketplace.baza-boutique.com: GemLog Marketplace, where the
  * public buys. "/" there is the marketplace (src/app/page.tsx). Its own pages
  * exist only there, and a seller's shop and orders are there as well
  * (src/lib/addresses.ts).

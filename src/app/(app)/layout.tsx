@@ -4,6 +4,8 @@ import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db, unscopedDb } from "@/lib/db";
 import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
+import { WAITING_SHOPS } from "@/lib/sellerDetails";
+import { REPORTS_TO_LOOK_UP } from "@/lib/labReportQueue";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
 import { gemLogUrl, marketUrl } from "@/lib/externalApp";
 import { oneLoginSystems } from "@/lib/oneLogin";
@@ -25,6 +27,7 @@ import { MarketShell } from "@/components/market/MarketShell";
 import { SellerBar } from "@/components/market/SellerBar";
 import { CurrencyProvider } from "@/components/CurrencyProvider";
 import { logout, updateNavOrder } from "./actions";
+import { ShopkeeperFrame } from "./ShopkeeperFrame";
 
 const NAV: { href: string; label: string; iconKey: string; roles?: Role[] }[] = [
   { href: "/dashboard", label: "Dashboard", iconKey: "dashboard" },
@@ -139,7 +142,7 @@ function insertAfter(items: NavEntry[], href: string, entry: NavEntry): NavEntry
 
 /** Each business sees its own name on the browser tab and when the app is put on a phone's home screen. */
 export async function generateMetadata(): Promise<Metadata> {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   const business = await db.business.findUnique({ where: { id: session.businessId }, select: { slug: true, logoUrl: true } });
   return {
     title: session.businessName,
@@ -150,7 +153,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
+  if (session.shopBrandId) return <ShopkeeperFrame session={session} brandId={session.shopBrandId}>{children}</ShopkeeperFrame>;
 
   const [unreadNotifications, unreadMessages, openAttendanceLog, navOrder, business, pushSubscriptionCount] =
     await Promise.all([
@@ -170,11 +174,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // so it's appended here instead of living in NAV's roles-based filter.
   // With it come the group's own systems (src/lib/saasSystems.ts).
   const platformAdmin = await isPlatformSuperadmin(session);
-  const [late, newShops, reports, orders, money, accounts] = platformAdmin
-    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: { marketStatus: "WAITING", practiceFilledAt: null } }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.business.count({ where: { askedPlan: { not: null } } }), unsettledMoney(), accountsToCheck()])
-    : [0, 0, 0, 0, null, []];
+  const [late, newShops, reports, labReports, orders, money, accounts] = platformAdmin
+    ? await Promise.all([clientsLate(), unscopedDb.business.count({ where: WAITING_SHOPS }), unscopedDb.marketReport.count({ where: { closedAt: null } }), unscopedDb.stoneReport.count({ where: REPORTS_TO_LOOK_UP }), unscopedDb.business.count({ where: { askedPlan: { not: null } } }), unsettledMoney(), accountsToCheck()])
+    : [0, 0, 0, 0, 0, null, []];
   const marketMoney = money ? money.refund.length + money.held.length + money.due.length + money.problems.length + accounts.length : 0;
-  const shopsWaiting = newShops + reports + orders;
+  const shopsWaiting = newShops + reports + labReports + orders;
   const labSystemUrl = gemLabStaffAppUrl();
   const gemLog = marketUrl();
   // A business with single tools sees only their pages (src/lib/tools.ts); the pages check it themselves too.
@@ -186,6 +190,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (canOpen(session.tools, "/accounting/cash-drawer") && canManageAccounting(session.roles)) roleFilteredNav.push({ href: "/accounting/cash-drawer", label: "Cash drawer", iconKey: "accounting" });
   }
   if (!singleTools && canPublishItems(session.roles) && canManageInventory(session.roles) && (await db.brand.count({ where: { active: true } })) > 0) roleFilteredNav.push({ href: "/inventory/marketplace/brands", label: "Brand shops", iconKey: "marketplace" });
+  // The whole system has them as a button on Certification; single tools have no such page.
+  if (singleTools && canViewCertification(session.roles) && (session.tools.includes("shop") || canOpen(session.tools, "/inventory"))) roleFilteredNav.push({ href: "/certificates", label: "Certificates", iconKey: "certification" });
   if (session.tools.includes("shop") && canPublishItems(session.roles)) roleFilteredNav.push({ href: "/my-shop", label: "My shop", iconKey: "marketplace" });
   // Buyers' orders: in the menu once the shop is open to buyers, or has had one. The page checks the role itself.
   if (canOpen(session.tools, "/market-orders") && canPublishItems(session.roles) && canManageInventory(session.roles) && business && !business.practiceFilledAt) {
@@ -238,10 +244,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     !singleTools && business?.tradeApprovedAt && canViewTradeRoom(session.roles)
       ? insertAfter(navWithGemLog, "/inventory", { href: "/trade", label: "Trade room", iconKey: "trade" })
       : navWithGemLog;
-  // The short menu adds a direct way to "which stones do the public see",
-  // otherwise a button on Inventory.
+  // The way to everything about selling to the public; also a button on Inventory.
   const navWithMarketplace =
-    !singleTools && business?.simpleMenu && canPublishItems(session.roles)
+    !singleTools && canPublishItems(session.roles)
       ? insertAfter(navWithTrade, "/inventory", { href: "/inventory/marketplace", label: "Marketplace", iconKey: "marketplace" })
       : navWithTrade;
   const notice =
@@ -265,6 +270,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       : [
           ...(shop ? [{ href: "/my-shop", label: "My pieces" }, { href: "/my-shop/new", label: "Add a piece" }] : singleTools ? [] : [{ href: "/inventory/marketplace", label: "My pieces" }]),
           ...[has("/market-orders"), has("/inventory/marketplace/brands")].flatMap((item) => (item ? [{ href: item.href, label: item.href === "/market-orders" ? item.label.replace("Marketplace orders", "Orders") : item.label }] : [])),
+          { href: "/certificates", label: "Certificates" },
           ...(shop ? [] : singleTools ? [] : [{ href: "/inventory/marketplace/shopify", label: "Shopify" }]),
           { href: "/notifications", label: unreadNotifications > 0 ? `News (${unreadNotifications})` : "News" },
           ...(shop && has("/settings") ? [{ href: "/settings", label: "Settings" }] : []),
@@ -288,7 +294,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // but has no use for yet (staff, branches, messages) come with the next tool.
   const freeShop = onlyFreeShop(session.tools) && canPublishItems(session.roles);
   const freeShopNav: NavEntry[] = [
-    ...navWithMarketplace.filter((item) => ["/my-shop", "/market-orders", "/settings"].includes(item.href)),
+    ...["/my-shop", "/market-orders", "/certificates", "/settings"].flatMap((href) => navWithMarketplace.filter((item) => item.href === href)),
     ...(gemLog ? [{ href: gemLog, key: GEMLOG_NAV_KEY, label: "Marketplace", iconKey: "gemLog", external: true }] : []),
   ];
   const orderedNav = freeShop ? freeShopNav : applyNavOrder(navWithMarketplace, navOrder);

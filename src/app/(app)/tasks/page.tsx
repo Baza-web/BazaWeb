@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { branchScope, canAssignTasks, isCompanyWide } from "@/lib/rbac";
+import { branchScope, canAssignTasks, isCompanyWide, COLLEAGUES } from "@/lib/rbac";
 import { TaskBoard } from "@/components/TaskBoard";
 import { CreateSpecialProjectForm } from "@/components/CreateSpecialProjectForm";
 import { PrintButton } from "@/components/PrintButton";
@@ -55,7 +55,7 @@ export default async function TasksPage({
     }),
     manager
       ? db.staff.findMany({
-          where: isCompanyWide(session.roles) ? { active: true } : { branchId: session.branchId, active: true },
+          where: { ...COLLEAGUES, active: true, ...(isCompanyWide(session.roles) ? {} : { branchId: session.branchId }) },
           orderBy: { name: "asc" },
         })
       : Promise.resolve([]),

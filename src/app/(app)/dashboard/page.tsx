@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { DriveBackupNotice } from "@/components/DriveBackupNotice";
+import { ThreeParts } from "@/components/ThreeParts";
 import { ToolsHome } from "@/components/ToolsHome";
 import { TodaysPrices } from "@/components/TodaysPrices";
 import { onlyFreeShop } from "@/lib/tools";
@@ -20,6 +21,7 @@ import {
   canManageBrokers,
   canAssignTasks,
   canPublishItems,
+  COLLEAGUES,
 } from "@/lib/rbac";
 import { formatMoney, formatDate, round2 } from "@/lib/utils";
 import { Amount } from "@/components/Amount";
@@ -520,7 +522,7 @@ export default async function DashboardPage() {
     canViewAttendance(session.roles)
       ? db.attendanceLog.findMany({ where: { ...scope, clockInAt: { gte: today } }, select: { staffId: true } })
       : Promise.resolve(null),
-    canViewAttendance(session.roles) ? db.staff.count({ where: { ...scope, active: true } }) : Promise.resolve(null),
+    canViewAttendance(session.roles) ? db.staff.count({ where: { ...COLLEAGUES, ...scope, active: true } }) : Promise.resolve(null),
     canManagePurchasing(session.roles) || canManageAccounting(session.roles)
       ? db.purchaseOrder.aggregate({
           // Received but not paid yet is owed just the same, as on Reports and the balance sheet.
@@ -627,6 +629,7 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <h1 className="page-title">Dashboard</h1>
       <DriveBackupNotice session={session} />
+      <ThreeParts session={session} here="business" />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="stat-tile-highlight col-span-2">

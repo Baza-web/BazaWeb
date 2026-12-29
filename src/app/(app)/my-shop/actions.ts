@@ -12,13 +12,16 @@ import { initiateDeletion } from "@/lib/deletion";
 import { ratesForBusiness } from "@/lib/exchangeRates";
 import { gemDetailsFromForm } from "@/lib/gemDetails";
 import { ensureItemLabelCodes } from "@/lib/itemQr";
-import { findPiece, pieceLimit, requireShopSession } from "@/lib/myShop";
+import { joinPiece } from "@/lib/listingHelp";
+import { findPiece, isShopkeeper, pieceLimit, requireShopSession } from "@/lib/myShop";
+import { saveShopFace } from "@/lib/brandShopAdmin";
+import { followsShopify } from "@/lib/shopifyShelf";
 import { newContactNumber } from "@/lib/marketTrust";
-import { MAX_PHOTOS } from "@/lib/pieceForm";
+import { photosFrom } from "@/lib/piecePhotos";
+import { spinFrom } from "@/lib/pieceSpin";
 import { pricedIn } from "@/lib/rateMath";
 import { canManageIntegrations } from "@/lib/rbac";
 import { recordMovement } from "@/lib/stockMovements";
-import { saveUploadedFile } from "@/lib/uploads";
 import { tooMany } from "@/lib/visitorLimit";
 import { WHATSAPP_HELP, whatsAppDigits } from "@/lib/whatsappNumber";
 
@@ -62,33 +65,13 @@ async function takeAPlace(tx: Prisma.TransactionClient, businessId: string, limi
 }
 const fullMessage = (limit: number | null) => `Your free shop is full: ${limit} pieces. Mark one as sold or delete one, or write to us to have more.`;
 
-/** The photos in the order they were put: `keep:<address>` for one the piece has already, `new:<n>` for the n-th file sent. */
-async function photosFrom(formData: FormData, had: string[]): Promise<string[] | { error: string }> {
-  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
-  const order = formData.getAll("photo").map(String).slice(0, MAX_PHOTOS);
-  const photos: string[] = [];
-  for (const entry of order) {
-    const [kind, ...rest] = entry.split(":");
-    const value = rest.join(":");
-    if (kind === "keep") {
-      if (had.includes(value)) photos.push(value);
-      continue;
-    }
-    const file = files[Number(value)];
-    if (!file) continue;
-    const saved = file.type.startsWith("image/") ? await saveUploadedFile(file, "inventory") : null;
-    if (!saved) return { error: "One of the photos couldn't be used. Take it out and try another." };
-    photos.push(saved);
-  }
-  return photos;
-}
-
 /** Adds a piece (`itemId` null) or changes one. */
 export async function savePiece(itemId: string | null, formData: FormData): Promise<FieldFormResult> {
   const session = await requireShopSession();
   if (tooMany(`piece:${session.businessId}`, 120)) return { error: "That's a lot of changes in one hour. Please try again a little later." };
   const item = itemId ? await findPiece(session, itemId) : null;
   if (itemId && !item) return { error: "This piece can't be changed here any more." };
+  if (item && (await followsShopify(session.businessId, item.id))) return { error: "This piece follows a Shopify shop. Change it there." };
 
   const parsed = pieceSchema.safeParse(Object.fromEntries(Object.keys(pieceSchema.shape).map((k) => [k, String(formData.get(k) ?? "")])));
   if (!parsed.success) {
@@ -120,7 +103,10 @@ export async function savePiece(itemId: string | null, formData: FormData): Prom
   if ("error" in images) return { ...images, field: "photos" };
   if (images.length === 0) return { error: "Add at least one photo. Buyers look at the photo first.", field: "photos" };
 
-  const data = { ...details, ...gem, ...prices, images, publicShowPrice: formData.get("hidePrice") !== "on" };
+  const spin = await spinFrom(formData);
+  if (spin && "error" in spin) return { ...spin, field: "spin" };
+
+  const data = { ...details, ...gem, ...prices, ...spin, images, publicShowPrice: formData.get("hidePrice") !== "on" };
   if (item) {
     await db.inventoryItem.update({ where: { id: item.id }, data: { ...data, ...(item.status === "SOLD" ? {} : { quantity }) } });
     await logActivity(session, { action: "SHOP_PIECE_CHANGED", entityType: "INVENTORY", entityId: item.id, entityLabel: item.sku, summary: `Changed ${details.name} in the shop` });
@@ -131,7 +117,7 @@ export async function savePiece(itemId: string | null, formData: FormData): Prom
       created = await db.$transaction(async (tx) => {
         await takeAPlace(tx as Prisma.TransactionClient, session.businessId, limit);
         const row = await tx.inventoryItem.create({
-          data: { ...data, sellingPrice, ...prices, quantity, sku: `S-${Date.now().toString(36).toUpperCase()}`, costPrice: 0, visibility: "PUBLIC", branchId, businessId: session.businessId },
+          data: { ...data, sellingPrice, ...prices, quantity, sku: `S-${Date.now().toString(36).toUpperCase()}`, costPrice: 0, visibility: "PUBLIC", brandId: session.shopBrandId, branchId, businessId: session.businessId },
         });
         await recordMovement(tx, { itemId: row.id, type: "CREATED", holder: { type: "SHOP", branchId }, quantity, caratAfter: row.caratWeight, staffId: session.staffId });
         return row;
@@ -143,6 +129,11 @@ export async function savePiece(itemId: string | null, formData: FormData): Prom
     // Every item gets its own QR label code (src/lib/itemQr.ts), ready for when the shop takes the stock part.
     await ensureItemLabelCodes([created.id], session.staffId);
     await logActivity(session, { action: "SHOP_PIECE_ADDED", entityType: "INVENTORY", entityId: created.id, entityLabel: created.sku, summary: `Added ${created.name} to the shop` });
+    // The helper wrote about it: its posts are on their own page.
+    if (await joinPiece(session.businessId, String(formData.get("helpKey") ?? ""), created.id)) {
+      revalidatePath("/my-shop", "layout");
+      redirect(`/listing-help/${created.id}?done=added`);
+    }
   }
   revalidatePath("/my-shop", "layout");
   redirect(`/my-shop?done=${item ? "changed" : "added"}`);
@@ -154,6 +145,8 @@ export async function movePiece(itemId: string, what: "hide" | "show" | "sold" |
   const item = await findPiece(session, itemId);
   let done: string = what;
   if (!item) redirect("/my-shop?done=gone");
+  // In a business that writes invoices a piece is sold with its invoice, or with a buyer's order.
+  if (isShopkeeper(session) && (what === "sold" || what === "back")) throw new Error("Forbidden");
   const only = (status: "IN_STOCK" | "SOLD", data: Prisma.InventoryItemUpdateManyMutationInput) => db.inventoryItem.updateMany({ where: { id: item.id, status }, data });
 
   if (what === "hide") await only("IN_STOCK", { visibility: "SHOP" });
@@ -211,6 +204,19 @@ export async function saveShopDetails(formData: FormData): Promise<FieldFormResu
   const number = whatsAppDigits(String(formData.get("whatsapp") ?? ""));
   if (!number) return { error: `That number isn't complete. ${WHATSAPP_HELP}`, field: "whatsapp" };
   await db.business.update({ where: { id: session.businessId }, data: { ...(await newContactNumber(session.businessId, number)), storefrontEnabled: formData.get("open") === "on" } });
+  revalidatePath("/my-shop", "layout");
+  redirect("/my-shop?done=details");
+}
+
+/** Name, words and logo of the shop, by whoever runs it. Its web address stays. */
+export async function saveMyFace(formData: FormData): Promise<FieldFormResult> {
+  const session = await requireShopSession();
+  if (!isShopkeeper(session)) throw new Error("Forbidden");
+  if (tooMany(`face:${session.shopBrandId}`, 30)) return { error: "That's a lot of changes in one hour. Please try again a little later." };
+  const brand = await db.brand.findFirstOrThrow({ where: { id: session.shopBrandId! }, select: { id: true, name: true } });
+  const wrong = await saveShopFace(brand, formData);
+  if (wrong) return wrong;
+  await logActivity(session, { action: "BRAND_SHOP", entityType: "BRAND", entityId: brand.id, entityLabel: brand.name, summary: `Changed how buyers see the shop of ${brand.name}` });
   revalidatePath("/my-shop", "layout");
   redirect("/my-shop?done=details");
 }

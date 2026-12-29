@@ -1,6 +1,6 @@
 import "server-only";
 import type { Plan } from "@prisma/client";
-import { db } from "./db";
+import { db, unscopedDb } from "./db";
 import { requireCurrentBusinessId } from "./tenantContext";
 import { PLAN_DETAILS } from "./stripe";
 import { canOpen } from "./tools";
@@ -52,6 +52,16 @@ export async function staffLimitError(): Promise<string | null> {
     return `Your ${label} plan allows up to ${maxStaff} active staff member${maxStaff === 1 ? "" : "s"} — upgrade to add more.`;
   }
   return null;
+}
+
+/** The same limit where nobody is signed in yet: a shop login made with its link (src/lib/shopInvites.ts). */
+export async function roomForStaff(businessId: string): Promise<boolean> {
+  const [business, count] = await Promise.all([
+    unscopedDb.business.findUniqueOrThrow({ where: { id: businessId }, select: { grantedFree: true, ...ACCESS } }),
+    unscopedDb.staff.count({ where: { businessId, active: true } }),
+  ]);
+  const { maxStaff } = PLAN_DETAILS[accessNow(business).plan];
+  return business.grantedFree || maxStaff === null || count < maxStaff;
 }
 
 /**

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import {
   createSessionCookie,
@@ -16,6 +17,8 @@ import {
   switchedOffMessage,
   toLinkedAccount,
 } from "@/lib/auth";
+import { platformSuperadminStaffIds } from "@/lib/platformAdmin";
+import { warnPlatformOwner } from "@/lib/tellOwner";
 import { WRONG_CODE, checkPhoneCode, tooManyCodes } from "@/lib/phoneCode";
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -116,6 +119,17 @@ export async function login(formData: FormData) {
         });
       }),
     );
+    const locked = unlockedCandidates.filter((c) => c.failedLoginAttempts + 1 >= MAX_FAILED_ATTEMPTS).map((c) => c.id);
+    if (locked.length > 0) {
+      after(async () => {
+        if (!(await platformSuperadminStaffIds()).some((id) => locked.includes(id))) return;
+        await warnPlatformOwner({
+          title: "Wrong passwords on your account",
+          body: `Somebody typed ${MAX_FAILED_ATTEMPTS} wrong passwords for your account, from the network address ${ip}. It is locked for ${LOCKOUT_MINUTES} minutes. If that wasn't you, change your password and turn on the phone code.`,
+          link: "/account",
+        });
+      });
+    }
     redirect("/login?error=" + encodeURIComponent("Incorrect password."));
   }
 
@@ -164,5 +178,5 @@ export async function chooseBusinessAtLogin(staffId: string) {
 
   await clearPendingLoginCookie();
   await createSessionCookie({ ...chosen, linkedAccounts: accounts.length > 1 ? accounts : undefined, phoneCode });
-  redirect(await homePath(chosen.businessId));
+  redirect(await homePath(chosen));
 }

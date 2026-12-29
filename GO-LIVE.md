@@ -190,7 +190,7 @@ value: that one is not changed, so check that it is right.
 **3.3b The marketplace's own address** (only after its DNS record is there)
 
 ```bash
-cd ~/bazaweb && bash scripts/market-address.sh mpgem.baza-boutique.com
+cd ~/bazaweb && bash scripts/market-address.sh marketplace.baza-boutique.com
 ```
 
 **You should see** `MARKETPLACE OK`. If it says `STOPPED`, it also says why, and

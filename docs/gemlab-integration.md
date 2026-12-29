@@ -188,6 +188,21 @@ Public pages show the lab's name, the certificate type, its number and the
 verify link. They never show the gemmological detail, never show a revoked
 certificate, and never call the lab while rendering.
 
+A fifth rule holds since December 2026: the certificate can be about the
+piece (`whyNotThisPiece`): the same weight for a loose stone, and it stands in
+one business only (`rivalLinks`).
+
+### Certificates put on by their QR, without a key
+
+`gemlabCheck.ts` asks GEM LABS' open check (`GET /api/v1/public/verify/{number}`
+and `/verify/qr/{code}`), which answers anybody who holds the paper. It serves
+the public page `/verify`, a seller without a connected lab
+(`GemLabCertificateLink.publicCheck`), and `refreshPrinted()` in the cron. The
+code from the QR is proof of holding the paper: it is never stored or shown.
+When the business later connects that lab with a key, the same link becomes an
+ordinary one. Reports of labs outside GemLab OS are `StoneReport`, their soft
+copies `StoneReportCopy`, served only by `/api/stone-report/[id]`.
+
 ### Where the stone is
 
 `src/lib/gemlabCustody.ts` ties a request to stone custody ("Where is my stock"):
@@ -249,6 +264,7 @@ Admin are company-wide. The cron route accepts only `CRON_TOKEN`.
 | `tests/gemlab-stone-custody.spec.ts` | Where the stone is during certification: in the shop until the lab has it, then At lab and off sale, back only when someone presses "Stone is back"; the same call refused for blocked roles, another branch and another business; a printed sticker opens its stone. |
 | `tests/gemlab-several-labs.spec.ts` | One business with two labs: look-up without choosing, sending to the chosen lab, each lab re-checked for its own certificates only, one lab's rejected key or disconnect leaving the other alone, another business's connection refused. |
 | `tests/gemlab-lab-link.spec.ts` | The optional menu link. |
+| `tests/certificates.spec.ts` | Verify page, a certificate put on by its QR (wrong weight, withdrawn, already in another shop), reports of other labs, who may open a soft copy, the platform owner's "Found it", the daily re-check. |
 | `tests/rbac-matrix.spec.ts` | `/certification` is in the page-access matrix. |
 
 How to run them is at the end of the DEPLOY.md section.

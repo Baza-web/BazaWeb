@@ -188,3 +188,30 @@ test("someone with the same password in both businesses is still the admin from 
   await page.goto("/platform-admin");
   await expect(page.getByLabel("What they are")).toBeVisible();
 });
+
+test("the platform owner hears of a free subscription, and of wrong passwords on their account", async ({ page, browser }) => {
+  test.skip(!configured, "needs PLATFORM_SUPERADMIN_EMAILS");
+  const since = new Date();
+  const told = (title: string) => db.notification.count({ where: { title, createdAt: { gte: since } } });
+  await loginAs(page, "OWNER");
+  await page.goto("/platform-admin", { waitUntil: "networkidle" });
+  const row = page.locator("form").filter({ has: page.locator('input[name="name"][value="Another Shop"]') });
+  await row.locator('input[name="grantedFree"]').uncheck();
+  await row.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => told("A free subscription was ended")).toBe(1);
+
+  const first = await db.business.findFirstOrThrow({ orderBy: { createdAt: "asc" }, select: { id: true } });
+  const mine = { businessId_email: { businessId: first.id, email: DEMO_ACCOUNTS.OWNER.email } };
+  try {
+    await db.staff.update({ where: mine, data: { failedLoginAttempts: 4 } });
+    const stranger = await (await browser.newContext()).newPage();
+    await stranger.goto("/login", { waitUntil: "networkidle" });
+    await stranger.fill('input[name="email"]', DEMO_ACCOUNTS.OWNER.email);
+    await stranger.fill('input[name="password"]', "not-the-password");
+    await stranger.click('button[type="submit"]');
+    await expect(stranger.getByText("Incorrect password.")).toBeVisible();
+    await expect.poll(() => told("Wrong passwords on your account")).toBe(1);
+  } finally {
+    await db.staff.update({ where: mine, data: { failedLoginAttempts: 0, lockedUntil: null } });
+  }
+});

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { branchScope, canCreateOrders, isCompanyWide } from "@/lib/rbac";
+import { branchScope, canCreateOrders, isCompanyWide, COLLEAGUES } from "@/lib/rbac";
 import { OrderForm } from "@/components/OrderForm";
 import { Plus } from "@/components/icons";
 
@@ -21,8 +21,8 @@ export default async function NewOrderPage({
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     db.customer.findMany({ where: scope, orderBy: { name: "asc" }, take: 1000, select: { id: true, name: true, branchId: true } }),
     isCompanyWide(session.roles)
-      ? db.staff.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })
-      : db.staff.findMany({ where: { active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+      ? db.staff.findMany({ where: { ...COLLEAGUES, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+      : db.staff.findMany({ where: { ...COLLEAGUES, active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     isCompanyWide(session.roles) ? db.branch.findMany({ orderBy: { name: "asc" } }) : Promise.resolve([]),
     db.order.findMany({ where: { department: { not: null } }, select: { department: true }, distinct: ["department"] }),
   ]);

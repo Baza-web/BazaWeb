@@ -294,7 +294,8 @@ export async function getItemCertificationView(
   const [integrations, links, requests] = await Promise.all([
     connectedLabs(businessId),
     db.gemLabCertificateLink.findMany({
-      where: { businessId, inventoryItemId: item.id },
+      // Those put on by their QR have their own card (src/lib/papers.ts).
+      where: { businessId, inventoryItemId: item.id, publicCheck: false },
       include: { linkedBy: { select: { name: true } } },
       orderBy: { linkedAt: "desc" },
     }),

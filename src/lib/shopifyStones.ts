@@ -1,4 +1,5 @@
 import type { ItemCategory, ItemVisibility } from "@prisma/client";
+import { isFoodName } from "./collectionShops";
 import { cleanGemDetail, statedUntreated, type GemDetails } from "./gemDetails";
 
 /**
@@ -135,14 +136,47 @@ function category(type: string, name: string, stone: boolean): ItemCategory {
 }
 
 type RawVariant = { id?: unknown; title?: unknown; sku?: unknown; price?: unknown; available?: unknown };
-type RawProduct = { id?: unknown; title?: unknown; handle?: unknown; body_html?: unknown; product_type?: unknown; created_at?: unknown; images?: unknown; variants?: unknown };
+type RawProduct = { id?: unknown; title?: unknown; handle?: unknown; body_html?: unknown; product_type?: unknown; created_at?: unknown; tags?: unknown; images?: unknown; variants?: unknown };
 
 const word = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const number = (v: unknown) => (typeof v === "number" || typeof v === "string" ? String(v) : "");
 const MOST_PHOTOS = 12;
 const TEXT_LENGTH = 2000;
 
-/** One product of the store's public list: an item for each thing in it that is sold separately. Empty when it isn't a product. */
+/** What a store writes on tea and spices. They share a store with the gems, and stay off a marketplace for gems and jewellery. */
+const FOOD_TAG = /^(((ceylon|black|green|white|herbal|organic|loose ?leaf|looseleaf|premium) )*tea|((natural|sri lankan|ceylon) )?spices|ceylon herbs)$/i;
+const isFood = (title: string, type: string, tags: unknown) => /\b(ceylon|black|green|white|herbal) tea\b/i.test(title) || isFoodName(type) || (Array.isArray(tags) && tags.some((t) => typeof t === "string" && FOOD_TAG.test(t.trim())));
+
+/** A product as the Storefront API gives it (src/lib/shopifyShelf.ts). */
+export type StoreProduct = {
+  id: string;
+  handle: string;
+  title: string;
+  descriptionHtml: string;
+  productType: string;
+  createdAt: string;
+  tags: string[];
+  images: { nodes: { url: string }[] };
+  variants: { nodes: { id: string; title: string; sku: string | null; availableForSale: boolean; price: { amount: string; currencyCode: string } }[] };
+};
+
+/** "gid://shopify/Product/123" is number 123. */
+export const idIn = (gid: string) => gid.slice(gid.lastIndexOf("/") + 1);
+
+/** The same product in the words of the store's own list and of its exports, which readProduct reads. */
+export const rawProduct = (p: StoreProduct) => ({
+  id: idIn(p.id),
+  handle: p.handle,
+  title: p.title,
+  body_html: p.descriptionHtml,
+  product_type: p.productType,
+  created_at: p.createdAt,
+  tags: p.tags,
+  images: p.images.nodes.map((i) => ({ src: i.url })),
+  variants: p.variants.nodes.map((v) => ({ id: idIn(v.id), title: v.title, sku: v.sku, price: v.price.amount, available: v.availableForSale })),
+});
+
+/** One product of the store's public list: an item for each thing in it that is sold separately. Empty when it isn't a product, or isn't a gem or jewellery. */
 export function readProduct(raw: unknown): ShopifyPiece[] {
   const p = (raw ?? {}) as RawProduct;
   const productId = number(p.id);
@@ -188,6 +222,7 @@ export function readProduct(raw: unknown): ShopifyPiece[] {
     metalType: capital(short(said.get("metal")?.split(",")[0])),
   };
   const isStone = Boolean(caratWeight || inName || (said.has("stone") && said.has("weight")));
+  if (!isStone && isFood(title, word(p.product_type), p.tags)) return [];
 
   const images = (Array.isArray(p.images) ? p.images : [])
     .map((i) => word((i as { src?: unknown })?.src))
@@ -268,6 +303,8 @@ export type StockSide = StoneDetails & {
   visibility: ItemVisibility;
   name: string;
   images: string[];
+  /** A photo made here, that stays before Shopify's as long as it is one of `images`. */
+  ownCover?: string | null;
   onlineDescription: string | null;
   choiceNames: string[];
   choicePrices: number[];
@@ -299,11 +336,12 @@ export type Plan = {
 
 const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => x === b[i]) : (a ?? null) === (b ?? null));
 
-/** Name, photos, words and price follow Shopify. A stone detail does when Shopify changed it, or nothing is written here. */
+/** Name, photos, words and price follow Shopify; a first photo made here stays first. A stone detail does when Shopify changed it, or nothing is written here. */
 export function changesFor(piece: ShopifyPiece, item: StockSide, seen: Partial<StoneDetails>): ItemChange {
   const change: Record<string, unknown> = {};
   if (!same(item.name, piece.name)) change.name = piece.name;
-  if (piece.images.length > 0 && !same(item.images, piece.images)) change.images = piece.images;
+  const images = item.ownCover && item.images.includes(item.ownCover) ? [item.ownCover, ...piece.images] : piece.images;
+  if (piece.images.length > 0 && !same(item.images, images)) change.images = images;
   if (piece.text && !same(item.onlineDescription, piece.text)) change.onlineDescription = piece.text;
   if (piece.price > 0 && !same(item.price, piece.price)) change.price = piece.price;
   if (!same(item.choiceNames, piece.choiceNames) || !same(item.choicePrices, piece.choicePrices)) Object.assign(change, { choiceNames: piece.choiceNames, choicePrices: piece.choicePrices });

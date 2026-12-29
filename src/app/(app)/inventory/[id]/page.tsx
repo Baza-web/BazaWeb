@@ -1,3 +1,4 @@
+import { canRunShop } from "@/lib/myShop";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -12,6 +13,7 @@ import { CancelRequestButton } from "@/components/CancelRequestButton";
 import { withdrawEditRequest } from "../../edit-requests/actions";
 import { PrintButton } from "@/components/PrintButton";
 import { LockedOptionSelect } from "@/components/LockedOptionSelect";
+import { Papers } from "@/components/certification/Papers";
 import { GrlCertificateCard } from "@/components/certification/GrlCertificateCard";
 import { getItemCertificationView } from "@/lib/gemlabViews";
 import { ensureItemLabelCodes, hasItemLabelFeature } from "@/lib/itemQr";
@@ -20,6 +22,7 @@ import { QrCode } from "@/components/icons";
 import { ItemVisibilityFields } from "@/components/ItemVisibilityFields";
 import { canOpen } from "@/lib/tools";
 import { ItemPhotos } from "@/components/ItemPhotos";
+import { ItemStatusBadge } from "@/components/custody/MovementIcon";
 import { ItemCustodyPanel } from "@/components/custody/ItemCustodyPanel";
 import { askingPrice, dealerPrice } from "@/lib/currency";
 import { itemPriceRates } from "@/lib/itemPriceForm";
@@ -131,13 +134,21 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
             {item.branch.name}
             {item.brand && <> · {item.brand.name}</>}
           </p>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {canViewSellingPrice(session.roles) && <span className="text-2xl font-semibold text-ink-900">{formatMoney(asking.amount, asking.currency)}</span>}
+            <ItemStatusBadge status={item.status} />
+          </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {canEditThisItem && <a href="#edit" className="btn-secondary max-sm:min-h-[44px]">Edit</a>}
           {labelQr && (
             <Link href={`/inventory/labels?ids=${item.id}`} className="btn-secondary">
               <QrCode size={16} aria-hidden="true" />
               Print label
             </Link>
+          )}
+          {canRunShop(session) && session.tools.length === 0 && item.status !== "SOLD" && (
+            <Link href={`/listing-help/${item.id}`} className="btn-secondary max-sm:min-h-[44px]">Photos and words</Link>
           )}
           <PrintButton label="Print" />
         </div>
@@ -261,6 +272,8 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
 
       {canOpen(session.tools, "/certification") && <GrlCertificateCard view={certification} />}
 
+      <Papers session={session} item={item} />
+
       {canEditThisItem && !FLOW_MANAGED_STATUSES.includes(item.status) && (
         <div className="card">
           <p className="mb-2 text-sm font-medium">Status: {ITEM_STATUS_LABELS[item.status]}</p>
@@ -317,7 +330,7 @@ export default async function InventoryItemPage({ params }: { params: Promise<{ 
       )}
 
       {canEditThisItem && (
-        <div className="card print:hidden">
+        <div id="edit" className="card scroll-mt-20 print:hidden">
           <p className="mb-3 text-sm font-medium">Edit item details</p>
           <form action={updateInventoryItem.bind(null, item.id)} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>

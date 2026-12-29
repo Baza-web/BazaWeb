@@ -19,6 +19,12 @@ const FEATURES: { title: string; blurb: string }[] = [
   { title: "Branches & brands", blurb: "Run every location and every brand from one account." },
 ];
 
+const POCKET = [
+  { file: "pocket-stock", title: "Every stone, with its photo and price", alt: "The stock list on a phone: each stone with its photo, number, branch, price and whether it is in stock." },
+  { file: "pocket-orders", title: "What is late, and what is due today", alt: "Orders on a phone: two overdue, one due today, and the late ones listed by name." },
+  { file: "pocket-sale", title: "The sale, with the total always in sight", alt: "A new sale on a phone: the customer, the stone, the price, and the total beside the Record sale button." },
+];
+
 export async function GemflowLanding() {
   const terms = await publicTerms();
   const market = marketUrl();
@@ -49,6 +55,24 @@ export async function GemflowLanding() {
       <div className={`${DAYLIGHT} lg:pt-24`}>
         <StoneLog />
       </div>
+
+      <section className="overflow-hidden pt-20 lg:pt-32">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <h2 className={TITLE}>All of it works on your phone</h2>
+          <p className="mt-4 max-w-[54ch] text-lg leading-relaxed text-paper-muted">In the shop, at a fair or on the road. Nothing to install: open it in the browser and sign in.</p>
+        </div>
+        {/* On a phone the three slide sideways; from 640px up they stand beside each other. */}
+        <ul className="mx-auto mt-10 flex max-w-7xl snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 pt-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:gap-8 sm:overflow-visible sm:px-6 lg:gap-16" tabIndex={0} aria-label="Three screens on a phone">
+          {POCKET.map(({ file, title, alt }, i) => (
+            <li key={file} className={`w-[72vw] max-w-[320px] shrink-0 snap-center sm:w-auto sm:max-w-none ${i === 1 ? "lg:translate-y-14" : ""}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/about/${file}.webp`} alt={alt} width={780} height={1600} loading="lazy" className="h-auto w-full rounded-[clamp(22px,3.4vw,40px)] border-[clamp(5px,.7vw,9px)] border-black shadow-[0_0_0_1.5px_#444b58,0_40px_70px_rgba(0,0,0,.55)]" />
+              <p className="mt-5 text-center text-lg font-semibold leading-snug">{title}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mx-auto mt-6 px-4 text-center text-[15px] text-paper-muted lg:mt-24">Real screens, with made-up stock, people and prices.</p>
+      </section>
 
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
         <h2 className={TITLE}>It runs the rest of the business too</h2>

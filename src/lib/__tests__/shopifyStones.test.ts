@@ -145,6 +145,16 @@ test("price, name, photos and words follow Shopify; details only when Shopify ch
   assert.deepEqual(changesFor(a, item(a, { price: null }), a.details), { price: a.price }); // priced in another currency before
 });
 
+test("a first photo made here stays first, also when Shopify's photos change", () => {
+  const [a] = pieces;
+  const ownCover = "/uploads/inventory/white.jpg";
+  const mine = item(a, { ownCover, images: [ownCover, ...a.images] });
+  assert.deepEqual(changesFor(a, mine, a.details), {});
+  const newer = ["https://cdn.shopify.com/new.jpg"];
+  assert.deepEqual(changesFor({ ...a, images: newer }, mine, a.details), { images: [ownCover, ...newer] });
+  assert.deepEqual(changesFor(a, item(a, { ownCover, images: a.images }), a.details), {}); // taken out by hand
+});
+
 test("sold in Shopify: off at once; back again: as it was seen before", () => {
   const [a, b] = pieces;
   assert.deepEqual(plan([{ ...a, available: false }, b], [known(a), known(b)]).off, [{ variantId: a.variantId, itemId: `item-${a.variantId}`, why: "SOLD", from: "PUBLIC" }]);

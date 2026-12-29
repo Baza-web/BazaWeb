@@ -56,6 +56,8 @@ export class BusinessSlugTakenError extends Error {}
  * path (provisionBusiness) can both funnel through one place.
  */
 async function createBusinessRecord(params: {
+  /** Not on the marketplace until the platform owner has approved it. */
+  askFirst?: boolean;
   businessName: string;
   ownerEmail: string;
   passwordHash: string;
@@ -98,7 +100,9 @@ async function createBusinessRecord(params: {
       tools: params.tools ?? [],
       ...(params.freeShop
         ? { marketStatus: "WAITING" as const, storefrontEnabled: true, whatsappContactNumber: params.freeShop.whatsappContactNumber, gemLicence: params.freeShop.gemLicence }
-        : {}),
+        : params.askFirst
+          ? { marketStatus: "WAITING" as const }
+          : {}),
       // On the platform owner's list of clients from the first day. A practice account is nobody's, and
       // free shops have their own list (Platform Admin → Shops) until they take something more.
       ...(params.freeShop ? {} : params.practice ? { practiceFilledAt: new Date() } : { platformClient: { create: { name: businessName, contactName: ownerName, email: ownerEmail } } }),
@@ -169,7 +173,8 @@ export async function provisionBusinessFromCheckout(params: {
   simpleMenu?: boolean;
   currency?: CurrencyCode;
 }) {
-  return createBusinessRecord(params);
+  // Whoever signs up by themselves sells to the public after our yes, like a free shop (src/lib/sellerDetails.ts).
+  return createBusinessRecord({ ...params, askFirst: true });
 }
 
 export class BusinessHasDataError extends Error {}

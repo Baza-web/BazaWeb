@@ -6,6 +6,8 @@
  * Plain text with suggestions rather than a fixed list — origins and colour
  * names differ between traders, and a wrong forced choice is worse than a word.
  */
+import { labIn } from "./stoneReportRules";
+
 export const GEM_DETAIL_FIELDS = [
   {
     key: "color",
@@ -77,9 +79,13 @@ export const NOT_STATED = "Not stated";
  * a buyer should ask about: a treatment nobody has stated.
  */
 export function stonePaperRows(
-  piece: GemDetails & { category: string; gemstoneType: string | null; caratWeight: number | null; metal: string | null; certification: string | null; certificates: unknown[] },
+  piece: GemDetails & { category: string; gemstoneType: string | null; caratWeight: number | null; metal: string | null; certification: string | null; certificates: unknown[]; reports?: { labName: string; checkedAt: Date | null }[] },
 ): { label: string; value: string; look?: boolean }[] {
   const loose = piece.category === "LOOSE_STONE";
+  // The best report there is: one a lab on GemLab OS confirms, then one we looked up, then the seller's word.
+  const outside = [...(piece.reports ?? [])].sort((a, b) => Number(Boolean(b.checkedAt)) - Number(Boolean(a.checkedAt)))[0];
+  const named = labIn(piece.certification);
+  const report = piece.certificates.length > 0 ? "Partner lab" : outside?.checkedAt ? outside.labName : outside || named ? `${outside?.labName ?? named}, says seller` : piece.certification ? "Stated by seller" : loose ? "None shown" : null;
   const rows = [
     { label: "Metal", value: piece.metal },
     { label: "Stone", value: loose ? null : piece.gemstoneType },
@@ -88,7 +94,7 @@ export function stonePaperRows(
     { label: "Size", value: piece.dimensionsMm ? `${piece.dimensionsMm.replace(/ × /g, "×")}\u00a0mm` : null },
     { label: "Treatment", value: piece.treatment ?? (needsTreatment(piece) ? NOT_STATED : null), look: !piece.treatment },
     { label: "Origin", value: piece.origin ?? (loose ? NOT_STATED : null) },
-    { label: "Report", value: piece.certificates.length > 0 ? "Yes" : piece.certification ? "Stated by seller" : loose ? "None shown" : null },
+    { label: "Report", value: report },
   ];
   return rows.filter((r): r is { label: string; value: string; look?: boolean } => Boolean(r.value));
 }
@@ -99,11 +105,12 @@ export function stonePaperRows(
  */
 export function stoneFacts(piece: Parameters<typeof stonePaperRows>[0]): { text: string; look?: boolean }[] {
   const gap: Record<string, string> = { Weight: "Weight not stated", Treatment: "Treatment not stated", Origin: "Origin not stated" };
-  const report: Record<string, string> = { Yes: "Lab report", "Stated by seller": "Report stated by seller", "None shown": "No report shown" };
+  const words: Record<string, string> = { "Partner lab": "Partner lab certificate", "Stated by seller": "Report stated by seller", "None shown": "No report shown" };
+  const report = (value: string) => words[value] ?? (value.endsWith(", says seller") ? value.replace(", says", " report, says") : `Verified by ${value}`);
   const wanted = piece.category === "LOOSE_STONE" ? ["Weight", "Treatment", "Origin", "Report"] : ["Metal", "Stone", "Treatment", "Report"];
   return stonePaperRows(piece)
     .filter((r) => wanted.includes(r.label))
-    .map((r) => ({ text: r.label === "Report" ? report[r.value] : r.value === NOT_STATED ? gap[r.label] : r.label === "Treatment" && /^none/i.test(r.value) && statedUntreated(r.value) ? "No treatment" : r.value, look: r.look }));
+    .map((r) => ({ text: r.label === "Report" ? report(r.value) : r.value === NOT_STATED ? gap[r.label] : r.label === "Treatment" && /^none/i.test(r.value) && statedUntreated(r.value) ? "No treatment" : r.value, look: r.look }));
 }
 
 /** Man-made or imitation stones. Asking whether they were heated makes no sense. */

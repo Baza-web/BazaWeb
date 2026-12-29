@@ -22,7 +22,7 @@ const schema = z
   });
 
 export async function changePassword(formData: FormData) {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
 
   const parsed = schema.safeParse({
     currentPassword: formData.get("currentPassword"),
@@ -55,7 +55,7 @@ async function passwordIsRight(session: SessionPayload, data: FormData) {
 }
 
 export async function startPhoneCode(data: FormData): Promise<{ error?: string; setup?: { secret: string; link: string; qr: string } }> {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   if (!(await passwordIsRight(session, data))) return { error: "That password isn't right." };
   const secret = await beginPhoneCode(session.staffId, linkedIds(session));
   if (!secret) return { error: "Your phone code is already on. Open this page again to see it." };
@@ -64,7 +64,7 @@ export async function startPhoneCode(data: FormData): Promise<{ error?: string; 
 }
 
 export async function finishPhoneCode(data: FormData): Promise<{ error?: string; recovery?: string[] }> {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   const result = await confirmPhoneCode(session.staffId, linkedIds(session), String(data.get("code") ?? ""));
   if (!result) return { error: "That code isn't right. Type the 6 numbers your phone shows now." };
   // Every other session of this person ends here; this one has just shown a code.
@@ -80,7 +80,7 @@ async function codeIsRight(session: SessionPayload, data: FormData): Promise<{ e
 }
 
 export async function newRecovery(data: FormData): Promise<{ error?: string; recovery?: string[] }> {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   const { error } = await codeIsRight(session, data);
   if (error) return { error };
   await noteInLog(session, "Made new recovery codes");
@@ -88,7 +88,7 @@ export async function newRecovery(data: FormData): Promise<{ error?: string; rec
 }
 
 export async function stopPhoneCode(data: FormData): Promise<{ error?: string }> {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   if (!(await passwordIsRight(session, data))) return { error: "That password isn't right." };
   const { error } = await codeIsRight(session, data);
   if (error) return { error };

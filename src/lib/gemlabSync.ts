@@ -31,6 +31,7 @@ import {
   refreshGemLabAccess,
 } from "./gemlab";
 import { labJustTookStoneIn, markStoneAtLab } from "./gemlabCustody";
+import { canOpen } from "./tools";
 
 /**
  * Keeps the ERP's stored copies of lab certificates and certification
@@ -66,7 +67,7 @@ function verificationConfig() {
 }
 
 /** The laboratory a call was made to — what a stored row is stamped with. */
-export type Lab = { laboratoryId: string; laboratoryName: string | null };
+export type Lab = { laboratoryId: string | null; laboratoryName: string | null };
 
 /** The columns a certificate from the lab maps onto — the single place a lab payload becomes stored data. */
 export function certificateSnapshot(certificate: GemLabCertificate, lab: Lab, now: Date) {
@@ -119,6 +120,12 @@ export async function storeSubmissionNews(row: GemLabSubmission, remote: GemLabS
 
 type ItemLabel = { id: string; sku: string; name: string };
 
+/** Where its people open the piece: a free shop has no stock pages. */
+async function pieceHref(businessId: string, itemId: string): Promise<string> {
+  const business = await db.business.findUnique({ where: { id: businessId }, select: { tools: true } });
+  return business && !canOpen(business.tools, "/inventory") ? `/my-shop/${itemId}` : `/inventory/${itemId}`;
+}
+
 async function itemLabel(businessId: string, inventoryItemId: string): Promise<ItemLabel> {
   const item = await db.inventoryItem.findFirst({
     where: { id: inventoryItemId, businessId },
@@ -141,7 +148,7 @@ export type CertificateRefreshSummary = {
   replacementsLinked: number;
 };
 
-const emptyCertificateSummary = (): CertificateRefreshSummary => ({
+export const emptyCertificateSummary = (): CertificateRefreshSummary => ({
   checked: 0,
   changed: 0,
   noLongerValid: 0,
@@ -155,7 +162,7 @@ const emptyCertificateSummary = (): CertificateRefreshSummary => ({
  * so that when two refreshes overlap, exactly one of them "wins" the change
  * and sends the notification.
  */
-async function applyCertificate(
+export async function applyCertificate(
   businessId: string,
   link: GemLabCertificateLink,
   certificate: GemLabCertificate,
@@ -188,12 +195,12 @@ async function applyCertificate(
         : `${link.certificateNumber} on ${describe(item)} has been replaced by the lab${
             snapshot.supersededByCertificateNumber ? ` with ${snapshot.supersededByCertificateNumber}` : ""
           }. The old one no longer shows on your public pages.`,
-      `/inventory/${link.inventoryItemId}`,
+      await pieceHref(businessId, link.inventoryItemId),
     );
   }
 }
 
-async function markMissing(businessId: string, link: GemLabCertificateLink, now: Date, summary: CertificateRefreshSummary) {
+export async function markMissing(businessId: string, link: GemLabCertificateLink, now: Date, summary: CertificateRefreshSummary) {
   summary.checked++;
   const flagged = await db.gemLabCertificateLink.updateMany({
     where: { id: link.id, businessId, missingAtLabSince: null },
@@ -206,7 +213,7 @@ async function markMissing(businessId: string, link: GemLabCertificateLink, now:
     businessId,
     `${labShortName(link.laboratoryName)} certificate no longer listed`,
     `The lab no longer lists ${link.certificateNumber} (on ${describe(item)}). It has been hidden from your public pages — check with the lab.`,
-    `/inventory/${link.inventoryItemId}`,
+    await pieceHref(businessId, link.inventoryItemId),
   );
 }
 
@@ -275,8 +282,12 @@ export async function createLinkIfAbsent(
 ): Promise<GemLabCertificateLink | null> {
   const existing = await db.gemLabCertificateLink.findFirst({
     where: { businessId, certificateNumber: { equals: certificate.certificateNumber, mode: "insensitive" } },
-    select: { id: true },
+    select: { id: true, publicCheck: true, inventoryItemId: true },
   });
+  // Put there earlier by its QR alone: now the lab itself says whose it is.
+  if (existing?.publicCheck && existing.inventoryItemId === inventoryItemId) {
+    return db.gemLabCertificateLink.update({ where: { id: existing.id, businessId }, data: { ...certificateSnapshot(certificate, lab, now), publicCheck: false, submissionId: origin.submissionId } });
+  }
   if (existing) return null;
   try {
     return await db.gemLabCertificateLink.create({

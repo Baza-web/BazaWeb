@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { isCompanyWide, canManageOrdersScoped, canCreateOrders } from "@/lib/rbac";
+import { isCompanyWide, canManageOrdersScoped, canCreateOrders, COLLEAGUES } from "@/lib/rbac";
 import {
   getOrderPrioritySettings,
   computeAutoPriority,
@@ -83,8 +83,8 @@ export default async function AllOrdersPage({
     }),
     db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     isCompanyWide(session.roles)
-      ? db.staff.findMany({ where: { active: true }, orderBy: { name: "asc" } })
-      : db.staff.findMany({ where: { active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" } }),
+      ? db.staff.findMany({ where: { ...COLLEAGUES, active: true }, orderBy: { name: "asc" } })
+      : db.staff.findMany({ where: { ...COLLEAGUES, active: true, branchId: session.branchId ?? undefined }, orderBy: { name: "asc" } }),
     db.order.findMany({ where: { ...scopeWhere, department: { not: null } }, select: { department: true }, distinct: ["department"] }),
   ]);
 

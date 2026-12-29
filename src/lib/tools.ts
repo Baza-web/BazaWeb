@@ -74,7 +74,7 @@ export const TOOLS = [
     key: "shop",
     name: "Marketplace Shop",
     about: "The free shop on the marketplace: up to 20 pieces, each with photos, price and stone details, and buyers' orders and offers",
-    paths: ["/my-shop", "/market-orders"],
+    paths: ["/my-shop", "/market-orders", "/listing-help"],
   },
 ] as const;
 
@@ -83,6 +83,7 @@ export type ToolKey = (typeof TOOLS)[number]["key"];
 /** Every business has these, whatever it bought: its own people, settings and messages. */
 const ALWAYS = [
   "/dashboard",
+  "/certificates", // the papers of its pieces, whatever it uses them for
   "/not-included",
   "/account",
   "/settings",

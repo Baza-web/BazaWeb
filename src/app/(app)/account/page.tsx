@@ -11,7 +11,7 @@ export default async function AccountPage({
 }: {
   searchParams: Promise<{ error?: string; success?: string; need?: string }>;
 }) {
-  const session = await requireSessionOrRedirect();
+  const session = await requireSessionOrRedirect({ shopkeeper: true });
   const { error, success, need } = await searchParams;
   const phoneCode = await phoneCodeState(session.staffId);
 

@@ -1,5 +1,8 @@
-import type { Role } from "@prisma/client";
+import type { Prisma, Role } from "@prisma/client";
 import type { SessionPayload } from "./auth";
+
+/** Everybody who works in the system itself. Not the people who only run one of its marketplace shops: they have no tasks, roster or inbox. */
+export const COLLEAGUES = { role: { not: "SHOPKEEPER" } } as const satisfies Prisma.StaffWhereInput;
 
 /** Roles that can see and act across every branch, not just their own. */
 export const COMPANY_WIDE_ROLES: Role[] = ["OWNER", "ADMIN", "ACCOUNTANT"];
@@ -391,4 +394,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   ACCOUNTANT: "Accountant",
   CRAFTSMAN: "Craftsman / Goldsmith",
   CREATIVE: "Creative",
+  SHOPKEEPER: "Shop login",
 };
+
+/** What can be chosen for a member of staff. A shop login is made by its own link (src/lib/shopInvites.ts), never given to somebody by hand. */
+export const STAFF_ROLES = (Object.keys(ROLE_LABELS) as Role[]).filter((r) => r !== "SHOPKEEPER");

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
-import { isCompanyWide, canManageOrdersScoped, canAccessOrders, canPerformQCInspection, canVerifyGoldCertificates } from "@/lib/rbac";
+import { isCompanyWide, canManageOrdersScoped, canAccessOrders, canPerformQCInspection, canVerifyGoldCertificates, COLLEAGUES } from "@/lib/rbac";
 import {
   getOrderPrioritySettings,
   computeAutoPriority,
@@ -92,8 +92,8 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const pendingApproval = order.approvals.find((a) => !a.decision);
 
   const assignableStaff = isCompanyWide(session.roles)
-    ? await db.staff.findMany({ where: { active: true }, orderBy: { name: "asc" } })
-    : await db.staff.findMany({ where: { active: true, branchId: order.branchId ?? session.branchId ?? undefined }, orderBy: { name: "asc" } });
+    ? await db.staff.findMany({ where: { ...COLLEAGUES, active: true }, orderBy: { name: "asc" } })
+    : await db.staff.findMany({ where: { ...COLLEAGUES, active: true, branchId: order.branchId ?? session.branchId ?? undefined }, orderBy: { name: "asc" } });
 
   const brands = isCompanyWide(session.roles) || canManage ? await db.brand.findMany({ where: { active: true }, orderBy: { name: "asc" } }) : [];
 

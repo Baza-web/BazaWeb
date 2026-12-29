@@ -375,7 +375,9 @@ export function recordServerActions(page: Page): RecordedAction[] {
 
 /** Makes a server-action call with `page`'s own session cookies, bypassing the UI entirely. */
 export async function callAction(page: Page, action: RecordedAction, body: string) {
-  const origin = new URL(page.url()).origin;
+  // Not the page's own: a page that was only signed in is still blank, and a call
+  // from nowhere is refused before anybody looks at who is calling.
+  const { origin } = new URL(action.url);
   const response = await page.request.post(action.url, {
     headers: { "next-action": action.id, "content-type": action.contentType, accept: "text/x-component", origin },
     data: body,

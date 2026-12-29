@@ -14,6 +14,8 @@ const sans = localFont({
   weight: "200 900",
   variable: "--font-market",
   display: "swap",
+  // Without a stand-in of its own, which would draw the zeros in a small Arial (app/layout.tsx).
+  adjustFontFallback: false,
   declarations: [{ prop: "font-stretch", value: "75% 125%" }, { prop: "unicode-range", value: "U+0-2F, U+31-10FFFF" }],
 });
 

@@ -6,7 +6,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { canRunShop } from "@/lib/myShop";
-import { canPublishItems } from "@/lib/rbac";
+import { newContactNumber } from "@/lib/marketTrust";
+import { isPlatformSuperadmin } from "@/lib/platformAdmin";
+import { canManageIntegrations, canPublishItems } from "@/lib/rbac";
 import { logActivity } from "@/lib/activityLog";
 import { itemVisibility } from "@/lib/itemVisibility";
 
@@ -91,4 +93,20 @@ export async function setItemsBrand(back: string, formData: FormData) {
   revalidatePath("/inventory", "layout");
   params.set("message", changing.length === 0 ? `Nothing to change: already ${label}.` : `${changing.length} item${changing.length === 1 ? "" : "s"} moved to ${label}.`);
   redirect(`/inventory/marketplace?${params}`);
+}
+
+/** Opens the business's shop to buyers (src/app/(app)/inventory/marketplace/OpenToBuyers.tsx). Whether we look at the shop first is decided elsewhere (marketStatus). */
+export async function openToBuyers(form: FormData) {
+  const session = await requireSessionOrRedirect();
+  if (!canRunShop(session) || !canManageIntegrations(session.roles)) throw new Error("Forbidden");
+  const page = form.get("back") === "collections" ? "/inventory/marketplace/collections" : "/inventory/marketplace";
+  const say = (kind: "error" | "message", text: string): never => redirect(`${page}?${kind}=${encodeURIComponent(text)}`);
+  const business = await db.business.findUniqueOrThrow({ where: { id: session.businessId }, select: { subdomainEnabled: true, practiceFilledAt: true } });
+  if (business.practiceFilledAt || !(business.subdomainEnabled || (await isPlatformSuperadmin(session)))) say("error", "Write to us on the Help page and we open your shop with you.");
+  const number = String(form.get("number") ?? "").replace(/\D/g, "");
+  if (number && !/^\d{8,15}$/.test(number)) say("error", "That WhatsApp number doesn't look right. Start with the country code, for example 94771234567.");
+  await db.business.update({ where: { id: session.businessId }, data: { storefrontEnabled: true, ...(await newContactNumber(session.businessId, number || null)) } });
+  await logActivity(session, { action: "SHOP_OPENED", entityType: "BUSINESS", entityId: session.businessId, entityLabel: session.businessName, summary: "Opened the shop to buyers on the marketplace" });
+  revalidatePath("/", "layout");
+  say("message", "Your shop is open to buyers.");
 }

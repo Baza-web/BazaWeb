@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GemlogMarkPlain } from "@/components/GemlogSign";
 import { PublicPrice } from "@/components/PublicPrice";
-import { PublicCertificateList } from "@/components/certification/PublicCertificate";
+import { OutsideReportList, PublicCertificateList } from "@/components/certification/PublicCertificate";
 import { CaretDown, ShieldCheck, WhatsappLogo } from "@/components/icons";
 import { startsAt } from "@/lib/choices";
 import { NOT_STATED, SELLER_STATED, gemDetailRows, needsTreatment } from "@/lib/gemDetails";
@@ -14,6 +14,8 @@ import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
 import { PhotoGallery } from "./PhotoGallery";
+import { OnThePiece, Plating, WishLink, WishScope } from "./OnThePiece";
+import { platedChoices } from "./platedChoices";
 import { LawFirst, ShopWords } from "./Policies";
 import { SaveButton } from "./SaveButton";
 import { ShopLogo } from "./ShopLogo";
@@ -39,6 +41,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
   const orders = ordering && item.takesOrders;
   const paying = orders ? await payingAt(shop) : { ours: false, ways: shop.payWays };
   const throughUs = paying.ours;
+  const plated = platedChoices(item);
   const loose = item.category === "LOOSE_STONE";
   const stated = gemDetailRows(item);
   const rows: { label: string; value: string | number | null; look?: boolean }[] = [
@@ -51,14 +54,14 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
     // Silence is not "untreated": a loose stone with nothing stated says so.
     ...stated.map((r) => (r.label === "Treatment" ? { ...r, value: r.value ?? (needsTreatment(item) ? NOT_STATED : null), look: !item.treatment } : r)),
     // The seller's own word, until a lab we are connected to confirms it above.
-    { label: item.certificates.length > 0 ? "Certification" : "Lab report, says the seller", value: item.certification },
+    { label: "Lab report, says the seller", value: item.reports.length > 0 ? null : item.certification },
   ].filter((r) => r.value);
 
   return (
     <div className="grid gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
       <div className="min-w-0 md:sticky md:top-6 md:self-start">
         {item.images.length > 0 ? (
-          <PhotoGallery images={item.images} name={item.name} />
+          <PhotoGallery images={item.images} name={item.name} spin={item.spinFiles.length > 0 ? { files: item.spinFiles, full: item.spinFull } : null} />
         ) : (
           <div className={`flex aspect-square w-full items-center justify-center rounded-2xl ${LINER}`}>
             <GemlogMarkPlain size={120} />
@@ -83,7 +86,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
           </p>
         )}
 
-        {item.choices.length > 0 && (
+        {item.choices.length > 0 && !plated && (
           <div className="mt-3">
             <p className="text-[15px] font-bold">Choose from</p>
             <ul className="mt-1 border-b border-paper-line text-[15px]">
@@ -97,26 +100,31 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
             {orders && <p className="mt-2 text-[15px] text-paper-muted">You pick one when you order.</p>}
           </div>
         )}
+        <WishScope plated={plated?.[0]}>
         <div className="mt-3 space-y-3">
+          {plated && <Plating choices={plated} />}
+          {item.personal && <OnThePiece />}
           {orders && (
             <>
-              {item.price && <Link href={`/buy/${item.id}`} prefetch={false} className={`${PRIMARY} w-full`}>Buy it</Link>}
-              <Link href={`/buy/${item.id}?offer=1`} prefetch={false} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</Link>
+              {item.price && <WishLink href={`/buy/${item.id}`} className={`${PRIMARY} w-full`}>Buy it</WishLink>}
+              <WishLink href={`/buy/${item.id}?offer=1`} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</WishLink>
               <p className="text-[15px] leading-relaxed text-paper-muted">You pay nothing now. The shop answers first.</p>
             </>
           )}
           {whatsappLink ? (
-            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
+            <WishLink href={whatsappLink} target="_blank" rel="noopener noreferrer" className={`${orders ? SECONDARY : PRIMARY} w-full`}>
               <WhatsappLogo size={20} aria-hidden="true" />
               Message the seller on WhatsApp
-            </a>
+            </WishLink>
           ) : (
             <p className="rounded-2xl bg-paper-pale px-4 py-3 text-[15px]">This shop hasn&apos;t added a contact number yet.</p>
           )}
           {saved !== undefined && <SaveButton itemId={item.id} name={item.name} initial={saved} wide />}
         </div>
+        </WishScope>
 
         <PublicCertificateList certificates={item.certificates} />
+        <OutsideReportList reports={item.reports} />
 
         <div className="mt-6 border-b border-paper-ink">
           {rows.length > 0 && (
@@ -130,7 +138,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
                 ))}
               </dl>
               {(loose || stated.some((r) => r.value)) && <p className="mt-3 text-[15px] leading-relaxed text-paper-muted">{SELLER_STATED}</p>}
-              {item.certification && item.certificates.length === 0 && (
+              {item.certification && item.certificates.length + item.reports.length === 0 && (
                 <p className="mt-2 text-[15px] leading-relaxed text-paper-muted">We haven&apos;t confirmed this report. Ask the seller for its number, and look it up on the lab&apos;s own website before you pay.</p>
               )}
             </Section>

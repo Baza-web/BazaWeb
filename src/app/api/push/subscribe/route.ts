@@ -13,7 +13,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   let session;
   try {
-    session = await requireSession();
+    session = await requireSession({ shopkeeper: true });
   } catch {
     return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
   }

@@ -4,8 +4,11 @@ import type { Prisma } from "@prisma/client";
 import { unscopedDb } from "./db";
 import { askingPrice, asCurrency, type CurrencyCode, type Price } from "./currency";
 import { BRAND_FACE, SHOWN_BRAND, inShop, outsideShop, shopFace, type ShopFace, type ShopKey } from "./brandShops";
-import { houseShop } from "./houseShops";
+import { houseShop, isHouse } from "./houseShops";
+import { finishesOf, type Finish } from "./plating";
 import { publicCertificatesForItems, type PublicCertificate } from "./gemlabPublic";
+import { publicReportsForItems } from "./stoneReports";
+import type { OutsideReport } from "./stoneReportRules";
 import { choicesOf, startsAt, type Choice } from "./choices";
 import { GEM_DETAIL_SELECT } from "@/lib/gemDetails";
 import { canOpen } from "./tools";
@@ -100,6 +103,7 @@ const LISTING_SELECT = {
   sellingPriceCurrency: true,
   publicShowPrice: true,
   images: true,
+  spinFull: true,
   gemstoneType: true,
   caratWeight: true,
   metalType: true,
@@ -126,6 +130,8 @@ export type MarketplaceListing = {
   /** It comes in several metals or sizes, and the price is only that of the cheapest. */
   from: boolean;
   image: string | null;
+  /** Buyers can turn it all the way round (src/lib/spin.ts). */
+  spin: boolean;
   /** What the owner stated about the stone and the metal; null where they said nothing. */
   gemstoneType: string | null;
   caratWeight: number | null;
@@ -138,13 +144,15 @@ export type MarketplaceListing = {
   createdAt: Date;
   /** The shop it is in: the business's own, or its brand's (src/lib/brandShops.ts). */
   business: { name: string; slug: string; checked: boolean };
-  /** Valid, recently confirmed lab certificates — number, lab, type and verify link only (see gemlabPublic.ts). */
+  /** Valid, recently confirmed certificates of labs on GemLab OS — number, lab, type and verify link only (see gemlabPublic.ts). */
   certificates: PublicCertificate[];
+  /** Reports of other labs (src/lib/stoneReports.ts). */
+  reports: OutsideReport[];
 };
 
 /** From the ERP's stored copy of certificates only — a public page view never calls the lab. */
 async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
-  const certificates = await publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId })));
+  const [certificates, reports] = await Promise.all([publicCertificatesForItems(items.map((item) => ({ id: item.id, businessId: item.businessId }))), publicReportsForItems(items)]);
   return items.map((item) => ({ item, face: shopFace(item.business, item.brand), price: item.publicShowPrice ? askingPrice(item, asCurrency(item.business.currency)) : null })).map(({ item, price, face }) => ({
     itemId: item.id,
     sku: item.sku,
@@ -153,6 +161,7 @@ async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
     price,
     from: startsAt(choicesOf(item, price)),
     image: item.images[0] ?? null,
+    spin: item.spinFull,
     gemstoneType: item.gemstoneType,
     caratWeight: item.caratWeight,
     color: item.color,
@@ -164,6 +173,7 @@ async function toListings(items: ListingRow[]): Promise<MarketplaceListing[]> {
     createdAt: item.createdAt,
     business: { name: face.name, slug: face.slug, checked: isCheckedSeller(item.business.marketChecks) },
     certificates: certificates.get(item.id) ?? [],
+    reports: reports.get(item.id) ?? [],
   }));
 }
 
@@ -282,6 +292,7 @@ export async function marketplaceShops({ slug, businessId }: { slug?: string; bu
 
 const DETAIL_SELECT = {
   ...LISTING_SELECT,
+  spinFiles: true,
   quantity: true,
   grossWeightG: true,
   clarity: true,
@@ -296,12 +307,17 @@ export type PublicItem = Omit<Prisma.InventoryItemGetPayload<{ select: typeof DE
   price: Price | null;
   /** What a buyer picks from, for example the metal. Empty for most pieces. */
   choices: Choice[];
+  /** When the choices are plain silver and its plated colours: which each one is, in the same order. */
+  finishes: Finish[] | null;
   /** What it is priced in, also when the price itself is on request. */
   currency: CurrencyCode;
   /** The shop has the page where orders are answered (src/lib/marketOrders.ts). */
   takesOrders: boolean;
+  /** From the shop for personal pieces: a buyer can ask for their name on it. */
+  personal: boolean;
   rating: Rating | null;
   certificates: PublicCertificate[];
+  reports: OutsideReport[];
 };
 
 /** One public piece, by its id or by a shop and its SKU. Null when it isn't public (any more): the page answers "not found". */
@@ -311,7 +327,7 @@ export async function publicItem(which: { id: string } | { businessId: string; s
   const { sellingPrice, sellingPriceCurrency, priceCurrency, choiceNames, choicePrices, brand, ...item } = row;
   const face = shopFace(item.business, brand);
   const shop = { ...face, logoUrl: face.logoUrl ?? brandLogo(item.businessId, face) };
-  const [certificates, ratings] = await Promise.all([publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]), shopRatings([item.businessId])]);
+  const [certificates, reports, ratings] = await Promise.all([publicCertificatesForItems([{ id: item.id, businessId: item.businessId }]), publicReportsForItems([item]), shopRatings([item.businessId])]);
   const asked = askingPrice({ sellingPrice, sellingPriceCurrency, priceCurrency }, asCurrency(item.business.currency));
   const price = item.publicShowPrice ? asked : null;
   return {
@@ -320,9 +336,12 @@ export async function publicItem(which: { id: string } | { businessId: string; s
     shop,
     price,
     choices: choicesOf({ choiceNames, choicePrices }, price),
+    finishes: isHouse(item.businessId) ? finishesOf(choiceNames, item.metalType) : null,
     currency: asked.currency,
     takesOrders: canOpen(item.business.tools, "/market-orders"),
+    personal: houseShop(item.businessId, shop.name)?.personal === true,
     rating: ratings.get(item.businessId) ?? null,
     certificates: certificates.get(item.id) ?? [],
+    reports: reports.get(item.id) ?? [],
   };
 }

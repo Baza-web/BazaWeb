@@ -14,6 +14,7 @@ import {
   MANAGER_GRANTABLE_ROLES,
   ADMIN_GRANTABLE_ROLES,
   ROLE_LABELS,
+  STAFF_ROLES,
 } from "@/lib/rbac";
 import { initiateDeletion } from "@/lib/deletion";
 import { initiateEdit } from "@/lib/editRequests";
@@ -206,7 +207,7 @@ export async function updateStaffRole(
 
   const requestedRole = String(formData.get("role")) as Role;
   const isOwner = session.roles.includes("OWNER");
-  const assignableRoles = isOwner ? (Object.keys(ROLE_LABELS) as Role[]) : ADMIN_GRANTABLE_ROLES;
+  const assignableRoles = isOwner ? STAFF_ROLES : ADMIN_GRANTABLE_ROLES;
   if (!assignableRoles.includes(requestedRole)) {
     return {
       error: !isOwner && requestedRole === "OWNER" ? "Only an Owner can promote someone to Owner." : "Invalid role.",
@@ -247,7 +248,7 @@ export async function updateStaffAdditionalRoles(
 
   const requested = formData.getAll("additionalRoles").map((v) => String(v)) as Role[];
   const isOwner = session.roles.includes("OWNER");
-  const assignableRoles = isOwner ? (Object.keys(ROLE_LABELS) as Role[]) : ADMIN_GRANTABLE_ROLES;
+  const assignableRoles = isOwner ? STAFF_ROLES : ADMIN_GRANTABLE_ROLES;
 
   const invalid = requested.find((r) => !assignableRoles.includes(r));
   if (invalid) {
