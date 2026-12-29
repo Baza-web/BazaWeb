@@ -10,3 +10,5 @@ What each tool may say is in `docs/saas-solutions.md`.
 `weigh-*` belong to Weigh & Pay and `repeat-*` to Repeat Orders (both Ceylon Tea), `photo-*`
 to Photo Desk (Content Engine). The tea packet in them is our own product.
 `necklace-*` belong to Name Necklaces (GemLog OS).
+`table-*` belong to Table Order and `food-*` to Food Cost (both DineFlow, taken
+29 December 2026). The restaurant, Urban Table, and its figures are made up.
