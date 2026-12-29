@@ -13,7 +13,7 @@ const reasons = (terms: PublicTerms | null) => [
 
 const buying = (throughUs: boolean) => [
   { title: "Choose your seller", text: "“Checked seller” means we have seen the owner's ID or company papers and spoken with them. It is about the seller: we don't test the pieces." },
-  { title: "Buy it, or make an offer", text: `You pay nothing until the shop answers, within ${ANSWER_DAYS} days. A few pieces can be paid for straight away: their page says so.` },
+  { title: "Buy it, or make an offer", text: `You pay nothing until the shop answers, within ${ANSWER_DAYS} days. Many pieces can be paid for straight away: their page says so.` },
   { title: "Check the report", text: "When a piece shows a lab certificate, you can open it on the lab's own page before you pay." },
   throughUs
     ? { title: "Pay here", text: "We keep the money until the piece is on its way, and longer when the shop is new. If something is wrong, tell us at once." }
