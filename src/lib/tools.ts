@@ -14,7 +14,7 @@ export const TOOLS = [
     key: "books",
     name: "Books That Never Sleep",
     about: "Accounting, sales, customers, stock, purchasing and reports",
-    paths: ["/accounting", "/sales", "/customers", "/inventory", "/purchasing", "/reports", "/import"],
+    paths: ["/accounting", "/sales", "/shopify-orders", "/customers", "/inventory", "/purchasing", "/reports", "/import"],
   },
   {
     key: "people",
@@ -26,7 +26,7 @@ export const TOOLS = [
     key: "messages",
     name: "Message to Order",
     about: "WhatsApp orders, and the sales, orders, customers and stock they become",
-    paths: ["/whatsapp-orders", "/orders", "/sales", "/customers", "/inventory"],
+    paths: ["/whatsapp-orders", "/orders", "/sales", "/shopify-orders", "/customers", "/inventory"],
   },
   {
     key: "stock",
@@ -38,13 +38,13 @@ export const TOOLS = [
     key: "counter",
     name: "Shop Counter",
     about: "Sales, customers, stock and the cash drawer",
-    paths: ["/sales", "/customers", "/inventory", "/accounting/cash-drawer"],
+    paths: ["/sales", "/shopify-orders", "/customers", "/inventory", "/accounting/cash-drawer"],
   },
   {
     key: "customers",
     name: "Customer Memory",
     about: "Customers and email, with the sales and stock their history comes from",
-    paths: ["/customers", "/email", "/sales", "/inventory"],
+    paths: ["/customers", "/email", "/sales", "/shopify-orders", "/inventory"],
   },
   {
     key: "jobs",
@@ -56,13 +56,13 @@ export const TOOLS = [
     key: "goods",
     name: "Goods Out",
     about: "Goods on approval with buyers and agents (memos), with stock, sales and customers",
-    paths: ["/brokers", "/inventory", "/sales", "/customers"],
+    paths: ["/brokers", "/inventory", "/sales", "/shopify-orders", "/customers"],
   },
   {
     key: "fair",
     name: "Fair Stand",
     about: "Stock taken to a show, sold there and counted back in, with stock, sales and customers",
-    paths: ["/inventory/booths", "/inventory", "/sales", "/customers"],
+    paths: ["/inventory/booths", "/inventory", "/sales", "/shopify-orders", "/customers"],
   },
   {
     key: "necklaces",

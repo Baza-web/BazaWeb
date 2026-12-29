@@ -51,6 +51,9 @@ const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/repairs", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "CRAFTSMAN"] },
   { path: "/reports", allowed: ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"] },
   { path: "/sales", allowed: ["OWNER", "ADMIN", "MANAGER", "SALES", "ACCOUNTANT"] },
+  // The demo business has no store connected: whoever may connect one is taken to that page. More in tests/shopify-orders.spec.ts.
+  { path: "/shopify-orders", allowed: ["OWNER", "ADMIN", "ACCOUNTANT"] },
+  { path: "/shopify-orders/connect", allowed: ["OWNER", "ADMIN"] },
   { path: "/settings", allowed: ["OWNER"] },
   { path: "/settings/plan", allowed: ["OWNER"] },
   { path: "/staff", allowed: ["OWNER", "ADMIN", "MANAGER"] },

@@ -72,6 +72,8 @@ export async function deleteBranch(branchId: string): Promise<{ error: string } 
           brokers: true,
           brokerMemos: true,
           booths: true,
+          shopifyShelves: true,
+          shopifySalesLinks: true,
         },
       },
     },
@@ -81,7 +83,7 @@ export async function deleteBranch(branchId: string): Promise<{ error: string } 
   const totalRecords = Object.values(branch._count).reduce((sum, n) => sum + n, 0);
   if (totalRecords > 0) {
     return {
-      error: `${branch.name} still has data attached (staff, inventory, sales, etc.) — move or remove that first before deleting the branch.`,
+      error: `${branch.name} still has data attached (staff, inventory, sales, a Shopify connection, etc.) — move or remove that first before deleting the branch.`,
     };
   }
 

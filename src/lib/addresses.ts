@@ -12,6 +12,6 @@ export const SELLER_PAGES = /^\/(my-shop|market-orders|certificates|listing-help
 
 /** The traders' system, and the pages that explain and sell it. Only at GemLog OS. A new page of the system goes here (src/lib/__tests__/addresses.test.ts checks it). */
 const OS_PAGES =
-  /^\/(about|pricing|signup|platform-admin|accounting|activity|attendance|branches|brands|brokers|certification|creative|customers|dashboard|deletion-requests|edit-requests|email|groups|import|inbox|inventory|leave|name-necklaces|orders|purchasing|qr|repairs|reports|roster|sales|staff|targets|tasks|trade|travel|whatsapp-orders|workshop)(\/|$)/;
+  /^\/(about|pricing|signup|platform-admin|accounting|activity|attendance|branches|brands|brokers|certification|creative|customers|dashboard|deletion-requests|edit-requests|email|groups|import|inbox|inventory|leave|name-necklaces|orders|purchasing|qr|repairs|reports|roster|sales|shopify-orders|staff|targets|tasks|trade|travel|whatsapp-orders|workshop)(\/|$)/;
 
 export const isOsPage = (path: string) => OS_PAGES.test(path) && !SELLER_PAGES.test(path);

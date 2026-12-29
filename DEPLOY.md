@@ -585,8 +585,10 @@ in Shopify like any other, and Shopify sends the receipt.
   design in **Name Necklace fonts**) and `Ring size`. Under "Additional
   details": `Bought through: GemLog Marketplace`, the shop and the code.
 - No order and no buyer account are made on the marketplace, so these sales
-  are not under **Marketplace orders**: they are in Shopify. The piece goes
-  off the marketplace at the next ten-minute check once Shopify has sold it.
+  are not under **Marketplace orders**: they are in Shopify, and under
+  **Shopify orders** once the store is connected ("Shopify orders into Sales"
+  below). The piece goes off the marketplace at the next ten-minute check once
+  Shopify has sold it.
 - **Make an offer** still goes to the shop, which answers first.
 - Pieces that are not in the store, and every other seller's pieces, are
   ordered from the shop as before. Another seller's own Shopify store is never
@@ -2916,6 +2918,50 @@ page it refuses (about 20 seconds, it only reads):
 ```
 cd ~/bazaweb && docker compose exec -T app node --input-type=module - www.example.com < scripts/shopify-check.mjs
 ```
+
+## Shopify orders into Sales
+
+**Sales & customers > Shopify orders** (`/shopify-orders`) lists the orders of a
+business's own Shopify store. Nothing enters the books by itself: somebody
+presses **Add to Sales**, the invoice is filled in from the order, and Record
+sale takes the piece out of stock and posts the money. One order can have one
+invoice only.
+
+No new settings in `.env` and no cron line: the app looks every ten minutes by
+itself (`src/lib/timers.ts`). The two tables come with the migration
+`20270117090000_shopify_orders`, applied when the app starts. The key is typed
+by the Owner or Admin on `/shopify-orders/connect` and saved encrypted.
+
+To switch it on:
+
+1. Sign in at `dev.shopify.com` with the account that owns the store, create an
+   app, write `read_orders,read_products` under Access scopes, and release it.
+2. In the app: Settings > Access requests > Protected customer data access >
+   Manage. Needed since 10 December 2026 to read orders at all; allowed at once.
+   Buyers' names, phones and addresses also need the store's Grow plan or
+   higher. Without them the page works and the seller types the name.
+3. Install the app in the store. Copy the Client ID and the secret from its
+   settings into `/shopify-orders/connect`, with the `.myshopify.com` address,
+   the branch that sells them, and the first day.
+4. From then on don't type Shopify sales in by hand. For one that is in Sales
+   already, press **No invoice needed**.
+
+Good to know:
+
+- Shopify gives the last 60 days, so the first day can't be earlier.
+- We only read: nothing in the store is changed.
+- Who sees it: whoever may record a sale, in the chosen branch, and Owner, Admin
+  and Accountant. Only Owner and Admin see the connection.
+- A piece is found by its Shopify number when it came from a collection, then
+  by its stock code (SKU). One that isn't found, or isn't in stock, is named on
+  the sale page, with the difference in the total.
+- **Delivery isn't in the invoice total**; it is written in the notes. What the
+  payment company keeps is not booked either. Both are for the accountant.
+- A refund or cancellation after the invoice shows under **Look at these
+  invoices**. The invoice itself is put right by a person. Deleting it puts the
+  piece back in stock and the order back on the list.
+- Orders tagged `gemlog-<number>` (other sellers' pieces paid through this store)
+  and test orders are left out.
 
 ## A Shopify collection on the marketplace
 

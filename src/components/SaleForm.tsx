@@ -30,6 +30,31 @@ type Line = { inventoryItemId: string; quantity: number; priceEach: number | nul
 
 type MarketOrderForSale = { id: string; number: number; itemId: string; branchId: string; amount: number; currency: CurrencyCode; paid: boolean; buyer: string; phone: string; delivery: string | null };
 
+export type ShopifyOrderForSale = {
+  id: string;
+  name: string;
+  fromMarket: boolean;
+  lines: { inventoryItemId: string; quantity: number; priceEach: number }[];
+  /** Pieces of the order that can't be on the invoice yet, each with the reason. */
+  missing: { title: string; quantity: number; price: number; why: string }[];
+  /** What Shopify took for the pieces, after discounts. */
+  pieces: number;
+  discount: number;
+  /** Tax on top of the prices; 0 when the prices have it in them. */
+  tax: number;
+  paid: "PAID" | "PARTIAL" | "UNPAID";
+  paidSoFar: number;
+  paymentMethod: "CASH" | "CARD" | "BANK_TRANSFER" | "OTHER";
+  payWays: string;
+  currency: CurrencyCode;
+  branchId: string;
+  brandId: string | null;
+  buyer: string | null;
+  phone: string | null;
+  delivery: string | null;
+  notes: string;
+};
+
 export function SaleForm({
   inventory,
   customers,
@@ -40,6 +65,7 @@ export function SaleForm({
   taxRates,
   whatsappOrderId,
   marketOrder,
+  shopifyOrder,
   rates,
   ratesFrom,
 }: {
@@ -53,25 +79,34 @@ export function SaleForm({
   whatsappOrderId?: string;
   /** The invoice for this marketplace order: filled in from it, and still changeable. */
   marketOrder?: MarketOrderForSale;
+  /** The same for an order from the business's own Shopify store. */
+  shopifyOrder?: ShopifyOrderForSale;
   rates: KnownRates;
   ratesFrom: string | null;
 }) {
   const book = useCurrency();
-  const [currency, setCurrency] = useState<CurrencyCode>(marketOrder?.currency ?? book);
-  const [rateText, setRateText] = useState(marketOrder && marketOrder.currency !== book && rates[marketOrder.currency] ? String(rates[marketOrder.currency]) : "");
+  const order = marketOrder ?? shopifyOrder;
+  const [currency, setCurrency] = useState<CurrencyCode>(order?.currency ?? book);
+  const [rateText, setRateText] = useState(order && order.currency !== book && rates[order.currency] ? String(rates[order.currency]) : "");
   const [saving, startSaving] = useTransition();
   const [saveError, setSaveError] = useState<string | null>(null);
   const foreign = currency !== book;
   const rate = foreign ? Number(rateText) : 1;
-  const [branchId, setBranchId] = useState(marketOrder?.branchId ?? defaultBranchId);
-  const [lines, setLines] = useState<Line[]>(marketOrder ? [{ inventoryItemId: marketOrder.itemId, quantity: 1, priceEach: marketOrder.amount }] : []);
+  const [branchId, setBranchId] = useState(order?.branchId ?? defaultBranchId);
+  const [lines, setLines] = useState<Line[]>(marketOrder ? [{ inventoryItemId: marketOrder.itemId, quantity: 1, priceEach: marketOrder.amount }] : (shopifyOrder?.lines ?? []));
   const [customerId, setCustomerId] = useState("");
-  const [discount, setDiscount] = useState(0);
+  const [discount, setDiscount] = useState(shopifyOrder?.discount ?? 0);
   const [taxRateId, setTaxRateId] = useState("");
-  const [manualTax, setManualTax] = useState(0);
-  const [amountPaid, setAmountPaid] = useState(marketOrder?.paid ? marketOrder.amount : 0);
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "BANK_TRANSFER" | "MOBILE_MONEY" | "OTHER">(marketOrder ? "BANK_TRANSFER" : "CASH");
-  const [notes, setNotes] = useState(marketOrder ? [`Marketplace order ${marketOrder.number}`, marketOrder.delivery && `delivery ${marketOrder.delivery}, not in this total`].filter(Boolean).join(", ") : "");
+  const [manualTax, setManualTax] = useState(shopifyOrder?.tax ?? 0);
+  const [typedPaid, setTypedPaid] = useState(marketOrder?.paid ? marketOrder.amount : (shopifyOrder?.paidSoFar ?? 0));
+  /** Paid in full in Shopify: the amount follows the total until somebody types another one. */
+  const [paidFollows, setPaidFollows] = useState(shopifyOrder?.paid === "PAID");
+  const setAmountPaid = (amount: number) => {
+    setPaidFollows(false);
+    setTypedPaid(amount);
+  };
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD" | "BANK_TRANSFER" | "MOBILE_MONEY" | "OTHER">(marketOrder ? "BANK_TRANSFER" : (shopifyOrder?.paymentMethod ?? "CASH"));
+  const [notes, setNotes] = useState(marketOrder ? [`Marketplace order ${marketOrder.number}`, marketOrder.delivery && `delivery ${marketOrder.delivery}, not in this total`].filter(Boolean).join(", ") : (shopifyOrder?.notes ?? ""));
 
   const scanFileRef = useRef<HTMLInputElement>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -172,7 +207,7 @@ export function SaleForm({
     setLines((prev) => prev.map((l) => (l.priceEach === null ? l : { ...l, priceEach: Number.isFinite(factor) ? convert(l.priceEach) : null })));
     setDiscount(convert(discount));
     setManualTax(convert(manualTax));
-    setAmountPaid(convert(amountPaid));
+    if (!paidFollows) setAmountPaid(convert(typedPaid));
     setCurrency(next);
     setRateText(next === book || !rates[next] ? "" : String(rates[next]));
   }
@@ -190,16 +225,19 @@ export function SaleForm({
   const selectedTaxRate = taxRates.find((r) => r.id === taxRateId);
   // A picked rate always wins (and is what the server recomputes from —
   // see createSale); the free-typed field only applies when none is picked.
-  const { charged, books } = saleMoney({
+  const input = {
     lines: pricedLines,
     discount,
     taxPercent: selectedTaxRate ? selectedTaxRate.rate : null,
     tax: manualTax,
-    paid: amountPaid,
     currency,
     book,
     rate: isUsableRate(rate) ? rate : 0,
-  });
+  };
+  const amountPaid = paidFollows ? saleMoney({ ...input, paid: 0 }).charged.total : typedPaid;
+  const { charged, books } = saleMoney({ ...input, paid: amountPaid });
+  /** What Shopify took for the pieces and what this sale says: different while a piece is missing. */
+  const differs = shopifyOrder && currency === shopifyOrder.currency && Math.abs(charged.subtotal - charged.discount - shopifyOrder.pieces) >= 0.01;
 
   function onBranchChange(nextBranchId: string) {
     setBranchId(nextBranchId);
@@ -241,6 +279,55 @@ export function SaleForm({
           <p className="mt-1 text-stone-600">
             {marketOrder.buyer} is saved as a customer with this sale. If they are in your customer list already, choose them below.
           </p>
+        </div>
+      ) : shopifyOrder ? (
+        <div className="space-y-3 rounded-lg border border-brand-300 bg-brand-50/40 p-3 text-sm text-stone-700">
+          <input type="hidden" name="shopifyOrderId" value={shopifyOrder.id} />
+          <p className="font-medium text-ink-900">
+            Shopify order {shopifyOrder.name}
+            {shopifyOrder.fromMarket ? ", bought on the marketplace" : ""}
+          </p>
+          <p>
+            {shopifyOrder.paid === "PAID" ? "Paid" : shopifyOrder.paid === "PARTIAL" ? `Partly paid: ${formatMoney(shopifyOrder.paidSoFar, shopifyOrder.currency)} so far` : "Not paid yet"}
+            {shopifyOrder.payWays && ` (${shopifyOrder.payWays})`}. Check it over, then press Record sale.
+            {shopifyOrder.delivery && ` The buyer also paid ${shopifyOrder.delivery} for delivery, which isn't part of this sale.`}
+          </p>
+          {shopifyOrder.missing.length > 0 && (
+            <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+              <p className="font-medium">{shopifyOrder.missing.length === 1 ? "One piece couldn't be filled in:" : `${shopifyOrder.missing.length} pieces couldn't be filled in:`}</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                {shopifyOrder.missing.map((m, i) => (
+                  <li key={i} className="[overflow-wrap:anywhere]">
+                    {m.quantity > 1 && `${m.quantity} × `}
+                    {m.title}, {formatMoney(m.price, shopifyOrder.currency)}: {m.why}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2">Add it under Items below, or put it right in the stock list first and come back.</p>
+            </div>
+          )}
+          {!customerId &&
+            (shopifyOrder.buyer ? (
+              <>
+                <input type="hidden" name="newCustomerName" value={shopifyOrder.buyer} />
+                <input type="hidden" name="newCustomerPhone" value={shopifyOrder.phone ?? ""} />
+                <p>{shopifyOrder.buyer} is saved as a customer with this sale. If they are in your customer list already, choose them below.</p>
+              </>
+            ) : (
+              <div>
+                <p>Shopify didn&apos;t give us the buyer&apos;s name. Look at the order there and type it here, choose the customer below, or leave it empty.</p>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="new-buyer-name">Buyer&apos;s name</label>
+                    <input id="new-buyer-name" name="newCustomerName" className="input" maxLength={120} autoComplete="off" />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="new-buyer-phone">Phone (optional)</label>
+                    <input id="new-buyer-phone" name="newCustomerPhone" type="tel" className="input" maxLength={40} autoComplete="off" />
+                  </div>
+                </div>
+              </div>
+            ))}
         </div>
       ) : whatsappOrderId ? (
         <div className="rounded-lg border border-dashed border-brand-300 bg-brand-50/40 p-3">
@@ -318,7 +405,7 @@ export function SaleForm({
           value={customerId}
           onChange={(e) => setCustomerId(e.target.value)}
         >
-          <option value="">{marketOrder ? `${marketOrder.buyer} (new)` : "Walk-in customer"}</option>
+          <option value="">{order?.buyer ? `${order.buyer} (new)` : "Walk-in customer"}</option>
           {branchCustomers.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -422,7 +509,7 @@ export function SaleForm({
         </div>
         <div>
           <label className="label">Tax</label>
-          {taxRates.length > 0 ? (
+          {taxRates.length > 0 && !shopifyOrder?.tax ? (
             <>
               <select className="input" name="taxRateId" value={taxRateId} onChange={(e) => setTaxRateId(e.target.value)}>
                 <option value="">No tax</option>
@@ -481,7 +568,7 @@ export function SaleForm({
       {brands.length > 0 && (
         <div>
           <label className="label">Brand (optional)</label>
-          <select className="input" name="brandId" defaultValue="">
+          <select className="input" name="brandId" defaultValue={shopifyOrder?.brandId ?? ""}>
             <option value="">No specific brand</option>
             {brands.map((b) => (
               <option key={b.id} value={b.id}>
@@ -503,6 +590,11 @@ export function SaleForm({
 
       {/* On a phone the total and the button stay at the foot of the screen, however long the sale is. */}
       <div className="space-y-3 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-5 max-sm:-mb-5 max-sm:rounded-b-2xl max-sm:border-t max-sm:border-stone-200 max-sm:bg-white max-sm:px-5 max-sm:pb-[max(12px,env(safe-area-inset-bottom))] max-sm:pt-3">
+        {differs && (
+          <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Shopify took {formatMoney(shopifyOrder.pieces, shopifyOrder.currency)} for the pieces, and this sale says {formatMoney(charged.subtotal - charged.discount, currency)}.
+          </p>
+        )}
         {saveError && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {saveError}

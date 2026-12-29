@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { Role } from "@prisma/client";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { db, unscopedDb } from "@/lib/db";
-import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
+import { ROLE_LABELS, canEditNavOrder, canManageAccounting, canManageInventory, canManagePayroll, canPublishItems, canRecordSale, canViewCertification, canViewTradeRoom } from "@/lib/rbac";
+import { shopifyMenu } from "@/lib/shopifyOrders";
 import { WAITING_SHOPS } from "@/lib/sellerDetails";
 import { REPORTS_TO_LOOK_UP } from "@/lib/labReportQueue";
 import { gemLabStaffAppUrl } from "@/lib/gemlab";
@@ -197,6 +198,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (canOpen(session.tools, "/market-orders") && canPublishItems(session.roles) && canManageInventory(session.roles) && business && !business.practiceFilledAt) {
     const [waiting, any] = await Promise.all([shopOrdersWaiting(session.businessId), db.marketOrder.count()]);
     if (any > 0 || (business.storefrontEnabled && business.marketStatus === "APPROVED")) roleFilteredNav.push({ href: "/market-orders", label: waiting > 0 ? `Marketplace orders (${waiting})` : "Marketplace orders", iconKey: "orders" });
+  }
+  // Orders from the business's own Shopify store: once it is connected, and for whoever can connect it when Shopify is used here already.
+  if (canOpen(session.tools, "/shopify-orders") && canRecordSale(session.roles) && !business?.practiceFilledAt) {
+    const shopify = await shopifyMenu(session);
+    if (shopify) roleFilteredNav.push({ href: "/shopify-orders", label: shopify.waiting > 0 ? `Shopify orders (${shopify.waiting})` : "Shopify orders", iconKey: "orders" });
   }
   const nav: NavEntry[] = platformAdmin
     ? [

@@ -557,6 +557,8 @@ model Business {
   marketOrderNotes MarketOrderNote[]
   marketReviews    MarketReview[]
   marketReports    MarketReport[]
+  shopifySalesLink ShopifySalesLink?
+  shopifyOrders    ShopifyOrder[]
 
   @@index([marketStatus])
 }
@@ -601,6 +603,7 @@ model Branch {
   stockTransfersTo   StockTransfer[]     @relation("StockTransferTo")
   booths             Booth[]
   stockMovements     StockMovement[]
+  shopifySalesLinks  ShopifySalesLink[]
   business           Business            @relation(fields: [businessId], references: [id])
 
   @@index([businessId])
@@ -875,7 +878,8 @@ model Staff {
 
   exchangeRatesSet BusinessExchangeRate[]
 
-  supportTickets SupportTicket[]
+  supportTickets         SupportTicket[]
+  shopifyOrdersDismissed ShopifyOrder[]
 
   @@unique([businessId, email])
   @@index([shopBrandId])
@@ -1317,7 +1321,8 @@ model Sale {
   business           Business              @relation(fields: [businessId], references: [id])
 
   // Per business: two shops may both use the same one.
-  marketOrder MarketOrder?
+  marketOrder  MarketOrder?
+  shopifyOrder ShopifyOrder?
 
   @@unique([businessId, invoiceNumber])
   @@index([branchId])
@@ -4331,26 +4336,26 @@ model MarketOrder {
   isOffer    Boolean
 
   // As it was when it was asked for: the piece may change or be deleted.
-  itemName       String
-  itemSku        String
-  itemImage      String?
+  itemName        String
+  itemSku         String
+  itemImage       String?
   /// A name or letters the buyer wants on a piece of the shop for personal pieces, and the design number of Name Necklace fonts.
   lettering       String?
   letteringDesign Int?
-  askingPrice    Float?
+  askingPrice     Float?
   // One piece per order. What is on the table now, then what was agreed.
-  amount         Float
-  currency       String
+  amount          Float
+  currency        String
   /// Same currency. Set by the shop when it says yes or names a price.
-  deliveryCost   Float?
-  payInfo        String?
+  deliveryCost    Float?
+  payInfo         String?
   // The shop's return promise as the buyer saw it when they ordered.
-  returnDays     Int?
-  returnShopPays Boolean @default(false)
-  returnNote     String?
+  returnDays      Int?
+  returnShopPays  Boolean @default(false)
+  returnNote      String?
   // Likewise what it said about sending and its own terms.
-  deliveryPolicy String?
-  shopTerms      String?
+  deliveryPolicy  String?
+  shopTerms       String?
 
   buyerName    String
   buyerPhone   String
@@ -4592,6 +4597,80 @@ model ShopInvite {
 }
 
 /// Which stock item is which piece in Shopify.
+/// The business's own Shopify store, read for its orders (src/lib/shopifyOrders.ts).
+/// Read only: nothing is ever written to the store.
+model ShopifySalesLink {
+  id              String    @id @default(cuid())
+  businessId      String    @unique
+  /// Whose sales they are: its staff see the orders, and new invoices start there.
+  branchId        String
+  /// "my-shop.myshopify.com"
+  domain          String
+  clientId        String
+  /// Encrypted (tokenCrypto).
+  clientSecretEnc String
+  storeName       String
+  currency        String
+  /// Orders made before this day are left out: they are in the books already.
+  startAt         DateTime
+  /// Everything Shopify changed up to here has been read.
+  readTo          DateTime?
+  /// Shopify doesn't give this app the buyers' names and numbers (the store's plan, or the app's own setting).
+  noBuyers        Boolean   @default(false)
+  runningSince    DateTime?
+  checkedAt       DateTime?
+  problem         String?
+  createdAt       DateTime  @default(now())
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branch   Branch   @relation(fields: [branchId], references: [id])
+
+  @@index([branchId])
+}
+
+/// An order made in the business's Shopify store, waiting for somebody to
+/// write its invoice, or with it. All amounts are in the store's currency and
+/// as they are now, after returns.
+model ShopifyOrder {
+  id            String    @id @default(cuid())
+  businessId    String
+  shopifyId     String
+  /// "#1042"
+  name          String
+  orderedAt     DateTime
+  currency      String
+  /// What the buyer pays in all, for the pieces, for delivery, and tax that is not in the prices.
+  total         Float
+  pieces        Float
+  delivery      Float     @default(0)
+  tax           Float     @default(0)
+  received      Float     @default(0)
+  refunded      Float     @default(0)
+  cancelledAt   DateTime?
+  payWays       String[]  @default([])
+  fromMarket    Boolean   @default(false)
+  buyerName     String?
+  buyerPhone    String?
+  note          String?
+  /// OrderLine[] of src/lib/shopifyOrderRules.ts
+  lines         Json
+  saleId        String?   @unique
+  /// Somebody said that it needs no invoice from here (typed in by hand already).
+  dismissedAt   DateTime?
+  dismissedById String?
+  /// How its money stood when the invoice was written, or when somebody last looked at a change.
+  okState       String?
+  createdAt     DateTime  @default(now())
+
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  sale        Sale?    @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  dismissedBy Staff?   @relation(fields: [dismissedById], references: [id], onDelete: SetNull)
+
+  @@unique([businessId, shopifyId])
+  @@index([businessId, orderedAt])
+  @@index([dismissedById])
+}
+
 model ShopifyStone {
   id         String          @id @default(cuid())
   businessId String
