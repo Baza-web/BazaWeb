@@ -19,8 +19,10 @@ import { buyerMove, placeOrder, tellShop, writeNote } from "@/lib/marketOrders";
 import { saveReview } from "@/lib/marketTrust";
 import { REVIEW_LENGTH } from "@/lib/marketTrustRules";
 import { FINISHES } from "@/lib/plating";
+import { ringSizeWords } from "@/lib/ringSizes";
 import { shopPromise } from "@/lib/shopPolicies";
 import { assertStrongOwnerPassword } from "@/lib/provisioning";
+import { paidInStore, storeCheckout } from "@/lib/shopifyBuy";
 import { stillInShopify } from "@/lib/shopifyShelf";
 import { isMarketplaceHost, publicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
@@ -108,6 +110,35 @@ export async function sendOrder(itemId: string, asOffer: boolean, formData: Form
   after(() => tellShop(order, order.isOffer ? "New offer from the marketplace" : "New order from the marketplace"));
   if (!buyer) await signInBuyer(order.buyerId);
   return { go: `/my-orders/${order.id}?new=1` };
+}
+
+/**
+ * Buying a piece that is paid for at once (src/lib/shopifyBuy.ts): no order and
+ * no account here, the buyer goes on to the store's checkout with what they chose.
+ */
+export async function payInStore(itemId: string, formData: FormData): Promise<FieldFormResult> {
+  if (!(await isMarketplaceHost())) return { error: "Pieces are bought on the marketplace." };
+  if (formData.get("website")) return { error: WAIT };
+  const found = await publicItem({ id: itemId });
+  const at = found?.takesOrders ? await paidInStore(found) : null;
+  if (!found || !at) return { error: "This piece can't be paid for here any more. Load this page again to see how to buy it." };
+
+  const choice = found.choices.find((c) => c.name === formData.get("choice"));
+  if (found.choices.length > 0 && !choice) return { error: "Choose which one you would like.", field: "choice" };
+  const ringSize = found.category === "RING" ? ringSizeWords(formData.get("ringSize")) : null;
+  if (found.category === "RING" && !ringSize) return { error: "Choose your ring size, or say that you are not sure.", field: "ringSize" };
+  if (tooMany(`pay:${await visitor()}`, 30)) return { error: WAIT };
+
+  const sold = "Sorry, this piece has just been sold. It is off the marketplace now.";
+  const there = await stillInShopify(found.id, choice?.name);
+  if (there === "NOT_THIS_CHOICE") return { error: `Sorry, ${choice?.name} has just sold out. Please choose another one.`, field: "choice" };
+  if (there === "SOLD") return { error: sold };
+
+  const made = await storeCheckout(found.id, { choice: choice?.name ?? null, lettering: found.personal ? orderedLettering(formData.get("lettering"), formData.get("design")) : null, ringSize, shop: found.business.name, sku: found.sku });
+  if ("url" in made) return { go: made.url };
+  if ("gone" in made) return { error: choice ? `Sorry, ${choice.name} has just sold out. Please choose another one.` : sold, ...(choice ? { field: "choice" } : {}) };
+  console.error(`The checkout of ${at.store} could not be opened for ${found.sku}: ${made.problem}`);
+  return { error: `${at.name}'s checkout can't be opened at the moment. You have not paid anything. Please try again in a few minutes.` };
 }
 
 export async function moveMyOrder(id: string, move: BuyerMove): Promise<FieldFormResult> {

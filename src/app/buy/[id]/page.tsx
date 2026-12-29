@@ -8,6 +8,7 @@ import { MarketShell } from "@/components/market/MarketShell";
 import { OnThePiece, Plating, WishScope } from "@/components/market/OnThePiece";
 import { platedChoices } from "@/components/market/platedChoices";
 import { LawFirst, ShopWords } from "@/components/market/Policies";
+import { RingSize } from "@/components/market/RingSize";
 import { ReturnPromise } from "@/components/market/Trust";
 import { FORM_ERROR, HELP, LABEL, PROBLEM, TEXTAREA } from "@/components/market/form";
 import { FIELD, LINER, PRIMARY, TITLE } from "@/components/market/look";
@@ -21,10 +22,11 @@ import { openOrderFor } from "@/lib/marketOrders";
 import { NO_DELIVERY_WORDS, payWords, shopPromise } from "@/lib/shopPolicies";
 import { PRICE_ON_REQUEST } from "@/lib/itemVisibility";
 import { isMarketplaceHost, marketplaceCategories, publicItem } from "@/lib/storefront";
+import { paidInStore } from "@/lib/shopifyBuy";
 import { photoAt } from "@/lib/shopifyStones";
 import { formatMoney } from "@/lib/utils";
 import { WHATSAPP_HELP } from "@/lib/whatsappNumber";
-import { sendOrder } from "../../my-orders/actions";
+import { payInStore, sendOrder } from "../../my-orders/actions";
 
 export const metadata: Metadata = { title: "Buy on GemLog Marketplace", robots: { index: false } };
 
@@ -45,13 +47,61 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   const open = buyer && (await openOrderFor(buyer.id, item.id));
   const from = startsAt(item.choices);
   const paying = await payingAt(item.business);
+  const direct = offering ? null : await paidInStore(item);
   const price = item.price && `${from ? "from " : ""}${formatMoney(item.price.amount, item.price.currency)}`;
   const here = buyHref(offering && item.price !== null);
-  const stop = open
+  const stop = direct ? null : open
     ? { title: "You have asked for this piece already", text: "See where it stands, or write to the shop there.", href: `/my-orders/${open.id}`, label: `Open order ${open.number}` }
     : staff?.businessId === item.businessId
       ? { title: "This piece is from your own shop", text: "Buyers see the order form here.", href: `/listing/${item.id}`, label: "Back to the piece" }
       : null;
+
+  // The same in both forms: paying at once, and ordering from the shop.
+  const pieceFields = (
+    <>
+      {plated && <Plating choices={plated} />}
+      {item.choices.length > 0 && !plated && (
+        <div>
+          <label className={LABEL} htmlFor="choice">Which one would you like?</label>
+          <select id="choice" name="choice" required defaultValue={item.choices.length === 1 ? item.choices[0].name : ""} className={FIELD} aria-describedby="choice-problem">
+            <option value="" disabled>Choose one</option>
+            {item.choices.map((c) => <option key={c.name} value={c.name}>{c.price ? `${c.name}, ${formatMoney(c.price.amount, c.price.currency)}` : c.name}</option>)}
+          </select>
+          <FieldError name="choice" className={PROBLEM} />
+        </div>
+      )}
+      {lettering && <OnThePiece initial={lettering} chosen={Number(wish.design) || undefined} />}
+    </>
+  );
+  const policies = (payText: string, title = "Before you order") => (
+    <section aria-labelledby="policies" className="space-y-5 rounded-2xl border border-paper-line p-5">
+      <h2 id="policies" className="font-gem text-2xl">{title}</h2>
+      <div>
+        <h3 className="mb-1 font-bold">Paying</h3>
+        <ShopWords>{payText}</ShopWords>
+      </div>
+      <div>
+        <h3 className="mb-1 font-bold">Sending</h3>
+        <ShopWords>{item.business.deliveryPolicy ?? NO_DELIVERY_WORDS}</ShopWords>
+      </div>
+      <div>
+        <h3 className="mb-1 font-bold">Sending it back</h3>
+        <ReturnPromise rules={item.business} muted="text-paper-muted" />
+      </div>
+      {item.business.shopTerms && (
+        <div>
+          <h3 className="mb-1 font-bold">The shop&apos;s terms</h3>
+          <ShopWords>{item.business.shopTerms}</ShopWords>
+          <LawFirst />
+        </div>
+      )}
+    </section>
+  );
+  const honeypot = (
+    <div className="hidden" aria-hidden="true">
+      <label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
+    </div>
+  );
 
   return (
     <MarketShell stocked={stocked}>
@@ -77,19 +127,39 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
               See all details again
             </Link>
             <ol className="hidden border-t border-paper-line pt-3 text-[15px] leading-relaxed lg:block">
-              <Steps offering={offering} throughUs={paying.ours} />
+              <Steps offering={offering} throughUs={paying.ours} direct={direct?.name} />
             </ol>
           </div>
         </aside>
 
         <div className="min-w-0">
-          <h1 className={TITLE}>{offering ? "Make an offer" : "Order this piece"}</h1>
+          <h1 className={TITLE}>{offering ? "Make an offer" : direct ? "Buy this piece" : "Order this piece"}</h1>
           {stop ? (
             <div className="mt-6 max-w-xl rounded-2xl border border-paper-line p-5">
               <p className="text-lg font-bold">{stop.title}</p>
               <p className="mt-2 leading-relaxed">{stop.text}</p>
               <Link href={stop.href} className={`${PRIMARY} mt-4`}>{stop.label}</Link>
             </div>
+          ) : direct ? (
+            <>
+              <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-paper-muted">
+                You pay now at {direct.name}&apos;s own checkout. Delivery is added there, and you see the full amount before you pay.
+              </p>
+              <p className="mt-1">
+                <Link href={buyHref(true)} className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-4 hover:no-underline">Or offer another price</Link>
+              </p>
+              <WishScope plated={chosen}>
+              <FieldForm action={payInStore.bind(null, item.id)} submit={from ? "Pay now" : `Pay now, ${price}`} pending="Opening the checkout…" className="mt-4 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
+                {pieceFields}
+                {item.category === "RING" && <RingSize />}
+                {policies(`You pay at ${direct.name}'s checkout, in ${item.currency}. It shows the ways to pay before you confirm. No account is needed on GemLog Marketplace.`, "Before you pay")}
+                {honeypot}
+              </FieldForm>
+              </WishScope>
+              <ol className="mt-8 max-w-xl border-t border-paper-line pt-3 text-[15px] leading-relaxed lg:hidden">
+                <Steps offering={offering} throughUs={paying.ours} direct={direct.name} />
+              </ol>
+            </>
           ) : (
             <>
               <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-paper-muted">
@@ -115,18 +185,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
               <FieldForm key={String(offering)} action={sendOrder.bind(null, item.id, offering)} submit={offering ? "Send my offer" : from ? "Place order" : `Place order, ${price}`} pending="Sending…" className="mt-6 max-w-xl space-y-6" buttonClassName={`${PRIMARY} w-full`} errorClassName={FORM_ERROR}>
                 {item.price && <input type="hidden" name="seen" value={priceSeen(item.price, item.choices)} />}
                 <input type="hidden" name="promise" value={shopPromise(item.business)} />
-                {plated && <Plating choices={plated} />}
-                {item.choices.length > 0 && !plated && (
-                  <div>
-                    <label className={LABEL} htmlFor="choice">Which one would you like?</label>
-                    <select id="choice" name="choice" required defaultValue={item.choices.length === 1 ? item.choices[0].name : ""} className={FIELD} aria-describedby="choice-problem">
-                      <option value="" disabled>Choose one</option>
-                      {item.choices.map((c) => <option key={c.name} value={c.name}>{c.price ? `${c.name}, ${formatMoney(c.price.amount, c.price.currency)}` : c.name}</option>)}
-                    </select>
-                    <FieldError name="choice" className={PROBLEM} />
-                  </div>
-                )}
-                {lettering && <OnThePiece initial={lettering} chosen={Number(wish.design) || undefined} />}
+                {pieceFields}
                 {offering && (
                   <div>
                     <label className={LABEL} htmlFor="offer">Your offer in {item.currency}</label>
@@ -165,28 +224,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                     <FieldError name="words" className={PROBLEM} />
                   </div>
                 </fieldset>
-                <section aria-labelledby="policies" className="space-y-5 rounded-2xl border border-paper-line p-5">
-                  <h2 id="policies" className="font-gem text-2xl">Before you order</h2>
-                  <div>
-                    <h3 className="mb-1 font-bold">Paying</h3>
-                    <ShopWords>{payWords(paying)}</ShopWords>
-                  </div>
-                  <div>
-                    <h3 className="mb-1 font-bold">Sending</h3>
-                    <ShopWords>{item.business.deliveryPolicy ?? NO_DELIVERY_WORDS}</ShopWords>
-                  </div>
-                  <div>
-                    <h3 className="mb-1 font-bold">Sending it back</h3>
-                    <ReturnPromise rules={item.business} muted="text-paper-muted" />
-                  </div>
-                  {item.business.shopTerms && (
-                    <div>
-                      <h3 className="mb-1 font-bold">The shop&apos;s terms</h3>
-                      <ShopWords>{item.business.shopTerms}</ShopWords>
-                      <LawFirst />
-                    </div>
-                  )}
-                </section>
+                {policies(payWords(paying))}
                 {!buyer && (
                   <fieldset className="space-y-5">
                     <legend className="mb-1 w-full border-b border-paper-ink pb-2 font-gem text-2xl">Your account</legend>
@@ -205,9 +243,7 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
                     </div>
                   </fieldset>
                 )}
-                <div className="hidden" aria-hidden="true">
-                  <label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
-                </div>
+                {honeypot}
               </FieldForm>
               </WishScope>
               <ol className="mt-8 max-w-xl border-t border-paper-line pt-3 text-[15px] leading-relaxed lg:hidden">
@@ -221,13 +257,15 @@ export default async function BuyPage({ params, searchParams }: { params: Promis
   );
 }
 
-function Steps({ offering, throughUs }: { offering: boolean; throughUs: boolean }) {
-  const steps = [
-    offering ? "The shop says yes, names another price, or says no." : "The shop confirms your order and the delivery cost.",
-    throughUs ? "The piece is kept for you, and you pay here on the marketplace." : "The piece is kept for you, and you see how to pay the shop.",
-    throughUs ? "We keep the money until the piece is on its way, and longer when the shop is new." : "You pay the shop directly. GemLog Marketplace doesn't hold the money.",
-    "The shop sends it, and you follow it under My orders.",
-  ];
+function Steps({ offering, throughUs, direct }: { offering: boolean; throughUs: boolean; direct?: string }) {
+  const steps = direct
+    ? [`You go on to ${direct}'s checkout with this piece.`, "You pay there, and the receipt comes by email.", `${direct} sends it and writes to you about the delivery.`]
+    : [
+        offering ? "The shop says yes, names another price, or says no." : "The shop confirms your order and the delivery cost.",
+        throughUs ? "The piece is kept for you, and you pay here on the marketplace." : "The piece is kept for you, and you see how to pay the shop.",
+        throughUs ? "We keep the money until the piece is on its way, and longer when the shop is new." : "You pay the shop directly. GemLog Marketplace doesn't hold the money.",
+        "The shop sends it, and you follow it under My orders.",
+      ];
   return steps.map((text, i) => (
     <li key={text} className="flex gap-3 py-1.5">
       <span className="font-bold text-paper-blue" aria-hidden="true">{i + 1}</span>

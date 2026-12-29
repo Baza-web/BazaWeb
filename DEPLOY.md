@@ -569,6 +569,31 @@ therefore counts as one of each metal, and is filled up again on the next check
 (every ten minutes) while Shopify still has it, so one order doesn't take it off
 the marketplace. A stone, and anything that comes in one way only, is one.
 
+### Paying straight away for the owner's own pieces (no settings)
+
+A piece of the platform's own business that follows its Shopify store
+(**Inventory → Marketplace → Collections**) is not ordered on the marketplace
+first. **Buy it** opens a short page (colour, name on the piece, ring size),
+and **Pay now** sends the buyer to that store's own checkout with the piece in
+the cart. They pay there with whatever the store offers, the sale is an order
+in Shopify like any other, and Shopify sends the receipt.
+
+- Nothing to set up and no key: the cart is made the way the store's own
+  pages make one. Nothing in the store is changed.
+- On the Shopify order, under the piece: `Personalisation` (the name, the same
+  label the store's own product page uses), `Name design` (the number of the
+  design in **Name Necklace fonts**) and `Ring size`. Under "Additional
+  details": `Bought through: GemLog Marketplace`, the shop and the code.
+- No order and no buyer account are made on the marketplace, so these sales
+  are not under **Marketplace orders**: they are in Shopify. The piece goes
+  off the marketplace at the next ten-minute check once Shopify has sold it.
+- **Make an offer** still goes to the shop, which answers first.
+- Pieces that are not in the store, and every other seller's pieces, are
+  ordered from the shop as before. Another seller's own Shopify store is never
+  used: the money would pass the marketplace by.
+- To switch it off for all pieces, put `MARKET_DIRECT_CHECKOUT=off` in `.env`
+  and run `docker compose up -d app`. Buyers then order from the shop again.
+
 ### From the free shop to the full system
 
 Migration `20270104090000_shop_upgrade` (applied by the normal update); no new

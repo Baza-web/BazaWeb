@@ -10,6 +10,7 @@ import { isCheckedSeller } from "@/lib/marketTrustRules";
 import { payingAt } from "@/lib/marketCheckout";
 import { ANSWER_DAYS } from "@/lib/marketOrderRules";
 import { NO_DELIVERY_WORDS, payWords } from "@/lib/shopPolicies";
+import { paidInStore } from "@/lib/shopifyBuy";
 import { buildWhatsAppLink, type PublicItem } from "@/lib/storefront";
 import { formatMoney } from "@/lib/utils";
 import type { ViewerMoney } from "@/lib/viewerCurrency";
@@ -41,6 +42,8 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
   const orders = ordering && item.takesOrders;
   const paying = orders ? await payingAt(shop) : { ours: false, ways: shop.payWays };
   const throughUs = paying.ours;
+  // Paid for at once in the shop's own store, without an order here first.
+  const direct = orders ? await paidInStore(item) : null;
   const plated = platedChoices(item);
   const loose = item.category === "LOOSE_STONE";
   const stated = gemDetailRows(item);
@@ -108,7 +111,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
             <>
               {item.price && <WishLink href={`/buy/${item.id}`} className={`${PRIMARY} w-full`}>Buy it</WishLink>}
               <WishLink href={`/buy/${item.id}?offer=1`} className={`${item.price ? SECONDARY : PRIMARY} w-full`}>Make an offer</WishLink>
-              <p className="text-[15px] leading-relaxed text-paper-muted">You pay nothing now. The shop answers first.</p>
+              <p className="text-[15px] leading-relaxed text-paper-muted">{direct ? `Buy it and you pay at ${direct.name}'s checkout. With an offer, the shop answers first.` : "You pay nothing now. The shop answers first."}</p>
             </>
           )}
           {whatsappLink ? (
@@ -153,7 +156,7 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
           </Section>
           <Section title="Paying and sending">
             <div className="space-y-3">
-              <ShopWords>{payWords(paying)}</ShopWords>
+              <ShopWords>{direct ? `You pay at ${direct.name}'s checkout, in ${item.currency}. With an offer, you pay after the shop has said yes.` : payWords(paying)}</ShopWords>
               <ShopWords>{shop.deliveryPolicy ?? NO_DELIVERY_WORDS}</ShopWords>
             </div>
           </Section>
@@ -164,13 +167,18 @@ export async function ListingDetail({ item, viewer, shopHref, saved, seenOn, ord
             </Section>
           )}
           <Section title="How buying works">
-            {orders && (
+            {orders && direct && (
+              <p className="mb-3 leading-relaxed">
+                Buy it and you go straight to {direct.name}&apos;s checkout: you pay there, the receipt comes by email, and the shop sends the piece. Or offer your price: the shop has {ANSWER_DAYS} days to answer.
+              </p>
+            )}
+            {orders && !direct && (
               <p className="mb-3 leading-relaxed">
                 Order the piece or offer your price. The shop has {ANSWER_DAYS} days to say yes and tell you what delivery costs. Then the piece is kept for you, you pay, and the shop sends it. You follow it all under My orders.
               </p>
             )}
             <p className="leading-relaxed">
-              {throughUs ? "The shop sells you the piece and sends it. You pay on GemLog Marketplace. We keep the money until the piece is on its way, and longer when the shop is new." : "You buy straight from the shop: agree the price, payment and delivery with them. GemLog Marketplace doesn't take payments."} If a lab certificate is shown, check it with the lab before you pay.
+              {direct ? `The shop sells you the piece and sends it. The payment goes to ${direct.name}.` : throughUs ? "The shop sells you the piece and sends it. You pay on GemLog Marketplace. We keep the money until the piece is on its way, and longer when the shop is new." : "You buy straight from the shop: agree the price, payment and delivery with them. GemLog Marketplace doesn't take payments."} If a lab certificate is shown, check it with the lab before you pay.
             </p>
           </Section>
         </div>
