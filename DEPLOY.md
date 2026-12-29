@@ -1494,6 +1494,27 @@ longer match. **Remove price code** turns the feature off again.
 optional column on the business) is applied automatically on the next
 `docker compose up -d --build`.
 
+## Opening balances (Accounting)
+
+Nothing to set and nothing to migrate: it goes live with the normal update.
+
+**Accounting → Opening Balances** (`/accounting/opening-balances`, the same
+roles as the rest of Accounting: Owner, Admin, Manager, Accountant) lists every
+asset, liability and equity account with a Debit and a Credit box.
+
+1. Add the accounts that are missing at the top of the page (for example Stated
+   Capital, Director's Account, one payable per supplier group or salesperson).
+   The number is given automatically when none is typed.
+2. Choose the day the books start, fill in each balance, and save. If the two
+   columns differ, the page says by how much and which equity account takes it.
+3. It can be saved again at any time. Each save posts one journal entry with
+   only what changed (reference `OPENING-BALANCES`); nothing posted is edited.
+   A date inside a closed period is refused until the period is reopened in
+   Accounting Setup.
+
+Customers' and suppliers' individual balances are not made by this page: the
+AR and AP ageing reports are built from sales and purchase orders.
+
 ## AI scanning (Accounting + Sales)
 
 On the **Accounting** page, "Record an expense" has a **Scan a receipt**

@@ -16,6 +16,7 @@ import { ALL_ROLES, DENIED_TEXT, loginAs, type DemoRole } from "./support/accoun
  */
 const GATED_ROUTES: { path: string; allowed: DemoRole[] }[] = [
   { path: "/accounting", allowed: ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"] },
+  { path: "/accounting/opening-balances", allowed: ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"] },
   { path: "/activity", allowed: ["OWNER", "ADMIN"] },
   { path: "/branches", allowed: ["OWNER", "ADMIN"] },
   { path: "/brands", allowed: ["OWNER", "ADMIN"] },

@@ -432,8 +432,17 @@ export default async function AccountingPage({
         </div>
         <div className="card flex flex-wrap items-center justify-between gap-3">
           <div>
+            <h2 className="font-medium">Opening Balances</h2>
+            <p className="text-sm text-stone-500">What every account held when the books started here. Add missing accounts and save again any time.</p>
+          </div>
+          <Link href="/accounting/opening-balances" className="btn-primary">
+            Open
+          </Link>
+        </div>
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <div>
             <h2 className="font-medium">Accounting Setup</h2>
-            <p className="text-sm text-stone-500">Opening balances and backfilling historic transactions.</p>
+            <p className="text-sm text-stone-500">Chart of accounts, closing a period and backfilling historic transactions.</p>
           </div>
           <Link href="/accounting/setup" className="btn-primary">
             Open
