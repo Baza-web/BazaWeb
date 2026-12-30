@@ -7,6 +7,8 @@ import { nextInvoiceNumber } from "@/lib/invoiceNumbers";
 import { db, type TxClient } from "@/lib/db";
 import { requireSessionOrRedirect, type ActiveSession } from "@/lib/auth";
 import { asCurrency, CURRENCY_CODES, formatRate, isUsableRate, type CurrencyCode } from "@/lib/currency";
+import { moneyState } from "@/lib/shopifyOrderRules";
+import { orderToSell, waitingOrders } from "@/lib/shopifyOrders";
 import { ratesForBusiness } from "@/lib/exchangeRates";
 import { outstandingOf, paymentEffect, rateLooksWrong, saleMoney } from "@/lib/saleMoney";
 import { revalidatePath } from "next/cache";
@@ -271,6 +273,11 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
   const marketOrder = marketOrderId ? await db.marketOrder.findFirst({ where: { id: marketOrderId, saleId: null, status: { in: ["ACCEPTED", "SENT", "RECEIVED"] } } }) : null;
   if (marketOrderId && !marketOrder) throw new SaleRefused("This marketplace order has its invoice already, or was cancelled. Look at it under Marketplace orders.");
 
+  // The invoice for an order from the business's own Shopify store.
+  const shopifyOrderId = String(formData.get("shopifyOrderId") || "").trim() || null;
+  const shopifyOrder = shopifyOrderId ? await orderToSell(session, shopifyOrderId) : null;
+  if (shopifyOrderId && !shopifyOrder) throw new SaleRefused("This Shopify order has its invoice already, was put aside or was cancelled. Look at it under Shopify orders.");
+
   const parsed = saleSchema.parse({
     customerId: formData.get("customerId") || undefined,
     branchId,
@@ -455,6 +462,14 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
       if (keptItemId) await tx.inventoryItem.updateMany({ where: { id: keptItemId, status: "RESERVED" }, data: { status: soldFrom } });
     }
 
+    if (shopifyOrder) {
+      const linked = await tx.shopifyOrder.updateMany({
+        where: { ...waitingOrders(saleBusinessId), id: shopifyOrder.id },
+        data: { saleId: created.id, okState: moneyState(shopifyOrder) },
+      });
+      if (linked.count !== 1) throw new SaleRefused("This Shopify order was cancelled, or somebody has just written its invoice.");
+    }
+
     const finalQuantities: Record<string, number> = {};
     for (const [index, line] of parsed.items.entries()) {
       const inv = inventoryItems.find((i) => i.id === line.inventoryItemId)!;
@@ -560,6 +575,7 @@ async function recordSale(formData: FormData, boothId: string | null = null) {
 
   if (whatsappOrderId) revalidatePath("/whatsapp-orders");
   if (marketOrder) revalidatePath("/market-orders", "layout");
+  if (shopifyOrder) revalidatePath("/shopify-orders", "layout");
   return { id: sale.created.id, invoiceNumber: sale.created.invoiceNumber, charged: formatMoney(money.charged.total, parsed.currency) };
 }
 

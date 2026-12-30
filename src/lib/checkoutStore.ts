@@ -1,15 +1,19 @@
 import "server-only";
 
 /**
- * Talks to the one Shopify store that is the marketplace's checkout, through
- * an app of the store owner's own (Shopify's Dev Dashboard). It makes and
- * deletes draft orders, whose payment page is Shopify's checkout, and reads
- * whether they were paid. It never touches products, customers or refunds.
+ * Talks to a Shopify store through an app of the store owner's own (Shopify's
+ * Dev Dashboard): the one store that is the marketplace's checkout, and the
+ * stores whose orders come into Sales (src/lib/shopifyOrders.ts, which only
+ * reads). For the checkout it makes and deletes draft orders, whose payment
+ * page is Shopify's checkout, and reads whether they were paid. It never
+ * touches products, customers or refunds.
  */
 export type StoreKey = { domain: string; clientId: string; clientSecret: string };
 
 /** Something the platform owner can read and act on. */
 export class CheckoutProblem extends Error {}
+/** The key works, but the app may not read or do this. */
+export class StoreDenied extends CheckoutProblem {}
 
 const VERSION = "2026-10";
 const NEEDS = ["write_draft_orders", "read_orders"];
@@ -34,32 +38,34 @@ async function post(key: StoreKey, path: string, headers: Record<string, string>
   }
 }
 
-let kept: { of: string; token: string; until: number } | null = null;
+const kept = new Map<string, { token: string; until: number }>();
 const name = (key: StoreKey) => `${key.domain} ${key.clientId} ${key.clientSecret}`;
 
 /** Shopify gives a token for a day. Kept in memory only. */
 async function token(key: StoreKey): Promise<string> {
-  if (kept && kept.of === name(key) && kept.until > Date.now()) return kept.token;
+  const had = kept.get(name(key));
+  if (had && had.until > Date.now()) return had.token;
   const res = await post(key, "/admin/oauth/access_token", { "Content-Type": "application/x-www-form-urlencoded" }, new URLSearchParams({ grant_type: "client_credentials", client_id: key.clientId, client_secret: key.clientSecret }).toString());
   const answer = (await res.json().catch(() => null)) as { access_token?: unknown; expires_in?: unknown } | null;
   if (!res.ok || typeof answer?.access_token !== "string") {
     throw new CheckoutProblem(res.status >= 500 || res.status === 429 ? "Shopify is busy. Try again in a few minutes." : "Shopify doesn't accept this Client ID and secret for this store. Check all three, and that the app is installed in the store.");
   }
   const seconds = typeof answer.expires_in === "number" ? answer.expires_in : 3600;
-  kept = { of: name(key), token: answer.access_token, until: Date.now() + Math.max(60, seconds - 600) * 1000 };
-  return kept.token;
+  if (kept.size > 200) kept.clear();
+  kept.set(name(key), { token: answer.access_token, until: Date.now() + Math.max(60, seconds - 600) * 1000 });
+  return answer.access_token;
 }
 
-async function ask<T>(key: StoreKey, query: string, variables: object = {}, again = true): Promise<T> {
+export async function ask<T>(key: StoreKey, query: string, variables: object = {}, again = true): Promise<T> {
   const res = await post(key, `/admin/api/${VERSION}/graphql.json`, { "Content-Type": "application/json", "X-Shopify-Access-Token": await token(key) }, JSON.stringify({ query, variables }));
   if (res.status === 401 && again) {
-    kept = null;
+    kept.delete(name(key));
     return ask<T>(key, query, variables, false);
   }
   const answer = (await res.json().catch(() => null)) as { data?: T; errors?: unknown } | null;
   if (!res.ok || !answer?.data || answer.errors) {
     const why = Array.isArray(answer?.errors) ? String((answer.errors[0] as { message?: unknown })?.message ?? "") : "";
-    if (/access denied|not approved/i.test(why)) throw new CheckoutProblem("The app in Shopify isn't allowed to do this. Give it write_draft_orders and read_orders, and access to customer data for orders.");
+    if (/access denied|not approved/i.test(why)) throw new StoreDenied("The app in Shopify isn't allowed to do this. Give it write_draft_orders and read_orders, and access to customer data for orders.");
     if (/throttled/i.test(why) || res.status === 429 || res.status >= 500) throw new CheckoutProblem("Shopify is busy. Try again in a few minutes.");
     throw new CheckoutProblem(`Shopify refused the request${why ? `: ${why.slice(0, 200)}` : ` (${res.status})`}`);
   }
@@ -67,10 +73,11 @@ async function ask<T>(key: StoreKey, query: string, variables: object = {}, agai
 }
 
 /** Who the store is, once the key works and allows what is needed. */
-export async function readStoreDetails(key: StoreKey): Promise<{ name: string; currency: string }> {
+export async function readStoreDetails(key: StoreKey, needs: string[] = NEEDS): Promise<{ name: string; currency: string }> {
   const d = await ask<{ shop: { name: string; currencyCode: string }; currentAppInstallation: { accessScopes: { handle: string }[] } }>(key, "{ shop { name currencyCode } currentAppInstallation { accessScopes { handle } } }");
   const may = d.currentAppInstallation.accessScopes.map((s) => s.handle);
-  const missing = NEEDS.filter((n) => !may.includes(n));
+  // "write_products" allows reading them too.
+  const missing = needs.filter((n) => !may.includes(n) && !may.includes(n.replace(/^read_/, "write_")));
   if (missing.length > 0) throw new CheckoutProblem(`The app in Shopify still needs: ${missing.join(", ")}. Add it to the app, release a new version, and accept it in the store.`);
   return { name: d.shop.name.trim(), currency: d.shop.currencyCode };
 }

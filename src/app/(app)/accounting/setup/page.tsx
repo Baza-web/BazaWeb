@@ -5,7 +5,6 @@ import { canManageAccounting } from "@/lib/rbac";
 import { getAccountingHealth } from "@/lib/accountingHealth";
 import { seedDefaultChartOfAccounts } from "../chart-of-accounts/actions";
 import { setAccountingLockThrough, clearAccountingLock } from "./actions";
-import { OpeningBalancesForm } from "@/components/OpeningBalancesForm";
 import { BackfillButton } from "@/components/BackfillButton";
 import { formatDate } from "@/lib/utils";
 
@@ -59,15 +58,16 @@ export default async function AccountingSetupPage() {
       <div className="card space-y-3">
         <h2 className="font-medium">2. Opening balances</h2>
         <p className="text-sm text-stone-500">
-          If the business was already running before this ledger existed, enter what it actually had on a given date — what&apos;s
-          already recorded as Sales/Expenses from that point on stays untouched. If you have several months of real history from
-          a previous system (not just a single starting point), use{" "}
-          <Link href="/accounting/import-history" className="text-brand-700 hover:underline">
-            Import Historical Totals
-          </Link>{" "}
-          instead — it posts one entry per month.
+          If the business was already running before this ledger existed, enter what every account held on the day the books
+          start here: cash, bank, stock, what customers owe, every payable, capital and the directors&apos; accounts. Accounts that
+          are missing can be added on the same page, and it can be saved again whenever something needs correcting.
         </p>
-        <OpeningBalancesForm defaultDate={new Date().toISOString().slice(0, 10)} disabled={!!openingAlready} />
+        <p className="text-sm text-stone-500">
+          {openingAlready ? "Opening balances are saved. Open them to check or change them." : "Nothing is saved yet."}
+        </p>
+        <Link href="/accounting/opening-balances" className="btn-primary">
+          {openingAlready ? "Open opening balances" : "Enter opening balances"}
+        </Link>
       </div>
 
       <div className="card space-y-3">

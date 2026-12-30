@@ -303,6 +303,11 @@ export function canPublishItems(roles: Role | Role[]) {
   return hasAny(roles, STAFF_MANAGER_ROLES);
 }
 
+/** Who may type in the key of the business's own Shopify store, whose orders come into Sales. Reading those orders is canRecordSale (src/lib/shopifyOrders.ts). */
+export function canConnectShopify(roles: Role | Role[]) {
+  return hasAny(roles, STAFF_MANAGER_ROLES);
+}
+
 /** Who may browse other dealers' stones in the trade room — the people who buy and sell stock. The business must ALSO be an approved dealer; see src/lib/trade.ts, which checks both. */
 export function canViewTradeRoom(roles: Role | Role[]) {
   return hasAny(roles, INVENTORY_MANAGER_ROLES);

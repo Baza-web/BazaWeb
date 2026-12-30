@@ -3,6 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireSessionOrRedirect } from "@/lib/auth";
 import { branchScope, canRecordSale } from "@/lib/rbac";
+import { shopifyMenu } from "@/lib/shopifyOrders";
 import { formatMoney, formatDate } from "@/lib/utils";
 import { Plus } from "@phosphor-icons/react/ssr";
 import { PhoneFold } from "@/components/PhoneFold";
@@ -33,6 +34,8 @@ export default async function SalesPage() {
     take: 200,
   });
 
+  const shopify = canOpen(session.tools, "/shopify-orders") ? await shopifyMenu(session) : null;
+
   // A shop that doesn't use orders shouldn't read two columns of dashes.
   const withOrders = sales.some((s) => s.orders.length > 0);
 
@@ -44,6 +47,11 @@ export default async function SalesPage() {
           <ExportButton href="/api/export/sales" />
           <PrintButton selector="#sales-table" />
         </PhoneFold>
+          {shopify && (
+            <Link href="/shopify-orders" className="btn-secondary max-sm:min-h-[44px] print:hidden">
+              {shopify.waiting > 0 ? `Shopify orders (${shopify.waiting})` : "Shopify orders"}
+            </Link>
+          )}
           {canRecordSale(session.roles) && (
             <Link href="/sales/new" className="btn-primary max-sm:min-h-[44px] print:hidden">
               <Plus size={16} aria-hidden="true" />

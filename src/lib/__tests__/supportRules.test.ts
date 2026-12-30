@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_MESSAGE, SUPPORT_SYSTEMS, needsPersonFor, readAnswer, supportPrompt, supportSystem } from "../supportRules";
+import { MAX_MESSAGE, SUPPORT_SYSTEMS, checkoutNotes, needsPersonFor, readAnswer, supportPrompt, supportSystem } from "../supportRules";
 
 test("money back, security, lost data, legal and 'a real person' always go to a person", () => {
   for (const text of [
@@ -41,4 +41,11 @@ test("what a customer writes stays inside the JSON and can't start a line of its
 test("every system has its own key and something to say", () => {
   assert.equal(new Set(SUPPORT_SYSTEMS.map((s) => s.key)).size, SUPPORT_SYSTEMS.length);
   for (const s of SUPPORT_SYSTEMS) assert.ok(s.notes.length > 40, s.key);
+});
+
+test("the assistant knows that some pieces are paid for at once, also when the marketplace has its own checkout", () => {
+  const notes = SUPPORT_SYSTEMS.map((s) => s.notes).find((n) => n.includes("Buying a piece"))!;
+  assert.match(notes, /"Pay now" button, which leads to Baza Boutique's own checkout/);
+  assert.match(notes, /not under My orders/);
+  assert.match(checkoutNotes({ commission: 5, cardRate: 3, payDays: 3, newShopSales: 3 }), /"Pay now" button stay as written above/);
 });
