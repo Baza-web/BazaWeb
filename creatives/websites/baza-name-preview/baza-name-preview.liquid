@@ -1,0 +1,46 @@
+{%- comment -%}
+  See your name: twelve numbered lettering designs under the personalisation box.
+  The buyer's choice goes on the order as a line item property. Uses assets/baza-name-preview.js and .css.
+  Accepts: block, product, form_id, engraved (boolean)
+{%- endcomment -%}
+{%- liquid
+  assign np_title = product.title | downcase
+  assign np_type = product.type | downcase | strip
+  assign np_shape = 'text'
+  if engraved
+    assign np_shape = 'plate'
+    if np_type == 'necklaces' or np_type == 'bracelets' or np_type == 'pendants'
+      assign np_shape = 'plate-chain'
+    endif
+  elsif np_title contains 'name' or np_title contains 'script'
+    if np_type == 'necklaces' or np_type == 'pendants'
+      assign np_shape = 'chain'
+    elsif np_type == 'bracelets'
+      assign np_shape = 'link'
+    elsif np_type == 'rings' or np_type == 'bangles'
+      assign np_shape = 'band'
+    endif
+  endif
+  assign np_key = block.settings.np_order_name | default: 'Design' | escape
+-%}
+{{ 'baza-name-preview.css' | asset_url | stylesheet_tag }}
+<div class="baza-np" data-baza-np data-shape="{{ np_shape }}" data-word="{{ np_key }}" hidden>
+  <script type="application/json" data-baza-np-fonts>[{% for i in (1..12) %}{% assign np_file = 'baza-name-font-' | append: i | append: '.woff2' %}{{ np_file | asset_url | json }}{% unless forloop.last %},{% endunless %}{% endfor %}]</script>
+  <input type="hidden" data-baza-np-order data-name="properties[{{ np_key }}]" form="{{ form_id }}" value="">
+  <p class="baza-np__hint" data-baza-np-none hidden>{{ block.settings.np_cannot }}</p>
+  <fieldset data-baza-np-pick>
+    <legend>{{ block.settings.np_heading }}</legend>
+    <p class="baza-np__hint">{{ block.settings.np_hint }}</p>
+    <div class="baza-np__stage" data-baza-np-holder hidden>
+      <div data-baza-np-stage></div>
+      <p class="baza-np__cap" data-baza-np-cap data-text="{{ block.settings.np_caption | escape }}"></p>
+    </div>
+    <div class="baza-np__grid" data-baza-np-grid>
+      <label class="baza-np__tile baza-np__tile--photo">
+        <input type="radio" name="baza-np-{{ block.id }}" value="0" data-baza-np-photo checked>
+        <span class="baza-np__face">{{ block.settings.np_photo_label }}</span>
+      </label>
+    </div>
+  </fieldset>
+</div>
+<script src="{{ 'baza-name-preview.js' | asset_url }}" defer></script>

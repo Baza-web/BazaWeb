@@ -1,0 +1,25 @@
+/* See your name: a drawn preview under the personalisation box */
+.baza-np { margin-top: 18px; }
+.baza-np[hidden], .baza-np [hidden] { display: none !important; }
+.baza-np fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.baza-np legend { display: block; padding: 0; margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.baza-np__hint { margin: 0 0 12px; font-size: 12px; color: var(--baza-muted, #6b6b6b); }
+.baza-np__stage { margin: 0 0 14px; border-radius: 4px; background: #f3f2f0; overflow: hidden; }
+.baza-np__stage svg { display: block; width: 100%; height: auto; }
+.baza-np__cap { margin: 0; padding: 0 14px 12px; font-size: 12px; text-align: center; color: #595959; }
+.baza-np__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.baza-np__tile { position: relative; display: block; cursor: pointer; }
+.baza-np__tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.baza-np__face { display: flex; align-items: center; justify-content: center; height: 68px; padding: 14px 8px 4px; border: 1px solid #bdbdbd; border-radius: var(--baza-btn-radius, 4px); background: #fff; overflow: hidden; }
+.baza-np__num { position: absolute; left: 8px; top: 5px; font-size: 11px; line-height: 1.2; color: #595959; }
+.baza-np__word { white-space: nowrap; line-height: 1.25; color: #111; }
+.baza-np__tile--photo { grid-column: 1 / -1; }
+.baza-np__tile--photo .baza-np__face { height: 46px; padding: 0 12px; font-size: 13px; }
+.baza-np__tile input:checked + .baza-np__face { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
+.baza-np__tile input:focus-visible + .baza-np__face { outline: 2px solid #000; outline-offset: 2px; }
+@media (min-width: 990px) {
+  .baza-np legend { font-size: 16px; }
+  .baza-np__hint, .baza-np__cap { font-size: 14px; }
+  .baza-np__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .baza-np__tile--photo .baza-np__face { height: 48px; font-size: 16px; }
+}
