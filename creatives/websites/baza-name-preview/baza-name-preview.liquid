@@ -25,7 +25,7 @@
 -%}
 {{ 'baza-name-preview.css' | asset_url | stylesheet_tag }}
 <div class="baza-np" data-baza-np data-shape="{{ np_shape }}" data-word="{{ np_key }}" hidden>
-  <script type="application/json" data-baza-np-fonts>[{% for i in (1..12) %}{% assign np_file = 'baza-name-font-' | append: i | append: '.woff2' %}{{ np_file | asset_url | json }}{% unless forloop.last %},{% endunless %}{% endfor %}]</script>
+  <script type="application/json" data-baza-np-fonts>[{% for i in (1..12) %}{% assign np_file = 'baza-name-font-' | append: i | append: '.woff2' %}{{ np_file | file_url | json }}{% unless forloop.last %},{% endunless %}{% endfor %}]</script>
   <input type="hidden" data-baza-np-order data-name="properties[{{ np_key }}]" form="{{ form_id }}" value="">
   <p class="baza-np__hint" data-baza-np-none hidden>{{ block.settings.np_cannot }}</p>
   <fieldset data-baza-np-pick>
