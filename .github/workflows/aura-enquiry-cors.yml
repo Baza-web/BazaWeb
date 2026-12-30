@@ -1,0 +1,84 @@
+name: Aura first-party enquiry CORS regression (no leads)
+on:
+  pull_request:
+    paths:
+      - 'src/app/api/platform/enquiry/route.ts'
+      - 'src/lib/groupEnquiryOrigin.ts'
+      - 'src/lib/__tests__/groupEnquiryOrigin.test.ts'
+      - 'tests/aura-enquiry-cors.integration.test.ts'
+      - '.github/workflows/aura-enquiry-cors.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aura-enquiry-cors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guarded-enquiry:
+    name: Disposable Aura CORS and zero-ticket verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: aura_enquiry_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d aura_enquiry_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/aura_enquiry_ci
+      AUTH_SECRET: synthetic-ci-aura-enquiry-no-live-provider-2026
+      AURA_CORS_TEST_URL: http://127.0.0.1:3250
+      NEXT_TELEMETRY_DISABLED: "1"
+      RESEND_API_KEY: ""
+      GOOGLE_AI_API_KEY: ""
+      ANTHROPIC_API_KEY: ""
+      STRIPE_SECRET_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Locked dependencies and Prisma client
+        run: |
+          npm ci --no-audit --no-fund
+          npx prisma generate
+      - name: Exact origin policy and typecheck
+        run: |
+          npx tsx --test src/lib/__tests__/groupEnquiryOrigin.test.ts
+          npx tsc --noEmit
+      - name: Prepare isolated schema
+        run: |
+          test "$DATABASE_URL" = "postgresql://ci:ci@127.0.0.1:5432/aura_enquiry_ci"
+          npx prisma db push --skip-generate
+      - name: Build
+        run: npm run build
+      - name: Real loopback GET and rejected/invalid POST (no enquiries)
+        run: |
+          set -euo pipefail
+          npm start -- --hostname 127.0.0.1 --port 3250 > /tmp/aura-cors-next.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3250/api/platform/enquiry >/dev/null; then break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then tail -n 100 /tmp/aura-cors-next.log; exit 1; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3250/api/platform/enquiry >/dev/null
+          if ! npx tsx --test tests/aura-enquiry-cors.integration.test.ts; then
+            tail -n 100 /tmp/aura-cors-next.log
+            exit 1
+          fi
