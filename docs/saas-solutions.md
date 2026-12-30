@@ -49,7 +49,7 @@ advert may say less than this list, never more.
 | Name Necklaces | Type the name. Send 12 designs. Print the one they choose. | One picture with 12 numbered designs to send to the customer; the chosen one printed at its exact size for the workshop, for cutting or engraving; a file for laser software; many customers' names on one A4 page | Built, ready to show you | GemLog OS, Name Necklace fonts |
 | Table Order | Guests scan the table, choose, and send. You accept, and the kitchen starts. | A code for each table or the counter, ready to print; guests see the menu and order on their own phone, with no app; nothing reaches the kitchen until your staff accept it; each dish goes to the right station; the guest sees when it is accepted | Built, ready to show you | DineFlow, QR codes and Orders |
 | Food Cost | Know what every dish really costs you. | Write the recipe once; each dish shows its ingredient cost beside its price; ingredients come off your stock when the kitchen starts cooking; food cost and what is left after ingredients, for all your outlets | Built, ready to show you | DineFlow, Menu and Inventory |
-| Orders to Books | Your Shopify orders, written into your books with one press. | New Shopify orders arrive on one list; you look and press, and the invoice is filled in; it takes the piece out of stock and puts the money in your books; it tells you when a refund or a cancellation comes after the invoice | Built, ready to show you | GemLog OS, Shopify orders |
+| Orders to Books | Your Shopify orders, filled in and ready for your books. | New Shopify orders arrive on one list; press Add to Sales and the invoice is filled in; you check it and record it; that takes the piece out of stock and puts the money in your books; it tells you when a refund or a cancellation comes after the invoice | Built, ready to show you | GemLog OS, Shopify orders |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
@@ -94,8 +94,9 @@ did it reach the kitchen. Both are for restaurants, cafés, food stalls and hote
 Orders to Books was added on 30 December 2026, after its own tests ran against a
 pretend Shopify store; it has not been tried here with a real one. It is for any shop
 that sells on Shopify and keeps its stock and books by hand.
-- New orders are looked for every ten minutes. A person presses for each order:
-  never say that the books fill themselves.
+- New orders are looked for every ten minutes. A person presses Add to Sales,
+  checks, and presses Record sale: never say "one press", or that the books fill
+  themselves.
 - It only reads from Shopify and changes nothing there. The books are our own: it does
   not send anything to QuickBooks or Xero.
 - The shop's pieces must be in our stock list, or the line is typed in by hand. What the
