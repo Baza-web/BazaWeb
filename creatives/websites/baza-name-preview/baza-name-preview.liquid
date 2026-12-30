@@ -24,22 +24,23 @@
   assign np_key = block.settings.np_order_name | default: 'Design' | escape
 -%}
 {{ 'baza-name-preview.css' | asset_url | stylesheet_tag }}
-<div class="baza-np" data-baza-np data-shape="{{ np_shape }}" data-word="{{ np_key }}" hidden>
+<div class="baza-np" data-baza-np data-shape="{{ np_shape }}" data-word="{{ np_key }}" data-mark="{{ shop.name | escape }}">
   <script type="application/json" data-baza-np-fonts>[{% for i in (1..12) %}{% assign np_file = 'baza-name-font-' | append: i | append: '.woff2' %}{{ np_file | file_url | json }}{% unless forloop.last %},{% endunless %}{% endfor %}]</script>
   <input type="hidden" data-baza-np-order data-name="properties[{{ np_key }}]" form="{{ form_id }}" value="">
+  <p class="baza-np__tease" data-baza-np-tease><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4c1.5 7 5 10 9 10s7.500-3 9-10"/><path d="m12 14 2.500 3-2.500 4-2.500-4z"/></svg><span>{{ block.settings.np_tease }}</span></p>
   <p class="baza-np__hint" data-baza-np-none hidden>{{ block.settings.np_cannot }}</p>
-  <fieldset data-baza-np-pick>
+  <fieldset data-baza-np-pick hidden>
     <legend>{{ block.settings.np_heading }}</legend>
     <p class="baza-np__hint">{{ block.settings.np_hint }}</p>
-    <div class="baza-np__stage" data-baza-np-holder hidden>
-      <div data-baza-np-stage></div>
-      <p class="baza-np__cap" data-baza-np-cap data-text="{{ block.settings.np_caption | escape }}"></p>
-    </div>
     <div class="baza-np__grid" data-baza-np-grid>
       <label class="baza-np__tile baza-np__tile--photo">
         <input type="radio" name="baza-np-{{ block.id }}" value="0" data-baza-np-photo checked>
         <span class="baza-np__face">{{ block.settings.np_photo_label }}</span>
       </label>
+    </div>
+    <div class="baza-np__stage" data-baza-np-holder hidden>
+      <div data-baza-np-stage></div>
+      <p class="baza-np__cap" data-baza-np-cap aria-live="polite" data-text="{{ block.settings.np_caption | escape }}"></p>
     </div>
   </fieldset>
 </div>

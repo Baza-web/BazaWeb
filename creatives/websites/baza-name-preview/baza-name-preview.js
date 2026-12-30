@@ -46,7 +46,7 @@
     return { l: l - PAD, r: r - PAD, t: t - EM * 1.6, b: b - EM * 1.6, a: hold(l, Math.floor(l + edge)), z: hold(Math.ceil(r - edge), r) };
   }
   function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
-  function draw(stage, text, n, metal, shape) {
+  function draw(stage, text, n, metal, shape, mark) {
     var m = measure(text, n); if (!m) return false;
     var H = shape === 'chain' ? 660 : 480, cy = shape === 'chain' ? 450 : 240, id = 'baza-np-' + (++seq), thick = DESIGNS[n - 1][1];
     var w = m.r - m.l, h = m.b - m.t, plate = shape.indexOf('plate') === 0, s = Math.min((plate ? 700 : 920) / w, (plate ? 170 : 300) / h);
@@ -77,6 +77,9 @@
     if (thick) { t.stroke = t.fill; t['stroke-width'] = thick * EM * s / 1000; t['stroke-linejoin'] = 'round'; }
     if (plate) { var hi = {}; for (var k in t) hi[k] = t[k]; hi.y = y + 3; hi.fill = '#fff'; hi.opacity = 0.75; if (thick) hi.stroke = '#fff'; el('text', hi, svg).textContent = text; } else t.style = soft;
     el('text', t, svg).textContent = text;
+    var p = el('pattern', { id: id + 'm', width: 400, height: 150, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(-16 800 240)' }, defs), f = { 'font-size': 36, 'font-weight': 600, 'letter-spacing': 2, fill: '#fff', stroke: '#444', 'stroke-width': 1, 'paint-order': 'stroke' };
+    [[20, 50], [-180, 125], [220, 125]].forEach(function (q) { f.x = q[0]; f.y = q[1]; el('text', f, p).textContent = mark; });
+    el('rect', { x: 0, y: 0, width: 1600, height: H, fill: 'url(#' + id + 'm)', opacity: 0.5, 'aria-hidden': 'true' }, svg);
     stage.textContent = ''; stage.appendChild(svg);
     return true;
   }
@@ -87,41 +90,46 @@
       if (!root || !typed || !window.FontFace) return;
       box.dataset.bazaReady = '1';
       var q = function (n) { return box.querySelector('[data-baza-np-' + n + ']'); };
-      var urls = JSON.parse(q('fonts').textContent), stage = q('stage'), holder = q('holder'), order = q('order'), cap = q('cap'), none = q('none'), pick = q('pick'), grid = q('grid');
-      var shape = box.getAttribute('data-shape'), chosen = 0, words = [], started = 0;
+      var urls = JSON.parse(q('fonts').textContent), stage = q('stage'), holder = q('holder'), order = q('order'), cap = q('cap'), none = q('none'), pick = q('pick'), grid = q('grid'), tease = q('tease'), calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var shape = box.getAttribute('data-shape'), mark = box.getAttribute('data-mark') || 'Baza Boutique', chosen = 0, words = [], started = 0;
       DESIGNS.forEach(function (d, i) {
         var tile = document.createElement('label'); tile.className = 'baza-np__tile';
         var r = document.createElement('input'); r.type = 'radio'; r.name = q('photo').name; r.value = i + 1; r.setAttribute('aria-label', box.getAttribute('data-word') + ' ' + (i + 1) + ', ' + d[0]);
         var face = document.createElement('span'); face.className = 'baza-np__face';
         var num = document.createElement('span'); num.className = 'baza-np__num'; num.textContent = i + 1;
         var word = document.createElement('span'); word.className = 'baza-np__word'; word.style.fontFamily = family(i + 1);
-        face.appendChild(num); face.appendChild(word); tile.appendChild(r); tile.appendChild(face); grid.appendChild(tile); words.push(word);
+        var wm = document.createElement('span'); wm.className = 'baza-np__mark'; wm.setAttribute('aria-hidden', 'true'); wm.textContent = mark;
+        face.appendChild(num); face.appendChild(word); face.appendChild(wm); tile.appendChild(r); tile.appendChild(face); grid.appendChild(tile); words.push(word);
       });
       function text() { return typed.value.replace(/\s+/g, ' ').trim(); }
       function big() {
-        var ok = chosen > 0 && text() && DRAWABLE.test(text()) && draw(stage, text(), chosen, metalOf(root), shape);
+        var ok = chosen > 0 && text() && DRAWABLE.test(text()) && draw(stage, text(), chosen, metalOf(root), shape, mark);
         holder.hidden = !ok;
         if (ok) { cap.textContent = cap.getAttribute('data-text').replace('[n]', chosen); order.name = order.getAttribute('data-name'); order.value = chosen + ' (' + DESIGNS[chosen - 1][0] + ')'; }
         else { order.removeAttribute('name'); order.value = ''; }
       }
       function refresh() {
         var t = text(), can = DRAWABLE.test(t), mine = ++started;
-        box.hidden = !t; none.hidden = can; pick.hidden = !can;
+        tease.hidden = !!t; none.hidden = !t || can; pick.hidden = !can;
         if (!t || !can) { big(); return; }
         loadFonts(urls).then(function () {
           if (mine !== started) return;
-          var wide = grid.querySelector('.baza-np__tile:not(.baza-np__tile--photo)').clientWidth - 20;
-          words.forEach(function (w, i) { w.textContent = t; w.style.fontSize = '30px'; var real = w.scrollWidth || w.offsetWidth; w.style.fontSize = Math.max(9, Math.min(30, Math.floor(30 * wide / Math.max(1, real)))) + 'px'; });
+          var strip = getComputedStyle(grid).gridAutoFlow.indexOf('column') > -1, wide = strip ? 210 : grid.querySelector('.baza-np__tile:not(.baza-np__tile--photo)').clientWidth - 26;
+          words.forEach(function (w, i) { w.textContent = t; w.style.fontSize = '30px'; var real = w.getBoundingClientRect().width; w.style.fontSize = Math.max(9, Math.min(30, Math.floor(30 * wide / Math.max(1, real)))) + 'px'; });
           big();
-        }).catch(function () { box.hidden = true; });
+        }).catch(function () { pick.hidden = true; });
       }
       typed.addEventListener('input', refresh);
       typed.addEventListener('focus', function () { loadFonts(urls).catch(function () {}); }, { once: true });
       grid.addEventListener('change', function (e) {
         chosen = Number(e.target.value) || 0; big();
-        if (chosen && holder.getBoundingClientRect().top < 0) holder.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        if (!chosen) return;
+        e.target.parentNode.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+        setTimeout(function () { var b = holder.getBoundingClientRect(); if (b.bottom > window.innerHeight - 24) window.scrollBy({ top: Math.min(b.bottom - window.innerHeight + 24, pers.getBoundingClientRect().bottom - b.bottom + 400), behavior: calm ? 'auto' : 'smooth' }); }, calm ? 0 : 60);
       });
       root.addEventListener('change', function (e) { if (e.target.closest('[data-baza-opt]')) big(); });
+      typed.setAttribute('enterkeyhint', 'done'); typed.setAttribute('autocorrect', 'off'); typed.spellcheck = false;
+      typed.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) typed.blur(); });
       refresh();
     });
   }
