@@ -2,7 +2,7 @@
 
 Use this set for the "Need only one part?" section on https://aura.baza-boutique.com.
 Made on 25 December 2026 to the request of the chat that looks after the page's design.
-`table-order` and `food-cost` were added on 29 December 2026.
+`table-order` and `food-cost` were added on 29 December 2026, and `orders-to-books` on 30 December 2026.
 The owner left the design to the maker and has not gone through each picture one by one.
 
 All are 1600 x 1200 and under 200 KB. Each shows one or two real screens as glass-edged
@@ -29,8 +29,9 @@ The page has its own opening picture, so there is none here.
 | `name-necklaces.webp` | #FFD98F | Twelve numbered designs of the name Amara, and the chosen one with its width and height in millimetres and a button to print it at exact size. |
 | `table-order.webp` | #FF8A70 | A restaurant menu open on a guest's phone, and the order from table 3 waiting for staff, with accept and decline buttons. |
 | `food-cost.webp` | #7BD88F | The recipe for one dish with three ingredients, and below it the ingredient cost, the selling price and the food cost, 18.6%. |
+| `orders-to-books.webp` | #6C9BFF | A paid Shopify order for silver earrings with an "Add to Sales" button, and the sale filled in from it, ready to record. |
 
-The page had no colour for the last eight, so those were chosen here.
+The page had no colour for the last nine, so those were chosen here.
 
 **Placing them:** the pictures fill their frame edge to edge. If one has to be cropped, take
 it from the edges with no panel. At 360 pixels wide the main words can be read, but the
@@ -59,5 +60,10 @@ and figures are made up, so do not present them as a customer's results.
 - `food-cost`: one screen shown as two panels. The line about stock, the "add ingredient" link
   and the save buttons were left out, and the gap in the cost lines was made narrower. It
   counts ingredients only, so do not call what is left "profit".
+- `orders-to-books`: the buyer's phone number was removed and the gap in the order was made
+  narrower. The second panel is three parts of the new sale screen put together; its discount
+  and payment boxes are not shown. The order is LKR 17,150 and the sale LKR 16,650 because
+  delivery, LKR 500, is not part of the sale. A person presses for each order, so do not say
+  that it works by itself. We are not part of Shopify: do not add its logo.
 
 All the QR codes open https://aura.baza-boutique.com.
