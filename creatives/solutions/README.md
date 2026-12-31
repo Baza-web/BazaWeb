@@ -14,3 +14,5 @@ to Photo Desk (Content Engine). The tea packet in them is our own product.
 29 December 2026). The restaurant, Urban Table, and its figures are made up.
 `shopify-*` belong to Orders to Books (GemLog OS, taken 30 December 2026 with a pretend
 Shopify store). The buyers and prices are made up.
+`ads-*` belong to Ad Check (Content Engine, taken 31 December 2026). The brands, ads and
+figures are made up.

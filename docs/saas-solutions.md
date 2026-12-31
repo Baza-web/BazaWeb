@@ -27,7 +27,7 @@ advert may say less than this list, never more.
 - **Built, ready to show you**: it works, and we can show it with sample data.
 - **Built on request**: we don't have it yet. Say so before anything else.
 
-## The nineteen tools
+## The twenty tools
 
 | Name | One line | What it does today | Label | Comes from |
 |---|---|---|---|---|
@@ -50,6 +50,7 @@ advert may say less than this list, never more.
 | Table Order | Guests scan the table, choose, and send. You accept, and the kitchen starts. | A code for each table or the counter, ready to print; guests see the menu and order on their own phone, with no app; nothing reaches the kitchen until your staff accept it; each dish goes to the right station; the guest sees when it is accepted | Built, ready to show you | DineFlow, QR codes and Orders |
 | Food Cost | Know what every dish really costs you. | Write the recipe once; each dish shows its ingredient cost beside its price; ingredients come off your stock when the kitchen starts cooking; food cost and what is left after ingredients, for all your outlets | Built, ready to show you | DineFlow, Menu and Inventory |
 | Orders to Books | Your Shopify orders, filled in and ready for your books. | New Shopify orders arrive on one list; press Add to Sales and the invoice is filled in; you check it and record it; that takes the piece out of stock and puts the money in your books; it tells you when a refund or a cancellation comes after the invoice | Built, ready to show you | GemLog OS, Shopify orders |
+| Ad Check | See which of your ads work, which don't, and why. | Reads your Facebook and Instagram ads; puts each one under Working, Not working or Too early, with the reason in plain words; compares ads side by side and names one ahead only when the gap is more than luck; suggests what to do next, and you say yes or no | Built, ready to show you | Content Engine, Ads panel |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
@@ -105,6 +106,21 @@ that sells on Shopify and keeps its stock and books by hand.
 - We are not part of Shopify: don't use its logo or say that it is an official app.
 - To open it for a customer, tick Books That Never Sleep: the Shopify orders page is
   part of it.
+- Today every payment is written to Cash, also one by card that the payment company
+  pays out later. Tell a customer this before they decide.
+- Show it on a test copy. Don't connect another business's Shopify store until Shopify
+  has said in writing that our way of connecting is allowed for a paid service.
+
+Ad Check was added on 31 December 2026, after its tests and a run on a test copy with
+made-up ads; it was not tried here with a real ad account. It is for shops that pay for
+Facebook and Instagram ads and find the usual reports hard to read, and for people who
+look after the ads of several brands.
+- It only reads. It never starts, stops or changes an ad, and never spends money. A
+  yes or a no is remembered; a person makes the change on Facebook.
+- Facebook and Instagram only. Google, TikTok and Pinterest are not connected.
+- The verdicts are rules of thumb about the last seven days: never promise cheaper ads,
+  more sales or a result.
+- The customer connects their own Facebook login. The screens say "leads" and "A/B".
 
 The owner asked on 26 December 2026 to keep finding more. The list may grow past
 sixteen, but only with tools at least as strong as these. Weak ones are left out, and
@@ -165,8 +181,8 @@ that chat's own branch. The newest style is in the `dark` folder there.
    only the tools they asked for (`DEPLOY.md`, "Accounts with only one tool, or a
    few"). This works for the ten that come from GemLog OS: the first seven, Goods
    Out, Fair Stand and Name Necklaces. Proof is a GemLab OS account. Help Desk
-   24/7, Online Shop, Weigh & Pay, Repeat Orders, Photo Desk, Table Order and
-   Food Cost are still set up by hand.
+   24/7, Online Shop, Weigh & Pay, Repeat Orders, Photo Desk, Table Order,
+   Food Cost and Ad Check are still set up by hand.
 6. The owner writes the agreed price down in Clients → *What they pay*, and each
    payment as it arrives (`DEPLOY.md`, "Money from clients").
 7. A new tool made from GemLog OS also needs its line in `src/lib/tools.ts`.
