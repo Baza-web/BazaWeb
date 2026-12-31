@@ -2,7 +2,8 @@
 
 Use this set for the "Need only one part?" section on https://aura.baza-boutique.com.
 Made on 25 December 2026 to the request of the chat that looks after the page's design.
-`table-order` and `food-cost` were added on 29 December 2026, and `orders-to-books` on 30 December 2026.
+`table-order` and `food-cost` were added on 29 December 2026, `orders-to-books` on 30 December
+2026 and `ad-check` on 31 December 2026.
 The owner left the design to the maker and has not gone through each picture one by one.
 
 All are 1600 x 1200 and under 200 KB. Each shows one or two real screens as glass-edged
@@ -30,8 +31,9 @@ The page has its own opening picture, so there is none here.
 | `table-order.webp` | #FF8A70 | A restaurant menu open on a guest's phone, and the order from table 3 waiting for staff, with accept and decline buttons. |
 | `food-cost.webp` | #7BD88F | The recipe for one dish with three ingredients, and below it the ingredient cost, the selling price and the food cost, 18.6%. |
 | `orders-to-books.webp` | #6C9BFF | A paid Shopify order for silver earrings with an "Add to Sales" button, and the sale filled in from it, ready to record. |
+| `ad-check.webp` | #35E0C8 | Two ads, one marked Not working and one marked Working, each with the reason in plain words, and a suggestion to give the working ad about 20% more budget, with Agree and No buttons. |
 
-The page had no colour for the last nine, so those were chosen here.
+The page had no colour for the last ten, so those were chosen here.
 
 **Placing them:** the pictures fill their frame edge to edge. If one has to be cropped, take
 it from the edges with no panel. At 360 pixels wide the main words can be read, but the
@@ -65,5 +67,12 @@ and figures are made up, so do not present them as a customer's results.
   and payment boxes are not shown. The order is LKR 17,150 and the sale LKR 16,650 because
   delivery, LKR 500, is not part of the sale. A person presses for each order, so do not say
   that it works by itself. We are not part of Shopify: do not add its logo.
+- `ad-check`: the numbers under each ad, the brand line, the "Why?" box and the Ads Manager
+  link were left out, and so was the sentence "A small rise keeps the results steady",
+  because it reads like a promise. The No button was moved beside Agree, and the dark
+  background of the screens was made a little lighter so that they stand out. It only reads
+  ads: pressing Agree changes nothing on Facebook, so do not say that it changes ads by
+  itself. "33% less" is one made-up ad's figure, not a result to promise. We are not part of
+  Meta: do not add a Facebook, Instagram or Meta logo.
 
 All the QR codes open https://aura.baza-boutique.com.
