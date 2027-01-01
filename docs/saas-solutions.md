@@ -133,6 +133,15 @@ tests, not run. It only knows property instalments, so it can't be offered alone
 until it works for any customer. A place for it: Repeat Orders needs an online shop
 anyway, so it could become part of Online Shop. The owner decides.
 
+Also next in line, seen on 1 January 2027: **Which Advert Sold It** (RealtyOS,
+Marketing). Each building project gets its own public page with its film, homes, views
+and a form to book a viewing. Each advert, post, leaflet or stand gets its own link and
+QR code, and one screen shows how many people opened it, asked, came, reserved and
+bought. Read in the code with its tests, not run: RealtyOS can't be started in the
+finder's chat. Before it gets a row, somebody must try it from the first click to the
+sale on a test copy, and take its screens. It needs the homes, visits and sales to be
+kept in RealtyOS, so it is for property developers only.
+
 Works, but not listed because SLAPS already offers it on the same page: yearly
 member fees.
 
