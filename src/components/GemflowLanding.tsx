@@ -2,22 +2,12 @@ import Link from "next/link";
 import { MarketExplained } from "@/components/market/MarketExplained";
 import { PublicFrame } from "@/components/market/PublicFrame";
 import { TurningGem } from "@/components/market/TurningGem";
+import { RestOfBusiness } from "@/components/RestOfBusiness";
 import { StoneLog } from "@/components/StoneLog";
 import { marketUrl } from "@/lib/externalApp";
 import { publicTerms } from "@/lib/marketCheckout";
 import { DAYLIGHT, HEADING, ON_GEM, ON_GEM_QUIET, SECONDARY, TITLE } from "@/components/market/look";
 import { PLAN_DETAILS, TRIAL_DAYS, stripeConfigured } from "@/lib/stripe";
-
-const FEATURES: { title: string; blurb: string }[] = [
-  { title: "Sales & till", blurb: "Scan, sell, invoice, in the shop or on the go." },
-  { title: "Customers", blurb: "See who your best customers are, reward them, and get reminders to follow up." },
-  { title: "Accounting", blurb: "Your books, profit and loss, bank matching and payroll." },
-  { title: "HR & Staff", blurb: "Attendance, leave, performance reviews, staff with more than one role." },
-  { title: "Production & checks", blurb: "What each piece is made from, gold certificates, and quality checks." },
-  { title: "Creative Hub", blurb: "Social content calendar with AI voice cloning for ads." },
-  { title: "QR & Travel", blurb: "Product tags to scan, plus tour and experience bookings." },
-  { title: "Branches & brands", blurb: "Run every location and every brand from one account." },
-];
 
 const POCKET = [
   { file: "pocket-stock", title: "Every stone, with its photo and price", alt: "The stock list on a phone: each stone with its photo, number, branch, price and whether it is in stock." },
@@ -74,17 +64,7 @@ export async function GemflowLanding() {
         <p className="mx-auto mt-6 px-4 text-center text-[15px] text-paper-muted lg:mt-24">Real screens, with made-up stock, people and prices.</p>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:pt-32">
-        <h2 className={TITLE}>It runs the rest of the business too</h2>
-        <ul className="mt-8 border-t-2 border-paper-ink sm:grid sm:grid-cols-2 sm:gap-x-14 lg:grid-cols-3">
-          {FEATURES.map(({ title, blurb }) => (
-            <li key={title} className="border-b border-paper-line py-6">
-              <h3 className="font-gem text-2xl leading-tight">{title}</h3>
-              <p className="mt-1.5 text-[17px] leading-relaxed text-paper-muted">{blurb}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <RestOfBusiness />
 
       {market && <MarketExplained terms={terms} market={market} />}
 
