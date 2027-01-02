@@ -16,3 +16,5 @@ to Photo Desk (Content Engine). The tea packet in them is our own product.
 Shopify store). The buyers and prices are made up.
 `ads-*` belong to Ad Check (Content Engine, taken 31 December 2026). The brands, ads and
 figures are made up.
+`franchise-*` belong to Franchise Fees (DineFlow, taken 2 January 2027). The restaurants and
+figures are made up.

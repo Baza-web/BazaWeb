@@ -27,7 +27,7 @@ advert may say less than this list, never more.
 - **Built, ready to show you**: it works, and we can show it with sample data.
 - **Built on request**: we don't have it yet. Say so before anything else.
 
-## The twenty tools
+## The twenty-one tools
 
 | Name | One line | What it does today | Label | Comes from |
 |---|---|---|---|---|
@@ -51,6 +51,7 @@ advert may say less than this list, never more.
 | Food Cost | Know what every dish really costs you. | Write the recipe once; each dish shows its ingredient cost beside its price; ingredients come off your stock when the kitchen starts cooking; food cost and what is left after ingredients, for all your outlets | Built, ready to show you | DineFlow, Menu and Inventory |
 | Orders to Books | Your Shopify orders, filled in and ready for your books. | New Shopify orders arrive on one list; press Add to Sales and the invoice is filled in; you check it and record it; that takes the piece out of stock and puts the money in your books; it tells you when a refund or a cancellation comes after the invoice | Built, ready to show you | GemLog OS, Shopify orders |
 | Ad Check | See which of your ads work, which don't, and why. | Reads your Facebook and Instagram ads; puts each one under Working, Not working or Too early, with the reason in plain words; compares ads side by side and names one ahead only when the gap is more than luck; suggests what to do next, and you say yes or no | Built, ready to show you | Content Engine, Ads panel |
+| Franchise Fees | Each branch's monthly fee, worked out from what it really sold. | A fixed percentage, or different rates as sales grow, with a minimum if you agreed one; refunds are taken off; the fee goes into both sides' books; see what is owed and what has been paid; you see the branch's total sales for the month, and nothing else of its business | Built, ready to show you | DineFlow, Franchise |
 
 Lead with Books That Never Sleep, People Desk and Message to Order: almost any
 business needs them.
@@ -122,6 +123,18 @@ look after the ads of several brands.
   more sales or a result.
 - The customer connects their own Facebook login. The screens say "leads" and "A/B".
 
+Franchise Fees was added on 2 January 2027, after its tests and a run on a test copy: a
+month's fee was worked out from a made-up branch's sales, and its payment written down.
+It is for owners of a food brand whose branches belong to other people.
+- Every branch must take its orders in DineFlow, on a plan with accounts. It can't read
+  sales from another till.
+- It moves no money: each side writes down in its own books that it paid or received.
+- One fee for each finished month. A statement can't be changed afterwards.
+- Both sides must use the same currency. We set up the agreement, not the customer.
+- On a smaller plan the branch does not see the statement on its own screen.
+- The screens say "royalty". It is not legal advice: never say that it checks a contract.
+- DineFlow is not online yet: show it on a test copy.
+
 The owner asked on 26 December 2026 to keep finding more. The list may grow past
 sixteen, but only with tools at least as strong as these. Weak ones are left out, and
 the owner decides what is removed or joined.
@@ -153,7 +166,8 @@ On this page Photo Desk covers the photos. Never say that it checks a stone: it 
 writes what the seller typed.
 
 Looked at and not ready: machine and vehicle care (Ceylon Tea; no list of what is
-due, no reminders), tours (GemLog OS; no bookings), and buying
+due, no reminders), tours (GemLog OS; no bookings), travel deals (Sell
+Anything; a mock-up with sample prices), and buying
 requests and orders (Ceylon Tea; still to be finished).
 
 Built on request, for businesses in Sri Lanka: VAT invoices sent straight to the
@@ -191,7 +205,7 @@ that chat's own branch. The newest style is in the `dark` folder there.
    few"). This works for the ten that come from GemLog OS: the first seven, Goods
    Out, Fair Stand and Name Necklaces. Proof is a GemLab OS account. Help Desk
    24/7, Online Shop, Weigh & Pay, Repeat Orders, Photo Desk, Table Order,
-   Food Cost and Ad Check are still set up by hand.
+   Food Cost, Ad Check and Franchise Fees are still set up by hand.
 6. The owner writes the agreed price down in Clients → *What they pay*, and each
    payment as it arrives (`DEPLOY.md`, "Money from clients").
 7. A new tool made from GemLog OS also needs its line in `src/lib/tools.ts`.
